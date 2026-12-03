@@ -391,8 +391,19 @@
   D.filter = (k, init) => (S.f[k] ||= { ...init });
 
   // pre: lượt tải đã khởi động sẵn từ trước (lúc mở app, chạy song song với việc đọc hồ sơ người dùng)
+  // Thứ tự lượt tải: lượt bắt đầu sau luôn thắng. Lượt tải nền chậm về muộn không được ghi đè dữ liệu của lượt mới hơn
+  // (vd vừa lưu đơn xong tải lại, trong khi một lượt tải nền cũ hơn còn đang chạy)
+  let loadSeq = 0, loadApplied = 0, loadingN = 0;
+  const syncBar = () => document.body.classList.toggle('syncing', loadingN > 0);
   D.loadAll = async pre => {
-    Object.assign(S, await ((pre && typeof pre.then === 'function') ? pre : D.Store.loadAll()), { loadedAt: Date.now() });
+    const seq = ++loadSeq;
+    loadingN++; syncBar();
+    let data;
+    try { data = await ((pre && typeof pre.then === 'function') ? pre : D.Store.loadAll()); }
+    finally { loadingN--; syncBar(); }
+    if (seq < loadApplied) return false;
+    loadApplied = seq;
+    Object.assign(S, data, { loadedAt: Date.now() });
     D.calc.reset();
     // Tài khoản bị khoá trong lúc đang mở app: đăng xuất ở lần tải lại kế tiếp
     const me = S.me && S.profiles.find(p => p.id === S.me.id);
@@ -401,6 +412,19 @@
     document.body.classList.toggle('nocost', S.me?.role !== 'quan_ly');
   };
   D.refresh = async force => { if (force || Date.now() - S.loadedAt > 20000) await D.loadAll(); };
+  // Dữ liệu cũ hơn 20 giây: tải lại ở NỀN, không bắt người dùng chờ. Trả về true nếu có dữ liệu mới khác dữ liệu đang hiện
+  let bg = null;
+  const dataSig = () => Object.keys(S).filter(k => Array.isArray(S[k])).map(k => {
+    const a = S[k]; let m = '';
+    for (const r of a) { const u = r && (r.updated_at || r.created_at || r.at || ''); if (u > m) m = u; }
+    return k + ':' + a.length + ':' + m;
+  }).join('|') + '|' + JSON.stringify(S.settings || {});
+  D.revalidate = () => {
+    if (bg || Date.now() - S.loadedAt <= 20000) return bg || Promise.resolve(false);
+    const before = dataSig();
+    bg = D.loadAll().then(ok => ok !== false && dataSig() !== before).catch(() => false).finally(() => { bg = null; });
+    return bg;
+  };
 
   // ---------- Tính toán (ghi nhớ đến lần tải lại) ----------
   let memo = {};

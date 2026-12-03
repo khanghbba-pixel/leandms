@@ -225,17 +225,45 @@
     if (route.last !== raw) window.scrollTo(0, 0);
     route.last = raw;
     try {
-      await D.refresh();
+      // Chưa có dữ liệu thì chờ tải; đã có thì vẽ ngay bằng dữ liệu đang có, dữ liệu cũ hơn 20 giây thì tải lại ở nền
+      // (trước đây mỗi lần đổi màn phải chờ tải lại toàn bộ 35-40 bảng: 0,4-2 giây đứng hình)
+      if (!S.loadedAt) await D.refresh();
       D.nav = null;
       await fn(v, parts.slice(1), params);
       if (D.nav) markNav(D.nav);
       D.recPager?.();
       D.systray?.();
+      D.revalidate().then(changed => { if (changed && route.last === raw && quiet(v)) repaint(v, fn, parts, params); });
     } catch (e) {
       console.error(e);
       v.innerHTML = `<div class="card"><h2>Có lỗi khi tải trang</h2><p class="muted">${esc(D.Store.viErr(e))}</p><button class="btn" id="reload">Tải lại</button></div>`;
       $('#reload', v).onclick = () => location.reload();
     }
+  }
+
+  // Có thể vẽ lại màn đang xem mà không làm mất việc người dùng đang làm dở không
+  function quiet(v) {
+    if (D.formGuard && D.formGuard.dirty()) return false;              // đang sửa biểu mẫu chưa lưu
+    if (/(^|\/)moi(\/|$|\?)/.test(route.last || '')) return false;     // đang tạo bản ghi mới (formGuard không tính bản ghi mới)
+    if (v.querySelector('.savebar:not([hidden])')) return false;         // có thay đổi chưa lưu (thanh Lưu đang hiện)
+    if ($('#modal').innerHTML.trim()) return false;                     // đang mở bảng trượt / hộp thoại
+    if (document.querySelector('.m2o-menu, .dd.open')) return false;     // đang mở danh sách chọn
+    const a = document.activeElement;                                   // đang gõ trong ô nhập
+    if (a && v.contains(a) && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return false;
+    if (v.querySelector('tr.sel, .kb-card.sel, input[type=checkbox]:checked[data-sel], .ck-row:checked')) return false; // đang chọn dòng để làm hàng loạt
+    return true;
+  }
+  // Vẽ lại màn đang xem với dữ liệu mới, giữ nguyên vị trí cuộn
+  async function repaint(v, fn, parts, params) {
+    const y = window.scrollY;
+    try {
+      D.nav = null;
+      await fn(v, parts.slice(1), params);
+      if (D.nav) markNav(D.nav);
+      D.recPager?.();
+      D.systray?.();
+      window.scrollTo(0, y);
+    } catch (e) { console.error(e); }
   }
 
   // ---------- Ghi nhớ đăng nhập ----------

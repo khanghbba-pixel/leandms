@@ -1,5 +1,5 @@
 // Lương thưởng Sales (theo "Chính sách lương thưởng Sales" của NTK):
-// - Viếng thăm đại lý: check-in / check-out có GPS + ảnh, làm căn cứ KPI "Đại lý tiếp cận" và ngày công tính phụ cấp
+// - Viếng thăm đại lý: check-in có GPS + ảnh + kết quả làm việc (không cần check-out), làm căn cứ KPI "Đại lý tiếp cận" và ngày công tính phụ cấp
 // - Chỉ tiêu tháng từng Sales, KPI tháng 5 tiêu chí (tổng 3.000.000đ), thưởng vượt doanh số (không giới hạn)
 // - Thưởng năng suất theo tiền thực thu trước VAT × mức chiết khấu khách × thời gian thu tiền (tính từ ngày giao hàng)
 // - Nợ quá hạn ≥ 30 ngày: tạm giữ 50% thưởng năng suất, hoàn trả kỳ sau khi đã thu hết
@@ -25,7 +25,7 @@
   };
   D.salesPolicy = policy;
   const KPI = [
-    { k: 'tiep_can', label: 'Đại lý tiếp cận', goal: P => `Viếng thăm ≥ ${num(P.visit_per_day)} đại lý/ngày, có check-in, check-out, GPS, hình ảnh` },
+    { k: 'tiep_can', label: 'Đại lý tiếp cận', goal: P => `Viếng thăm ≥ ${num(P.visit_per_day)} đại lý/ngày, check-in có GPS, hình ảnh` },
     { k: 'mo_moi', label: 'Đại lý mở mới', goal: P => `≥ ${num(P.new_dealers)} đại lý/tháng có đơn hàng thứ 2 ≥ ${D.short(P.new_min_order)}/lần` },
     { k: 'tai_mua', label: 'Đại lý tái mua', goal: P => `≥ ${num(P.rebuy_share)}% khách đã mở bán các tháng trước tái mua ≥ ${D.short(P.rebuy_min_order)}/lần, hoặc đạt doanh số được giao` },
     { k: 'doanh_so', label: 'Đạt doanh số tháng', goal: () => 'Theo chỉ tiêu doanh số tháng được giao' },
@@ -47,9 +47,21 @@
 
   // ================= Viếng thăm =================
   const visits = () => S.sales_visits || [];
-  const visitValid = x => !!(x.check_in_at && x.check_out_at && x.in_lat != null && x.photo);
-  const visitState = x => (!x.check_out_at ? { label: 'Đang ở đại lý', c: 'var(--orange)' } : visitValid(x) ? { label: 'Hợp lệ', c: 'var(--good)' } : { label: 'Thiếu GPS / ảnh', c: 'var(--bad)' });
-  const openVisitOf = pid => visits().find(x => x.profile_id === pid && !x.check_out_at);
+  const visitValid = x => !!(x.check_in_at && x.in_lat != null && x.photo);
+  const visitState = x => (visitValid(x) ? { label: 'Hợp lệ', c: 'var(--good)' } : { label: 'Thiếu GPS / ảnh', c: 'var(--bad)' });
+  // Kết quả làm việc ghi ngay lúc check-in (như "kết quả hoạt động" của Odoo)
+  const RESULT = { co_don: 'Có đơn / báo giá', thu_tien: 'Thu tiền', hen_lai: 'Hẹn quay lại', gioi_thieu: 'Giới thiệu sản phẩm', cham_soc: 'Chăm sóc, bảo hành', khong_nhu_cau: 'Chưa có nhu cầu', dong_cua: 'Đại lý đóng cửa', khac: 'Khác' };
+  D.VISIT_RESULT = RESULT;
+  const resultLabel = x => (x.result ? RESULT[x.result] || x.result : 'Chưa ghi kết quả');
+  // Toạ độ đã biết của khách: lấy từ lần check-in có GPS gần nhất
+  const custPos = cid => { const x = visits().filter(v => v.customer_id === cid && v.in_lat != null).sort((a, b) => String(b.check_in_at).localeCompare(String(a.check_in_at)))[0]; return x ? { lat: Number(x.in_lat), lng: Number(x.in_lng) } : null; };
+  const custAddr = c => [c.address, c.province].filter(Boolean).join(', ');
+  // Mở Google Maps: có toạ độ thì ghim đúng chỗ, không thì tìm theo địa chỉ (hoặc tên khách)
+  const mapOf = c => { const p = custPos(c.id); return p ? mapUrl(p.lat, p.lng) : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(custAddr(c) || c.name); };
+  const dirOf = c => { const p = custPos(c.id); return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(p ? `${p.lat},${p.lng}` : custAddr(c) || c.name); };
+  D.custMapUrl = mapOf;
+  const distKm = (a, b) => { const R = 6371, r = x => x * Math.PI / 180, dLat = r(b.lat - a.lat), dLng = r(b.lng - a.lng); const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLng / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+  const kmTxt = d => (d < 1 ? `${num(Math.round(d * 1000))} m` : `${String(Math.round(d * 10) / 10).replace('.', ',')} km`);
 
   const getPos = () => new Promise((ok, fail) => {
     if (!navigator.geolocation) return fail(new Error('Máy không hỗ trợ định vị GPS'));
@@ -84,7 +96,8 @@
         <label class="field wide"><span>Đại lý / khách hàng</span><input name="cust" placeholder="Gõ tên hoặc số điện thoại" value="${esc(cust?.name || '')}"></label>
         <div class="field wide"><span>Ảnh tại đại lý (bắt buộc)</span><div class="img-row"><span id="vph">${D.thumb('', '?', 72)}</span><button type="button" class="btn sm" id="vshot">Chụp ảnh</button></div></div>
         <div class="field wide"><span>Vị trí GPS (bắt buộc)</span><div class="img-row"><span id="vgps" class="small muted">Chưa lấy vị trí</span><button type="button" class="btn sm" id="vloc">Lấy vị trí</button></div></div>
-        <label class="field wide"><span>Ghi chú</span><input name="note" placeholder="Nội dung làm việc, nhu cầu của đại lý"></label></div>`,
+        <div class="field wide"><span>Kết quả làm việc</span><div class="vr-chips">${Object.entries(RESULT).map(([k, t]) => `<label class="chip"><input type="radio" name="res" value="${k}"><span>${esc(t)}</span></label>`).join('')}</div></div>
+        <label class="field wide"><span>Ghi chú</span><textarea name="note" rows="2" placeholder="Nội dung trao đổi, nhu cầu, hẹn ngày..."></textarea></label></div>`,
       onOpen: form => {
         D.m2o(form.cust, { items: () => S.customers, value: cust?.id, label: c => c.name, sub: c => [c.phone, c.province].filter(Boolean).join(' · '), onPick: c => { cust = c; } });
         const loc = async () => { const b = $('#vloc', form); b.disabled = true; $('#vgps', form).textContent = 'Đang lấy vị trí...'; try { pos = await getPos(); $('#vgps', form).innerHTML = `<a href="${mapUrl(pos.lat, pos.lng)}" target="_blank" rel="noopener">${pos.lat}, ${pos.lng}</a> · sai số ${num(pos.acc)} m`; } catch (e) { $('#vgps', form).textContent = e.message; } finally { b.disabled = false; } };
@@ -96,31 +109,27 @@
         if (!cust) { D.toast('Chọn đại lý đang viếng thăm', 'bad'); return false; }
         if (!photo) { D.toast('Chụp ảnh tại đại lý trước khi check-in', 'bad'); return false; }
         if (!pos) { D.toast('Chưa có vị trí GPS', 'bad'); return false; }
-        if (openVisitOf(S.me.id)) { D.toast('Bạn đang ở 1 đại lý khác, check-out trước', 'bad'); return false; }
+        const res = form.res.value;
+        if (!res) { D.toast('Chọn kết quả làm việc', 'bad'); return false; }
         const at = new Date().toISOString();
-        const ok = await D.attempt(() => D.Store.saveRow('sales_visits', { profile_id: S.me.id, customer_id: cust.id, partner_name: cust.name, visit_date: today(), check_in_at: at, in_lat: pos.lat, in_lng: pos.lng, in_acc: pos.acc, photo, note: form.note.value.trim() }), 'Đã check-in ' + cust.name);
-        if (ok) { await D.refresh(true); D.route(); }
-        return !!ok;
+        const ok = await D.attempt(() => D.Store.saveRow('sales_visits', { profile_id: S.me.id, customer_id: cust.id, partner_name: cust.name, visit_date: today(), check_in_at: at, in_lat: pos.lat, in_lng: pos.lng, in_acc: pos.acc, photo, result: res, note: form.note.value.trim() }), 'Đã check-in ' + cust.name);
+        if (!ok) return false;
+        await D.refresh(true); D.systray?.();
+        if (res === 'co_don' && await D.confirm('Lập báo giá cho ' + cust.name + '?', 'Mở báo giá mới đã chọn sẵn khách này.', 'Lập báo giá', false)) D.go('ban-hang/moi?doi_tac=' + cust.id);
+        else D.route();
+        return true;
       }
     });
   }
-  async function checkOut(x) {
-    let pos = null;
-    try { pos = await getPos(); } catch (e) { if (!(await D.confirm('Không lấy được GPS', e.message + ' Vẫn check-out? Lượt này sẽ không được tính KPI tiếp cận.', 'Vẫn check-out', false))) return; }
-    const ok = await D.attempt(() => D.Store.saveRow('sales_visits', { id: x.id, check_out_at: new Date().toISOString(), out_lat: pos?.lat ?? null, out_lng: pos?.lng ?? null }), 'Đã check-out ' + x.partner_name);
-    if (ok) { await D.refresh(true); D.route(); }
-  }
   function visitSheet(x) {
     const mgr = D.isMgr(), st = visitState(x);
-    const mins = x.check_out_at ? Math.round((new Date(x.check_out_at) - new Date(x.check_in_at)) / 6e4) : null;
     D.sheet({
       title: x.partner_name || 'Viếng thăm', sub: `${esc(nameOf(x.profile_id))} · ${esc(fmtDate(x.visit_date))}`,
       body: `<div class="vs-sheet">${x.photo ? `<img src="${esc(x.photo)}" alt="Ảnh tại đại lý" class="vs-photo">` : '<p class="muted">Không có ảnh</p>'}
         <div class="list">
           <div class="item static"><span class="main"><b>Check-in ${esc(fmtDT(x.check_in_at))}</b><span>${x.in_lat != null ? `<a href="${mapUrl(x.in_lat, x.in_lng)}" target="_blank" rel="noopener">Xem vị trí trên bản đồ</a> · sai số ${num(x.in_acc || 0)} m` : 'Không có GPS'}</span></span></div>
-          <div class="item static"><span class="main"><b>${x.check_out_at ? 'Check-out ' + esc(fmtDT(x.check_out_at)) : 'Chưa check-out'}</b><span>${x.out_lat != null ? `<a href="${mapUrl(x.out_lat, x.out_lng)}" target="_blank" rel="noopener">Xem vị trí check-out</a>` : ''}${mins != null ? ` · ở lại ${num(mins)} phút` : ''}</span></span></div>
         </div>
-        <p style="margin:10px 0 0">${D.pill(st.label, st.c)}</p>${x.note ? `<p class="small" style="margin-top:8px">${esc(x.note)}</p>` : ''}
+        <p style="margin:10px 0 0">${D.pill(st.label, st.c)} ${x.result ? D.pill(resultLabel(x), x.result === 'co_don' || x.result === 'thu_tien' ? 'var(--good)' : 'var(--gray)') : ''}</p>${x.note ? `<p class="small" style="margin-top:8px">${esc(x.note)}</p>` : ''}
         ${x.customer_id ? `<p class="small" style="margin-top:8px"><a href="#/khach-hang/${x.customer_id}">Mở hồ sơ khách</a></p>` : ''}</div>`,
       danger: mgr ? { label: 'Xoá', run: async () => { if (!(await D.confirm('Xoá lượt viếng thăm?', 'KPI tiếp cận và ngày công sẽ tính lại.', 'Xoá'))) return false; const ok = await D.attempt(() => D.Store.deleteRow('sales_visits', x.id), 'Đã xoá'); if (ok) { await D.refresh(true); D.route(); } return ok; } } : null
     });
@@ -129,17 +138,13 @@
   function visitsPage(v) {
     D.nav = 'vieng-tham';
     const mgr = D.isMgr(), me = S.me.id, P = policy();
-    const open = openVisitOf(me);
     const todayMine = visits().filter(x => x.profile_id === me && x.visit_date === today());
     const okToday = new Set(todayMine.filter(visitValid).map(x => x.customer_id || x.partner_name)).size;
-    v.innerHTML = `<div class="page-head"><div><h1>Viếng thăm đại lý</h1><p class="sub">Check-in khi tới đại lý (chụp ảnh + GPS), check-out khi rời đi. Lượt đủ check-in, check-out, GPS, ảnh mới tính KPI "Đại lý tiếp cận"; ngày có viếng thăm là ngày công tính phụ cấp.</p></div></div>
+    v.innerHTML = `<div class="page-head"><div><h1>Viếng thăm đại lý</h1><p class="sub">Check-in khi tới đại lý: chụp ảnh, lấy GPS, chọn kết quả làm việc. Lượt có đủ GPS và ảnh mới tính KPI "Đại lý tiếp cận"; ngày có viếng thăm là ngày công tính phụ cấp.</p></div></div>
       <div class="card vs-today">
-        ${open ? `<div><span class="small">Đang ở đại lý từ ${esc(fmtDT(open.check_in_at).slice(0, 5))}</span><b>${esc(open.partner_name)}</b></div><button type="button" class="btn primary lg" id="vout">Check-out</button>`
-          : `<div><span class="small">Hôm nay</span><b>${num(okToday)} / ${num(P.visit_per_day)} đại lý</b></div><button type="button" class="btn primary lg" id="vin">Check-in đại lý</button>`}
+        <div><span class="small">Hôm nay</span><b>${num(okToday)} / ${num(P.visit_per_day)} đại lý</b></div><button type="button" class="btn primary lg" id="vin">Check-in đại lý</button>
       </div><div id="lv"></div>`;
-    const bi = $('#vin', v); if (bi) bi.onclick = () => checkInSheet(null);
-    const bo = $('#vout', v); if (bo) bo.onclick = () => checkOut(open);
-    const mins = x => (x.check_out_at ? Math.round((new Date(x.check_out_at) - new Date(x.check_in_at)) / 6e4) : 0);
+    const bi = $('#vin', v); if (bi) bi.onclick = () => D.go('vieng-tham/chon');
     D.listView($('#lv', v), {
       key: 'visits', title: 'Viếng thăm',
       rows: () => (mgr ? visits() : visits().filter(x => x.profile_id === me)),
@@ -151,15 +156,14 @@
         { key: 'date', label: 'Ngày', get: x => x.visit_date, fmt: fmtDate, required: true },
         ...(mgr ? [{ key: 'who', label: 'Sales', get: x => nameOf(x.profile_id) }] : []),
         { key: 'cust', label: 'Đại lý', get: x => x.partner_name, render: x => `<b>${esc(x.partner_name)}</b>`, cls: 'clip' },
-        { key: 'in', label: 'Check-in', get: x => (x.check_in_at ? new Date(x.check_in_at).toTimeString().slice(0, 5) : '') },
-        { key: 'out', label: 'Check-out', get: x => (x.check_out_at ? new Date(x.check_out_at).toTimeString().slice(0, 5) : '') },
-        { key: 'mins', label: 'Phút', get: mins, align: 'r', fmt: num, optional: 'hide' },
+        { key: 'in', label: 'Giờ check-in', get: x => (x.check_in_at ? new Date(x.check_in_at).toTimeString().slice(0, 5) : '') },
         { key: 'gps', label: 'GPS', get: x => (x.in_lat != null ? 'Có' : 'Không'), render: x => (x.in_lat != null ? `<a href="${mapUrl(x.in_lat, x.in_lng)}" target="_blank" rel="noopener">Bản đồ</a>` : '<span class="muted">Không</span>') },
         { key: 'photo', label: 'Ảnh', get: x => (x.photo ? 'Có' : 'Không'), render: x => (x.photo ? `<img class="thumb" src="${esc(x.photo)}" alt="" width="28" height="28" loading="lazy">` : '<span class="muted">Không</span>') },
         { key: 'state', label: 'Tình trạng', get: x => visitState(x).label, render: x => D.pill(visitState(x).label, visitState(x).c) },
+        { key: 'result', label: 'Kết quả', get: resultLabel },
         { key: 'note', label: 'Ghi chú', get: x => x.note || '', optional: 'hide', cls: 'clip' }
       ],
-      searchFields: [{ key: 'cust', label: 'Đại lý', get: x => x.partner_name }, ...(mgr ? [{ key: 'who', label: 'Sales', get: x => nameOf(x.profile_id) }] : [])],
+      searchFields: [{ key: 'cust', label: 'Đại lý', get: x => x.partner_name }, { key: 'note', label: 'Ghi chú', get: x => x.note || '' }, ...(mgr ? [{ key: 'who', label: 'Sales', get: x => nameOf(x.profile_id) }] : [])],
       filters: [
         { key: 'today', group: 'Thời gian', label: 'Hôm nay', fn: x => x.visit_date === today() },
         { key: 'm:cur', group: 'Thời gian', label: 'Tháng này', fn: x => String(x.visit_date).slice(0, 7) === curMonth() },
@@ -167,9 +171,109 @@
         { key: 'ok', group: 'Tình trạng', label: 'Hợp lệ', fn: visitValid }, { key: 'bad', group: 'Tình trạng', label: 'Chưa hợp lệ', fn: x => !visitValid(x) },
         ...(mgr ? [{ key: 'mine', group: 'Sales', label: 'Của tôi', fn: x => x.profile_id === me }] : [])
       ],
-      groupBys: [...(mgr ? [{ key: 'who', label: 'Sales', get: x => nameOf(x.profile_id) }] : []), { key: 'cust', label: 'Đại lý', get: x => x.partner_name }, { key: 'state', label: 'Tình trạng', get: x => visitState(x).label }, ...D.dateGroups('date', 'Ngày', x => x.visit_date)]
+      groupBys: [...(mgr ? [{ key: 'who', label: 'Sales', get: x => nameOf(x.profile_id) }] : []), { key: 'cust', label: 'Đại lý', get: x => x.partner_name }, { key: 'result', label: 'Kết quả', get: resultLabel }, { key: 'state', label: 'Tình trạng', get: x => visitState(x).label }, ...D.dateGroups('date', 'Ngày', x => x.visit_date)]
     });
   }
+
+  // ================= Chọn nhanh khách để check-in (như màn kiosk của Odoo Attendances) =================
+  function pickPage(v) {
+    D.nav = 'vieng-tham/chon';
+    const st = D.filter('vt-pick', { q: '', tab: 'cua_toi' });
+    const me = S.me.id;
+    const mine = new Set(S.orders.filter(o => D.salesOf(o) === me && o.partner_id).map(o => o.partner_id));
+    visits().filter(x => x.profile_id === me && x.customer_id).forEach(x => mine.add(x.customer_id));
+    const lastV = {}; visits().forEach(x => { if (x.customer_id && (!lastV[x.customer_id] || x.check_in_at > lastV[x.customer_id].check_in_at)) lastV[x.customer_id] = x; });
+    v.innerHTML = `<div class="page-head"><div><h1>Check-in khách hàng</h1><p class="sub">Chọn khách để check-in, bấm Bản đồ để mở Google Maps (ghim theo GPS lần check-in trước, chưa có thì tìm theo địa chỉ).</p></div>
+        <div class="acts"><a class="btn" href="#/vieng-tham/bao-cao">Báo cáo viếng thăm</a></div></div>
+      <div class="pk-bar">${D.searchBox('pq', 'Tìm tên, số điện thoại, địa chỉ', st.q)}
+        <div class="seg" role="group" aria-label="Lọc khách">${[['cua_toi', 'Khách của tôi'], ['gan', 'Gần tôi'], ['tat_ca', 'Tất cả']].map(([k, t]) => `<button type="button" data-t="${k}" aria-pressed="${st.tab === k}">${t}</button>`).join('')}</div></div>
+      <div id="pkl" class="pk-list"></div>`;
+    let here = null;
+    const draw = () => {
+      let cs = S.customers.filter(c => D.match(st.q, c.name, c.phone || '', c.address || '', c.province || ''));
+      if (st.tab === 'cua_toi' && !st.q) cs = cs.filter(c => mine.has(c.id));
+      const dist = c => { const p = here && custPos(c.id); return p ? distKm(here, p) : null; };
+      if (st.tab === 'gan' && here) cs.sort((a, b) => (dist(a) ?? 1e9) - (dist(b) ?? 1e9));
+      else cs.sort((a, b) => String(lastV[b.id]?.check_in_at || '').localeCompare(String(lastV[a.id]?.check_in_at || '')) || a.name.localeCompare(b.name, 'vi'));
+      const list = cs.slice(0, 60);
+      $('#pkl', v).innerHTML = list.length ? list.map(c => { const lv = lastV[c.id], d = dist(c); return `<div class="pk-card">
+          <div class="pk-main"><b>${esc(c.name)}</b><span class="small">${esc(custAddr(c) || 'Chưa có địa chỉ')}${c.phone ? ' · ' + esc(c.phone) : ''}</span>
+            <span class="small muted">${lv ? `Ghé gần nhất ${esc(fmtDate(lv.visit_date))} · ${esc(nameOf(lv.profile_id))}${lv.result ? ' · ' + esc(RESULT[lv.result] || '') : ''}` : 'Chưa ghé lần nào'}${d != null ? ` · cách ${kmTxt(d)}` : ''}</span></div>
+          <div class="pk-acts"><button type="button" class="btn primary" data-ci="${c.id}">Check-in</button>
+            <a class="btn" href="${esc(mapOf(c))}" target="_blank" rel="noopener">Bản đồ</a><a class="btn" href="${esc(dirOf(c))}" target="_blank" rel="noopener">Chỉ đường</a>${c.phone ? `<a class="btn" href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ''))}">Gọi</a>` : ''}</div></div>`; }).join('')
+        + (cs.length > 60 ? `<p class="small muted" style="margin:8px 4px">Đang hiện 60 / ${num(cs.length)} khách, gõ tên để tìm.</p>` : '')
+        : `<div class="card">${D.empty(st.tab === 'cua_toi' && !st.q ? 'Chưa có khách của bạn' : 'Không tìm thấy khách', st.tab === 'cua_toi' && !st.q ? 'Khách bạn đã bán hoặc đã ghé sẽ hiện ở đây. Chọn "Tất cả" để tìm mọi khách.' : '')}</div>`;
+      $$('[data-ci]', v).forEach(b => { b.onclick = () => checkInSheet(S.customers.find(c => c.id === Number(b.dataset.ci))); });
+    };
+    $('#pq', v).oninput = e => { st.q = e.target.value; draw(); };
+    $$('[data-t]', v).forEach(b => { b.onclick = async () => {
+      st.tab = b.dataset.t; $$('[data-t]', v).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      if (st.tab === 'gan' && !here) { try { here = await getPos(); } catch (e) { D.toast(e.message, 'bad'); } }
+      draw();
+    }; });
+    if (st.tab === 'gan') getPos().then(p => { here = p; draw(); }).catch(() => draw()); else draw();
+  }
+
+  // ================= Báo cáo viếng thăm (listview phân tích: biểu đồ, pivot) =================
+  function reportPage(v) {
+    D.nav = 'vieng-tham/bao-cao';
+    const mgr = D.isMgr(), me = S.me.id;
+    const custOf = x => S.customers.find(c => c.id === x.customer_id);
+    // Đơn chốt của khách trong 7 ngày sau lần ghé (đo hiệu quả viếng thăm)
+    const sold7 = x => (x.customer_id ? sum(S.orders.filter(o => o.partner_id === x.customer_id && D.DOCS.order.counted.includes(o.status) && o.order_date >= x.visit_date && dayDiff(x.visit_date, o.order_date) <= 7), 'total') : 0);
+    v.innerHTML = `<div class="page-head"><div><h1>Báo cáo viếng thăm</h1><p class="sub">Mỗi dòng là 1 lượt check-in. Xem theo ngày, Sales, đại lý, kết quả; đổi sang Pivot hoặc biểu đồ ở góc phải. "Doanh số 7 ngày" là đơn chốt của đại lý trong 7 ngày kể từ lần ghé.</p></div>
+        <div class="acts"><a class="btn primary" href="#/vieng-tham/chon">Check-in</a></div></div><div id="lv"></div>`;
+    D.listView($('#lv', v), {
+      key: 'visit-report', title: 'Báo cáo viếng thăm',
+      rows: () => (mgr ? visits() : visits().filter(x => x.profile_id === me)),
+      defaultView: 'graph', graphX: 'date:ngay', graphMeasure: 'ok', graphType: 'bar',
+      defaultFilters: ['m:cur'],
+      defaultOrder: (a, b) => String(b.check_in_at).localeCompare(String(a.check_in_at)),
+      onRow: x => visitSheet(x),
+      columns: [
+        { key: 'date', label: 'Ngày', get: x => x.visit_date, fmt: fmtDate, required: true },
+        ...(mgr ? [{ key: 'who', label: 'Sales', get: x => nameOf(x.profile_id) }] : []),
+        { key: 'cust', label: 'Đại lý', get: x => x.partner_name, render: x => `<b>${esc(x.partner_name)}</b>`, cls: 'clip' },
+        { key: 'prov', label: 'Tỉnh / thành', get: x => custOf(x)?.province || '', optional: 'hide' },
+        { key: 'in', label: 'Giờ check-in', get: x => (x.check_in_at ? new Date(x.check_in_at).toTimeString().slice(0, 5) : '') },
+        { key: 'n', label: 'Lượt ghé', get: () => 1, align: 'r', fmt: num, sum: true, optional: 'hide' },
+        { key: 'ok', label: 'Lượt hợp lệ', get: x => (visitValid(x) ? 1 : 0), align: 'r', fmt: num, sum: true },
+        { key: 'result', label: 'Kết quả', get: resultLabel },
+        { key: 'sold', label: 'Doanh số 7 ngày', get: sold7, align: 'r', fmt: money, sum: true, optional: mgr ? undefined : 'hide' },
+        { key: 'map', label: 'Bản đồ', get: x => (x.in_lat != null ? 'Có' : ''), render: x => (x.in_lat != null ? `<a href="${mapUrl(x.in_lat, x.in_lng)}" target="_blank" rel="noopener">Mở</a>` : '<span class="muted">-</span>') },
+        { key: 'note', label: 'Ghi chú', get: x => x.note || '', cls: 'clip', optional: 'hide' }
+      ],
+      searchFields: [{ key: 'cust', label: 'Đại lý', get: x => x.partner_name }, { key: 'note', label: 'Ghi chú', get: x => x.note || '' }, ...(mgr ? [{ key: 'who', label: 'Sales', get: x => nameOf(x.profile_id) }] : [])],
+      filters: [
+        { key: 'today', group: 'Thời gian', label: 'Hôm nay', fn: x => x.visit_date === today() },
+        { key: 'm:cur', group: 'Thời gian', label: 'Tháng này', fn: x => String(x.visit_date).slice(0, 7) === curMonth() },
+        { key: 'm:prev', group: 'Thời gian', label: 'Tháng trước', fn: x => String(x.visit_date).slice(0, 7) === prevMonth(curMonth()) },
+        { key: 'ok', group: 'Tình trạng', label: 'Hợp lệ', fn: visitValid }, { key: 'bad', group: 'Tình trạng', label: 'Chưa hợp lệ (thiếu GPS hoặc ảnh)', fn: x => !visitValid(x) },
+        ...Object.entries(RESULT).map(([k, t]) => ({ key: 'r:' + k, group: 'Kết quả', label: t, fn: x => x.result === k })),
+        ...(mgr ? [{ key: 'mine', group: 'Sales', label: 'Của tôi', fn: x => x.profile_id === me }] : [])
+      ],
+      groupBys: [...(mgr ? [{ key: 'who', label: 'Sales', get: x => nameOf(x.profile_id) }] : []), { key: 'cust', label: 'Đại lý', get: x => x.partner_name }, { key: 'result', label: 'Kết quả', get: resultLabel }, { key: 'prov', label: 'Tỉnh / thành', get: x => custOf(x)?.province || 'Chưa rõ tỉnh' }, ...D.dateGroups('date', 'Ngày', x => x.visit_date)],
+      presets: [
+        { label: 'Lượt hợp lệ theo ngày', view: 'graph', filters: ['m:cur'], gv: { x: 'date:ngay', m: 'ok', type: 'bar' } },
+        ...(mgr ? [{ label: 'Theo Sales, từng ngày', view: 'graph', filters: ['m:cur'], gv: { x: 'date:ngay', s: 'who', m: 'ok', type: 'stack' } },
+          { label: 'Pivot: Sales × ngày (lượt hợp lệ)', view: 'pivot', filters: ['m:cur'], pv: { rows: ['who'], cols: ['date:ngay'], m: 'ok' } }] : []),
+        { label: 'Theo kết quả', view: 'graph', filters: ['m:cur'], gv: { x: 'result', m: '__count', type: 'hbar' } },
+        { label: 'Đại lý ghé nhiều nhất', view: 'graph', filters: ['m:cur'], gv: { x: 'cust', m: '__count', type: 'hbar' } },
+        { label: 'Theo tỉnh / thành', view: 'graph', filters: ['m:cur'], gv: { x: 'prov', m: '__count', type: 'hbar' } },
+        { label: 'Danh sách theo Sales › ngày', view: 'list', filters: ['m:cur'], groups: [...(mgr ? ['who'] : []), 'date:ngay'] }
+      ],
+      pivotRow: mgr ? 'who' : 'cust', pivotCol: 'date:ngay', pivotMeasure: 'ok'
+    });
+  }
+
+  // ================= Nút Check-in to trên thanh trên cùng (như systray Odoo Attendances) =================
+  const ciBtn = () => {
+    const box = $('.systray'); if (!box || !S.me || $('.st-ci', box)) return;
+    const pin = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>';
+    box.insertAdjacentHTML('afterbegin', '<a class="st-ci" href="#/vieng-tham/chon" title="Check-in khách hàng">' + pin + '<span>Check-in</span></a>');
+  };
+  const baseTray = D.systray;
+  D.systray = () => { baseTray?.(); ciBtn(); };
 
   // ================= Tính KPI và thu nhập =================
   const targets = () => S.sales_targets || [];
@@ -467,7 +571,7 @@
           <div class="form-grid"><label class="field"><span>Tổng tiền KPI (đ/tháng)</span>${inp('kpi_total', P.kpi_total)}</label>
           <label class="field"><span>Cách tính từng tiêu chí</span><select name="kpi_mode" ${dis}><option value="ty_le" ${P.kpi_mode !== 'dat' ? 'selected' : ''}>Theo tỷ lệ hoàn thành (tối đa 100%)</option><option value="dat" ${P.kpi_mode === 'dat' ? 'selected' : ''}>Phải đạt đủ mới được tính</option></select></label></div>
           <div class="sp-wrap"><table class="lines pol-tbl"><thead><tr><th>KPI</th><th class="r">Tỷ trọng %</th><th>Mục tiêu</th></tr></thead><tbody>
-            <tr><td><b>Đại lý tiếp cận</b></td><td>${pct('w_tiep_can', W.tiep_can)}</td><td>Viếng thăm ≥ ${pct('visit_per_day', P.visit_per_day)} đại lý/ngày, có check-in, check-out, GPS, hình ảnh</td></tr>
+            <tr><td><b>Đại lý tiếp cận</b></td><td>${pct('w_tiep_can', W.tiep_can)}</td><td>Viếng thăm ≥ ${pct('visit_per_day', P.visit_per_day)} đại lý/ngày, check-in có GPS, hình ảnh</td></tr>
             <tr><td><b>Đại lý mở mới</b></td><td>${pct('w_mo_moi', W.mo_moi)}</td><td>≥ ${pct('new_dealers', P.new_dealers)} đại lý/tháng có đơn hàng thứ 2 ≥ ${inp('new_min_order', P.new_min_order)} đ/lần</td></tr>
             <tr><td><b>Đại lý tái mua</b></td><td>${pct('w_tai_mua', W.tai_mua)}</td><td>≥ ${pct('rebuy_share', P.rebuy_share)}% khách đã mở bán các tháng trước tái mua ≥ ${inp('rebuy_min_order', P.rebuy_min_order)} đ/lần, hoặc đạt doanh số được giao</td></tr>
             <tr><td><b>Đạt doanh số tháng</b></td><td>${pct('w_doanh_so', W.doanh_so)}</td><td>Theo chỉ tiêu doanh số tháng được giao</td></tr>
@@ -525,6 +629,6 @@
   };
   D.checkInAt = c => checkInSheet(c);
 
-  D.routes['vieng-tham'] = v => visitsPage(v);
+  D.routes['vieng-tham'] = (v, [b]) => (b === 'chon' ? pickPage(v) : b === 'bao-cao' ? reportPage(v) : visitsPage(v));
   D.routes['luong-thuong'] = (v, [b], params) => (/^\d{4}-\d{2}$/.test(params?.get?.('m') || '') && (D.filter('lt-kpi', { m: curMonth() }).m = params.get('m')), (ctFor = params?.get?.('ct') || null), b === 'kpi' ? kpiPage(v) : b === 'chi-tieu' ? targetsPage(v) : b === 'chinh-sach' ? policyPage(v) : D.isMgr() ? payrollPage(v) : kpiPage(v));
 })();

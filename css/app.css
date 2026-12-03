@@ -1668,3 +1668,69 @@ table td.r,table th.r{white-space:nowrap}
 @media (max-width:640px){.vs-today{flex-direction:column;align-items:stretch}.vs-today .btn{width:100%}}
 
 .c360-acts{display:inline-flex;gap:6px;flex-wrap:wrap}
+/* 6.8.1: thanh đồng bộ mảnh trên cùng khi đang tải lại dữ liệu ở nền (thay cho đứng hình chờ) */
+body::before{content:"";position:fixed;left:0;top:0;height:2px;width:100%;z-index:200;pointer-events:none;opacity:0;transform-origin:left;
+  background:linear-gradient(90deg,transparent,var(--accent),transparent);background-size:40% 100%;background-repeat:no-repeat;transition:opacity .2s}
+body.syncing::before{opacity:1;animation:sync-run 1s linear infinite}
+@keyframes sync-run{from{background-position:-40% 0}to{background-position:140% 0}}
+@media (prefers-reduced-motion:reduce){body.syncing::before{animation:none;background:var(--accent);opacity:.5}}
+
+/* ===== 6.8.1: cố định hàng tiêu đề + cột đầu khi cuộn bảng (góp ý anh Thái dùng điện thoại) ===== */
+/* Cột 1 = ô chọn dòng, cột 2 = cột dữ liệu đầu (Mã / Tên, nhãn nhóm, dòng Tổng): dính bên trái khi kéo ngang */
+.lvt:not(.pvt) th.selc,.lvt:not(.pvt) td.selc{position:sticky;left:0;z-index:1;background:var(--surface);width:34px;min-width:34px;max-width:34px;box-sizing:border-box}
+.lvt:not(.pvt) th:nth-child(2),.lvt:not(.pvt) td:nth-child(2){position:sticky;left:34px;z-index:1;background:var(--surface);box-shadow:inset -1px 0 0 var(--line)}
+.lvt:not(.pvt) thead th.selc,.lvt:not(.pvt) thead th:nth-child(2){position:sticky;z-index:4}
+.lvt:not(.pvt) tbody tr.dr:hover td.selc,.lvt:not(.pvt) tbody tr.dr:hover td:nth-child(2){background:var(--surface-2)}
+.lvt:not(.pvt) tr.dr.sel td.selc,.lvt:not(.pvt) tr.dr.sel td:nth-child(2){background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
+.lvt:not(.pvt) tfoot td.selc,.lvt:not(.pvt) tfoot td:nth-child(2){z-index:3}
+.lvt:not(.pvt) tr.grp td.selc,.lvt:not(.pvt) tr.grp td:nth-child(2){background:var(--surface-2)}
+.lvt:not(.pvt) tr.grp.lvl1 td.selc,.lvt:not(.pvt) tr.grp.lvl1 td:nth-child(2){background:color-mix(in srgb,var(--surface-2) 50%,var(--surface))}
+.lvt:not(.pvt) tr.sumtop td.selc,.lvt:not(.pvt) tr.sumtop td:nth-child(2){background:color-mix(in srgb,var(--accent) 5%,var(--surface))}
+/* Bảng trống (1 ô gộp cả hàng) thì không dính */
+.lvt:not(.pvt) td[colspan]:not(.gl){position:static;box-shadow:none}
+/* Điện thoại: cột cố định không chiếm quá nửa màn hình */
+@media (max-width:640px){.lvt:not(.pvt) th:nth-child(2),.lvt:not(.pvt) td:nth-child(2){max-width:46vw;overflow:hidden;text-overflow:ellipsis}}
+/* Chiều cao khung bảng theo màn hình thật của điện thoại (100vh trên iPhone gồm cả thanh địa chỉ nên tiêu đề bị trôi) */
+@supports (height:100dvh){
+  .lv-body .lvt-wrap{max-height:calc(100dvh - 190px)}
+  .m2o-lv .lv-body .lvt-wrap{max-height:calc(100dvh - 330px)}
+}
+@media (max-width:640px){@supports (height:100dvh){.lv-body .lvt-wrap{max-height:calc(100dvh - 150px)}}}
+/* Pivot: cột nhãn dòng dính bên trái */
+.pvt th.pv-corner,.pvt tbody tr>:first-child,.pvt tfoot tr>:first-child{position:sticky;left:0;z-index:1;background:var(--surface);box-shadow:inset -1px 0 0 var(--line)}
+.pvt th.pv-corner{z-index:4}
+
+/* ===== 6.9: nút Check-in trên thanh trên cùng, màn chọn nhanh khách, kết quả check-out ===== */
+.st-ci{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px 0 10px;margin-right:6px;border-radius:999px;border:0;background:#0b6e4f;color:#fff;font:600 14px/1 var(--font);text-decoration:none;cursor:pointer;white-space:nowrap;box-shadow:0 2px 8px rgba(11,110,79,.28)}
+.st-ci svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;flex:none}
+.st-ci:hover{filter:brightness(1.08)}
+/* Màn vừa (menu module hiện ngang): nút tròn chỉ có biểu tượng để không đè menu */
+@media (min-width:900px) and (max-width:1199px){.st-ci{width:40px;height:40px;padding:0;justify-content:center}.st-ci span{display:none}}
+/* Điện thoại: giữ chữ Check-in, ẩn tên module (còn biểu tượng) cho đủ chỗ */
+@media (max-width:520px){.mname b{display:none}.st-ci{height:36px;padding:0 12px 0 9px;font-size:13.5px;margin-right:2px}}
+@media (max-width:360px){.st-ci span{display:none}.st-ci{width:36px;padding:0;justify-content:center}}
+.pk-bar .search{position:relative;display:block}
+.pk-bar .search input{padding-left:38px;background:var(--surface);width:100%;min-height:44px}
+.pk-bar .search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--muted);fill:none;stroke:currentColor;stroke-width:1.8}
+.pk-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.pk-bar .search{flex:1 1 260px}
+.pk-list{display:flex;flex-direction:column;gap:10px}
+.pk-card{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--surface);border-radius:var(--r-card);padding:14px 16px}
+.pk-main{display:flex;flex-direction:column;gap:3px;min-width:0}
+.pk-main b{font-size:16px}
+.pk-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex:none}
+@media (max-width:640px){.pk-card{flex-direction:column;align-items:stretch}.pk-acts{justify-content:stretch}.pk-acts .btn{flex:1 1 auto}.pk-acts .btn.primary{flex:1 1 100%;min-height:46px;font-size:16px}}
+.vr-chips{display:flex;flex-wrap:wrap;gap:8px}
+.vr-chips .chip{position:relative;cursor:pointer}
+.vr-chips .chip input{position:absolute;opacity:0;pointer-events:none}
+.vr-chips .chip span{display:inline-block;padding:8px 12px;border-radius:999px;background:var(--fill);font-size:14px}
+.vr-chips .chip input:checked+span{background:var(--accent);color:var(--on-accent,#fff)}
+.vr-chips .chip input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+/* Khổ 900 - 1099px: menu module dài (Bán hàng 6 mục) đè lên systray, gập vào nút ☰ như khổ máy tính bảng */
+@media (min-width:900px) and (max-width:1099px){
+  .mmenu{display:none}
+  .mburger:not([hidden]){display:grid}
+  .mburger:not([hidden])~.systray{margin-left:6px}
+  .mbar .me-btn .nm{display:none}
+  .mbar .me-btn{padding:4px}
+}

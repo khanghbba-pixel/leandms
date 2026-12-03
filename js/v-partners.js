@@ -216,7 +216,7 @@
     st.orders.forEach(o => { const i = idx(o.order_date); if (i != null) ser[i].values.v += Number(o.total); });
     const nextBuy = st.cycle && st.last ? D.ymd(new Date(new Date(st.last).getTime() + st.cycle * 864e5)) : '';
     el.innerHTML = `<div class="c360-head" style="--c:${lf.c}"><div><span class="small">Vòng đời</span><b>${lf.label}</b><span class="small">${esc(lf.d)} · app tự tính</span></div>
-        <span class="c360-acts"><button type="button" class="btn sm" id="life2">Vì sao?</button>${D.visitSummary ? '<button type="button" class="btn sm tint" id="vchk">Check-in</button>' : ''}</span></div>
+        <span class="c360-acts"><button type="button" class="btn sm" id="life2">Vì sao?</button>${D.visitSummary ? `<button type="button" class="btn sm tint" id="vchk">Check-in</button><a class="btn sm" href="${esc(D.custMapUrl(c))}" target="_blank" rel="noopener">Bản đồ</a>` : ''}</span></div>
       <div class="c360-kpi">
         <div><span class="k">Doanh số 12 tháng</span><b>${money(sum(os12, 'total'))}</b><small>${num(os12.length)} đơn</small></div>
         <div><span class="k">Giá trị TB / đơn</span><b>${money(st.n ? st.revenue / st.n : 0)}</b><small>tổng ${num(st.n)} đơn</small></div>

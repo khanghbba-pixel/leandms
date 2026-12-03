@@ -29,7 +29,7 @@
     suppliers: ['name', 'phone', 'email', 'address', 'tax_code', 'note'],
     products: ['sku', 'name', 'unit', 'price', 'cost', 'min_qty', 'active', 'tracking', 'brand_id', 'categ_id', 'image', 'invoice_name', 'category', 'warranty_months', 'kind'],
     product_categories: ['name', 'parent_id', 'note'],
-    sales_visits: ['profile_id', 'customer_id', 'partner_name', 'visit_date', 'check_in_at', 'in_lat', 'in_lng', 'in_acc', 'photo', 'check_out_at', 'out_lat', 'out_lng', 'note'],
+    sales_visits: ['profile_id', 'customer_id', 'partner_name', 'visit_date', 'check_in_at', 'in_lat', 'in_lng', 'in_acc', 'photo', 'check_out_at', 'out_lat', 'out_lng', 'result', 'note'],
     sales_targets: ['profile_id', 'month', 'revenue_target', 'base_salary', 'allowance', 'work_days', 'update_score', 'adjust', 'note'],
     payroll_runs: ['month', 'status', 'lines', 'note'],
     warranty_claims: ['customer_id', 'partner_name', 'phone', 'product_id', 'product_name', 'order_id', 'serial', 'qty', 'issue', 'received_date', 'status', 'resolution', 'assigned_to', 'supplier_id', 'cost', 'note', 'done_date', 'returned_date', 'in_warranty', 'warranty_end', 'picking_id', 'payment_id'],
@@ -754,7 +754,6 @@
         const cur = row.id ? db.sales_visits.find(x => x.id === row.id) : null;
         const owner = cur ? cur.profile_id : r.profile_id;
         if (owner !== uid && !isMgr()) throw new Error('Chỉ sửa được lượt viếng thăm của mình');
-        if (!cur && db.sales_visits.some(x => x.profile_id === r.profile_id && !x.check_out_at)) throw new Error('Đang có lượt viếng thăm chưa check-out');
       }
       if (t === 'sales_targets' && db.sales_targets.some(x => x.id !== row.id && x.profile_id === (r.profile_id ?? db.sales_targets.find(y => y.id === row.id)?.profile_id) && x.month === (r.month ?? db.sales_targets.find(y => y.id === row.id)?.month))) throw new Error('Sales này đã có chỉ tiêu trong tháng');
       if (t === 'sales_targets' && db.payroll_runs.some(x => x.month === (r.month ?? db.sales_targets.find(y => y.id === row.id)?.month))) throw new Error('Bảng lương tháng này đã chốt, mở lại bảng lương rồi mới sửa chỉ tiêu');
