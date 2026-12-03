@@ -1,0 +1,338 @@
+// Đối tác: Khách hàng và Nhà cung cấp dùng chung danh sách, chi tiết (sổ công nợ), biểu mẫu
+(() => {
+  'use strict';
+  const D = window.DMS;
+  const { $, $$, esc, money, num, fmtDate, S, sum } = D;
+
+  const P = {
+    customer: { kind: 'customer', table: 'customers', route: 'khach-hang', title: 'Khách hàng', one: 'khách hàng', doc: D.DOCS.order, sub: () => D.SUB.ban, debtLabel: 'Còn nợ', buyLabel: 'Tổng mua' },
+    supplier: { kind: 'supplier', table: 'suppliers', route: 'nha-cung-cap', title: 'Nhà cung cấp', one: 'nhà cung cấp', doc: D.DOCS.purchase, sub: () => D.SUB.mua, debtLabel: 'Mình còn nợ', buyLabel: 'Tổng nhập' }
+  };
+
+  function list(v, pc) {
+    const led = () => D.calc.ledger(pc.kind);
+    const cfg = pc.doc;
+    const R = p => led()[p.id] || { debit: 0, credit: 0, balance: 0, aging: [0, 0, 0, 0], docs: [] };
+    const docsOf = p => S[cfg.listKey].filter(d => d.partner_id === p.id && d.status !== 'huy');
+    const lastOf = p => docsOf(p).reduce((m, d) => (d.order_date > m ? d.order_date : m), '');
+    const debtState = p => { const b = R(p).balance; return b > 0 ? (R(p).aging[1] + R(p).aging[2] + R(p).aging[3] > 0 ? 'Nợ quá 30 ngày' : 'Còn nợ trong hạn') : b < 0 ? 'Trả trước' : 'Hết nợ'; };
+    const area = p => (p.address || '').split(',').map(x => x.trim()).filter(Boolean).slice(-2, -1)[0] || 'Chưa rõ';
+    v.innerHTML = `<div class="page-head"><div><h1>${pc.title}</h1><p class="sub">${pc.kind === 'customer' ? 'Khách mới cũng tự được thêm khi tạo báo giá.' : 'NCC mới cũng tự được thêm khi tạo đơn mua.'}</p></div></div><div id="lv"></div>`;
+    D.listView($('#lv', v), {
+      key: pc.kind, title: pc.title,
+      actions: `<a class="btn primary" href="#/${pc.route}/moi">Mới</a>`,
+      rows: () => S[pc.table],
+      defaultOrder: (a, b) => a.name.localeCompare(b.name, 'vi'),
+      rowHref: p => `#/${pc.route}/${p.id}`,
+      model: pc.kind,
+      defaultGroups: ['life'],
+      massEdit: [
+        { key: 'address', label: 'Địa chỉ', type: 'text', apply: (r, x) => D.Store.saveRow(pc.table, { id: r.id, address: x }) },
+        { key: 'email', label: 'Email', type: 'text', apply: (r, x) => D.Store.saveRow(pc.table, { id: r.id, email: x }) },
+        { key: 'note', label: 'Ghi chú', type: 'textarea', apply: (r, x) => D.Store.saveRow(pc.table, { id: r.id, note: x }) }
+      ],
+      bulk: [{ label: 'Xoá', danger: true, mgr: true, confirm: rs => [`Xoá ${rs.length} ${pc.one}?`, 'Chứng từ và phiếu thu chi cũ vẫn giữ tên đã ghi nhưng không còn gắn vào hồ sơ; sổ công nợ của hồ sơ mất theo.', 'Xoá'], run: rs => D.bulkRun(rs, p => D.Store.deleteRow(pc.table, p.id), 'Đã xoá') }],
+      columns: [
+        { key: 'name', label: 'Tên', get: p => p.name, render: p => `<b>${esc(p.name)}</b>`, required: true },
+        { key: 'phone', label: 'Điện thoại', get: p => p.phone },
+        { key: 'email', label: 'Email', get: p => p.email, optional: 'hide' },
+        { key: 'address', label: 'Địa chỉ', get: p => p.address, cls: 'clip', optional: pc.kind === 'customer' ? 'hide' : undefined },
+        ...(pc.kind === 'customer' ? [
+          { key: 'life', label: 'Vòng đời', get: p => D.LIFE[D.lifecycleOf(p)].label, render: p => D.pill(D.LIFE[D.lifecycleOf(p)].label, D.LIFE[D.lifecycleOf(p)].c) },
+          { key: 'prov', label: 'Tỉnh / thành', get: p => p.province || '' },
+          { key: 'pl', label: 'Bảng giá', get: p => D.pricelistOf(p.id)?.name || '', optional: 'hide' }] : []),
+        ...(pc.kind === 'supplier' ? [{ key: 'tax', label: 'Mã số thuế', get: p => p.tax_code },
+          { key: 'life', label: 'Vòng đời', get: p => D.SUP_LIFE[D.supLifeOf(p)].label, render: p => D.pill(D.SUP_LIFE[D.supLifeOf(p)].label, D.SUP_LIFE[D.supLifeOf(p)].c) }] : []),
+        { key: 'docs', label: 'Số chứng từ', get: p => docsOf(p).length, align: 'r', fmt: num },
+        { key: 'last', label: 'Giao dịch gần nhất', get: lastOf, fmt: fmtDate },
+        { key: 'debit', label: pc.buyLabel, get: p => R(p).debit, align: 'r', sum: true },
+        { key: 'credit', label: pc.kind === 'customer' ? 'Đã thu' : 'Đã trả', get: p => R(p).credit, align: 'r', sum: true, optional: 'hide' },
+        { key: 'balance', label: 'Công nợ', get: p => R(p).balance, align: 'r', sum: true, metaSum: true, render: p => { const b = R(p).balance; return b > 0 ? `<b class="owe">${money(b)}</b>` : b < 0 ? `<span class="pos">${money(b)}</span>` : '<span class="muted">0 ₫</span>'; } },
+        { key: 'note', label: 'Ghi chú', get: p => p.note, optional: 'hide', cls: 'clip' },
+        { key: 'by', label: 'Người tạo', get: p => D.nameOf(p.created_by), optional: 'hide' }
+      ],
+      searchFields: [{ key: 'name', label: 'Tên', get: p => p.name }, { key: 'phone', label: 'Điện thoại', get: p => p.phone }, { key: 'address', label: 'Địa chỉ', get: p => p.address }, ...(pc.kind === 'supplier' ? [{ key: 'tax', label: 'Mã số thuế', get: p => p.tax_code }] : []), { key: 'note', label: 'Ghi chú', get: p => p.note }],
+      filters: [
+        { key: 'debt', group: 'Công nợ', label: pc.kind === 'customer' ? 'Còn nợ' : 'Mình còn nợ', fn: p => R(p).balance > 0 },
+        { key: 'over', group: 'Công nợ', label: 'Nợ quá 30 ngày', fn: p => R(p).aging[1] + R(p).aging[2] + R(p).aging[3] > 0 },
+        { key: 'pre', group: 'Công nợ', label: 'Trả trước', fn: p => R(p).balance < 0 },
+        { key: 'act', group: 'Giao dịch', label: 'Có giao dịch', fn: p => docsOf(p).length > 0 },
+        { key: 'none', group: 'Giao dịch', label: 'Chưa giao dịch', fn: p => !docsOf(p).length },
+        { key: 'recent', group: 'Gần đây', label: 'Mua trong 30 ngày', fn: p => lastOf(p) && D.daysSince(lastOf(p)) < 30 },
+        ...(pc.kind === 'customer' ? Object.entries(D.LIFE).map(([k, x]) => ({ key: 'lf:' + k, group: 'Vòng đời', label: x.label, fn: p => D.lifecycleOf(p) === k }))
+          : Object.entries(D.SUP_LIFE).map(([k, x]) => ({ key: 'lf:' + k, group: 'Vòng đời', label: x.label, fn: p => D.supLifeOf(p) === k })))
+      ],
+      ...(pc.kind === 'customer' ? {
+        card: p => { const lf = D.LIFE[D.lifecycleOf(p)], s = D.custStats(p); return `<div class="ct-card"><span class="avatar ct-av" style="background:${lf.c}">${esc(D.initials(p.name))}</span><div class="ct-b"><b class="ct-n">${esc(p.name)}</b><span class="ct-tags">${D.pill(lf.label, lf.c)}${R(p).balance > 0 ? D.pill('Còn nợ ' + D.short(R(p).balance), 'var(--bad)') : ''}</span><span class="small">${esc(p.province || p.phone || '')}</span><span class="small ct-foot">${s.n ? `${num(s.n)} đơn · ${D.short(s.revenue)} · mua ${num(s.since)} ngày trước` : 'Chưa mua'}</span></div></div>`; },
+        massEdit: [
+          { key: 'province', label: 'Tỉnh / thành', type: 'text', apply: (r, x) => D.Store.saveRow('customers', { id: r.id, province: x }) },
+          { key: 'pricelist', label: 'Bảng giá', type: 'select', mgr: true, options: () => [['', 'Mặc định'], ...S.pricelists.filter(x => x.active !== false).map(x => [x.id, x.name])], apply: (r, x) => D.Store.saveRow('customers', { id: r.id, pricelist_id: x ? Number(x) : null }) }
+        ]
+      } : {}),
+      groupBys: [...(pc.kind === 'customer' ? [{ key: 'life', label: 'Vòng đời', get: p => D.LIFE[D.lifecycleOf(p)].label, sortKey: p => Object.keys(D.LIFE).indexOf(D.lifecycleOf(p)) }, { key: 'prov', label: 'Tỉnh / thành', get: p => p.province || 'Chưa rõ' }, { key: 'pl', label: 'Bảng giá', get: p => D.pricelistOf(p.id)?.name || 'Không có' }]
+          : [{ key: 'life', label: 'Vòng đời', get: p => D.SUP_LIFE[D.supLifeOf(p)].label, sortKey: p => Object.keys(D.SUP_LIFE).indexOf(D.supLifeOf(p)) }]),
+        { key: 'debt', label: 'Tình trạng công nợ', get: debtState }, { key: 'area', label: 'Khu vực', get: area }, { key: 'by', label: 'Người tạo', get: p => D.nameOf(p.created_by) }],
+      pivotRow: 'area', pivotMeasure: 'debit'
+    });
+  }
+
+  // Sổ công nợ 1 đối tác (như Sổ chi tiết công nợ của Odoo): chọn kỳ, đầu kỳ, tăng nợ, giảm nợ, cuối kỳ;
+  // xem theo thời gian (cộng dồn) hoặc theo từng đơn (đơn nào đã trả đủ, đơn nào còn nợ)
+  function ledgerTab(el, pc, cfg, entries) {
+    const cus = pc.kind === 'customer';
+    const L = { doc: cus ? 'Đơn bán' : 'Đơn mua', pay: cus ? 'Phiếu thu' : 'Phiếu chi', paid: cus ? 'Đã thu' : 'Đã trả', inc: cus ? 'Khách mua' : 'Mua của NCC', dec: cus ? 'Khách trả' : 'Mình trả', owe: cus ? 'Khách còn nợ' : 'Mình còn nợ', pre: cus ? 'Khách trả trước' : 'Mình trả trước' };
+    const f = D.filter('pledger', { view: 'time', per: 'all' });
+    const today = D.today(), y = today.slice(0, 4), mo = today.slice(0, 7);
+    const prevM = (() => { const d = new Date(+y, +today.slice(5, 7) - 2, 1); return D.ymd(d).slice(0, 7); })();
+    const PER = {
+      all: ['Tất cả', '', ''], m: ['Tháng này', mo + '-01', today], pm: ['Tháng trước', prevM + '-01', prevM + '-31'],
+      d90: ['90 ngày qua', D.ymd(new Date(Date.now() - 89 * 864e5)), today], y: ['Năm nay', y + '-01-01', today]
+    };
+    const [, from, to] = PER[f.per] || PER.all;
+    const inP = e => (!from || e.date >= from) && (!to || e.date <= to);
+    const before = from ? entries.filter(e => e.date < from) : [];
+    const open = sum(before, 'debit') - sum(before, 'credit');
+    const rows = entries.filter(inP);
+    const inc = sum(rows, 'debit'), dec = sum(rows, 'credit'), close = open + inc - dec;
+    const balTxt = b => (b > 0 ? money(b) : b < 0 ? `<span class="pos">trả trước ${money(-b)}</span>` : '<span class="muted">0 ₫ · hết nợ</span>');
+    const items = d => { const t = d.items.map(i => `${i.product_name} ×${num(i.qty)}`); return t.slice(0, 3).join(', ') + (t.length > 3 ? ` và ${t.length - 3} sản phẩm khác` : ''); };
+    const payText = e => `${cus ? 'Thu' : 'Trả'} ${e.doc ? 'cho ' + esc(e.doc.code) : `trước, chưa gắn đơn`} · ${esc(D.METHOD[e.x.method] || '')}${e.x.note ? ' · ' + esc(e.x.note) : ''}`;
+    const ctl = `<div class="lg-ctl">
+        <div class="seg" role="group" aria-label="Cách xem">${[['time', 'Theo thời gian'], ['doc', 'Theo từng đơn']].map(([k, t]) => `<button type="button" data-lv="${k}" aria-pressed="${f.view === k}">${t}</button>`).join('')}</div>
+        <select data-lp aria-label="Kỳ">${Object.entries(PER).map(([k, [t]]) => `<option value="${k}" ${f.per === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      </div>
+      <div class="lg-kpi">
+        <div><span class="k">Đầu kỳ</span><b>${from ? balTxt(open) : '<span class="muted">-</span>'}</b></div>
+        <div><span class="k">${L.inc} (tăng nợ)</span><b>${money(inc)}</b></div>
+        <div><span class="k">${L.dec} (giảm nợ)</span><b>${money(dec)}</b></div>
+        <div class="${close > 0 ? 'is-owe' : ''}"><span class="k">Cuối kỳ</span><b>${close > 0 ? money(close) : close < 0 ? money(-close) : '0 ₫'}</b><small class="muted">${close > 0 ? L.owe : close < 0 ? L.pre : 'Hết nợ'}</small></div>
+      </div>`;
+    let body = '';
+    if (f.view === 'doc') {
+      // Theo từng đơn: giá trị, đã trả (phiếu gắn đơn), còn nợ; phiếu chưa gắn đơn để riêng
+      const docs = entries.filter(e => e.kind === 'doc' && inP(e));
+      const counted = d => cfg.counted.includes(d.status);
+      const paysOf = d => entries.filter(e => e.kind === 'pay' && e.doc && e.doc.id === d.id);
+      // Phiếu không gắn đơn, hoặc gắn đơn chưa ghi nợ (báo giá, đã huỷ): tiền vẫn trừ vào tổng nợ nên phải hiện riêng
+      const free = entries.filter(e => e.kind === 'pay' && (!e.doc || !counted(e.doc)) && inP(e));
+      const why = x => (!x.doc ? (x.refund ? 'hoàn từ số trả trước' : 'chưa gắn đơn') : x.doc.status === 'huy' ? `đơn ${esc(x.doc.code)} đã huỷ, chưa hoàn tiền` : `đơn ${esc(x.doc.code)} chưa ghi nợ (${esc(cfg.STATUS[x.doc.status]?.label || '')})`);
+      body = docs.length || free.length ? `<div class="tbl-scroll"><table class="lines ledger lg-doc"><thead><tr><th>Ngày</th><th>Chứng từ</th><th>Nội dung</th><th class="r">Giá trị</th><th class="r">${L.paid}</th><th class="r">Còn nợ</th></tr></thead><tbody>
+        ${docs.slice().reverse().map(e => { const ps = paysOf(e.d), paid = D.calc.docPaid(cfg.type, e.d.id), left = e.debit - paid;
+          return `<tr class="lg-d"><td class="num">${fmtDate(e.date)}</td><td><a href="${e.href}">${esc(e.code)}</a></td><td>${esc(items(e.d))}</td><td class="r">${money(e.debit)}</td><td class="r">${paid ? money(paid) : ''}</td>
+            <td class="r">${left > 0 ? `<b class="owe">${money(left)}</b><small class="muted">${num(D.daysSince(e.date))} ngày</small>` : left < 0 ? `<span class="pos">thừa ${money(-left)}</span>` : D.pill(cus ? 'Đã thu đủ' : 'Đã trả đủ', 'var(--good)')}</td></tr>
+            ${ps.map(x => `<tr class="lg-p"><td class="num">${fmtDate(x.date)}</td><td>${esc(x.code)}</td><td>${x.refund ? 'Hoàn tiền' : L.pay} · ${esc(D.METHOD[x.x.method] || '')}${x.x.note ? ' · ' + esc(x.x.note) : ''}</td><td></td><td class="r">${x.refund ? '-' + money(x.debit) : money(x.credit)}</td><td></td></tr>`).join('')}
+            ${paid - sum(ps, 'credit') + sum(ps, 'debit') > 0.5 ? `<tr class="lg-p"><td></td><td></td><td>Trừ từ tiền ${cus ? 'khách trả' : 'trả NCC'} chưa gắn đơn (tự trừ vào đơn cũ nhất)</td><td></td><td class="r">${money(paid - sum(ps, 'credit') + sum(ps, 'debit'))}</td><td></td></tr>` : ''}`; }).join('')}
+        ${free.length ? `<tr class="lg-d"><td colspan="3"><b>${cus ? 'Tiền khách trả chưa trừ vào đơn nào' : 'Tiền trả NCC chưa trừ vào đơn nào'}</b> <span class="muted">(tự trừ vào các đơn cũ nhất còn nợ, phần đã trừ hiện ở từng đơn bên trên)</span></td><td></td><td class="r">${money(sum(free, 'credit') - sum(free, 'debit'))}</td><td></td></tr>
+          ${free.map(x => `<tr class="lg-p"><td class="num">${fmtDate(x.date)}</td><td>${esc(x.code)}</td><td>${x.refund ? 'Hoàn tiền' : L.pay} · ${why(x)} · ${esc(D.METHOD[x.x.method] || '')}${x.x.note ? ' · ' + esc(x.x.note) : ''}</td><td></td><td class="r">${x.refund ? '-' + money(x.debit) : money(x.credit)}</td><td></td></tr>`).join('')}` : ''}
+        </tbody></table></div>` : D.empty('Không có đơn trong kỳ này');
+    } else {
+      let run = open;
+      const lines = rows.map(e => { run += e.debit - e.credit; return `<tr class="${e.kind === 'pay' ? 'lg-pay' : ''}"><td class="num">${fmtDate(e.date)}</td>
+        <td>${D.pill(e.kind === 'doc' ? L.doc : e.refund ? 'Hoàn tiền' : L.pay, e.kind === 'doc' ? 'var(--indigo)' : e.refund ? 'var(--orange)' : 'var(--good)')}</td>
+        <td>${e.kind === 'doc' ? `<a href="${e.href}">${esc(e.code)}</a>` : e.href ? `${esc(e.code)}` : esc(e.code)}</td>
+        <td>${e.kind === 'doc' ? esc(items(e.d)) : e.refund ? `${cus ? 'Hoàn tiền cho khách' : 'NCC hoàn tiền'}${e.doc ? ` của <a href="${e.href}">${esc(e.doc.code)}</a>` : ''} · ${esc(D.METHOD[e.x.method] || '')}${e.x.note ? ' · ' + esc(e.x.note) : ''}` : e.doc ? `${cus ? 'Thu' : 'Trả'} cho <a href="${e.href}">${esc(e.doc.code)}</a>${e.doc.status === 'huy' ? ' <span class="owe">(đơn đã huỷ, chưa hoàn tiền)</span>' : !cfg.counted.includes(e.doc.status) ? ` <span class="muted">(${esc(cfg.STATUS[e.doc.status]?.label || '')}, chưa ghi nợ)</span>` : ''} · ${esc(D.METHOD[e.x.method] || '')}${e.x.note ? ' · ' + esc(e.x.note) : ''}` : payText(e)}</td>
+        <td class="r">${e.debit ? money(e.debit) : ''}</td><td class="r">${e.credit ? money(e.credit) : ''}</td><td class="r"><b>${balTxt(run)}</b></td></tr>`; }).join('');
+      body = rows.length || from ? `<div class="tbl-scroll"><table class="lines ledger lg-time"><thead><tr><th>Ngày</th><th>Loại</th><th>Chứng từ</th><th>Nội dung</th><th class="r">Tăng nợ</th><th class="r">Giảm nợ</th><th class="r">Còn nợ sau đó</th></tr></thead><tbody>
+          ${from ? `<tr class="lg-open"><td class="num">${fmtDate(from)}</td><td colspan="5"><b>Số dư đầu kỳ</b></td><td class="r"><b>${balTxt(open)}</b></td></tr>` : ''}
+          ${lines || '<tr><td colspan="7" class="muted">Không có phát sinh trong kỳ.</td></tr>'}
+          <tr class="lg-sum"><td colspan="4"><b>Cộng ${from ? 'kỳ này' : 'tất cả'}</b></td><td class="r"><b>${money(inc)}</b></td><td class="r"><b>${money(dec)}</b></td><td class="r"><b>${balTxt(close)}</b></td></tr>
+        </tbody></table></div>` : D.empty('Chưa phát sinh công nợ');
+    }
+    el.innerHTML = ctl + body + `<p class="small lg-note">Tăng nợ: ${cus ? 'đơn bán đã xác nhận (báo giá chưa tính, đơn huỷ không tính)' : 'đơn mua đã nhận hàng (đơn huỷ không tính)'}. Giảm nợ: ${L.pay.toLowerCase()}. "Còn nợ sau đó" là số ${cus ? 'khách' : 'mình'} còn nợ ngay sau dòng đó, cộng dồn từ trên xuống.</p>`;
+    $$('[data-lv]', el).forEach(b => { b.onclick = () => { f.view = b.dataset.lv; ledgerTab(el, pc, cfg, entries); }; });
+    $('[data-lp]', el).onchange = e => { f.per = e.target.value; ledgerTab(el, pc, cfg, entries); };
+  }
+
+  function detail(v, pc, id) {
+    const p = S[pc.table].find(x => x.id === id);
+    if (!p) { v.innerHTML = `<a class="back" href="#/${pc.route}">‹ ${pc.title}</a><div class="card">${D.empty('Không tìm thấy')}</div>`; return; }
+    const cfg = pc.doc;
+    const r = D.calc.ledger(pc.kind)[id] || { debit: 0, credit: 0, balance: 0, aging: [0, 0, 0, 0], docs: [], pays: [] };
+    const docs = S[cfg.listKey].filter(d => d.partner_id === id).sort((a, b) => b.order_date.localeCompare(a.order_date) || b.id - a.id);
+    const tab = D.filter('ptab-' + pc.kind, { t: 'docs' });
+    if (tab.t === 'info') tab.t = 'docs';
+    const canPay = pc.kind === 'customer' || D.isMgr();
+    // Sổ công nợ: chứng từ ghi nợ, phiếu thu/chi ghi có, cộng dồn
+    const entries = [
+      ...r.docs.map(d => ({ kind: 'doc', d, date: d.order_date, code: d.code, href: `#/${cfg.route}/${d.id}`, debit: +d.total, credit: 0 })),
+      ...r.pays.map(x => { const doc = x[cfg.payFk] ? S[cfg.listKey].find(o => o.id === x[cfg.payFk]) : null; const sg = D.paySign(x, pc.kind); return { kind: 'pay', x, doc, refund: sg < 0, date: x.pay_date, code: x.code, href: doc ? `#/${cfg.route}/${doc.id}` : '', debit: sg < 0 ? +x.amount : 0, credit: sg > 0 ? +x.amount : 0 }; })
+    ].sort((a, b) => a.date.localeCompare(b.date) || String((a.d || a.x).created_at || '').localeCompare(String((b.d || b.x).created_at || '')) || (a.kind === b.kind ? 0 : a.kind === 'doc' ? -1 : 1) || String(a.code).localeCompare(String(b.code), 'vi', { numeric: true }));
+    let run = 0;
+    entries.forEach(e => { run += e.debit - e.credit; e.bal = run; });
+    const thisYear = new Date().getFullYear() + '';
+    v.innerHTML = '<div id="rf"></div>';
+    const summary = `<div class="smart col">
+        <div><span class="k">${pc.buyLabel}</span><b>${money(r.debit)}</b></div>
+        <div><span class="k">${pc.kind === 'customer' ? 'Đã thu' : 'Đã trả'}</span><b>${money(r.credit)}</b></div>
+        <div><span class="k">${r.balance >= 0 ? pc.debtLabel : 'Trả trước'}</span><b class="${r.balance > 0 ? 'owe' : ''}">${money(Math.abs(r.balance))}</b></div>
+        <div><span class="k">Năm nay</span><b>${money(sum(r.docs.filter(d => d.order_date.startsWith(thisYear)), 'total'))}</b></div></div>`;
+    const renderTab = (k, el) => {
+      if (k === 'c360') { if (pc.kind === 'customer') c360(el, p, r); else s360(el, p, r); return; }
+      if (k === 'chat') { D.chatter(el, pc.kind, id, p.name); return; }
+      if (k === 'docs') {
+        el.innerHTML = docs.length ? `<div class="list">${docs.map(d => { const ps = D.calc.payState(cfg, d); return `<a class="item" href="#/${cfg.route}/${d.id}"><span class="main"><b>${esc(d.code)} · ${fmtDate(d.order_date)}</b><span>${esc(d.items.map(i => i.product_name).join(', '))}</span></span><span class="side"><b>${money(d.total)}</b><small>${D.statusPill(cfg, d.status)} ${ps ? D.pill(ps.label, ps.c) : ''}</small></span></a>`; }).join('')}</div>` : D.empty('Chưa có chứng từ');
+      } else if (k === 'ledger') {
+        ledgerTab(el, pc, cfg, entries);
+      } else {
+        el.innerHTML = `<h2>Tuổi nợ</h2>${r.balance > 0 ? D.chart.hbars(D.AGING.map((t, i) => ({ name: t, value: r.aging[i], color: `var(--age-${i + 1})` })), {}) : '<p class="muted">Không còn công nợ.</p>'}
+          <p class="small">Tiền ${pc.kind === 'customer' ? 'thu' : 'trả'} trừ vào chứng từ cũ nhất trước. Tạo bởi ${esc(D.nameOf(p.created_by))} · ${D.fmtDT(p.created_at)}.</p>`;
+      }
+    };
+    const lfk = pc.kind === 'customer' ? D.lifecycleOf(p) : null;
+    partnerForm($('#rf', v), pc, p, `${lfk ? `<button type="button" class="btn life-btn" id="life" style="--c:${D.LIFE[lfk].c}" title="Vòng đời tự tính: ${esc(D.LIFE[lfk].d)}">${D.LIFE[lfk].label}</button>` : ''}${canPay && r.balance > 0 ? `<button class="btn tint" id="pay">${cfg.payVerb}</button>` : ''}${D.isMgr() && r.balance < 0 ? `<button class="btn" id="refund">${pc.kind === 'customer' ? 'Hoàn tiền khách' : 'NCC hoàn tiền'}</button>` : ''}<a class="btn" href="#/${cfg.route}/moi?doi_tac=${p.id}">+ ${pc.kind === 'customer' ? 'Báo giá' : 'Đơn mua'}</a>${D.contactRoleBar ? D.contactRoleBar(pc.kind, p) : ''}${D.isMgr() ? '<button class="btn" id="delp">Xoá</button>' : ''}`,
+      { summary, tabKey: pc.kind, tabs: [['c360', 'Tổng quan 360'], ['docs', `${cfg.name} <span class="c">${docs.length}</span>`], ['ledger', `Sổ công nợ <span class="c">${entries.length}</span>`], ['aging', 'Tuổi nợ'], ['chat', 'Trao đổi']], renderTab });
+    const lb = $('#life', v); if (lb) lb.onclick = () => D.lifeSheet(p);
+    D.bindContactRoleBar?.(v, p);
+    const dp = $('#delp', v);
+    if (dp) dp.onclick = async () => {
+      if (!(await D.confirm(`Xoá ${p.name}?`, 'Chứng từ và phiếu thu chi cũ vẫn giữ tên đã ghi, nhưng không còn gắn vào hồ sơ này nên sổ công nợ của hồ sơ mất theo.', 'Xoá'))) return;
+      D.formGuard = null;
+      if (await D.attempt(() => D.Store.deleteRow(pc.table, p.id), 'Đã xoá')) { await D.refresh(true); D.go(pc.route); }
+    };
+    const pay = $('#pay', v);
+    if (pay) pay.onclick = () => D.paymentSheet({ direction: cfg.payDir, partnerId: p.id, partnerName: p.name, amount: r.balance });
+    const rf = $('#refund', v);
+    if (rf) rf.onclick = () => D.paymentSheet({ direction: pc.kind === 'customer' ? 'chi' : 'thu', category: pc.kind === 'customer' ? 'hoan_khach' : 'ncc_hoan', partnerId: p.id, partnerName: p.name, amount: -r.balance });
+  }
+
+  // ================= Customer 360: mọi thứ về 1 khách trên 1 trang =================
+  function c360(el, c, r) {
+    const st = D.custStats(c), lk = D.lifecycleOf(c), lf = D.LIFE[lk], mgr = D.isMgr();
+    const pl = D.pricelistOf(c.id);
+    const y1 = D.ymd(new Date(Date.now() - 365 * 864e5));
+    const os12 = st.orders.filter(o => o.order_date >= y1);
+    const prod = {}, brand = {}, categ = {};
+    st.orders.forEach(o => o.items.forEach(i => {
+      const a = (prod[i.product_id || i.product_name] ||= { name: i.product_name, id: i.product_id, v: 0, q: 0 }); a.v += D.lineAmt(i); a.q += +i.qty;
+      const b = D.brandOf(S.products.find(p => p.id === i.product_id)); const bk = b ? b.name : 'Chưa gắn brand'; brand[bk] = (brand[bk] || 0) + D.lineAmt(i); const ck = D.categLabel(i.product_id); categ[ck] = (categ[ck] || 0) + D.lineAmt(i);
+    }));
+    const open = S.orders.filter(o => o.partner_id === c.id && !['thu_du', 'huy'].includes(D.stageOf(o)));
+    const acts = (S.activities || []).filter(a => (a.model === 'customer' && a.res_id === c.id) || (a.model === 'order' && S.orders.some(o => o.id === a.res_id && o.partner_id === c.id)));
+    const lost = S.orders.filter(o => o.partner_id === c.id && o.status === 'huy');
+    const hist = (S.customer_stages || []).filter(x => x.customer_id === c.id).slice().reverse();
+    const months = D.chart.buckets(D.ymd(new Date(new Date().getFullYear(), new Date().getMonth() - 11, 1)), D.today(), 'month');
+    const idx = D.chart.bucketIndex(months, 'month');
+    const ser = months.map(b => ({ label: b.label, values: { v: 0 } }));
+    st.orders.forEach(o => { const i = idx(o.order_date); if (i != null) ser[i].values.v += Number(o.total); });
+    const nextBuy = st.cycle && st.last ? D.ymd(new Date(new Date(st.last).getTime() + st.cycle * 864e5)) : '';
+    el.innerHTML = `<div class="c360-head" style="--c:${lf.c}"><div><span class="small">Vòng đời</span><b>${lf.label}</b><span class="small">${esc(lf.d)} · app tự tính</span></div>
+        <button type="button" class="btn sm" id="life2">Vì sao?</button></div>
+      <div class="c360-kpi">
+        <div><span class="k">Doanh số 12 tháng</span><b>${money(sum(os12, 'total'))}</b><small>${num(os12.length)} đơn</small></div>
+        <div><span class="k">Giá trị TB / đơn</span><b>${money(st.n ? st.revenue / st.n : 0)}</b><small>tổng ${num(st.n)} đơn</small></div>
+        <div><span class="k">Chu kỳ mua</span><b>${st.cycle ? num(st.cycle) + ' ngày' : 'Chưa đủ dữ liệu'}</b><small>${nextBuy ? 'dự kiến mua lại ' + fmtDate(nextBuy) : ''}</small></div>
+        <div><span class="k">Mua gần nhất</span><b>${st.last ? fmtDate(st.last) : 'Chưa mua'}</b><small>${st.last ? num(st.since) + ' ngày trước' : ''}</small></div>
+        <div><span class="k">Công nợ</span><b class="${r.balance > 0 ? 'owe' : ''}">${money(Math.max(r.balance, 0))}</b><small>${r.aging[1] + r.aging[2] + r.aging[3] > 0 ? 'có nợ quá 30 ngày' : 'trong hạn'}</small></div>
+        <div><span class="k">Bảng giá</span><b>${pl ? `<a href="#/ban-hang/bang-gia/${pl.id}">${esc(pl.name)}</a>` : 'Giá niêm yết'}</b><small>${esc(c.province || '')}</small></div>
+      </div>
+      <h3>Doanh số 12 tháng</h3><div id="c360ch"></div>
+      <div class="c360-grid">
+        <div><h3>Đơn đang mở (${num(open.length)})</h3>${open.length ? `<div class="list">${open.map(o => { const k = D.stageOf(o); return `<a class="item" href="#/ban-hang/${o.id}"><span class="main"><b>${esc(o.code)} · ${money(o.total)}</b><span>${D.STAGES[k].label} ${num(D.stageDays(o))} ngày${D.isOverdue(o) ? ' · <b class="owe">quá hạn</b>' : ''}${o.help_reason ? ' · <b class="owe">cần hỗ trợ</b>' : ''}</span></span><span class="side">${D.pill(D.STAGES[k].label, D.STAGES[k].c)}</span></a>`; }).join('')}</div>` : '<p class="muted">Không có đơn đang mở.</p>'}</div>
+        <div><h3>Việc cần làm (${num(acts.length)})</h3>${acts.length ? `<div class="list">${acts.slice(0, 8).map(a => `<div class="item static"><span class="main"><b>${esc(a.summary || D.ACT?.[a.type]?.label || '')}</b><span>${esc(D.nameOf(a.user_id))} · hạn ${fmtDate(a.due_date)}</span></span></div>`).join('')}</div>` : '<p class="muted">Không có việc mở.</p>'}</div>
+        <div><h3>Sản phẩm mua nhiều</h3>${D.chart.hbars(Object.values(prod).sort((a, b) => b.v - a.v).slice(0, 6).map(x => ({ name: x.name, value: x.v, sub: num(x.q), href: x.id ? '#/san-pham/' + x.id : '' })), { empty: 'Chưa mua' })}</div>
+        <div><h3>Theo danh mục</h3>${D.chart.hbars(Object.entries(categ).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([n, v2]) => ({ name: n, value: v2, color: 'var(--series-3)' })), { empty: 'Chưa mua' })}<h3>Theo brand</h3>${D.chart.hbars(Object.entries(brand).sort((a, b) => b[1] - a[1]).map(([n, v2]) => ({ name: n, value: v2, color: 'var(--indigo)' })), { empty: 'Chưa mua' })}</div>
+      </div>
+      ${lost.length ? `<h3>Đơn mất (${num(lost.length)})</h3><p class="small">${Object.entries(lost.reduce((m, o) => { const k = D.LOST[o.lost_reason] || 'Chưa ghi lý do'; m[k] = (m[k] || 0) + 1; return m; }, {})).map(([k, n]) => `${esc(k)}: ${n}`).join(' · ')}</p>` : ''}
+      <h3>Lịch sử vòng đời</h3>${hist.length ? `<ol class="stg-tl">${hist.slice(0, 10).map(h => `<li style="--c:${D.LIFE[h.state]?.c || 'var(--gray)'}"><b>${esc(D.LIFE[h.state]?.label || h.state)}${h.manual ? ' (đặt tay, bản cũ)' : ''}</b><span class="small">${D.fmtDT(h.at)} · ${esc(D.nameOf(h.by) || 'Hệ thống')}${h.note ? ' · ' + esc(h.note) : ''}</span></li>`).join('')}</ol>` : '<p class="muted">Chưa có thay đổi.</p>'}`;
+    D.chart.bars($('#c360ch', el), { data: ser, series: [{ key: 'v', label: 'Doanh số', color: 'var(--series-1)' }], height: 160 });
+    const l2 = $('#life2', el); if (l2) l2.onclick = () => D.lifeSheet(c);
+  }
+
+  // ================= Nhà cung cấp 360 =================
+  function s360(el, s, r) {
+    const st = D.supStats(s), lk = D.supLifeOf(s), lf = D.SUP_LIFE[lk];
+    const y1 = D.ymd(new Date(Date.now() - 365 * 864e5)), os12 = st.orders.filter(o => o.order_date >= y1);
+    // Thời gian giao: từ ngày đặt tới ngày nhập kho; đúng hẹn: nhập kho không trễ ngày dự kiến
+    const lead = [], ontime = [];
+    st.orders.forEach(o => {
+      const pk = S.pickings.find(k => k.src_type === 'purchase' && k.src_id === o.id && k.status === 'hoan_tat' && k.reason === 'mua');
+      if (!pk || !pk.done_at) return;
+      lead.push(Math.max(0, (new Date(pk.done_at.slice(0, 10)) - new Date(o.order_date)) / 864e5));
+      if (o.expected_date) ontime.push(pk.done_at.slice(0, 10) <= o.expected_date);
+    });
+    const prod = {}, brand = {}, categ = {};
+    st.orders.forEach(o => o.items.forEach(i => {
+      const a = (prod[i.product_id || i.product_name] ||= { name: i.product_name, id: i.product_id, v: 0, q: 0 }); a.v += D.lineAmt(i); a.q += +i.qty;
+      const b = D.brandOf(S.products.find(p => p.id === i.product_id)); const bk = b ? b.name : 'Chưa gắn brand'; brand[bk] = (brand[bk] || 0) + D.lineAmt(i); const ck = D.categLabel(i.product_id); categ[ck] = (categ[ck] || 0) + D.lineAmt(i);
+    }));
+    const waiting = S.purchases.filter(o => o.partner_id === s.id && o.status === 'da_dat');
+    const claims = (S.warranty_claims || []).filter(c => c.supplier_id === s.id);
+    const months = D.chart.buckets(D.ymd(new Date(new Date().getFullYear(), new Date().getMonth() - 11, 1)), D.today(), 'month');
+    const idx = D.chart.bucketIndex(months, 'month');
+    const ser = months.map(b => ({ label: b.label, values: { v: 0 } }));
+    st.orders.forEach(o => { const i = idx(o.order_date); if (i != null) ser[i].values.v += Number(o.total); });
+    const avg = a => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length * 10) / 10 : 0);
+    el.innerHTML = `<div class="c360-head" style="--c:${lf.c}"><div><span class="small">Vòng đời nhập hàng</span><b>${lf.label}</b><span class="small">${esc(lf.d)}</span></div></div>
+      <div class="c360-kpi">
+        <div><span class="k">Giá trị nhập 12 tháng</span><b>${money(sum(os12, 'total'))}</b><small>${num(os12.length)} đơn</small></div>
+        <div><span class="k">Thuế GTGT đầu vào</span><b>${money(sum(os12, o => Number(o.vat_amount || 0)))}</b><small>12 tháng</small></div>
+        <div><span class="k">Chu kỳ nhập</span><b>${st.cycle ? num(st.cycle) + ' ngày' : 'Chưa đủ dữ liệu'}</b><small>${st.last ? 'lần gần nhất ' + fmtDate(st.last) : ''}</small></div>
+        <div><span class="k">Phải trả</span><b class="${r.balance > 0 ? 'owe' : ''}">${money(Math.max(r.balance, 0))}</b><small>${r.balance < 0 ? 'đã ứng trước ' + money(-r.balance) : ''}</small></div>
+        <div><span class="k">Thời gian giao TB</span><b>${lead.length ? String(avg(lead)).replace('.', ',') + ' ngày' : 'Chưa có'}</b><small>${ontime.length ? D.pct(ontime.filter(Boolean).length, ontime.length) + ' đúng hẹn' : 'chưa ghi ngày dự kiến'}</small></div>
+        <div><span class="k">Bảo hành gửi hãng</span><b>${num(claims.length)}</b><small>${num(claims.filter(c => !['da_tra', 'tu_choi', 'huy'].includes(c.status)).length)} đang chờ</small></div>
+      </div>
+      <h3>Giá trị nhập 12 tháng</h3><div id="s360ch"></div>
+      <div class="c360-grid">
+        <div><h3>Đơn đang chờ nhận (${num(waiting.length)})</h3>${waiting.length ? `<div class="list">${waiting.map(o => `<a class="item" href="#/mua-hang/${o.id}"><span class="main"><b>${esc(o.code)} · ${money(o.total)}</b><span>Đặt ${fmtDate(o.order_date)}${o.expected_date ? ' · hẹn ' + fmtDate(o.expected_date) : ''}${o.expected_date && o.expected_date < D.today() ? ' · <b class="owe">trễ hẹn</b>' : ''}</span></span></a>`).join('')}</div>` : '<p class="muted">Không có đơn chờ nhận.</p>'}</div>
+        <div><h3>Bảo hành gửi hãng (${num(claims.length)})</h3>${claims.length ? `<div class="list">${claims.slice(0, 8).map(c => `<a class="item" href="#/bao-hanh/${c.id}"><span class="main"><b>${esc(c.code)} · ${esc(c.product_name)}</b><span>${esc(D.WST?.[c.status]?.label || c.status)} · nhận ${fmtDate(c.received_date)}</span></span></a>`).join('')}</div>` : '<p class="muted">Chưa gửi bảo hành.</p>'}</div>
+        <div><h3>Sản phẩm nhập nhiều</h3>${D.chart.hbars(Object.values(prod).sort((a, b) => b.v - a.v).slice(0, 8).map(x => ({ name: x.name, value: x.v, sub: num(x.q), href: x.id ? '#/san-pham/' + x.id : '', color: 'var(--series-3)' })), { empty: 'Chưa nhập' })}</div>
+        <div><h3>Theo danh mục</h3>${D.chart.hbars(Object.entries(categ).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([n, v2]) => ({ name: n, value: v2, color: 'var(--series-3)' })), { empty: 'Chưa nhập' })}<h3>Theo brand</h3>${D.chart.hbars(Object.entries(brand).sort((a, b) => b[1] - a[1]).map(([n, v2]) => ({ name: n, value: v2, color: 'var(--indigo)' })), { empty: 'Chưa nhập' })}</div>
+      </div>`;
+    D.chart.bars($('#s360ch', el), { data: ser, series: [{ key: 'v', label: 'Giá trị nhập', color: 'var(--series-3)' }], height: 160 });
+  }
+
+  function partnerForm(host, pc, p, actions, extra = {}) {
+    const isNew = !p;
+    D.recordForm(host, {
+      crumbs: [[`#/${pc.route}`, pc.title]], titleKey: 'name', titleLabel: pc.kind === 'customer' ? 'Tên khách hàng' : 'Tên nhà cung cấp',
+      record: p || {}, isNew, editable: true, actions, ...extra,
+      avatar: `<span class="avatar lg" style="background:${pc.kind === 'customer' ? 'var(--indigo)' : 'var(--series-3)'}">${esc(D.initials(p?.name || '?'))}</span>`,
+      fields: [
+        { key: 'phone', label: 'Điện thoại', type: 'tel' }, { key: 'email', label: 'Email', type: 'email' },
+        { key: 'address', label: 'Địa chỉ', wide: true },
+        ...(pc.kind === 'customer' ? [{ key: 'province', label: 'Tỉnh / thành', placeholder: 'Bến Tre' },
+          { key: 'pricelist_id', label: 'Bảng giá', type: 'select', num: true, options: [['', `Mặc định${S.pricelists.find(x => x.is_default) ? ' (' + S.pricelists.find(x => x.is_default).name + ')' : ''}`], ...S.pricelists.filter(x => x.active !== false || x.id === p?.pricelist_id).map(x => [x.id, x.name])] }] : []),
+        ...(pc.kind === 'supplier' ? [{ key: 'tax_code', label: 'Mã số thuế' }] : []),
+        { key: 'note', label: 'Ghi chú', type: 'textarea', wide: true }
+      ],
+      onSave: vals => D.attempt(async () => { const sv = await D.Store.saveRow(pc.table, { id: p?.id, tax_code: '', ...vals }); await D.refresh(true); return sv; }),
+      afterSave: sv => (isNew ? D.go(`${pc.route}/${sv.id}`) : D.route())
+    });
+  }
+
+  function edit(pc, p, after, afterDelete) {
+    const isNew = !p; p = p || { name: '', phone: '', email: '', address: '', tax_code: '', note: '' };
+    D.sheet({
+      title: isNew ? `Thêm ${pc.one}` : `Sửa ${pc.one}`,
+      body: `<div class="form-grid">
+        <label class="field wide"><span>Tên</span><input name="name" required value="${esc(p.name)}"></label>
+        <label class="field"><span>Số điện thoại</span><input name="phone" type="tel" inputmode="tel" value="${esc(p.phone)}"></label>
+        <label class="field"><span>Email</span><input name="email" type="email" inputmode="email" value="${esc(p.email)}"></label>
+        <label class="field wide"><span>Địa chỉ</span><input name="address" value="${esc(p.address)}"></label>
+        ${pc.kind === 'supplier' ? `<label class="field wide"><span>Mã số thuế</span><input name="tax_code" value="${esc(p.tax_code)}"></label>` : ''}
+        <label class="field wide"><span>Ghi chú</span><textarea name="note">${esc(p.note)}</textarea></label></div>`,
+      danger: !isNew && D.isMgr() ? { label: 'Xoá', run: async () => {
+        if (!(await D.confirm(`Xoá ${p.name}?`, 'Chứng từ và phiếu thu chi cũ vẫn giữ tên đã ghi, nhưng không còn gắn vào hồ sơ này nên sổ công nợ của hồ sơ mất theo.', 'Xoá'))) return false;
+        const ok = await D.attempt(() => D.Store.deleteRow(pc.table, p.id), 'Đã xoá');
+        if (ok) { await D.refresh(true); afterDelete?.(); }
+        return ok;
+      } } : null,
+      onSubmit: async form => {
+        const row = { id: p.id, name: form.name.value.trim(), phone: form.phone.value.trim(), email: form.email.value.trim(), address: form.address.value.trim(), note: form.note.value.trim() };
+        if (pc.kind === 'supplier') row.tax_code = form.tax_code.value.trim();
+        if (!row.name) { D.toast('Nhập tên', 'bad'); return false; }
+        const saved = await D.attempt(() => D.Store.saveRow(pc.table, row), isNew ? 'Đã thêm' : 'Đã lưu');
+        if (!saved) return false;
+        await D.refresh(true);
+        after?.(saved);
+        return true;
+      }
+    });
+  }
+
+  // Module Liên hệ dùng lại form: route = đường dẫn gốc, title = tên trên đường dẫn quay lại
+  D.partnerView = (v, kind, id, route, title) => { const pc = { ...P[kind], route, title }; return id ? detail(v, pc, id) : partnerForm(v, pc, null); };
+  const router = pc => (v, [b]) => (b === 'vong-doi' && pc.kind === 'customer' ? D.lifeBoardPage(v) : b === 'moi' ? partnerForm(v, pc, null) : b ? detail(v, pc, Number(b)) : list(v, pc));
+  D.routes['khach-hang'] = router(P.customer);
+  D.routes['nha-cung-cap'] = router(P.supplier);
+})();

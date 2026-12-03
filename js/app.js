@@ -1,0 +1,313 @@
+// LeanDMS: khởi động, đăng nhập, khung menu, điều hướng
+(() => {
+  'use strict';
+  // Chữ bị cắt bằng dấu "..." (text-overflow: ellipsis): rê chuột vào thì hiện đủ nội dung
+  document.addEventListener('mouseover', e => {
+    const el = e.target.closest && e.target.closest('td, span, b, div, a, li');
+    if (!el || el.title || el.dataset.tipOff) return;
+    const cs = getComputedStyle(el);
+    const cut = (cs.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1) || (cs.webkitLineClamp && cs.webkitLineClamp !== 'none' && el.scrollHeight > el.clientHeight + 1);
+    if (cut) el.title = el.textContent.trim().replace(/\s+/g, ' ');
+  }, { passive: true });
+  const D = window.DMS;
+  const { $, $$, esc, S } = D;
+  const C = D.C, APP = D.APP;
+
+  // Menu theo phân hệ (giống các app trong Odoo)
+  const MENU = () => [
+    ...(D.isMgr() ? [{ k: 'tong-quan', t: 'Tổng quan', i: 'chart' }] : []),
+    { k: 'ban', t: 'Bán hàng', i: 'order', ch: D.SUB.ban },
+    { k: 'mua', t: 'Mua hàng', i: 'cart', ch: D.SUB.mua },
+    { k: 'kho', t: 'Kho vận', i: 'box', ch: D.SUB.kho },
+    { k: 'no', t: 'Công nợ', i: 'wallet', ch: D.SUB.no },
+    ...(D.isMgr() ? [{ k: 'tc', t: 'Tài chính', i: 'coins', ch: D.SUB.tc }] : [])
+  ];
+  const groupOf = page => {
+    if (page === 'don-hang') page = 'ban-hang';
+    const m = MENU().find(g => g.k === page || (g.ch || []).some(([h]) => h.split('/')[0] === page));
+    return m?.k;
+  };
+
+  async function boot() {
+    try { D.Store = window.Store.create(); }
+    catch (e) { $('#app').innerHTML = `<div class="card fatal"><h2>Không khởi động được</h2><p>${esc(e.message)}</p></div>`; return; }
+    D.Store.onAuth(ev => {
+      if (ev === 'PASSWORD_RECOVERY') viewSetPassword('recovery');
+      if (ev === 'SIGNED_OUT') { D.wipe(); idle.stop(); viewLogin(idle.msg || ''); idle.msg = ''; }
+    });
+    let u = null;
+    try { u = await D.Store.user(); } catch (_) { u = null; }
+    if (u && (D.Store.pendingAuthType === 'recovery' || D.Store.pendingAuthType === 'invite')) return viewSetPassword(D.Store.pendingAuthType);
+    if (u) return enter();
+    viewLogin();
+  }
+
+  async function enter() {
+    try { S.me = await D.Store.me(); } catch (e) { S.me = null; }
+    if (!S.me || !S.me.active) {
+      await D.Store.signOut().catch(() => {});
+      return viewLogin('Tài khoản chưa được cấp quyền hoặc đã bị khoá. Liên hệ Quản lý.');
+    }
+    // Mật khẩu tạm do Quản lý cấp: bắt đổi trước khi vào
+    if (S.me.must_change_password) return viewSetPassword('force');
+    if (!(await D.attempt(D.loadAll))) return;
+    idle.start();
+    shell();
+    if (!S.routed) { window.addEventListener('hashchange', route); S.routed = true; }
+    if (/access_token|type=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+    route();
+    // Tự nhắc quá hạn giai đoạn, cập nhật vòng đời khách (chạy nền, không chặn mở app)
+    setTimeout(() => D.autoSweep?.(), 1500);
+  }
+
+  // ---------- Đăng nhập ----------
+  function viewLogin(msg = '') {
+    $('#modal').innerHTML = '';
+    const demo = D.Store.mode === 'demo';
+    const users = demo ? D.Store.demoUsers() : [];
+    $('#app').innerHTML = `<div class="auth"><div class="card">
+      <div class="logo-wrap">${D.logo(64)}</div>
+      <h1>${esc(APP)}</h1>
+      <p class="sub">${esc(C.appSubtitle || 'Quản lý bán hàng')}${demo ? ' · bản chạy thử' : ''}</p>
+      <form id="login" novalidate>
+        <label class="field"><span>Email</span><input name="email" type="email" autocomplete="username" required inputmode="email"></label>
+        ${D.pwField('password', 'Mật khẩu', { current: true })}
+        <label class="check remember"><input type="checkbox" name="remember" ${rememberOn() ? 'checked' : ''}> Ghi nhớ đăng nhập trên máy này</label>
+        <div class="err" role="alert">${esc(msg)}</div>
+        <button class="btn primary block" type="submit">Đăng nhập</button>
+        <div class="alt"><button type="button" class="linkbtn" id="forgot">Quên mật khẩu?</button><span class="muted">Chưa có tài khoản? Nhờ Quản lý thêm.</span></div>
+      </form>
+      ${demo ? `<div class="demo-users"><p>Chạy thử: bấm để vào nhanh với vai trò</p>${users.map(u => `
+        <button type="button" data-email="${esc(u.email)}"><span class="avatar">${esc(D.initials(u.full_name))}</span><span><b>${esc(u.full_name)}</b><span>${D.ROLE[u.role]} · ${esc(u.email)}</span></span></button>`).join('')}</div>` : ''}
+    </div></div>`;
+    const f = $('#login'), err = $('.err', f);
+    D.pwBind(f);
+    const doLogin = async (email, password) => {
+      err.textContent = '';
+      const wait = throttle.wait();
+      if (wait) { err.textContent = `Nhập sai nhiều lần. Thử lại sau ${wait} giây.`; return; }
+      const b = $('button[type=submit]', f); b.disabled = true; b.textContent = 'Đang đăng nhập...';
+      try { await D.Store.signIn(email, password, f.remember.checked); throttle.ok(); await enter(); }
+      catch (e) { const m = D.Store.viErr(e); if (/Sai email/.test(m)) throttle.fail(); err.textContent = m + (throttle.wait() ? ` Tạm khoá ${throttle.wait()} giây.` : ''); }
+      finally { b.disabled = false; b.textContent = 'Đăng nhập'; }
+    };
+    f.onsubmit = e => {
+      e.preventDefault();
+      const email = f.email.value.trim(), pw = f.password.value;
+      if (!email || !pw) { err.textContent = 'Nhập email và mật khẩu'; return; }
+      doLogin(email, pw);
+    };
+    $$('.demo-users button').forEach(b => { b.onclick = () => doLogin(b.dataset.email, 'demo'); });
+    $('#forgot').onclick = () => D.sheet({
+      title: 'Quên mật khẩu',
+      sub: demo ? 'Bản chạy thử không gửi email.' : 'Hệ thống gửi đường dẫn đặt lại mật khẩu vào email. Nếu không nhận được sau vài phút, nhờ Quản lý đặt lại mật khẩu trong mục Thành viên.',
+      body: `<label class="field"><span>Email</span><input name="email" type="email" value="${esc(f.email.value)}" required></label>`,
+      submit: 'Gửi email',
+      onSubmit: async form => {
+        const em = form.email.value.trim();
+        if (!em) { D.toast('Nhập email', 'bad'); return false; }
+        return D.attempt(() => D.Store.sendReset(em), 'Đã gửi, kiểm tra hộp thư (cả mục Spam)');
+      }
+    });
+  }
+
+  function viewSetPassword(type) {
+    $('#app').innerHTML = `<div class="auth"><div class="card">
+      <div class="logo-wrap">${D.logo(64)}</div>
+      <h1>${type === 'invite' ? 'Tạo mật khẩu' : type === 'force' ? 'Đổi mật khẩu tạm' : 'Đặt mật khẩu mới'}</h1>
+      <p class="sub">${type === 'force' ? 'Bạn đang dùng mật khẩu tạm do Quản lý cấp. Đặt mật khẩu của riêng bạn để tiếp tục.' : 'Đặt mật khẩu chỉ mình bạn biết.'}</p>
+      <form id="setpw" novalidate>
+        ${D.pwField('p1', 'Mật khẩu mới', { meter: true })}
+        ${D.pwField('p2', 'Nhập lại')}
+        <div class="err" role="alert"></div>
+        <button class="btn primary block" type="submit">Lưu mật khẩu</button>
+        ${type === 'force' ? '<div class="alt"><button type="button" class="linkbtn" id="spout">Đăng xuất</button></div>' : ''}
+      </form></div></div>`;
+    const f = $('#setpw');
+    const ctx = { email: S.me?.email || '' };
+    D.pwBind(f, ctx);
+    const so = $('#spout'); if (so) so.onclick = () => D.Store.signOut();
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const err = $('.err', f);
+      const iss = D.pwIssues(f.p1.value, ctx);
+      if (iss.length) { err.textContent = 'Mật khẩu cần ' + iss.join(', '); return; }
+      if (f.p1.value !== f.p2.value) { err.textContent = 'Hai lần nhập không khớp'; return; }
+      try {
+        await D.Store.setPassword(f.p1.value);
+        if (type === 'force') await D.Store.clearMustChange();
+        D.toast('Đã lưu mật khẩu', 'good'); await enter();
+      } catch (x) { err.textContent = D.Store.viErr(x); }
+    };
+  }
+
+  // ---------- Khung: thanh trên cùng theo module (như Odoo) ----------
+  function shell() {
+    const me = `<span class="avatar">${esc(D.initials(S.me.full_name))}</span>`;
+    $('#app').innerHTML = `
+      <header class="mtop"><div class="mbar glass">
+        <a class="apps-btn" href="#/" title="Ứng dụng" aria-label="Về trang ứng dụng"><svg viewBox="0 0 24 24" aria-hidden="true">${[4, 10.5, 17].flatMap(y => [4, 10.5, 17].map(x => `<rect x="${x}" y="${y}" width="4" height="4" rx="1.2"/>`)).join('')}</svg></a>
+        <a class="mname" href="#/"><span class="mic"></span><b>${esc(APP)}</b></a>
+        <nav class="mmenu" aria-label="Menu module"></nav>
+        <button type="button" class="mburger" aria-label="Mở menu module"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <div class="systray"></div>
+        <a class="me-btn" href="#/tai-khoan" title="Tài khoản">${me}<span class="nm">${esc(S.me.full_name)}</span></a>
+      </div></header>
+      <div class="app-main">
+        ${D.Store.mode === 'demo' ? `<div class="demo-band"><div><b>${D.Store.dataset === 'ntk' ? 'Dữ liệu thật NTK (trên máy)' : 'Bản chạy thử'}</b> <span class="long">${D.Store.dataset === 'ntk' ? 'Nạp từ file Nhập - Bán - Tồn, chỉ lưu trên trình duyệt này, chưa lên Supabase.' : D.Store.dataset === 'empty' ? 'Chưa có dữ liệu: vào Cài đặt > Nhập dữ liệu từ Excel.' : 'Dữ liệu mẫu chỉ lưu trên trình duyệt này.'}</span> Đang đăng nhập: ${esc(S.me.full_name)} (${D.ROLE[S.me.role]}). <a href="#/tai-khoan">Đổi vai trò</a></div></div>` : ''}
+        <main id="view"></main>
+      </div>`;
+    if (!S.ddBound) { document.addEventListener('click', () => $$('.dd.open').forEach(x => x.classList.remove('open'))); S.ddBound = true; }
+  }
+  // Vẽ menu của module đang mở
+  function moduleBar(mod) {
+    const nav = $('.mmenu'), mic = $('.mname .mic'), mn = $('.mname b'), mname = $('.mname');
+    if (!nav) return;
+    mic.innerHTML = mod ? D.appIcon(mod.g, mod.c, 26) : D.logo(28);
+    mn.textContent = mod ? mod.t : APP;
+    mname.href = mod ? '#/' + mod.home : '#/';
+    nav.innerHTML = mod ? mod.menu.map(i => i.ch
+      ? `<div class="dd"><button type="button" class="dd-btn" aria-haspopup="true" aria-expanded="false">${esc(i.t)}${D.icon('down', 'chev')}</button>
+          <div class="dd-menu" role="menu">${i.ch.map(c => `<a role="menuitem" href="#/${c.h}" data-nav="${c.h}">${esc(c.t)}</a>`).join('')}</div></div>`
+      : `<a href="#/${i.h}" data-nav="${i.h}">${esc(i.t)}</a>`).join('') : '';
+    $$('.dd', nav).forEach(dd => {
+      const btn = $('.dd-btn', dd);
+      btn.onclick = e => {
+        e.stopPropagation();
+        const open = !dd.classList.contains('open');
+        $$('.dd.open').forEach(x => x.classList.remove('open'));
+        dd.classList.toggle('open', open); btn.setAttribute('aria-expanded', String(open));
+      };
+    });
+    const bg = $('.mburger');
+    bg.hidden = !mod;
+    bg.onclick = () => D.sheet({
+      title: mod.t,
+      body: `<div class="msheet">${mod.menu.map(i => i.ch ? `<h3>${esc(i.t)}</h3>${i.ch.map(c => `<a href="#/${c.h}">${esc(c.t)}</a>`).join('')}` : `<a href="#/${i.h}">${esc(i.t)}</a>`).join('')}
+        <h3>Ứng dụng khác</h3><div class="msheet-apps">${D.MODULES().filter(m => m.k !== mod.k).map(m => `<a href="#/${m.home}">${D.appIcon(m.g, m.c, 36)}<span>${esc(m.t)}</span></a>`).join('')}</div></div>`
+    });
+  }
+  function markNav(key) {
+    $$('.mmenu [data-nav]').forEach(x => x.classList.toggle('on', x.dataset.nav === key));
+    $$('.mmenu .dd').forEach(dd => dd.classList.toggle('on', !!$('[data-nav].on', dd)));
+  }
+
+  async function route() {
+    if (!S.me) return;
+    const raw = location.hash.replace(/^#\/?/, '');
+    if (/access_token=/.test(raw)) return;
+    // Như Odoo: rời form đang sửa thì tự lưu; lưu lỗi thì ở lại trang
+    if (D.formGuard && D.formGuard.dirty() && raw !== route.last) {
+      const g = D.formGuard; D.formGuard = null;
+      const ok = await g.save();
+      if (!ok) { D.formGuard = g; history.replaceState(null, '', '#/' + route.last); return; }
+      D.toast('Đã tự lưu thay đổi', 'good');
+    }
+    if (raw !== route.last) D.formGuard = null;
+    const [path, qs] = raw.split('?');
+    const params = new URLSearchParams(qs || '');
+    const parts = path.split('/').filter(Boolean);
+    const page = parts[0] || '';
+    const mod = D.moduleOf(page);
+    moduleBar(mod);
+    document.body.classList.toggle('at-home', !page);
+    const two = parts.slice(0, 2).join('/');
+    markNav(qs && params.get('status') ? raw : ['kho', 'cong-no', 'hoa-hong', 'tong-quan', 'lien-he', 'ke-toan', 'hoat-dong'].includes(page) ? two : page);
+    $$('.dd.open').forEach(x => x.classList.remove('open'));
+    $('#modal').innerHTML = '';
+    const v = $('#view');
+    if (!v) return;
+    const fn = D.routes[page];
+    if (!fn || (mod && mod.mgr && !D.isMgr())) return D.go('');
+    if (route.last !== raw) window.scrollTo(0, 0);
+    route.last = raw;
+    try {
+      await D.refresh();
+      D.nav = null;
+      await fn(v, parts.slice(1), params);
+      if (D.nav) markNav(D.nav);
+      D.recPager?.();
+      D.systray?.();
+    } catch (e) {
+      console.error(e);
+      v.innerHTML = `<div class="card"><h2>Có lỗi khi tải trang</h2><p class="muted">${esc(D.Store.viErr(e))}</p><button class="btn" id="reload">Tải lại</button></div>`;
+      $('#reload', v).onclick = () => location.reload();
+    }
+  }
+
+  // ---------- Ghi nhớ đăng nhập ----------
+  function rememberOn() { try { return localStorage.getItem('leandms-remember') !== '0'; } catch (_) { return true; } }
+
+  // ---------- Chặn đoán mật khẩu: sai 5 lần thì khoá tạm, mỗi lần sai thêm khoá gấp đôi (tối đa 15 phút) ----------
+  // Supabase cũng tự giới hạn ở máy chủ; phần này chặn sớm ngay trên trình duyệt
+  const throttle = (() => {
+    const K = 'leandms-login-fail';
+    const get = () => { try { return JSON.parse(localStorage.getItem(K) || '{"n":0,"until":0}'); } catch (_) { return { n: 0, until: 0 }; } };
+    const set = v => { try { localStorage.setItem(K, JSON.stringify(v)); } catch (_) { /* bỏ qua */ } };
+    return {
+      wait: () => Math.max(0, Math.ceil((get().until - Date.now()) / 1000)),
+      fail: () => { const s = get(); s.n++; if (s.n >= 5) s.until = Date.now() + Math.min(30000 * 2 ** (s.n - 5), 900000); set(s); },
+      ok: () => set({ n: 0, until: 0 })
+    };
+  })();
+
+  // ---------- Tự đăng xuất khi không dùng (Quản lý đặt số phút ở Thành viên > Chính sách bảo mật) ----------
+  const idle = (() => {
+    const K = 'leandms-last-active';
+    let timer = null, warned = false;
+    const mins = () => Number(S.settings?.idle_logout_minutes ?? 30);
+    const touch = () => { try { localStorage.setItem(K, String(Date.now())); } catch (_) { /* bỏ qua */ } warned = false; };
+    let last = 0;
+    const onAct = () => { const n = Date.now(); if (n - last > 15000) { last = n; touch(); } };
+    const EV = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
+    const check = async () => {
+      const m = mins(); if (!m || !S.me) return;
+      let t = Date.now(); try { t = Number(localStorage.getItem(K)) || t; } catch (_) { /* bỏ qua */ }
+      const left = m * 60000 - (Date.now() - t);
+      if (left <= 0) { api.msg = `Đã tự đăng xuất sau ${m} phút không dùng để bảo vệ dữ liệu.`; await D.Store.signOut().catch(() => {}); }
+      else if (left < 60000 && !warned) { warned = true; D.toast('Sắp tự đăng xuất vì lâu không dùng. Chạm vào màn hình để tiếp tục.'); }
+    };
+    const api = {
+      msg: '',
+      start() { api.stop(); touch(); EV.forEach(e => document.addEventListener(e, onAct, { passive: true })); document.addEventListener('visibilitychange', check); timer = setInterval(check, 20000); },
+      stop() { clearInterval(timer); timer = null; EV.forEach(e => document.removeEventListener(e, onAct)); document.removeEventListener('visibilitychange', check); }
+    };
+    return api;
+  })();
+
+  // ---------- Cài app (PWA) ----------
+  let installEvt = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; document.body.classList.add('can-install'); });
+  window.addEventListener('appinstalled', () => { installEvt = null; document.body.classList.remove('can-install'); D.toast('Đã cài LeanDMS lên máy', 'good'); });
+  D.installState = () => {
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    return { standalone, ios, canPrompt: !!installEvt };
+  };
+  D.installApp = async () => {
+    const st = D.installState();
+    if (st.standalone) return D.toast('LeanDMS đã được cài trên máy này', 'good');
+    if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice.catch(() => null); installEvt = null; document.body.classList.remove('can-install'); if (r?.outcome === 'accepted') D.toast('Đang cài LeanDMS', 'good'); return; }
+    D.sheet({
+      title: 'Cài LeanDMS lên máy',
+      body: st.ios
+        ? '<ol class="steps"><li>Mở trang này bằng <b>Safari</b>.</li><li>Bấm nút <b>Chia sẻ</b> (ô vuông có mũi tên lên).</li><li>Chọn <b>Thêm vào MH chính</b> rồi bấm <b>Thêm</b>.</li><li>Mở LeanDMS từ biểu tượng trên màn hình chính.</li></ol>'
+        : '<ol class="steps"><li>Mở trang này bằng <b>Chrome</b> hoặc <b>Edge</b>.</li><li>Bấm menu <b>⋮</b> góc trên bên phải.</li><li>Chọn <b>Cài đặt ứng dụng</b> (hoặc <b>Thêm vào màn hình chính</b>).</li><li>Mở LeanDMS từ biểu tượng trên màn hình chính hoặc thanh tác vụ.</li></ol>'
+    });
+  };
+  // Chỉ bật trên https (GitHub Pages); chạy thử tại máy qua http thì không cache để luôn thấy code mới
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    window.addEventListener('load', () => {
+      const hadCtrl = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.register('sw.js').catch(() => { /* không có service worker vẫn chạy bình thường */ });
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadCtrl || reloaded || (D.formGuard && D.formGuard.dirty())) return;
+        reloaded = true; if (S.me) D.toast('Đã có bản mới của LeanDMS, đang tải lại'); setTimeout(() => location.reload(), 800);
+      });
+    });
+  }
+
+  Object.assign(D, { route, shell, viewLogin, enter });
+  document.addEventListener('DOMContentLoaded', boot);
+})();

@@ -1,0 +1,11 @@
+// Cấu hình LeanDMS
+// - Để trống supabaseKey: app chạy thử với dữ liệu mẫu lưu trên trình duyệt (không cần mạng).
+// - Dán Publishable key (bắt đầu bằng sb_publishable_) vào supabaseKey: app dùng dữ liệu thật trên Supabase.
+// - Tuyệt đối không dán secret key (sb_secret_...) hay service_role key vào đây: file này công khai trên GitHub Pages.
+// - Thêm ?demo=1 vào cuối địa chỉ để ép chạy thử kể cả khi đã có key.
+window.DMS_CONFIG = {
+  appName: 'LeanDMS',
+  appSubtitle: 'Bán hàng, kho, công nợ',
+  supabaseUrl: 'https://seqagrlkabpgmbdrewvw.supabase.co',
+  supabaseKey: 'sb_publishable_fSZsh7JHUA51vl0t75wyCQ_4duWP3dQ'
+};

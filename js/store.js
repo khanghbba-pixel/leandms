@@ -1,0 +1,1217 @@
+// Lớp dữ liệu: cùng một bộ hàm cho 2 chế độ
+// - supabase: dữ liệu thật, bảo vệ bằng đăng nhập + RLS (quy tắc nằm trong supabase/01-tao-bang.sql)
+// - demo: dữ liệu mẫu trong trình duyệt, mô phỏng đúng quy tắc: phiếu kho, giá vốn bình quân, kiểm kê, chốt sổ, phân quyền
+(() => {
+  'use strict';
+  const C = window.DMS_CONFIG || {};
+  // Mở bằng file trên máy (file://) luôn chạy thử: xem dữ liệu NTK cục bộ, không đụng Supabase. Trên https dùng Supabase khi có key
+  const forceDemo = /[?&]demo=1\b/.test(location.search) || location.protocol === 'file:';
+  const key = String(C.supabaseKey || '').trim();
+  const hashParams = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const pendingAuthType = hashParams.get('type');
+
+  const DENY = 'Bạn không có quyền thực hiện thao tác này';
+  // Chứng từ gốc và phiếu kho tương ứng (như Odoo: đơn bán sinh phiếu xuất, đơn mua sinh phiếu nhập)
+  const DOC = {
+    order: {
+      table: 'orders', items: 'order_items', final: ['hoan_tat', 'huy'], first: 'moi', prefix: 'DH', sign: -1,
+      stockOn: ['dang_giao', 'hoan_tat'], wait: ['da_xac_nhan'], done: 'dang_giao', counted: ['da_xac_nhan', 'dang_giao', 'hoan_tat'],
+      main: { type: 'xuat', reason: 'ban' }, rev: { type: 'nhap', reason: 'tra_ban' }, flow: ['moi', 'da_xac_nhan', 'dang_giao', 'hoan_tat']
+    },
+    purchase: {
+      table: 'purchases', items: 'purchase_items', final: ['da_nhan', 'huy'], first: 'nhap', prefix: 'MH', sign: 1,
+      stockOn: ['da_nhan'], wait: ['da_dat'], done: 'da_nhan', counted: ['da_nhan'],
+      main: { type: 'nhap', reason: 'mua' }, rev: { type: 'xuat', reason: 'tra_mua' }, flow: ['nhap', 'da_dat', 'da_nhan']
+    }
+  };
+  const FIELDS = {
+    customers: ['name', 'phone', 'email', 'address', 'note', 'province', 'pricelist_id'],
+    suppliers: ['name', 'phone', 'email', 'address', 'tax_code', 'note'],
+    products: ['sku', 'name', 'unit', 'price', 'cost', 'min_qty', 'active', 'tracking', 'brand_id', 'categ_id', 'image', 'invoice_name', 'category', 'warranty_months', 'kind'],
+    product_categories: ['name', 'parent_id', 'note'],
+    warranty_claims: ['customer_id', 'partner_name', 'phone', 'product_id', 'product_name', 'order_id', 'serial', 'qty', 'issue', 'received_date', 'status', 'resolution', 'assigned_to', 'supplier_id', 'cost', 'note', 'done_date', 'returned_date', 'in_warranty', 'warranty_end', 'picking_id', 'payment_id'],
+    feedback: ['node', 'title', 'body', 'status', 'reply'],
+    brands: ['name', 'code_prefix', 'logo', 'note', 'active'],
+    pricelists: ['name', 'note', 'active', 'is_default'],
+    pricelist_items: ['pricelist_id', 'apply', 'brand_id', 'categ_id', 'product_id', 'min_qty', 'from_date', 'to_date', 'compute', 'value', 'buy_qty', 'free_qty', 'note', 'sequence'],
+    locations: ['code', 'name', 'active', 'note'],
+    payments: ['pay_date', 'direction', 'category', 'customer_id', 'supplier_id', 'order_id', 'purchase_id', 'partner_name', 'amount', 'method', 'note'],
+    discount_rules: ['name', 'kind', 'customer_id', 'product_id', 'min_qty', 'min_amount', 'percent', 'from_date', 'to_date', 'active', 'note'],
+    agents: ['name', 'phone', 'email', 'bank_info', 'note', 'active'],
+    commission_plans: ['name', 'applies_to', 'base', 'rate', 'is_default', 'active', 'note']
+  };
+  const MGR_TABLES = ['products', 'discount_rules', 'agents', 'commission_plans', 'locations', 'brands', 'pricelists', 'pricelist_items', 'product_categories'];
+  // Giai đoạn bán hàng của đơn: tính từ trạng thái + giai đoạn trước chốt (Báo giá / Đàm phán) + duyệt giá
+  const stageKey = d => (d.status === 'moi' ? (d.approval_state === 'can_duyet' ? 'cho_duyet' : d.stage || 'bao_gia')
+    : d.status === 'da_xac_nhan' ? 'don_ban' : d.status === 'dang_giao' ? 'xuat_kho' : d.status === 'hoan_tat' ? 'da_giao' : 'huy');
+  const STAGE_LBL = { bao_gia: 'Báo giá', dam_phan: 'Đàm phán', cho_duyet: 'Chờ duyệt giá', don_ban: 'Đã chốt', xuat_kho: 'Đã xuất kho', da_giao: 'Đã giao', thu_du: 'Đã thu đủ', huy: 'Huỷ / mất đơn' };
+  const HELP_LBL = { gia: 'Giá, chiết khấu', ton_kho: 'Tồn kho, hàng về', giao_hang: 'Giao hàng', cong_no: 'Công nợ khách', ky_thuat: 'Kỹ thuật, sản phẩm', khac: 'Khác' };
+  const priceSig = (items, disc) => JSON.stringify([items.map(i => [i.product_id || i.product_name, Number(i.price), Number(i.discount || 0)]).sort(), Number(disc || 0)]);
+  // Tiền 1 dòng hàng sau chiết khấu %
+  const lineAmt = (qty, price, disc) => Math.round(Number(qty) * Number(price) * (1 - (Number(disc) || 0) / 100));
+  // Hoa hồng: cơ sở tính là doanh thu hàng (sau chiết khấu, không gồm phí ship) hoặc lãi gộp
+  const commBase = (o, items, base) => {
+    const rev = Number(o.total) - Number(o.shipping_fee || 0);
+    if (base !== 'lai_gop') return rev;
+    return rev - items.reduce((s, i) => s + Number(i.qty) * Number(i.unit_cost || 0), 0);
+  };
+  const commAmt = (l, o, items) => (l.payment_id ? Number(l.paid_amount) : Math.max(0, Math.round(commBase(o, items, l.base) * Number(l.rate) / 100)));
+  const pickFields = (t, row) => Object.fromEntries(FIELDS[t].filter(f => f in row).map(f => [f, row[f]]));
+  const fmtD = s => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '');
+
+  function viErr(e) {
+    const m = String(e?.message || e || '');
+    if (/Invalid login credentials/i.test(m)) return 'Sai email hoặc mật khẩu';
+    if (/Email not confirmed/i.test(m)) return 'Email chưa được xác nhận';
+    if (/row-level security|permission denied|violates row-level/i.test(m)) return DENY;
+    if (/JSON object requested|0 rows|multiple \(or no\) rows/i.test(m)) return DENY + ' (hoặc dữ liệu không còn)';
+    if (/Password should be at least/i.test(m)) return 'Mật khẩu quá ngắn';
+    if (/same.*password|should be different/i.test(m)) return 'Mật khẩu mới phải khác mật khẩu cũ';
+    if (/rate limit|too many/i.test(m)) return 'Thao tác quá nhanh, thử lại sau ít phút';
+    if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Không kết nối được máy chủ, kiểm tra mạng';
+    if (/foreign key/i.test(m)) return 'Dữ liệu đang được dùng ở nơi khác, không xoá được';
+    return m;
+  }
+  const attachItems = (heads, items) => {
+    const by = {};
+    items.forEach(i => { (by[i.doc_id] ||= []).push(i); });
+    return heads.map(h => ({ ...h, items: (by[h.id] || []).sort((a, b) => a.line_no - b.line_no) }));
+  };
+
+  // ===================== SUPABASE =====================
+  function supabaseAdapter() {
+    if (!window.supabase?.createClient) throw new Error('Không tải được thư viện Supabase. Kiểm tra mạng rồi tải lại trang.');
+    // Không ghi nhớ: phiên chỉ nằm trong tab (sessionStorage), đóng trình duyệt là phải đăng nhập lại
+    const pick = () => (rememberMe() ? localStorage : sessionStorage);
+    const storage = {
+      getItem: k => { try { return pick().getItem(k); } catch (_) { return null; } },
+      setItem: (k, v) => { try { pick().setItem(k, v); } catch (_) { /* bỏ qua */ } },
+      removeItem: k => { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (_) { /* bỏ qua */ } }
+    };
+    const sb = window.supabase.createClient(C.supabaseUrl, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage } });
+    const chk = ({ data, error }) => { if (error) throw new Error(viErr(error)); return data; };
+    const appUrl = () => location.origin + location.pathname;
+    async function all(table, order = 'id') {
+      let out = [], from = 0;
+      for (;;) {
+        const d = chk(await sb.from(table).select('*').order(order).range(from, from + 999));
+        out = out.concat(d);
+        if (d.length < 1000) break;
+        from += 1000;
+      }
+      return out;
+    }
+    async function callFn(body) {
+      const { data, error } = await sb.functions.invoke('quan-ly-thanh-vien', { body });
+      if (error) {
+        let msg = '';
+        try { msg = (await error.context?.json?.())?.error || ''; } catch (_) { /* bỏ qua */ }
+        if (!msg && /FunctionsFetchError|FunctionsRelayError|404|not found/i.test(String(error.name) + error.message))
+          msg = 'Chưa cài hàm "quan-ly-thanh-vien" trên Supabase (xem HUONG-DAN.md mục 4), hoặc thêm tài khoản trong Supabase > Authentication > Users.';
+        throw new Error(msg || viErr(error));
+      }
+      if (data?.error) throw new Error(data.error);
+      return data;
+    }
+    const TABLES = ['profiles', 'customers', 'suppliers', 'products', 'orders', 'order_items', 'purchases', 'purchase_items', 'pickings', 'picking_items', 'stock_counts', 'count_items', 'stock_moves', 'payments', 'period_closings', 'doc_history', 'discount_rules', 'agents', 'commission_plans', 'order_commissions', 'app_settings', 'locations', 'picking_ops'];
+    return {
+      mode: 'supabase', pendingAuthType,
+      async user() { const { data } = await sb.auth.getSession(); return data.session?.user || null; },
+      onAuth(cb) { sb.auth.onAuthStateChange(ev => cb(ev)); },
+      async signIn(email, password, remember = true) { setRemember(remember); chk(await sb.auth.signInWithPassword({ email: email.trim(), password })); },
+      async signOut() { await sb.auth.signOut(); },
+      async sendReset(email) { chk(await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: appUrl() })); },
+      async setPassword(password) { chk(await sb.auth.updateUser({ password })); },
+      // Đổi mật khẩu: xác minh lại mật khẩu đang dùng trước (người khác cầm máy đang mở sẵn cũng không đổi được)
+      async changePassword(current, next) {
+        const u = await this.user(); if (!u) throw new Error('Phiên đăng nhập đã hết');
+        const r = await sb.auth.signInWithPassword({ email: u.email, password: current });
+        if (r.error) throw new Error(/Invalid login/i.test(r.error.message) ? 'Mật khẩu hiện tại không đúng' : viErr(r.error));
+        chk(await sb.auth.updateUser({ password: next }));
+      },
+      async signOutOthers() { const { error } = await sb.auth.signOut({ scope: 'others' }); if (error) throw new Error(viErr(error)); },
+      async updateMyName(name) { chk(await sb.rpc('update_my_profile', { p_full_name: name })); },
+      async clearMustChange() { chk(await sb.rpc('clear_must_change_password')); },
+      async memberLogins() { try { return (await callFn({ action: 'dang_nhap' }))?.users || []; } catch (_) { return []; } },
+      async me() {
+        const u = await this.user(); if (!u) return null;
+        const p = chk(await sb.from('profiles').select('*').eq('id', u.id).maybeSingle());
+        return p ? { ...p, last_sign_in_at: u.last_sign_in_at || null } : null;
+      },
+
+      async loadAll() {
+        const [profiles, customers, suppliers, products, orders, order_items, purchases, purchase_items, pickings, picking_items, stock_counts, count_items, payments, moves, closings, discount_rules, agents, commission_plans, commissions, settings] = await Promise.all([
+          all('profiles', 'created_at'), all('customers', 'name'), all('suppliers', 'name'), all('products', 'name'),
+          all('orders'), all('order_items'), all('purchases'), all('purchase_items'), all('pickings'), all('picking_items'),
+          all('stock_counts'), all('count_items'), all('payments'), all('stock_moves'), all('period_closings', 'to_date'),
+          all('discount_rules'), all('agents', 'name'), all('commission_plans'), all('order_commissions'), all('app_settings', 'key')
+        ]);
+        // Bảng của bản 5.0 (vị trí, chi tiết thao tác) và 6.0 (hoạt động, trao đổi, thông báo): chưa tạo thì coi như rỗng, không chặn mở app
+        const opt = async (t, o) => { try { return await all(t, o); } catch (_) { return []; } };
+        const [locations, picking_ops] = await Promise.all([opt('locations', 'code'), opt('picking_ops')]);
+        const [brands, pricelists, pricelist_items, order_stages, customer_stages] = await Promise.all([opt('brands', 'name'), opt('pricelists', 'name'), opt('pricelist_items'), opt('order_stages', 'at'), opt('customer_stages', 'at')]);
+        const [warranty_claims, feedback, product_categories] = await Promise.all([opt('warranty_claims'), opt('feedback', 'created_at'), opt('product_categories', 'name')]);
+        const uidNow = (await sb.auth.getSession()).data.session?.user?.id;
+        const [activities, messages, followers, notifications] = await Promise.all([opt('activities', 'due_date'), opt('messages', 'created_at'), opt('followers'), opt('notifications', 'created_at')]);
+        return {
+          profiles, customers, suppliers, products, payments, moves, closings, discount_rules, agents, commission_plans, commissions, locations, picking_ops,
+          brands, pricelists, pricelist_items, order_stages, customer_stages, warranty_claims, feedback, product_categories,
+          activities, messages, followers, notifications: notifications.filter(n => n.profile_id === uidNow),
+          settings: Object.fromEntries(settings.map(x => [x.key, x.value])),
+          orders: attachItems(orders, order_items), purchases: attachItems(purchases, purchase_items),
+          pickings: attachItems(pickings, picking_items), counts: attachItems(stock_counts, count_items)
+        };
+      },
+      async saveRow(t, row) {
+        const r = pickFields(t, row);
+        return row.id ? chk(await sb.from(t).update(r).eq('id', row.id).select().single()) : chk(await sb.from(t).insert(r).select().single());
+      },
+      async deleteRow(t, id) { chk(await sb.from(t).delete().eq('id', id).select().single()); },
+      async saveProfile(p) { return chk(await sb.from('profiles').update({ full_name: p.full_name, role: p.role, active: p.active }).eq('id', p.id).select().single()); },
+      createMember: m => callFn({ action: 'tao', ...m }),
+      // Giai đoạn, duyệt giá, cần hỗ trợ, lý do mất đơn, vòng đời khách: hàm máy chủ kiểm quyền và ghi nhật ký
+      async setStage(id, stage) { chk(await sb.rpc('set_order_stage', { p_id: id, p_stage: stage })); },
+      async approvePrice(id, ok, note) { chk(await sb.rpc('approve_order_price', { p_id: id, p_ok: !!ok, p_note: note || '' })); },
+      async requestHelp(id, h) { chk(await sb.rpc('request_order_help', { p_id: id, p_reason: h.reason, p_note: h.note || '', p_to: h.to || null })); },
+      async resolveHelp(id, note) { chk(await sb.rpc('resolve_order_help', { p_id: id, p_note: note || '' })); },
+      async setLostReason(id, reason) { chk(await sb.rpc('set_lost_reason', { p_id: id, p_reason: reason })); },
+      async setLifecycle(cid, state, manual, note) { if (manual) throw new Error('Vòng đời khách do app tự tính, không đổi tay được'); chk(await sb.rpc('set_customer_lifecycle', { p_id: cid, p_state: state, p_manual: false, p_note: note || '' })); },
+      async uploadImage(folder, dataUrl) {
+        const blob = await (await fetch(dataUrl)).blob();
+        const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : 'jpg'}`;
+        const { error } = await sb.storage.from('media').upload(path, blob, { contentType: blob.type, upsert: false });
+        if (error) throw new Error(/not found|bucket/i.test(error.message) ? 'Chưa tạo kho ảnh "media" trên Supabase (xem HUONG-DAN.md mục 4d)' : viErr(error));
+        return sb.storage.from('media').getPublicUrl(path).data.publicUrl;
+      },
+      resetMemberPassword: (id, password) => callFn({ action: 'dat_mat_khau', id, password }),
+
+      async saveDoc(type, head, items) { return chk(await sb.rpc('save_doc', { p_type: type, p_head: head, p_items: items })); },
+      async setDocStatus(type, id, status) { return chk(await sb.from(DOC[type].table).update({ status }).eq('id', id).select().single()); },
+      async deleteDoc(type, id) { chk(await sb.from(DOC[type].table).delete().eq('id', id).select().single()); },
+      async history(type, id) { return chk(await sb.from('doc_history').select('*').eq('doc_type', type).eq('doc_id', id).order('changed_at')); },
+
+      async savePicking(head, items) { return chk(await sb.rpc('save_picking', { p_head: head, p_items: items })); },
+      async pickingAction(id, action) { chk(await sb.rpc('picking_action', { p_id: id, p_action: action })); },
+      async saveCount(head, items) { return chk(await sb.rpc('save_count', { p_head: head, p_items: items })); },
+      async countAction(id, action) { chk(await sb.rpc('count_action', { p_id: id, p_action: action })); },
+      async closePeriod(row) { return chk(await sb.from('period_closings').insert(row).select().single()); },
+      async saveCommissions(orderId, lines) { chk(await sb.rpc('save_commissions', { p_order_id: orderId, p_lines: lines })); },
+      async savePickingOps(id, ops) { chk(await sb.rpc('save_picking_ops', { p_id: id, p_ops: ops })); },
+      async payCommissions(lineIds, head) { return chk(await sb.rpc('pay_commissions', { p_line_ids: lineIds, p_head: head })); },
+      async saveSetting(key, value) { chk(await sb.from('app_settings').upsert({ key, value }).select().single()); },
+      async deleteCount(id) { chk(await sb.from('stock_counts').delete().eq('id', id).select().single()); },
+      // Hoạt động, trao đổi, thông báo: ghi bảng; người nhận thông báo do trigger trong SQL bản 6.0 tạo
+      async saveActivity(a) { const { id, ...r } = a; return id ? chk(await sb.from('activities').update(r).eq('id', id).select().single()) : chk(await sb.from('activities').insert(r).select().single()); },
+      async doneActivity(id, feedback) { chk(await sb.rpc('done_activity', { p_id: id, p_feedback: feedback || '' })); },
+      async deleteActivity(id) { chk(await sb.from('activities').delete().eq('id', id).select().single()); },
+      async postMessage(m) { return chk(await sb.from('messages').insert({ model: m.model, res_id: m.res_id, kind: m.kind, body: m.body }).select().single()); },
+      async follow(model, res_id, on, profile_id) {
+        const u = profile_id || (await sb.auth.getSession()).data.session?.user?.id;
+        if (on) chk(await sb.from('followers').upsert({ model, res_id, profile_id: u }, { onConflict: 'model,res_id,profile_id' }).select());
+        else chk(await sb.from('followers').delete().match({ model, res_id, profile_id: u }).select());
+      },
+      async markRead(ids) { const q = sb.from('notifications').update({ read: true }); chk(await (ids ? q.in('id', ids) : q.eq('read', false)).select()); },
+      async reopenPeriod(id) { chk(await sb.from('period_closings').delete().eq('id', id).select().single()); },
+
+      async exportAll() {
+        const out = {};
+        for (const n of TABLES) { try { out[n] = await all(n, n === 'profiles' ? 'created_at' : 'id'); } catch (_) { out[n] = []; } }
+        // Bản sao lưu gồm cả hoạt động, trao đổi, người theo dõi (bảng chưa tạo thì bỏ qua)
+        for (const n of ['activities', 'messages', 'followers']) { try { out[n] = await all(n, 'id'); } catch (_) { /* chưa có bảng */ } }
+        return out;
+      }
+    };
+  }
+
+  // ===================== CHẠY THỬ =====================
+  function demoAdapter() {
+    const KEY = 'dolthai-demo-v5', SKEY = 'dolthai-demo-user';
+    // Bộ dữ liệu: 'ntk' = dữ liệu thật của NTK (file js/ntk-data.js chỉ có trên máy), 'sample' = dữ liệu mẫu cho kiểm thử, 'empty' = trống
+    const DATASET = (() => { try { if (localStorage.getItem('leandms-sample') === '1') return 'sample'; } catch (_) { /* bỏ qua */ } return window.DMS_NTK_DATA ? 'ntk' : 'empty'; })();
+    const ls = {
+      get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
+      set(k, v) { try { localStorage.setItem(k, v); } catch (_) { /* bỏ qua */ } },
+      del(k) { try { localStorage.removeItem(k); } catch (_) { /* bỏ qua */ } }
+    };
+    let db, uid = ls.get(SKEY) || (() => { try { return sessionStorage.getItem(SKEY); } catch (_) { return null; } })();
+    const save = () => ls.set(KEY, JSON.stringify(db));
+    const clone = x => JSON.parse(JSON.stringify(x));
+    const nowIso = () => new Date().toISOString();
+    const nextId = t => (db.seq[t] = (db.seq[t] || 0) + 1);
+    const me = () => db.profiles.find(p => p.id === uid && p.active);
+    const isMgr = () => me()?.role === 'quan_ly';
+    const need = ok => { if (!me()) throw new Error('Phiên đăng nhập đã hết'); if (!ok) throw new Error(DENY); };
+    const delay = v => new Promise(r => setTimeout(() => r(clone(v)), 40));
+    const pad = n => String(n).padStart(5, '0');
+    const canEditDoc = (type, d) => isMgr() || (d.created_by === uid && !DOC[type].final.includes(d.status));
+    // Tồn theo sản phẩm, và (nếu truyền) theo vị trí, lô
+    const onHand = (pid, loc, lot) => db.stock_moves.filter(m => m.product_id === pid && (loc == null || m.location_id === loc) && (lot == null || (m.lot || '') === lot)).reduce((s, m) => s + Number(m.qty), 0);
+    const defLoc = () => Number(db.settings.default_location_id) || db.locations.find(l => l.active)?.id || 1;
+    const quants = pid => {
+      const m = new Map();
+      db.stock_moves.filter(x => x.product_id === pid).forEach(x => { const k = x.location_id + '|' + (x.lot || ''); m.set(k, (m.get(k) || 0) + Number(x.qty)); });
+      return [...m.entries()].map(([k, q]) => ({ location_id: Number(k.split('|')[0]), lot: k.split('|').slice(1).join('|'), qty: q }));
+    };
+    let authCb = () => {};
+
+    // ----- Chốt sổ: ngày khoá = ngày cuối của kỳ chốt gần nhất -----
+    const lockDate = () => db.period_closings.reduce((m, c) => (c.to_date > m ? c.to_date : m), '');
+    const lockErr = () => new Error(`Sổ đã chốt đến ${fmtD(lockDate())}. Chứng từ trong kỳ đã chốt không sửa được, Quản lý mở lại kỳ nếu cần.`);
+    const locked = date => !!date && !!lockDate() && String(date).slice(0, 10) <= lockDate();
+
+    // ----- Trao đổi, người theo dõi, thông báo (giống mail.thread của Odoo) -----
+    const TRACK = {
+      order: { partner_name: 'Khách hàng', salesperson_id: 'Nhân viên bán hàng', order_date: 'Ngày đơn', total: 'Tổng tiền', note: 'Ghi chú' },
+      purchase: { partner_name: 'Nhà cung cấp', order_date: 'Ngày đặt', expected_date: 'Dự kiến nhận', total: 'Tổng tiền', note: 'Ghi chú' },
+      customer: { name: 'Tên', phone: 'Điện thoại', email: 'Email', address: 'Địa chỉ', note: 'Ghi chú' },
+      supplier: { name: 'Tên', phone: 'Điện thoại', email: 'Email', address: 'Địa chỉ', tax_code: 'Mã số thuế', note: 'Ghi chú' },
+      product: { name: 'Tên', sku: 'Mã', unit: 'Đơn vị', price: 'Giá bán', min_qty: 'Tồn tối thiểu', active: 'Đang bán', tracking: 'Theo dõi', categ_id: 'Danh mục', brand_id: 'Brand' }
+    };
+    const TABLE_MODEL = { customers: 'customer', suppliers: 'supplier', products: 'product' };
+    const resName = (model, id) => {
+      if (!model) return '';
+      const t = { order: 'orders', purchase: 'purchases', customer: 'customers', supplier: 'suppliers', product: 'products', picking: 'pickings', count: 'stock_counts', warranty: 'warranty_claims' }[model];
+      const r = t && db[t].find(x => x.id === id);
+      if (!r) return '';
+      if (model === 'order' || model === 'purchase') return `${r.code} · ${r.partner_name}`;
+      if (model === 'product') return `[${r.sku}] ${r.name}`;
+      return r.code || r.name || '';
+    };
+    const followRaw = (model, res_id, pid) => {
+      if (!model || !pid) return;
+      if (!db.followers.some(f => f.model === model && f.res_id === res_id && f.profile_id === pid)) db.followers.push({ id: nextId('followers'), model, res_id, profile_id: pid });
+    };
+    const followersOf = (model, res_id) => db.followers.filter(f => f.model === model && f.res_id === res_id).map(f => f.profile_id);
+    const mentionIds = body => db.profiles.filter(p => p.active && String(body || '').includes('@' + p.full_name)).map(p => p.id);
+    const notifyRaw = (to, n) => [...new Set(to)].filter(pid => pid && pid !== n.author_id).forEach(pid =>
+      db.notifications.push({ id: nextId('notifications'), profile_id: pid, read: false, ...n }));
+    // Tin nhắn: comment báo cho người theo dõi + người được nhắc; ghi chú chỉ báo người được nhắc; thay đổi (tracking) báo người theo dõi
+    function postRaw({ model, res_id, kind, body = '', values = null, at, by, to }) {
+      const m = { id: nextId('messages'), model: model || null, res_id: res_id || null, res_name: resName(model, res_id), kind, body, values, author_id: by || uid, created_at: at || nowIso() };
+      db.messages.push(m);
+      const ment = mentionIds(body);
+      const rcpt = to || (kind === 'note' ? ment : [...followersOf(model, res_id), ...ment]);
+      notifyRaw(rcpt, { model: m.model, res_id: m.res_id, res_name: m.res_name, kind, body, values, author_id: m.author_id, created_at: m.created_at, message_id: m.id });
+      return m;
+    }
+    const statusLabel = (type, st) => window.DMS?.DOCS?.[type]?.STATUS?.[st]?.label || st;
+    const categFull = id => { const out = []; let c = db.product_categories.find(x => x.id === id), n = 0; while (c && n++ < 20) { out.unshift(c.name); c = c.parent_id ? db.product_categories.find(x => x.id === c.parent_id) : null; } return out.join(' / '); };
+    const trackV = (k, v) => (k === 'salesperson_id' ? (db.profiles.find(p => p.id === v)?.full_name || '') : k === 'categ_id' ? (v ? categFull(v) : '') : k === 'brand_id' ? (v ? db.brands.find(b => b.id === v)?.name || '' : '') : v ?? '');
+    const diffVals = (model, before, after) => Object.entries(TRACK[model] || {}).filter(([k]) => k in after && String(before[k] ?? '') !== String(after[k] ?? '')).map(([k, label]) => ({ f: k, label, old: trackV(k, before[k]), new: trackV(k, after[k]) }));
+
+    // ----- Phiếu kho -----
+    function newPicking(h, lines, status, at, by) {
+      const id = nextId('pickings');
+      const pk = {
+        id, code: (h.type === 'nhap' ? 'PN' : h.type === 'noi_bo' ? 'CK' : 'PX') + pad(id), type: h.type, reason: h.reason,
+        location_id: h.location_id || null, dest_location_id: h.dest_location_id || null,
+        src_type: h.src_type || null, src_id: h.src_id || null, src_code: h.src_code || '', partner_name: h.partner_name || '',
+        pick_date: h.pick_date || (at || nowIso()).slice(0, 10), status, done_at: null, note: h.note || '',
+        created_by: by || uid, created_at: at || nowIso(), updated_by: by || uid, updated_at: at || nowIso()
+      };
+      db.pickings.push(pk);
+      followRaw('picking', id, by || uid);
+      setPickingLines(pk, lines);
+      return pk;
+    }
+    // Đặt lại dòng nhu cầu; nếu số lượng từng sản phẩm đổi thì bỏ chi tiết thao tác cũ (sẽ phân bổ lại)
+    function setPickingLines(pk, lines) {
+      const sig = arr => JSON.stringify(Object.entries(arr.reduce((m, l) => { if (l.product_id) m[l.product_id] = (m[l.product_id] || 0) + Number(l.qty); return m; }, {})).sort());
+      const old = db.picking_items.filter(i => i.doc_id === pk.id);
+      if (db.picking_ops && sig(old) !== sig(lines)) db.picking_ops = db.picking_ops.filter(o => o.doc_id !== pk.id);
+      db.picking_items = db.picking_items.filter(i => i.doc_id !== pk.id);
+      lines.forEach((l, k) => {
+        const p = db.products.find(x => x.id === l.product_id);
+        db.picking_items.push({ id: nextId('picking_items'), doc_id: pk.id, line_no: k + 1, product_id: l.product_id || null, product_name: l.product_name || p?.name || '', unit: l.unit || p?.unit || '', qty: Number(l.qty), unit_cost: Number(l.unit_cost || 0) });
+      });
+    }
+    // ----- Chi tiết thao tác (như stock.move.line của Odoo): mỗi dòng = sản phẩm + vị trí + lô + số lượng -----
+    const opsOf = pk => db.picking_ops.filter(o => o.doc_id === pk.id);
+    function setOps(pk, ops) {
+      db.picking_ops = db.picking_ops.filter(o => o.doc_id !== pk.id);
+      ops.filter(o => Number(o.qty) > 0).forEach(o => db.picking_ops.push({ id: nextId('picking_ops'), doc_id: pk.id, product_id: Number(o.product_id), location_id: Number(o.location_id) || defLoc(), dest_location_id: o.dest_location_id ? Number(o.dest_location_id) : null, lot: String(o.lot || '').trim(), qty: Number(o.qty) }));
+    }
+    // Tự phân bổ: nhập vào vị trí mặc định (hàng theo lô lấy mã phiếu làm số lô);
+    // xuất lấy từ các vị trí / lô đang còn hàng, lô cũ trước (FIFO); trả hàng thì đi ngược đúng vị trí, lô đã xuất / nhập
+    function autoOps(pk) {
+      const items = db.picking_items.filter(i => i.doc_id === pk.id && i.product_id);
+      const out = [];
+      items.forEach(it => {
+        const p = db.products.find(x => x.id === it.product_id);
+        let need = Number(it.qty);
+        if (pk.type === 'noi_bo') { out.push({ product_id: it.product_id, location_id: pk.location_id || defLoc(), dest_location_id: pk.dest_location_id || defLoc(), lot: '', qty: need }); return; }
+        if ((pk.reason === 'tra_ban' || pk.reason === 'tra_mua') && pk.src_type) {
+          const sign = pk.reason === 'tra_ban' ? -1 : 1;
+          const src = new Map();
+          db.stock_moves.filter(m => m.src_type === pk.src_type && m.src_id === pk.src_id && m.product_id === it.product_id && Math.sign(m.qty) === sign).forEach(m => { const k = m.location_id + '|' + (m.lot || ''); src.set(k, (src.get(k) || 0) + Math.abs(m.qty)); });
+          for (const [k, q] of src) { if (need <= 0) break; const take = Math.min(q, need); need -= take; out.push({ product_id: it.product_id, location_id: Number(k.split('|')[0]), lot: k.split('|').slice(1).join('|'), qty: take }); }
+        }
+        if (need > 0 && pk.type === 'nhap') { out.push({ product_id: it.product_id, location_id: pk.location_id || defLoc(), lot: p?.tracking === 'lot' ? pk.code : '', qty: need }); return; }
+        if (need > 0) {
+          const qs = quants(it.product_id).filter(q => q.qty > 0 && (!pk.location_id || q.location_id === pk.location_id)).sort((a, b) => a.lot.localeCompare(b.lot) || a.location_id - b.location_id);
+          for (const q of qs) { if (need <= 1e-9) break; const take = Math.min(q.qty, need); need -= take; out.push({ product_id: it.product_id, location_id: q.location_id, lot: q.lot, qty: take }); }
+          if (need > 1e-9) out.push({ product_id: it.product_id, location_id: pk.location_id || defLoc(), lot: '', qty: need });
+        }
+      });
+      return out;
+    }
+    function checkOps(pk, ops) {
+      const items = db.picking_items.filter(i => i.doc_id === pk.id && i.product_id);
+      for (const it of items) {
+        const got = ops.filter(o => o.product_id === it.product_id).reduce((a, o) => a + Number(o.qty), 0);
+        if (Math.abs(got - Number(it.qty)) > 1e-9) throw new Error(`Chi tiết thao tác của "${it.product_name}" là ${got}, khác nhu cầu ${it.qty}. Sửa lại cho khớp hoặc bấm "Tự phân bổ".`);
+        const p = db.products.find(x => x.id === it.product_id);
+        if (p?.tracking === 'lot' && ops.some(o => o.product_id === it.product_id && !o.lot)) throw new Error(`"${it.product_name}" theo dõi theo lô: nhập số lô cho từng dòng chi tiết.`);
+      }
+      if (pk.type === 'noi_bo' && ops.some(o => !o.dest_location_id || o.dest_location_id === o.location_id)) throw new Error('Chuyển kho cần vị trí đi và vị trí đến khác nhau');
+    }
+    // Xác nhận phiếu: ghi sổ kho theo chi tiết thao tác; hàng nhập cập nhật giá vốn bình quân gia quyền (Odoo AVCO)
+    function validatePicking(pk, at, by) {
+      let ops = opsOf(pk);
+      if (!ops.length) { setOps(pk, autoOps(pk)); ops = opsOf(pk); }
+      checkOps(pk, ops);
+      const items = db.picking_items.filter(i => i.doc_id === pk.id && i.product_id);
+      items.forEach(l => {
+        const p = db.products.find(x => x.id === l.product_id);
+        if (!p) return;
+        const q = Number(l.qty);
+        let cost;
+        if (pk.type === 'nhap') {
+          cost = l.unit_cost > 0 ? Number(l.unit_cost) : p.cost;
+          const oh = onHand(p.id);
+          p.cost = Math.round(oh > 0 && oh + q > 0 ? (oh * p.cost + q * cost) / (oh + q) : cost);
+        } else cost = p.cost;
+        l.unit_cost = Math.round(cost);
+        // Giá vốn trên dòng đơn bán = giá vốn lúc xuất kho thật (không phải lúc lập báo giá)
+        if (pk.src_type === 'order' && pk.reason === 'ban') db.order_items.forEach(i => { if (i.doc_id === pk.src_id && i.product_id === p.id) i.unit_cost = Math.round(cost); });
+        const mv = (qty, loc, lot) => db.stock_moves.push({
+          id: nextId('stock_moves'), move_date: at || nowIso(), product_id: p.id, product_name: p.name, qty, unit_cost: Math.round(cost), location_id: loc, lot: lot || '',
+          kind: pk.reason, picking_id: pk.id, count_id: null, ref_code: pk.code, src_type: pk.src_type, src_id: pk.src_id, src_code: pk.src_code, note: pk.note || '', created_by: by || uid
+        });
+        ops.filter(o => o.product_id === p.id).forEach(o => {
+          if (pk.type === 'nhap') mv(Number(o.qty), o.location_id, o.lot);
+          else if (pk.type === 'xuat') mv(-Number(o.qty), o.location_id, o.lot);
+          else { mv(-Number(o.qty), o.location_id, o.lot); mv(Number(o.qty), o.dest_location_id, o.lot); }
+        });
+      });
+      Object.assign(pk, { status: 'hoan_tat', done_at: at || nowIso(), updated_by: by || uid, updated_at: at || nowIso() });
+    }
+    // Cân phiếu kho theo trạng thái chứng từ gốc (giống public.sync_doc_stock trong SQL)
+    // Dịch vụ (bảo hành, lắp đặt, vận chuyển...) không có tồn kho: không sinh phiếu kho, không vào sổ kho
+    const isSvc = pid => db.products.find(p => p.id === Number(pid))?.kind === 'dich_vu';
+    const noSvc = (items, what) => { const x = items.find(i => i.product_id && isSvc(i.product_id)); if (x) throw new Error(`"${x.product_name || db.products.find(p => p.id === Number(x.product_id))?.name}" là dịch vụ, không có tồn kho nên không đưa vào ${what}.`); };
+    function syncDoc(type, d, at, by) {
+      const cfg = DOC[type];
+      const items = db[cfg.items].filter(i => i.doc_id === d.id && i.product_id && !isSvc(i.product_id));
+      const want = {}, val = {};
+      // Đơn mua: phí ship và chiết khấu cả đơn chia theo giá trị từng dòng vào giá nhập (giá vốn = đúng số tiền phải trả)
+      const allSub = db[cfg.items].filter(i => i.doc_id === d.id).reduce((s, i) => s + lineAmt(i.qty, i.price, i.discount), 0);
+      // Thuế GTGT vào giá vốn khi không được khấu trừ (cài đặt vat_in_cost, mặc định có)
+      const vatIn = db.settings.vat_in_cost !== false ? Number(d.vat_amount || 0) : 0;
+      const k = type === 'purchase' && allSub > 0 ? (allSub + Number(d.shipping_fee || 0) - Number(d.discount || 0) + vatIn) / allSub : 1;
+      items.forEach(i => { want[i.product_id] = (want[i.product_id] || 0) + Number(i.qty); val[i.product_id] = (val[i.product_id] || 0) + lineAmt(i.qty, i.price, i.discount) * k; });
+      const have = {};
+      db.stock_moves.filter(m => m.src_type === type && m.src_id === d.id).forEach(m => { have[m.product_id] = (have[m.product_id] || 0) + Number(m.qty); });
+      const active = cfg.stockOn.includes(d.status);
+      const main = [], rev = [];
+      new Set([...Object.keys(want), ...Object.keys(have)].map(Number)).forEach(pid => {
+        const diff = (active ? (want[pid] || 0) : 0) * cfg.sign - (have[pid] || 0);
+        if (Math.abs(diff) < 1e-9) return;
+        const line = { product_id: pid, qty: Math.abs(diff), unit_cost: type === 'purchase' && want[pid] ? val[pid] / want[pid] : 0 };
+        (diff * cfg.sign > 0 ? main : rev).push(line);
+      });
+      const src = { src_type: type, src_id: d.id, src_code: d.code, partner_name: d.partner_name, location_id: d.location_id || null };
+      const pending = () => db.pickings.find(pk => pk.src_type === type && pk.src_id === d.id && pk.status === 'san_sang');
+      if (main.length) {
+        let pk = pending();
+        if (pk) setPickingLines(pk, main); else pk = newPicking({ ...cfg.main, ...src }, main, 'san_sang', at, by);
+        validatePicking(pk, at, by);
+      }
+      if (rev.length) validatePicking(newPicking({ ...cfg.rev, ...src, note: d.status === 'huy' ? 'Hoàn kho do huỷ ' + d.code : 'Điều chỉnh theo ' + d.code }, rev, 'san_sang', at, by), at, by);
+      const pk = pending();
+      if (cfg.wait.includes(d.status) && items.length) {
+        const lines = Object.keys(want).map(pid => ({ product_id: +pid, qty: want[pid], unit_cost: type === 'purchase' ? val[pid] / want[pid] : 0 }));
+        if (pk) setPickingLines(pk, lines);
+        else newPicking({ ...cfg.main, ...src, pick_date: type === 'purchase' ? (d.expected_date || d.order_date) : d.order_date }, lines, 'san_sang', at, by);
+      } else if (pk) Object.assign(pk, { status: 'huy', updated_by: by || uid, updated_at: at || nowIso() });
+    }
+    // ----- Hoa hồng -----
+    const nameOfProfile = id => db.profiles.find(p => p.id === id)?.full_name || '';
+    function defaultComm(profileId) {
+      const plan = db.commission_plans.find(p => p.active && p.is_default && p.applies_to !== 'ctv');
+      return plan ? [{ recipient_type: 'nhan_vien', profile_id: profileId, base: plan.base, rate: plan.rate, plan_id: plan.id }] : [];
+    }
+    function setCommLines(o, lines) {
+      const keep = db.order_commissions.filter(l => l.doc_id === o.id && l.payment_id);
+      db.order_commissions = db.order_commissions.filter(l => l.doc_id !== o.id || l.payment_id);
+      (lines || []).filter(l => !l.payment_id).forEach(l => {
+        if (!(Number(l.rate) >= 0 && Number(l.rate) <= 100)) throw new Error('Tỷ lệ hoa hồng phải từ 0 đến 100%');
+        const ag = l.recipient_type === 'ctv' ? db.agents.find(a => a.id === Number(l.agent_id)) : null;
+        if (l.recipient_type === 'ctv' && !ag) throw new Error('Chọn cộng tác viên hưởng hoa hồng');
+        if (l.recipient_type !== 'ctv' && !db.profiles.find(p => p.id === l.profile_id)) throw new Error('Chọn nhân viên hưởng hoa hồng');
+        db.order_commissions.push({
+          id: nextId('order_commissions'), doc_id: o.id, recipient_type: l.recipient_type === 'ctv' ? 'ctv' : 'nhan_vien',
+          profile_id: l.recipient_type === 'ctv' ? null : l.profile_id, agent_id: ag ? ag.id : null,
+          recipient_name: ag ? ag.name : nameOfProfile(l.profile_id), base: l.base === 'lai_gop' ? 'lai_gop' : 'doanh_thu', rate: Number(l.rate),
+          plan_id: l.plan_id || null, note: l.note || '', payment_id: null, paid_amount: null, paid_at: null
+        });
+      });
+      return keep;
+    }
+    function payCommRaw(ids, head, at, by) {
+      const lines = db.order_commissions.filter(l => ids.includes(l.id));
+      if (!lines.length) throw new Error('Chưa chọn dòng hoa hồng nào');
+      const key = l => l.recipient_type + ':' + (l.profile_id || l.agent_id);
+      if (new Set(lines.map(key)).size > 1) throw new Error('Mỗi lần chi cho 1 người hưởng');
+      let total = 0;
+      lines.forEach(l => {
+        const o = db.orders.find(x => x.id === l.doc_id);
+        if (l.payment_id) throw new Error('Có dòng đã chi rồi');
+        if (!o || o.status === 'huy' || !DOC.order.counted.includes(o.status)) throw new Error('Có dòng thuộc đơn chưa xác nhận hoặc đã huỷ');
+        const paid = window.DMS?.allocPaid ? (window.DMS.allocPaid('customer', db.orders, db.payments, DOC.order.counted)[o.id] || 0) : db.payments.filter(x => x.order_id === o.id).reduce((a, x) => a + Number(x.amount), 0);
+        if (paid < Number(o.total) - 0.5) throw new Error(`Đơn ${o.code} chưa thu đủ tiền, chưa chi hoa hồng được`);
+        l._amt = commAmt(l, o, db.order_items.filter(i => i.doc_id === o.id));
+        total += l._amt;
+      });
+      if (!(total > 0)) throw new Error('Tổng hoa hồng bằng 0');
+      const pay = addPaymentRaw({ pay_date: head.pay_date || (at || nowIso()).slice(0, 10), direction: 'chi', category: 'hoa_hong', partner_name: lines[0].recipient_name, amount: total, method: head.method || 'chuyen_khoan', note: head.note || `Chi hoa hồng ${lines.length} đơn` }, at, by);
+      lines.forEach(l => { l.payment_id = pay.id; l.paid_amount = l._amt; l.paid_at = at || nowIso(); delete l._amt; });
+      return pay;
+    }
+    const log = (type, doc_id, action, from_status, to_status, at, by) => {
+      db.doc_history.push({ id: nextId('doc_history'), doc_type: type, doc_id, action, from_status, to_status, changed_by: by || uid, changed_at: at || nowIso() });
+      if (action === 'tao') followRaw(type, doc_id, by || uid);
+      if (at === undefined && action === 'doi_trang_thai' && from_status !== to_status) {
+        const nm = resName(type, doc_id);
+        notifyRaw(followersOf(type, doc_id), { model: type, res_id: doc_id, res_name: nm, kind: 'tracking', body: '', values: [{ f: 'status', label: 'Trạng thái', old: statusLabel(type, from_status), new: statusLabel(type, to_status) }], author_id: by || uid, created_at: nowIso() });
+      }
+    };
+
+    function saveDocRaw(type, head, items, at, by) {
+      const cfg = DOC[type];
+      if (!items.length) throw new Error('Chứng từ cần ít nhất 1 dòng hàng');
+      if (items.some(i => !(Number(i.qty) > 0))) throw new Error('Số lượng phải lớn hơn 0');
+      if (items.some(i => !(Number(i.price) >= 0))) throw new Error('Đơn giá không được âm');
+      if (items.some(i => !(Number(i.discount || 0) >= 0 && Number(i.discount || 0) <= 100))) throw new Error('Chiết khấu dòng phải từ 0 đến 100%');
+      const sub = items.reduce((s, i) => s + lineAmt(i.qty, i.price, i.discount), 0);
+      const ship = +head.shipping_fee || 0, disc = +head.discount || 0;
+      // Hạn mức chiết khấu nhân viên được tự cho (Quản lý không giới hạn)
+      let needApproval = '';
+      if (type === 'order' && by === undefined && !isMgr()) {
+        const max = Number(db.settings.staff_max_discount ?? 10);
+        // Phần chiết khấu do chính sách Quản lý đã duyệt (khuyến mãi đang hiệu lực) không tính vào hạn mức
+        const Dx = window.DMS;
+        const ruleL = i => Number(Dx?.suggestLineDiscount?.(head.partner_id || null, i.product_id || null, Number(i.qty), head.order_date)?.percent || 0);
+        const allowL = i => Math.max(max, ruleL(i));
+        const over = items.find(i => Number(i.discount || 0) > allowL(i) + 1e-9);
+        const listTotal = items.reduce((s, i) => s + Number(i.qty) * Number(i.price), 0);
+        const allowedSub = items.reduce((s, i) => s + lineAmt(i.qty, i.price, Math.min(Number(i.discount || 0), allowL(i))), 0);
+        const ruleO = Number(Dx?.suggestOrderDiscount?.(allowedSub, head.order_date)?.percent || 0);
+        const allowedPct = listTotal ? (listTotal - allowedSub * (1 - ruleO / 100)) / listTotal * 100 : 0;
+        const totalPct = listTotal ? (listTotal - sub + disc) / listTotal * 100 : 0;
+        // Vượt hạn mức: không chặn nữa mà đánh dấu chờ Quản lý duyệt giá; chưa duyệt thì không chốt đơn được
+        if (over || totalPct > Math.max(max, allowedPct) + 0.01) needApproval = `Chiết khấu ${Math.round(totalPct * 10) / 10}% vượt hạn mức ${max}% (ngoài bảng giá, chính sách)`;
+      }
+      const h = {
+        order_date: head.order_date, partner_id: head.partner_id || null, partner_name: String(head.partner_name).trim(),
+        phone: head.phone || '', address: head.address || '', subtotal: sub, shipping_fee: ship, discount: disc,
+        total: Math.max(sub + ship - disc, 0), note: head.note || '', location_id: head.location_id ? Number(head.location_id) : null
+      };
+      // Đơn mua: thuế GTGT ghi riêng (số tiền thuế theo hoá đơn), tổng phải trả = tiền hàng + ship - CK + thuế
+      if (type === 'purchase') { const vat = Math.max(0, Math.round(Number(head.vat_amount) || 0)); h.vat_rate = Number(head.vat_rate) || 0; h.vat_amount = vat; h.total = Math.max(sub + ship - disc + vat, 0); }
+      if (type === 'purchase') h.expected_date = head.expected_date || null;
+      if (type === 'order') {
+        const cur = head.id ? db.orders.find(x => x.id === head.id) : null;
+        const was = cur ? (cur.salesperson_id || cur.created_by) : (by || uid);
+        const sp = head.salesperson_id || was;
+        if (sp !== was && by === undefined && !isMgr()) throw new Error('Chỉ Quản lý đổi được nhân viên bán hàng');
+        if (!db.profiles.some(p => p.id === sp && (p.active || sp === was))) throw new Error('Nhân viên bán hàng không hợp lệ hoặc đã bị khoá');
+        h.salesperson_id = sp;
+      }
+      let d; const keepCost = {};
+      if (head.id) {
+        d = db[cfg.table].find(x => x.id === head.id);
+        if (!d) throw new Error('Không tìm thấy chứng từ');
+        if (d.status !== cfg.first && (locked(d.order_date) || locked(h.order_date))) throw lockErr();
+        // Đổi khách / NCC khi đơn đã có phiếu thu chi: công nợ 2 bên sẽ lệch, phải xử lý phiếu trước
+        const fkPay = type === 'order' ? 'order_id' : 'purchase_id';
+        if ((d.partner_id || null) !== (h.partner_id || null) && db.payments.some(x => x[fkPay] === d.id)) throw new Error(`Đơn đã có phiếu ${type === 'order' ? 'thu' : 'chi'}, không đổi ${type === 'order' ? 'khách hàng' : 'nhà cung cấp'} được. Xoá hoặc chuyển phiếu trước.`);
+        if (type === 'purchase' && by === undefined && !isMgr() && d.status !== cfg.first) {
+          const old = db[cfg.items].filter(i => i.doc_id === d.id);
+          const sig = arr => JSON.stringify(arr.map(i => [i.product_id || i.product_name, Number(i.price), Number(i.discount || 0)]).sort());
+          if (sig(old) !== sig(items) || Number(d.shipping_fee || 0) !== ship || Number(d.discount || 0) !== disc) throw new Error('Đơn mua đã đặt hàng: giá, chiết khấu, phí ship chỉ Quản lý sửa được (ảnh hưởng giá vốn).');
+        }
+        const changed = diffVals(type, d, h);
+        Object.assign(d, h, { updated_by: by || uid, updated_at: at || nowIso() });
+        if (changed.length && at === undefined) postRaw({ model: type, res_id: d.id, kind: 'tracking', values: changed, by });
+        // Đơn đã xuất kho: giữ giá vốn đã ghi của từng sản phẩm, không lấy lại theo giá vốn hôm sửa
+        if (type === 'order' && cfg.stockOn.includes(d.status)) db[cfg.items].forEach(i => { if (i.doc_id === d.id && i.product_id) keepCost[i.product_id] = i.unit_cost; });
+        db[cfg.items] = db[cfg.items].filter(i => i.doc_id !== d.id);
+        log(type, d.id, 'sua', d.status, d.status, at, by);
+      } else {
+        const id = nextId(cfg.table);
+        d = { id, code: cfg.prefix + pad(id), status: cfg.first, ...h, created_by: by || uid, created_at: at || nowIso(), updated_by: by || uid, updated_at: at || nowIso() };
+        db[cfg.table].push(d);
+        log(type, id, 'tao', null, cfg.first, at, by);
+      }
+      items.forEach((i, k) => {
+        const p = db.products.find(x => x.id === i.product_id);
+        db[cfg.items].push({
+          id: nextId(cfg.items), doc_id: d.id, line_no: k + 1, product_id: i.product_id || null, product_name: i.product_name, unit: i.unit || '',
+          qty: Number(i.qty), price: Number(i.price), discount: Math.round(Number(i.discount || 0) * 1e8) / 1e8, price_rule: String(i.price_rule || '').slice(0, 200),
+          unit_cost: type === 'order' ? (keepCost[i.product_id] ?? (p?.cost || 0)) : Math.round(Number(i.price) * (1 - (Number(i.discount) || 0) / 100) * (sub > 0 ? (sub + ship - disc + (db.settings.vat_in_cost !== false ? Number(h.vat_amount || 0) : 0)) / sub : 1)), amount: lineAmt(i.qty, i.price, i.discount)
+        });
+      });
+      if (type === 'order') {
+        // Giá ngoài chính sách: giữ "đã duyệt" nếu giá không đổi so với lúc duyệt, đổi giá thì phải duyệt lại
+        const sig = priceSig(items, disc);
+        if (needApproval && d.status === 'moi' && !(d.approval_state === 'duyet' && d.approval_sig === sig)) {
+          if (d.approval_state !== 'can_duyet') {
+            Object.assign(d, { approval_state: 'can_duyet', approval_note: needApproval, approval_sig: sig });
+            postRaw({ model: 'order', res_id: d.id, kind: 'note', body: 'Gửi Quản lý duyệt giá: ' + needApproval, to: db.profiles.filter(p => p.role === 'quan_ly' && p.active).map(p => p.id) });
+          } else d.approval_sig = sig;
+        } else if (!needApproval && d.approval_state === 'can_duyet') Object.assign(d, { approval_state: null, approval_note: '' });
+        stageLog(d, at, by);
+        const creator = d.salesperson_id || by || d.created_by;
+        if (!head.id && (head.commissions === undefined || (by === undefined && !isMgr()))) setCommLines(d, defaultComm(creator));
+        else if (head.commissions !== undefined && (by !== undefined || isMgr())) setCommLines(d, head.commissions);
+      }
+      if (head.id) syncDoc(type, d, at, by);
+      return d;
+    }
+    function setStatusRaw(type, d, status, at, by) {
+      const cfg = DOC[type];
+      if (locked(d.order_date) && cfg.counted.includes(d.status) !== cfg.counted.includes(status)) throw lockErr();
+      if (type === 'order' && cfg.counted.includes(d.status) && !cfg.counted.includes(status) && db.order_commissions.some(l => l.doc_id === d.id && l.payment_id))
+        throw new Error('Đơn đã chi hoa hồng, không huỷ hay mở lại được. Thu hồi hoa hồng trước (xoá phiếu chi hoa hồng ở Phiếu thu chi) rồi làm lại.');
+      if (type === 'order' && d.status === 'moi' && status === 'da_xac_nhan' && d.approval_state === 'can_duyet') {
+        if (by === undefined && !isMgr()) throw new Error('Đơn có giá ngoài chính sách đang chờ Quản lý duyệt, chưa chốt được.');
+        Object.assign(d, { approval_state: 'duyet', approval_by: by || uid, approval_at: at || nowIso() });
+      }
+      const from = d.status;
+      Object.assign(d, { status, updated_by: by || uid, updated_at: at || nowIso() });
+      if (type === 'order' && status !== 'huy') d.lost_reason = d.lost_reason && status === from ? d.lost_reason : '';
+      log(type, d.id, 'doi_trang_thai', from, status, at, by);
+      syncDoc(type, d, at, by);
+      if (type === 'order') stageLog(d, at, by);
+    }
+    // Nhật ký giai đoạn: mỗi lần đổi giai đoạn ghi 1 dòng (giờ vào, ai chuyển); không ai sửa được
+    function stageLog(d, at, by) {
+      const k = stageKey(d), last = db.order_stages.filter(x => x.doc_id === d.id).pop();
+      if (last && last.stage === k) return;
+      db.order_stages.push({ id: nextId('order_stages'), doc_id: d.id, stage: k, at: at || nowIso(), by: by || uid });
+    }
+    function addPaymentRaw(row, at, by) {
+      if (!(Number(row.amount) > 0)) throw new Error('Số tiền phải lớn hơn 0');
+      if (locked(row.pay_date)) throw lockErr();
+      const id = nextId('payments');
+      const p = { id, code: (row.direction === 'thu' ? 'PT' : 'PC') + pad(id), category: row.direction === 'thu' ? 'ban_hang' : 'mua_hang', ...pickFields('payments', row), created_by: by || uid, created_at: at || nowIso(), updated_by: by || uid, updated_at: at || nowIso() };
+      db.payments.push(p);
+      return p;
+    }
+    function manualPickingRaw(head, items, status, at, by) {
+      if (!items.length) throw new Error('Phiếu cần ít nhất 1 dòng hàng');
+      noSvc(items, 'phiếu kho');
+      const pk = newPicking({ type: head.type, reason: head.reason, partner_name: head.partner_name, pick_date: head.pick_date, note: head.note, location_id: head.location_id, dest_location_id: head.dest_location_id }, items, status || 'nhap', at, by);
+      if (head.ops) setOps(pk, head.ops);
+      return pk;
+    }
+    function countRaw(head, items, at, by) {
+      const id = nextId('stock_counts');
+      const c = { id, code: 'KK' + pad(id), count_date: head.count_date || (at || nowIso()).slice(0, 10), status: 'nhap', note: head.note || '', applied_at: null, created_by: by || uid, created_at: at || nowIso(), updated_by: by || uid, updated_at: at || nowIso() };
+      db.stock_counts.push(c);
+      setCountLines(c, items);
+      return c;
+    }
+    function setCountLines(c, items) {
+      noSvc(items, 'phiếu kiểm kê');
+      const old = db.count_items.filter(i => i.doc_id === c.id);
+      db.count_items = db.count_items.filter(i => i.doc_id !== c.id);
+      items.forEach((l, k) => {
+        const p = db.products.find(x => x.id === l.product_id);
+        const loc = Number(l.location_id) || defLoc(), lot = String(l.lot || '').trim();
+        const cq = l.counted_qty == null || l.counted_qty === '' ? null : Number(l.counted_qty);
+        // Số đếm không đổi so với lần lưu trước: giữ số tồn hệ thống của lúc đếm
+        const o = old.find(x => x.product_id === l.product_id && x.location_id === loc && (x.lot || '') === lot);
+        const sys = o && cq != null && o.counted_qty === cq && o.counted_at ? o.system_qty : onHand(l.product_id, loc, lot);
+        db.count_items.push({ id: nextId('count_items'), doc_id: c.id, line_no: k + 1, product_id: l.product_id, product_name: p?.name || l.product_name || '', unit: p?.unit || '', location_id: loc, lot, system_qty: sys, counted_qty: cq, counted_at: cq == null ? null : (o && o.counted_qty === cq && o.counted_at) || nowIso(), unit_cost: p?.cost || 0 });
+      });
+    }
+    function applyCountRaw(c, at, by) {
+      db.count_items.filter(i => i.doc_id === c.id && i.counted_qty != null).forEach(l => {
+        const p = db.products.find(x => x.id === l.product_id);
+        if (!p) return;
+        // Chênh lệch = số đếm - tồn hệ thống lúc đếm; giao dịch phát sinh sau lúc đếm giữ nguyên
+        if (!l.counted_at) l.system_qty = onHand(p.id, l.location_id, l.lot || '');
+        l.unit_cost = p.cost;
+        const diff = l.counted_qty - l.system_qty;
+        if (Math.abs(diff) < 1e-9) return;
+        db.stock_moves.push({ id: nextId('stock_moves'), move_date: at || nowIso(), product_id: p.id, product_name: p.name, qty: diff, unit_cost: p.cost, location_id: l.location_id, lot: l.lot || '', kind: 'kiem_ke', picking_id: null, count_id: c.id, ref_code: c.code, src_type: null, src_id: null, src_code: '', note: c.note || '', created_by: by || uid });
+      });
+      Object.assign(c, { status: 'da_ap_dung', applied_at: at || nowIso(), updated_by: by || uid, updated_at: at || nowIso() });
+    }
+    const engine = {
+      saveDoc: saveDocRaw, setStatus: setStatusRaw, addPayment: addPaymentRaw,
+      picking: (h, items, at, by) => { const pk = manualPickingRaw(h, items, 'nhap', at, by); validatePicking(pk, at, by); return pk; },
+      quants, onHand,
+      count: (h, items, apply, at, by) => { const c = countRaw(h, items, at, by); if (apply) applyCountRaw(c, at, by); return c; },
+      payComm: (ids, head, at, by) => payCommRaw(ids, head, at, by),
+      lineAmt, commAmt, nextId,
+      note: (model, res_id, body, at, by) => postRaw({ model, res_id, kind: 'note', body, at, by }),
+      close: row => db.period_closings.push({ id: nextId('period_closings'), ...row })
+    };
+
+    function seedMail() {
+      const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+      const ago = h => new Date(Date.now() - h * 3600e3).toISOString();
+      const act = (model, res_id, type, summary, due, user, by, note = '') => {
+        db.activities.push({ id: nextId('activities'), model, res_id, res_name: resName(model, res_id), type, summary, note, due_date: due, user_id: user, created_by: by, created_at: ago(30) });
+        followRaw(model, res_id, user);
+      };
+      const ords = db.orders.slice().sort((a, b) => b.id - a.id);
+      const o1 = ords.find(o => o.status === 'da_xac_nhan') || ords[0];
+      const o2 = ords.find(o => o.status === 'dang_giao') || ords[1];
+      const o3 = ords.find(o => o.status === 'hoan_tat') || ords[2];
+      const pu = db.purchases.slice().sort((a, b) => b.id - a.id).find(x => x.status === 'da_dat') || db.purchases[0];
+      const low = db.products.find(x => x.active);
+      if (o1) act('order', o1.id, 'call', 'Gọi khách xác nhận giờ giao', day(0), o1.created_by, 'u1');
+      if (o2) act('order', o2.id, 'todo', 'Kiểm tra đơn vị vận chuyển đã lấy hàng', day(-2), o2.created_by, 'u1');
+      if (o3) act('order', o3.id, 'call', 'Nhắc khách thanh toán phần còn lại', day(-4), 'u1', 'u1');
+      if (pu) act('purchase', pu.id, 'email', 'Hỏi NCC lịch giao hàng', day(2), 'u1', 'u1');
+      if (low) act('product', low.id, 'todo', 'Đặt thêm hàng trước đợt khuyến mãi', day(5), 'u1', 'u2');
+      act(null, null, 'remind', 'Chốt sổ tháng trước', day(1), 'u1', 'u1');
+      act(null, null, 'meeting', 'Họp đầu tuần với nhóm bán hàng', day(3), 'u2', 'u1');
+      if (o1) {
+        followRaw('order', o1.id, 'u1');
+        postRaw({ model: 'order', res_id: o1.id, kind: 'note', body: '@Hồ Bảo Khang khách xin giảm thêm 5% nếu lấy thêm 2 cái, anh duyệt giúp em.', at: ago(5), by: o1.created_by === 'u1' ? 'u2' : o1.created_by });
+        postRaw({ model: 'order', res_id: o1.id, kind: 'comment', body: 'Đã gọi khách, hẹn giao chiều mai.', at: ago(2), by: o1.created_by === 'u1' ? 'u3' : o1.created_by });
+      }
+      if (pu) postRaw({ model: 'purchase', res_id: pu.id, kind: 'comment', body: 'NCC báo hàng về trễ 2 ngày do kẹt xe ở cảng.', at: ago(20), by: 'u1' });
+      if (o2) notifyRaw(['u1', 'u2', 'u3'], { model: 'order', res_id: o2.id, res_name: resName('order', o2.id), kind: 'tracking', body: '', values: [{ f: 'status', label: 'Trạng thái', old: statusLabel('order', 'da_xac_nhan'), new: statusLabel('order', 'dang_giao') }], author_id: 'u3', created_at: ago(8) });
+    }
+    const MAIL = ['activities', 'messages', 'followers', 'notifications'];
+
+    // Gắn danh mục cho sản phẩm chưa có (all = phân lại cả sản phẩm đã có danh mục)
+    function autoCateg(all = false) {
+      const C = window.DMS_CATEG; if (!C) return 0;
+      db.product_categories ||= [];
+      const at = nowIso();
+      const make = r => ({ id: nextId('product_categories'), ...r, created_by: 'u1', created_at: at, updated_by: 'u1', updated_at: at });
+      let n = 0;
+      db.products.forEach(p => { if (all || !p.categ_id) { const id = C.ensurePathSync(db.product_categories, C.classify(p), make); if (p.categ_id !== id) { p.categ_id = id; n++; } } });
+      return n;
+    }
+    function fresh() {
+      db = { version: 5, dataset: DATASET, seedRev: 2, warranty_claims: [], feedback: [], product_categories: [], brands: [], pricelists: [], pricelist_items: [], order_stages: [], customer_stages: [], activities: [], messages: [], followers: [], notifications: [], seq: {}, profiles: [], customers: [], suppliers: [], products: [], orders: [], order_items: [], purchases: [], purchase_items: [], pickings: [], picking_items: [], stock_counts: [], count_items: [], stock_moves: [], payments: [], period_closings: [], doc_history: [], discount_rules: [], agents: [], commission_plans: [], order_commissions: [], locations: [], picking_ops: [], settings: { staff_max_discount: 10, default_location_id: 1 } };
+      window.DMS_DEMO_SEED(db, engine, DATASET);
+      // Dữ liệu mẫu (kiểm thử) mới có brand, bảng giá, trao đổi mẫu; dữ liệu thật không thêm gì tự chế
+      if (DATASET === 'sample') { window.DMS_DEMO_CATALOG?.(db, { nextId }); seedMail(); }
+      else [['order', 'orders'], ['purchase', 'purchases'], ['customer', 'customers'], ['supplier', 'suppliers'], ['product', 'products']].forEach(([m, t]) => db[t].forEach(r => followRaw(m, r.id, r.created_by)));
+      autoCateg();
+      save();
+    }
+    try { db = JSON.parse(ls.get(KEY) || 'null'); } catch (_) { db = null; }
+    if (!db || db.version !== 5 || (db.dataset || 'sample') !== DATASET) fresh();
+    else if (db.orders.some(o => !o.salesperson_id)) { db.orders.forEach(o => { o.salesperson_id ||= o.created_by; }); save(); }
+    // Bản 6.5: dữ liệu NTK nạp lại 1 lần để tách mã dịch vụ (PKK-BH) khỏi tồn kho
+    if (db && DATASET === 'ntk' && db.seedRev !== 2) fresh();
+    if (db) { db.warranty_claims ||= []; db.feedback ||= []; if (db.products.some(p => !p.kind)) { db.products.forEach(p => { p.kind ||= 'hang_hoa'; }); save(); } }
+    // Bản 6.3: brand, bảng giá, nhật ký giai đoạn đơn, vòng đời khách
+    if (db && !db.order_stages) {
+      ['brands', 'pricelists', 'pricelist_items', 'order_stages', 'customer_stages'].forEach(k => { db[k] ||= []; });
+      const map = { tao: 'bao_gia', moi: 'bao_gia', da_xac_nhan: 'don_ban', dang_giao: 'xuat_kho', hoan_tat: 'da_giao', huy: 'huy' };
+      db.doc_history.filter(h => h.doc_type === 'order').sort((a, b) => a.changed_at.localeCompare(b.changed_at)).forEach(h => {
+        const k = h.action === 'tao' ? 'bao_gia' : h.action === 'doi_trang_thai' ? map[h.to_status] : null;
+        const last = db.order_stages.filter(x => x.doc_id === h.doc_id).pop();
+        if (k && (!last || last.stage !== k)) db.order_stages.push({ id: nextId('order_stages'), doc_id: h.doc_id, stage: k, at: h.changed_at, by: h.changed_by });
+      });
+      window.DMS_DEMO_CATALOG?.(db, { nextId });
+      save();
+    }
+    // Bản chạy thử cũ còn tên mẫu: đổi sang danh sách người dùng của nhóm, giữ nguyên dữ liệu
+    if (db && window.DMS_DEMO_USERS && !db.profiles.some(p => p.id === 'u5')) {
+      window.DMS_DEMO_USERS.forEach(u => { const p = db.profiles.find(x => x.id === u.id); if (p) Object.assign(p, { full_name: u.full_name, email: u.email, role: u.role }); else db.profiles.push({ ...u, active: true, created_at: new Date().toISOString() }); });
+      db.seq.profiles = Math.max(db.seq.profiles || 0, db.profiles.length);
+      ['order_commissions'].forEach(t => (db[t] || []).forEach(l => { if (l.profile_id) l.recipient_name = db.profiles.find(p => p.id === l.profile_id)?.full_name || l.recipient_name; }));
+      save();
+    }
+    else if (MAIL.some(k => !db[k])) {
+      MAIL.forEach(k => { db[k] ||= []; });
+      [['order', 'orders'], ['purchase', 'purchases'], ['picking', 'pickings'], ['customer', 'customers'], ['supplier', 'suppliers'], ['product', 'products']].forEach(([m, t]) => db[t].forEach(r => followRaw(m, r.id, r.created_by)));
+      seedMail(); save();
+    }
+    // Bản 6.6: danh mục sản phẩm cha / con kiểu Odoo; dữ liệu cũ tự phân nhóm 1 lần theo tên sản phẩm
+    if (db && !db.product_categories) { db.product_categories = []; autoCateg(); save(); }
+    ['dolthai-demo-v1', 'dolthai-demo-v2', 'dolthai-demo-v3', 'dolthai-demo-v4'].forEach(k => ls.del(k));
+
+    function upsert(t, row) {
+      const r = pickFields(t, row);
+      const model = TABLE_MODEL[t];
+      if (t === 'product_categories') {
+        if ('name' in r) { r.name = String(r.name || '').trim(); if (!r.name) throw new Error('Nhập tên danh mục'); }
+        const pid = 'parent_id' in r ? r.parent_id || null : (row.id ? db.product_categories.find(x => x.id === row.id)?.parent_id || null : null);
+        const nm = r.name ?? db.product_categories.find(x => x.id === row.id)?.name;
+        if (db.product_categories.some(x => x.id !== row.id && (x.parent_id || null) === pid && String(x.name).toLowerCase() === String(nm).toLowerCase())) throw new Error('Đã có danh mục cùng tên trong cùng danh mục cha');
+        // Không cho chọn danh mục cha là chính nó hoặc danh mục con của nó (vòng lặp)
+        for (let c = pid, n = 0; c && n < 50; n++) { if (row.id && c === row.id) throw new Error('Danh mục cha không được là chính nó hoặc danh mục con của nó'); c = db.product_categories.find(x => x.id === c)?.parent_id || null; }
+      }
+      if (row.id) {
+        const cur = db[t].find(x => x.id === row.id);
+        if (!cur) throw new Error('Không tìm thấy dữ liệu');
+        if (t === 'products' && r.kind === 'dich_vu' && cur.kind !== 'dich_vu' && db.stock_moves.some(m => m.product_id === cur.id)) throw new Error('Sản phẩm đã có nhập xuất kho nên không đổi sang dịch vụ được. Tạo mã dịch vụ mới và ngừng bán mã này.');
+        if (t === 'products' && r.kind === 'dich_vu') Object.assign(r, { tracking: 'none', min_qty: 0 });
+        if (t === 'products' && r.tracking === 'lot' && cur.tracking !== 'lot' && quants(cur.id).some(q => !q.lot && q.qty > 1e-9)) throw new Error('Sản phẩm đang có tồn chưa gắn lô. Kiểm kê gắn lô cho số tồn này (hoặc xuất hết) rồi mới chuyển sang theo dõi theo lô.');
+        if (t === 'locations' && r.active === false && cur.active !== false) {
+          if (Number(db.settings.default_location_id) === cur.id) throw new Error('Đây là vị trí mặc định, đổi vị trí mặc định trước rồi mới ngừng dùng');
+          if (db.stock_moves.some(m => m.location_id === cur.id) && db.products.some(p => Math.abs(onHand(p.id, cur.id)) > 1e-9)) throw new Error('Vị trí còn hàng, chuyển hết hàng đi rồi mới ngừng dùng');
+        }
+        const changed = model ? diffVals(model, cur, r) : [];
+        Object.assign(cur, r, { updated_by: uid, updated_at: nowIso() });
+        if (changed.length) postRaw({ model, res_id: cur.id, kind: 'tracking', values: changed });
+        return cur;
+      }
+      const n = { id: nextId(t), ...r, created_by: uid, created_at: nowIso(), updated_by: uid, updated_at: nowIso() };
+      if (t === 'products') { n.cost = n.cost || 0; n.kind ||= 'hang_hoa'; if (n.kind === 'dich_vu') Object.assign(n, { tracking: 'none', min_qty: 0 }); }
+      if (t === 'warranty_claims') { n.code = 'BH' + String(n.id).padStart(5, '0'); n.status ||= 'tiep_nhan'; }
+      if (t === 'feedback') n.status ||= 'moi';
+      db[t].push(n);
+      if (model) followRaw(model, n.id, uid);
+      return n;
+    }
+    const findPk = id => { const pk = db.pickings.find(x => x.id === id); if (!pk) throw new Error('Không tìm thấy phiếu kho'); return pk; };
+    // Xoá bản ghi thì xoá kèm hoạt động, người theo dõi, thông báo, trao đổi của nó (không để lại tên khách trong tin cũ)
+    const dropMail = (model, id) => {
+      const hit = x => x.model === model && x.res_id === id;
+      ['activities', 'followers', 'notifications', 'messages'].forEach(k => { db[k] = (db[k] || []).filter(x => !hit(x)); });
+    };
+
+    return {
+      mode: 'demo', pendingAuthType: null, dataset: DATASET,
+      demoUsers: () => clone(db.profiles.filter(p => p.active)),
+      resetDemo() { fresh(); },
+      async user() { return me() ? { id: uid, email: me().email } : null; },
+      onAuth(cb) { authCb = cb; },
+      async signIn(email, password, remember = true) {
+        const p = db.profiles.find(x => x.email.toLowerCase() === String(email).trim().toLowerCase());
+        if (!p || !password) throw new Error('Sai email hoặc mật khẩu');
+        if (!p.active) throw new Error('Tài khoản đã bị khoá');
+        uid = p.id; setRemember(remember);
+        if (remember) ls.set(SKEY, uid); else { ls.del(SKEY); try { sessionStorage.setItem(SKEY, uid); } catch (_) { /* bỏ qua */ } }
+        p.last_sign_in_at = nowIso(); save();
+      },
+      async signOut() { uid = null; ls.del(SKEY); try { sessionStorage.removeItem(SKEY); } catch (_) { /* bỏ qua */ } authCb('SIGNED_OUT'); },
+      async sendReset() { /* chạy thử: không gửi email */ },
+      async setPassword(pw) { need(true); checkPw(pw, me().email); me().must_change_password = false; save(); },
+      async changePassword(current, next) { need(true); if (!current) throw new Error('Mật khẩu hiện tại không đúng'); checkPw(next, me().email); },
+      async signOutOthers() { need(true); },
+      async updateMyName(name) { need(true); const n = String(name || '').trim(); if (!n || n.length > 120) throw new Error('Họ tên từ 1 đến 120 ký tự'); me().full_name = n; save(); },
+      async clearMustChange() { need(true); me().must_change_password = false; save(); },
+      async memberLogins() { need(isMgr()); return db.profiles.map(p => ({ id: p.id, last_sign_in_at: p.last_sign_in_at || null })); },
+      async me() { return me() ? clone(me()) : null; },
+
+      async loadAll() {
+        need(true);
+        const s = (a, f = 'name') => a.slice().sort((x, y) => String(x[f]).localeCompare(String(y[f]), 'vi'));
+        return delay({
+          profiles: db.profiles, customers: s(db.customers), suppliers: s(db.suppliers), products: s(db.products),
+          orders: attachItems(db.orders, db.order_items), purchases: attachItems(db.purchases, db.purchase_items),
+          pickings: attachItems(db.pickings, db.picking_items), counts: attachItems(db.stock_counts, db.count_items),
+          payments: db.payments, moves: db.stock_moves, closings: db.period_closings,
+          discount_rules: db.discount_rules, agents: s(db.agents), commission_plans: db.commission_plans, commissions: db.order_commissions, settings: db.settings,
+          locations: db.locations.slice().sort((a, b) => a.code.localeCompare(b.code)), picking_ops: db.picking_ops,
+          activities: db.activities, messages: db.messages, followers: db.followers, notifications: db.notifications.filter(n => n.profile_id === uid),
+          brands: s(db.brands), pricelists: s(db.pricelists), pricelist_items: db.pricelist_items, order_stages: db.order_stages, customer_stages: db.customer_stages,
+          warranty_claims: db.warranty_claims || [], feedback: db.feedback || [],
+          product_categories: s(db.product_categories || [])
+        });
+      },
+      async saveRow(t, row) {
+        if (MGR_TABLES.includes(t)) need(isMgr());
+        else if (t === 'payments') need(row.id ? isMgr() : ((row.direction === 'thu' && (row.category || 'ban_hang') === 'ban_hang') || isMgr()));
+        else need(true);
+        if (t === 'payments' && row.id) {
+          const cur = db.payments.find(x => x.id === row.id);
+          if (locked(cur.pay_date) || locked(row.pay_date)) throw lockErr();
+          if (!(Number(row.amount) > 0)) throw new Error('Số tiền phải lớn hơn 0');
+          Object.assign(cur, pickFields('payments', row), { updated_by: uid, updated_at: nowIso() });
+          save(); return delay(cur);
+        }
+        const r = t === 'payments' ? addPaymentRaw(row) : upsert(t, row);
+        save(); return delay(r);
+      },
+      async deleteRow(t, id) {
+        need(isMgr());
+        if (t === 'payments' && locked(db.payments.find(x => x.id === id)?.pay_date)) throw lockErr();
+        if (t === 'payments') db.order_commissions.forEach(l => { if (l.payment_id === id) Object.assign(l, { payment_id: null, paid_amount: null, paid_at: null }); });
+        if (t === 'agents' && db.order_commissions.some(l => l.agent_id === id)) throw new Error('Cộng tác viên đã có hoa hồng trên đơn, không xoá được. Bỏ chọn "Đang hợp tác" thay vì xoá.');
+        if (t === 'commission_plans') db.order_commissions.forEach(l => { if (l.plan_id === id) l.plan_id = null; });
+        if (t === 'locations' && (db.stock_moves.some(m => m.location_id === id) || db.picking_ops.some(o => o.location_id === id || o.dest_location_id === id))) throw new Error('Vị trí đã có hàng nhập xuất, không xoá được. Bỏ chọn "Đang dùng" thay vì xoá.');
+        if (t === 'customers' && (db.orders.some(o => o.partner_id === id && DOC.order.counted.includes(o.status)) || db.payments.some(p => p.customer_id === id))) throw new Error('Khách đã có đơn ghi nợ hoặc phiếu thu, xoá sẽ làm mất công nợ. Giữ hồ sơ (có thể ghi chú "ngừng giao dịch") thay vì xoá.');
+        if (t === 'suppliers' && (db.purchases.some(o => o.partner_id === id && DOC.purchase.counted.includes(o.status)) || db.payments.some(p => p.supplier_id === id))) throw new Error('Nhà cung cấp đã có đơn nhận hàng hoặc phiếu chi, xoá sẽ làm mất công nợ. Giữ hồ sơ thay vì xoá.');
+        if (t === 'products' && db.stock_moves.some(m => m.product_id === id)) throw new Error('Sản phẩm đã có nhập xuất kho, xoá sẽ làm sai báo cáo kho và lời lỗ các kỳ trước. Bỏ chọn "Đang bán" thay vì xoá.');
+        if (t === 'product_categories' && db.products.some(p => p.categ_id === id)) throw new Error('Danh mục đang gắn với sản phẩm. Chuyển các sản phẩm sang danh mục khác rồi mới xoá.');
+        if (t === 'product_categories' && db.product_categories.some(c => c.parent_id === id)) throw new Error('Danh mục còn danh mục con. Xoá hoặc chuyển danh mục con trước.');
+        if (t === 'product_categories') db.pricelist_items = db.pricelist_items.filter(r => r.categ_id !== id);
+        if (t === 'customers') db.discount_rules = db.discount_rules.filter(r => r.customer_id !== id);
+        if (t === 'products') db.discount_rules = db.discount_rules.filter(r => !(r.product_id === id && r.kind === 'san_pham'));
+        db[t] = db[t].filter(x => x.id !== id);
+        if (t === 'customers') { db.orders.forEach(o => { if (o.partner_id === id) o.partner_id = null; }); db.payments.forEach(p => { if (p.customer_id === id) p.customer_id = null; }); }
+        if (t === 'suppliers') { db.purchases.forEach(o => { if (o.partner_id === id) o.partner_id = null; }); db.payments.forEach(p => { if (p.supplier_id === id) p.supplier_id = null; }); }
+        if (t === 'products') {
+          db.stock_moves = db.stock_moves.filter(m => m.product_id !== id);
+          [db.order_items, db.purchase_items, db.picking_items].forEach(a => a.forEach(i => { if (i.product_id === id) i.product_id = null; }));
+          db.count_items = db.count_items.filter(i => i.product_id !== id);
+        }
+        if (TABLE_MODEL[t]) dropMail(TABLE_MODEL[t], id);
+        save();
+      },
+      async saveProfile(p) {
+        need(isMgr());
+        const cur = db.profiles.find(x => x.id === p.id);
+        if (!cur) throw new Error('Không tìm thấy thành viên');
+        const left = db.profiles.filter(x => x.active && x.role === 'quan_ly' && x.id !== cur.id).length + (p.active && p.role === 'quan_ly' ? 1 : 0);
+        if (!left) throw new Error('Cần ít nhất 1 Quản lý đang hoạt động');
+        Object.assign(cur, { full_name: p.full_name, role: p.role, active: p.active });
+        save(); return delay(cur);
+      },
+      async createMember(m) {
+        need(isMgr());
+        const email = String(m.email).trim().toLowerCase();
+        if (db.profiles.some(p => p.email === email)) throw new Error('Email này đã có tài khoản');
+        checkPw(m.password, email);
+        db.profiles.push({ id: 'u' + nextId('profiles'), email, full_name: m.full_name, role: m.role, active: true, must_change_password: true, created_at: nowIso() });
+        save(); return delay({ ok: true });
+      },
+      async resetMemberPassword(id, password) {
+        need(isMgr());
+        const p = db.profiles.find(x => x.id === id);
+        if (!p) throw new Error('Không tìm thấy thành viên');
+        checkPw(password, p.email);
+        p.must_change_password = true; save();
+        return delay({ ok: true });
+      },
+
+      // ----- Giai đoạn bán hàng, duyệt giá, cần hỗ trợ, mất đơn, vòng đời khách -----
+      async setStage(id, stage) {
+        const d = db.orders.find(x => x.id === id);
+        if (!d) throw new Error('Không tìm thấy đơn');
+        need(canEditDoc('order', d));
+        if (d.status !== 'moi') throw new Error('Chỉ báo giá mới chuyển giữa Báo giá và Đàm phán');
+        if (!['bao_gia', 'dam_phan'].includes(stage)) throw new Error('Giai đoạn không hợp lệ');
+        if (d.approval_state === 'can_duyet') throw new Error('Đơn đang chờ duyệt giá');
+        const from = stageKey(d);
+        d.stage = stage; stageLog(d);
+        if (from !== stage) postRaw({ model: 'order', res_id: d.id, kind: 'tracking', values: [{ f: 'stage', label: 'Giai đoạn', old: STAGE_LBL[from] || from, new: STAGE_LBL[stage] }] });
+        save(); return delay(d);
+      },
+      async approvePrice(id, ok, note) {
+        need(isMgr());
+        const d = db.orders.find(x => x.id === id);
+        if (!d || d.approval_state !== 'can_duyet') throw new Error('Đơn không ở trạng thái chờ duyệt giá');
+        Object.assign(d, { approval_state: ok ? 'duyet' : 'tu_choi', approval_by: uid, approval_at: nowIso(), approval_note: note || d.approval_note });
+        if (!ok) d.stage = 'dam_phan';
+        stageLog(d);
+        postRaw({ model: 'order', res_id: d.id, kind: 'note', body: (ok ? 'Đã duyệt giá' : 'Từ chối giá, sửa lại giá theo chính sách') + (note ? ': ' + note : ''), to: [d.salesperson_id || d.created_by] });
+        save(); return delay(d);
+      },
+      async requestHelp(id, h) {
+        const d = db.orders.find(x => x.id === id);
+        if (!d) throw new Error('Không tìm thấy đơn');
+        need(true);
+        if (!h.reason) throw new Error('Chọn vướng mắc');
+        const to = h.to || db.profiles.find(p => p.role === 'quan_ly' && p.active)?.id;
+        Object.assign(d, { help_reason: h.reason, help_note: h.note || '', help_to: to, help_at: nowIso(), help_by: uid });
+        const lbl = HELP_LBL[h.reason] || h.reason;
+        db.activities.push({ id: nextId('activities'), model: 'order', res_id: d.id, res_name: resName('order', d.id), type: 'todo', summary: 'Hỗ trợ: ' + lbl, note: h.note || '', due_date: new Date().toISOString().slice(0, 10), user_id: to, created_by: uid, created_at: nowIso() });
+        followRaw('order', d.id, to);
+        postRaw({ model: 'order', res_id: d.id, kind: 'note', body: `Cần hỗ trợ (${lbl})${h.note ? ': ' + h.note : ''}`, to: [to] });
+        save(); return delay(d);
+      },
+      async resolveHelp(id, note) {
+        const d = db.orders.find(x => x.id === id);
+        if (!d || !d.help_reason) throw new Error('Đơn không có yêu cầu hỗ trợ');
+        need(isMgr() || d.help_to === uid || d.help_by === uid);
+        const lbl = HELP_LBL[d.help_reason] || d.help_reason;
+        db.activities = db.activities.filter(a => !(a.model === 'order' && a.res_id === d.id && String(a.summary).startsWith('Hỗ trợ:')));
+        postRaw({ model: 'order', res_id: d.id, kind: 'note', body: `Đã hỗ trợ xong (${lbl})${note ? ': ' + note : ''}`, to: [d.help_by] });
+        Object.assign(d, { help_reason: null, help_note: '', help_to: null, help_at: null, help_by: null });
+        save(); return delay(d);
+      },
+      async setLostReason(id, reason) {
+        const d = db.orders.find(x => x.id === id);
+        if (!d) throw new Error('Không tìm thấy đơn');
+        need(canEditDoc('order', d) || isMgr());
+        d.lost_reason = reason || '';
+        save(); return delay(d);
+      },
+      // Vòng đời chỉ do app tự tính: không nhận đặt tay (manual luôn false)
+      async setLifecycle(cid, state, manual, note) {
+        need(true);
+        if (manual) throw new Error('Vòng đời khách do app tự tính, không đổi tay được');
+        const c = db.customers.find(x => x.id === cid);
+        if (!c) throw new Error('Không tìm thấy khách');
+        if (c.lifecycle === state && !c.lifecycle_manual) return delay(c);
+        c.lifecycle = state; c.lifecycle_manual = false; c.lifecycle_at = nowIso();
+        db.customer_stages.push({ id: nextId('customer_stages'), customer_id: cid, state, manual: false, note: note || '', at: nowIso(), by: uid });
+        save(); return delay(c);
+      },
+      async uploadImage(folder, dataUrl) { need(true); return dataUrl; },
+      // Chạy thử: xoá hết dữ liệu nghiệp vụ, giữ người dùng và cài đặt (để nhập dữ liệu thật của nhóm xem thử)
+      async clearData() {
+        need(isMgr());
+        const keep = { version: db.version, profiles: db.profiles, settings: db.settings, seq: { profiles: db.seq.profiles } };
+        Object.keys(db).forEach(k => { if (!(k in keep)) db[k] = Array.isArray(db[k]) ? [] : db[k]; });
+        db.seq = keep.seq; db.settings.default_location_id = 1;
+        db.locations = [{ id: 1, code: 'KHO', name: 'Kho chính', active: true, note: '', created_by: uid, created_at: nowIso() }]; db.seq.locations = 1;
+        save(); return delay(true);
+      },
+      // Nhập dữ liệu từ Excel (chạy thử): ghi theo đúng ngày chứng từ để tồn kho, giá vốn, lời lỗ đúng kỳ
+      async importData(plan, onStep) {
+        need(isMgr());
+        const ids = { customers: {}, suppliers: {}, products: {}, brands: {} };
+        const out = { created: {}, errors: [] };
+        const inc = k => { out.created[k] = (out.created[k] || 0) + 1; };
+        plan.brands.forEach(b => { const ex = db.brands.find(x => x.name.toLowerCase() === b.name.toLowerCase()); ids.brands[b.key] = ex ? ex.id : upsert('brands', { name: b.name, code_prefix: b.prefix, logo: '', note: 'Nhập từ Excel', active: true }).id; if (!ex) inc('brands'); });
+        plan.products.forEach(p => {
+          const ex = db.products.find(x => x.sku === p.sku);
+          if (ex) { ids.products[p.sku] = ex.id; if (!ex.invoice_name && p.invoice_name) ex.invoice_name = p.invoice_name; if (!ex.brand_id && p.brand) ex.brand_id = ids.brands[p.brand]; if (!ex.categ_id && window.DMS_CATEG) ex.categ_id = window.DMS_CATEG.ensurePathSync(db.product_categories, window.DMS_CATEG.classify(ex), r => upsert('product_categories', r)); return; }
+          ids.products[p.sku] = upsert('products', { sku: p.sku, name: p.name, unit: p.unit || 'cái', price: p.price || 0, cost: 0, min_qty: 0, active: true, tracking: 'none', brand_id: ids.brands[p.brand] || null, image: '', invoice_name: p.invoice_name || '', category: p.category || '', kind: (/^bảo hành$|^phí |^dịch vụ|^vận chuyển|^lắp đặt/i.test(p.name) ? 'dich_vu' : 'hang_hoa') }).id; inc('products');
+          { const np = db.products.find(x => x.id === ids.products[p.sku]); if (np && window.DMS_CATEG) np.categ_id = window.DMS_CATEG.ensurePathSync(db.product_categories, window.DMS_CATEG.classify(np), r => upsert('product_categories', r)); }
+        });
+        const party = (t, x) => { const ex = db[t].find(y => y.name.toLowerCase() === x.name.toLowerCase()); if (ex) return ex.id; inc(t); return upsert(t, { name: x.name, phone: x.phone || '', email: '', address: x.address || '', note: x.note || '', ...(t === 'customers' ? { province: x.province || '' } : { tax_code: x.tax_code || '' }) }).id; };
+        plan.customers.forEach(c => { ids.customers[c.key] = party('customers', c); });
+        plan.suppliers.forEach(c => { ids.suppliers[c.key] = party('suppliers', c); });
+        const docs = [...plan.purchases.map(d => ({ ...d, t: 'purchase' })), ...plan.orders.map(d => ({ ...d, t: 'order' }))].sort((a, b) => a.date.localeCompare(b.date) || (a.t === 'purchase' ? -1 : 1));
+        let n = 0;
+        for (const dd of docs) {
+          try {
+            const at = dd.date + 'T09:00:00.000Z';
+            const pid = dd.t === 'order' ? ids.customers[dd.partner] : ids.suppliers[dd.partner];
+            const partner = db[dd.t === 'order' ? 'customers' : 'suppliers'].find(x => x.id === pid);
+            const items = dd.lines.map(l => { const p = db.products.find(x => x.id === ids.products[l.sku]); return { product_id: p?.id || null, product_name: p?.name || l.name, unit: p?.unit || 'cái', qty: l.qty, price: l.price, discount: l.discount || 0 }; });
+            const d = saveDocRaw(dd.t, { order_date: dd.date, partner_id: pid, partner_name: partner.name, phone: partner.phone, address: partner.address, shipping_fee: 0, discount: dd.discount || 0, note: dd.note || '', salesperson_id: uid }, items, at, uid);
+            if (dd.ref) d.note = (d.note ? d.note + ' · ' : '') + 'Số CT gốc ' + dd.ref;
+            if (dd.t === 'order') { setStatusRaw('order', d, 'da_xac_nhan', at, uid); setStatusRaw('order', d, 'dang_giao', at, uid); setStatusRaw('order', d, 'hoan_tat', at, uid); if (plan.paid) addPaymentRaw({ pay_date: dd.date, direction: 'thu', category: 'ban_hang', customer_id: pid, order_id: d.id, partner_name: partner.name, amount: d.total, method: 'chuyen_khoan', note: 'Nhập từ Excel' }, at, uid); }
+            else { setStatusRaw('purchase', d, 'da_dat', at, uid); setStatusRaw('purchase', d, 'da_nhan', at, uid); if (plan.paid) addPaymentRaw({ pay_date: dd.date, direction: 'chi', category: 'mua_hang', supplier_id: pid, purchase_id: d.id, partner_name: partner.name, amount: d.total, method: 'chuyen_khoan', note: 'Nhập từ Excel' }, at, uid); }
+            inc(dd.t === 'order' ? 'orders' : 'purchases');
+          } catch (e) { out.errors.push(`${dd.ref || dd.date} ${dd.partner}: ${e.message}`); }
+          if (++n % 20 === 0) { onStep?.(n, docs.length); await new Promise(r => setTimeout(r, 0)); }
+        }
+        save(); return delay(out);
+      },
+      async saveDoc(type, head, items) {
+        need(true);
+        if (head.id) { const d = db[DOC[type].table].find(x => x.id === head.id); need(d && canEditDoc(type, d)); }
+        const d = saveDocRaw(type, head, items);
+        save(); return delay(d);
+      },
+      async setDocStatus(type, id, status) {
+        const d = db[DOC[type].table].find(x => x.id === id);
+        if (!d) throw new Error('Không tìm thấy chứng từ');
+        need(canEditDoc(type, d));
+        const fl = DOC[type].flow, a = fl.indexOf(d.status), b = fl.indexOf(status);
+        if (!(status === 'huy' || (a >= 0 && b > a) || isMgr())) throw new Error('Chỉ Quản lý được đưa chứng từ về trạng thái trước');
+        if (d.status === 'huy' && status !== 'huy' && !isMgr()) throw new Error('Chỉ Quản lý được mở lại chứng từ đã huỷ');
+        setStatusRaw(type, d, status);
+        save(); return delay(d);
+      },
+      async deleteDoc(type, id) {
+        need(isMgr());
+        const cfg = DOC[type];
+        const d = db[cfg.table].find(x => x.id === id);
+        if (d && cfg.stockOn.includes(d.status)) throw new Error('Chứng từ đã xuất/nhập kho, hãy Huỷ trước rồi mới xoá');
+        if (type === 'order' && db.order_commissions.some(l => l.doc_id === id && l.payment_id)) throw new Error('Đơn đã chi hoa hồng, không xoá được');
+        if (d && d.status !== cfg.first && locked(d.order_date)) throw lockErr();
+        if (type === 'order') db.order_commissions = db.order_commissions.filter(l => l.doc_id !== id);
+        dropMail(type, id);
+        db[cfg.table] = db[cfg.table].filter(x => x.id !== id);
+        db[cfg.items] = db[cfg.items].filter(i => i.doc_id !== id);
+        db.pickings.forEach(pk => { if (pk.src_type === type && pk.src_id === id && pk.status === 'san_sang') pk.status = 'huy'; });
+        const fk = type === 'order' ? 'order_id' : 'purchase_id';
+        db.payments.forEach(p => { if (p[fk] === id) p[fk] = null; });
+        save();
+      },
+      async history(type, id) { return delay(db.doc_history.filter(h => h.doc_type === type && h.doc_id === id).sort((a, b) => a.changed_at.localeCompare(b.changed_at))); },
+
+      // ----- Phiếu nhập / xuất khác (không gắn chứng từ) -----
+      async savePicking(head, items) {
+        need(true);
+        // Gộp các dòng cùng sản phẩm (2 dòng trùng sẽ không xác nhận được và ghi sổ gấp đôi)
+        { const m = new Map(); items.forEach(i => { const k = i.product_id || 'n:' + i.product_name; const x = m.get(k); if (x) { const q = Number(x.qty) + Number(i.qty); x.unit_cost = q ? (Number(x.unit_cost || 0) * Number(x.qty) + Number(i.unit_cost || 0) * Number(i.qty)) / q : 0; x.qty = q; } else m.set(k, { ...i }); }); items = [...m.values()]; }
+        if (head.id) {
+          const pk = findPk(head.id);
+          if (pk.src_type) throw new Error('Phiếu sinh từ đơn hàng, sửa ở đơn gốc');
+          if (pk.status !== 'nhap') throw new Error('Chỉ sửa được phiếu nháp');
+          need(isMgr() || pk.created_by === uid);
+          Object.assign(pk, { reason: head.reason, partner_name: head.partner_name || '', pick_date: head.pick_date, note: head.note || '', location_id: head.location_id || null, dest_location_id: head.dest_location_id || null, updated_by: uid, updated_at: nowIso() });
+          noSvc(items, 'phiếu kho');
+          setPickingLines(pk, items);
+          if (head.ops) setOps(pk, head.ops);
+          save(); return delay(pk);
+        }
+        const pk = manualPickingRaw(head, items, 'nhap');
+        save(); return delay(pk);
+      },
+      async savePickingOps(id, ops) {
+        const pk = findPk(id);
+        if (!['nhap', 'san_sang'].includes(pk.status)) throw new Error('Phiếu đã xử lý, không sửa chi tiết được');
+        if (pk.src_type) { const d = db[DOC[pk.src_type].table].find(x => x.id === pk.src_id); need(d && canEditDoc(pk.src_type, d)); }
+        else need(isMgr() || pk.created_by === uid);
+        setOps(pk, ops === 'auto' ? autoOps(pk) : ops);
+        save();
+      },
+      async pickingAction(id, action) {
+        const pk = findPk(id);
+        const st0 = pk.status;
+        const done = () => { if (action !== 'delete' && pk.status !== st0) { const L = window.DMS?.PICK || {}; postRaw({ model: 'picking', res_id: pk.id, kind: 'tracking', values: [{ f: 'status', label: 'Trạng thái', old: L[st0]?.label || st0, new: L[pk.status]?.label || pk.status }] }); } };
+        if (pk.src_type) {
+          const cfg = DOC[pk.src_type];
+          const d = db[cfg.table].find(x => x.id === pk.src_id);
+          if (!d) throw new Error('Không tìm thấy chứng từ gốc');
+          need(canEditDoc(pk.src_type, d));
+          if (action === 'validate') { if (pk.status !== 'san_sang') throw new Error('Phiếu không ở trạng thái chờ'); setStatusRaw(pk.src_type, d, cfg.done); }
+          else throw new Error('Phiếu sinh từ đơn hàng: huỷ ở đơn gốc');
+        } else {
+          if (action === 'validate') { need(isMgr()); if (pk.status !== 'nhap' && pk.status !== 'san_sang') throw new Error('Phiếu đã xử lý'); validatePicking(pk); }
+          else if (action === 'cancel') { need(isMgr() || pk.created_by === uid); if (pk.status === 'hoan_tat') throw new Error('Phiếu đã ghi sổ, không huỷ được. Lập phiếu ngược lại nếu cần.'); pk.status = 'huy'; }
+          else if (action === 'delete') { need(isMgr()); if (pk.status === 'hoan_tat') throw new Error('Phiếu đã ghi sổ, không xoá được'); db.pickings = db.pickings.filter(x => x.id !== id); db.picking_items = db.picking_items.filter(i => i.doc_id !== id); db.picking_ops = db.picking_ops.filter(o => o.doc_id !== id); dropMail('picking', id); }
+        }
+        done();
+        save();
+      },
+      // ----- Kiểm kê -----
+      async saveCount(head, items) {
+        need(true);
+        if (head.id) {
+          const c = db.stock_counts.find(x => x.id === head.id);
+          if (!c || c.status !== 'nhap') throw new Error('Chỉ sửa được phiếu kiểm kê nháp');
+          need(isMgr() || c.created_by === uid);
+          Object.assign(c, { count_date: head.count_date || c.count_date, note: head.note || '', updated_by: uid, updated_at: nowIso() });
+          setCountLines(c, items);
+          save(); return delay(c);
+        }
+        const c = countRaw(head, items);
+        save(); return delay(c);
+      },
+      async countAction(id, action) {
+        const c = db.stock_counts.find(x => x.id === id);
+        if (!c) throw new Error('Không tìm thấy phiếu kiểm kê');
+        if (c.status !== 'nhap') throw new Error('Phiếu đã xử lý');
+        if (action === 'apply') { need(isMgr()); applyCountRaw(c); }
+        else if (action === 'cancel') { need(isMgr() || c.created_by === uid); c.status = 'huy'; }
+        save();
+      },
+      async deleteCount(id) {
+        need(isMgr());
+        const c = db.stock_counts.find(x => x.id === id);
+        if (!c) throw new Error('Không tìm thấy phiếu kiểm kê');
+        if (c.status === 'da_ap_dung') throw new Error('Phiếu đã áp dụng vào sổ kho, không xoá được');
+        db.stock_counts = db.stock_counts.filter(x => x.id !== id); db.count_items = db.count_items.filter(i => i.doc_id !== id); dropMail('count', id);
+        save();
+      },
+      // ----- Hoa hồng, cài đặt -----
+      async saveCommissions(orderId, lines) {
+        need(isMgr());
+        const o = db.orders.find(x => x.id === orderId);
+        if (!o) throw new Error('Không tìm thấy đơn');
+        if (o.status !== 'moi' && locked(o.order_date)) throw lockErr();
+        setCommLines(o, lines); save();
+      },
+      async payCommissions(ids, head) { need(isMgr()); const p = payCommRaw(ids, head); save(); return delay(p); },
+      async saveSetting(key, value) { need(isMgr()); db.settings[key] = value; save(); },
+      // ----- Chốt sổ -----
+      async closePeriod(row) {
+        need(isMgr());
+        if (lockDate() && row.from_date <= lockDate()) throw new Error('Kỳ này đã nằm trong phần đã chốt');
+        if (row.to_date > nowIso().slice(0, 10)) throw new Error('Chưa hết kỳ, chưa chốt được');
+        if (lockDate()) { const nx = new Date(lockDate() + 'T00:00:00'); nx.setDate(nx.getDate() + 1); const want = `${nx.getFullYear()}-${String(nx.getMonth() + 1).padStart(2, '0')}-${String(nx.getDate()).padStart(2, '0')}`; if (row.from_date > want) throw new Error(`Chốt lần lượt từng kỳ: kỳ tiếp theo phải bắt đầu từ ${fmtD(want)}`); }
+        const c = { id: nextId('period_closings'), ...row, closed_by: uid, closed_at: nowIso() };
+        db.period_closings.push(c); save(); return delay(c);
+      },
+      async reopenPeriod(id) {
+        need(isMgr());
+        const c = db.period_closings.find(x => x.id === id);
+        if (!c) throw new Error('Không tìm thấy kỳ');
+        if (c.to_date !== lockDate()) throw new Error('Chỉ mở lại được kỳ chốt gần nhất');
+        db.period_closings = db.period_closings.filter(x => x.id !== id); save();
+      },
+      // ----- Hoạt động (mail.activity), trao đổi (mail.message), người theo dõi, thông báo -----
+      async saveActivity(a) {
+        need(true);
+        if (!String(a.summary || '').trim() && !a.type) throw new Error('Nhập nội dung hoạt động');
+        if (!a.due_date) throw new Error('Chọn hạn');
+        const f = { model: a.model || null, res_id: a.res_id || null, type: a.type || 'todo', summary: String(a.summary || '').trim(), note: a.note || '', due_date: a.due_date, user_id: a.user_id || uid };
+        if (a.id) {
+          const cur = db.activities.find(x => x.id === a.id);
+          if (!cur) throw new Error('Không tìm thấy hoạt động');
+          need(isMgr() || cur.user_id === uid || cur.created_by === uid);
+          const reassigned = cur.user_id !== f.user_id;
+          Object.assign(cur, f, { res_name: resName(f.model, f.res_id) });
+          if (reassigned) { followRaw(f.model, f.res_id, f.user_id); notifyRaw([f.user_id], { model: f.model, res_id: f.res_id, res_name: cur.res_name, kind: 'activity', body: f.summary, values: [{ f: 'type', label: 'Loại', old: '', new: f.type }, { f: 'due', label: 'Hạn', old: '', new: f.due_date }], author_id: uid, created_at: nowIso() }); }
+          save(); return delay(cur);
+        }
+        const n = { id: nextId('activities'), ...f, res_name: resName(f.model, f.res_id), created_by: uid, created_at: nowIso() };
+        db.activities.push(n);
+        followRaw(f.model, f.res_id, f.user_id);
+        notifyRaw([f.user_id], { model: f.model, res_id: f.res_id, res_name: n.res_name, kind: 'activity', body: f.summary, values: [{ f: 'type', label: 'Loại', old: '', new: f.type }, { f: 'due', label: 'Hạn', old: '', new: f.due_date }], author_id: uid, created_at: nowIso() });
+        save(); return delay(n);
+      },
+      async doneActivity(id, feedback) {
+        const a = db.activities.find(x => x.id === id);
+        if (!a) throw new Error('Không tìm thấy hoạt động');
+        need(isMgr() || a.user_id === uid || a.created_by === uid);
+        db.activities = db.activities.filter(x => x.id !== id);
+        postRaw({ model: a.model, res_id: a.res_id, kind: 'activity_done', body: feedback || '', values: [{ f: 'type', label: a.type, old: '', new: a.summary }], to: a.model ? [...followersOf(a.model, a.res_id), a.created_by] : [a.created_by] });
+        save();
+      },
+      async deleteActivity(id) {
+        const a = db.activities.find(x => x.id === id);
+        if (!a) throw new Error('Không tìm thấy hoạt động');
+        need(isMgr() || a.user_id === uid || a.created_by === uid);
+        db.activities = db.activities.filter(x => x.id !== id); save();
+      },
+      async postMessage(m) {
+        need(true);
+        if (!String(m.body || '').trim()) throw new Error('Nhập nội dung');
+        if (m.kind === 'comment') followRaw(m.model, m.res_id, uid);
+        const r = postRaw({ model: m.model, res_id: m.res_id, kind: m.kind === 'note' ? 'note' : 'comment', body: String(m.body).trim() });
+        save(); return delay(r);
+      },
+      async follow(model, res_id, on, profile_id) {
+        need(!profile_id || profile_id === uid || isMgr());
+        const pid = profile_id || uid;
+        if (on) followRaw(model, res_id, pid); else db.followers = db.followers.filter(f => !(f.model === model && f.res_id === res_id && f.profile_id === pid));
+        save();
+      },
+      async markRead(ids) { need(true); db.notifications.forEach(n => { if (n.profile_id === uid && (!ids || ids.includes(n.id))) n.read = true; }); save(); },
+      async exportAll() { need(isMgr()); const { seq, version, ...rest } = db; return clone(rest); }
+    };
+  }
+
+  // Ghi nhớ đăng nhập trên máy này (mặc định có). Máy dùng chung thì bỏ chọn
+  function rememberMe() { try { return localStorage.getItem('leandms-remember') !== '0'; } catch (_) { return true; } }
+  function setRemember(on) { try { localStorage.setItem('leandms-remember', on ? '1' : '0'); } catch (_) { /* bỏ qua */ } }
+  // Kiểm mật khẩu ở tầng dữ liệu (giao diện cũng kiểm, hàm máy chủ kiểm lần nữa)
+  function checkPw(pw, email) {
+    const iss = window.DMS?.pwIssues ? window.DMS.pwIssues(pw, { email }) : (String(pw || '').length < 10 ? ['ít nhất 10 ký tự'] : []);
+    if (iss.length) throw new Error('Mật khẩu cần ' + iss.join(', '));
+  }
+
+  function looksSecret(k) {
+    if (/^sb_secret_/i.test(k)) return true;
+    if (k.split('.').length === 3) {
+      try { return JSON.parse(atob(k.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role === 'service_role'; } catch (_) { return false; }
+    }
+    return false;
+  }
+
+  window.Store = {
+    viErr, DOC,
+    create() {
+      if (key && looksSecret(key)) throw new Error('js/config.js đang chứa SECRET key. Xoá ngay, chỉ dùng Publishable key (sb_publishable_...), và vào Supabase tạo lại secret key mới.');
+      const a = !key || forceDemo ? demoAdapter() : supabaseAdapter();
+      a.viErr = viErr;
+      return a;
+    }
+  };
+})();

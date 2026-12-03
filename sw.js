@@ -1,0 +1,43 @@
+// Service worker của LeanDMS: lưu sẵn giao diện (HTML, CSS, JS, biểu tượng) để mở nhanh và cài như app.
+// KHÔNG lưu dữ liệu nghiệp vụ: mọi yêu cầu tới Supabase đi thẳng ra mạng (dữ liệu cá nhân của khách không nằm trong bộ nhớ đệm).
+// Đổi VERSION mỗi lần phát hành để máy người dùng tải bản mới.
+const VERSION = 'leandms-6.6.1';
+// Giao diện cố định; file CSS / JS lấy từ index.html lúc cài (đúng số ?v=, không phải ghi tay)
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+const shellFromIndex = async () => {
+  try {
+    const html = await (await fetch('index.html', { cache: 'reload' })).text();
+    // Bỏ js/ntk-data.js (dữ liệu thật chỉ có trên máy, không lưu vào bộ nhớ đệm)
+    return [...html.matchAll(/(?:src|href)="((?:js|css)\/[^"]+)"/g)].map(m => m[1]).filter(u => !u.startsWith('js/ntk-data'));
+  } catch (_) { return []; }
+};
+const CDN = ['https://cdn.jsdelivr.net', 'https://cdnjs.cloudflare.com'];
+
+self.addEventListener('install', e => {
+  e.waitUntil((async () => {
+    const c = await caches.open(VERSION);
+    const list = [...SHELL, ...(await shellFromIndex())];
+    await Promise.all(list.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => null)));
+    await self.skipWaiting();
+  })());
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('leandms-') && k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  const same = url.origin === self.location.origin;
+  if (!same && !CDN.includes(url.origin)) return; // Supabase và mọi nơi khác: không can thiệp
+  // Mở trang: lấy bản mới trên mạng trước, mất mạng thì dùng bản đã lưu
+  if (req.mode === 'navigate') {
+    e.respondWith(fetch(req).then(r => { const cp = r.clone(); caches.open(VERSION).then(c => c.put('index.html', cp)); return r; }).catch(() => caches.match('index.html')));
+    return;
+  }
+  // File tĩnh có số phiên bản: dùng bản đã lưu, chưa có thì tải rồi lưu
+  e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => {
+    if (r.ok && (same || r.type === 'cors')) { const cp = r.clone(); caches.open(VERSION).then(c => c.put(req, cp)); }
+    return r;
+  })));
+});

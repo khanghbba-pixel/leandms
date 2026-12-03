@@ -1,0 +1,653 @@
+// LeanDMS: phần dùng chung (tiện ích, trạng thái, tính toán kho và công nợ, bảng trượt, xuất Excel)
+(() => {
+  'use strict';
+  const D = (window.DMS = {});
+  D.C = window.DMS_CONFIG || {};
+  D.APP = D.C.appName || 'LeanDMS';
+  // Logo LeanDMS: chữ L trắng + 3 cột tăng dần (gọn, số liệu đi lên) trên nền xanh thương hiệu
+  D.logo = (size = 40) => `<svg class="lean-logo" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#1559d6"/><path d="M16 14h9v27h23v9H16z" fill="#fff"/><rect x="30" y="30" width="5" height="7" rx="1.5" fill="#9fc2ff"/><rect x="38" y="23" width="5" height="14" rx="1.5" fill="#cfe0ff"/><rect x="46" y="15" width="5" height="22" rx="1.5" fill="#fff"/></svg>`;
+
+  // ---------- Tiện ích ----------
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const nf = new Intl.NumberFormat('vi-VN');
+  const money = n => nf.format(Math.round(Number(n) || 0)) + ' ₫';
+  const num = n => nf.format(Math.round((Number(n) || 0) * 100) / 100);
+  const short = n => { n = Number(n) || 0; const a = Math.abs(n); return a >= 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' tỷ' : a >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' tr' : a >= 1e3 ? Math.round(n / 1e3) + 'k' : String(Math.round(n)); };
+  const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0).toString().replace('.', ',') + '%';
+  const parseMoney = s => Number(String(s ?? '').replace(/[^\d]/g, '')) || 0;
+  const parseQty = s => { const v = Number(String(s ?? '').trim().replace(/\./g, '').replace(',', '.')); return isFinite(v) ? v : 0; };
+  const fmtMoneyInput = n => (Number(n) ? nf.format(Math.round(n)) : '');
+  const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const today = () => ymd(new Date());
+  const fmtDate = s => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '');
+  const fmtDT = iso => (iso ? new Date(iso).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
+  const daysSince = s => Math.floor((new Date(today() + 'T00:00:00') - new Date(String(s).slice(0, 10) + 'T00:00:00')) / 864e5);
+  const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+  const match = (q, ...parts) => { q = norm(q).trim(); if (!q) return true; const h = norm(parts.join(' ')); return q.split(/\s+/).every(w => h.includes(w)); };
+  const initials = n => String(n || '?').trim().split(/\s+/).slice(-2).map(w => w[0]).join('').toUpperCase();
+  const go = path => { location.hash = '#/' + path; };
+  const sum = (a, f) => a.reduce((s, x) => s + (Number(typeof f === 'function' ? f(x) : x[f]) || 0), 0);
+  Object.assign(D, { $, $$, esc, money, num, short, pct, parseMoney, parseQty, fmtMoneyInput, ymd, today, fmtDate, fmtDT, daysSince, norm, match, initials, go, sum });
+
+  // ---------- Từ điển trạng thái ----------
+  D.DOCS = {
+    order: {
+      type: 'order', route: 'ban-hang', name: 'Đơn bán', one: 'đơn bán', partnerRoute: 'khach-hang', partnerLabel: 'Khách hàng',
+      partnersKey: 'customers', listKey: 'orders', payDir: 'thu', payFk: 'order_id', partnerFk: 'customer_id', payVerb: 'Thu tiền', paidLabel: 'Đã thu', leftLabel: 'Còn phải thu',
+      STATUS: {
+        moi: { label: 'Báo giá', c: 'var(--s-moi)' }, da_xac_nhan: { label: 'Đơn bán', c: 'var(--s-xn)' },
+        dang_giao: { label: 'Đã xuất kho', c: 'var(--s-giao)' }, hoan_tat: { label: 'Đã giao', c: 'var(--s-ht)' }, huy: { label: 'Đã huỷ', c: 'var(--s-huy)' }
+      },
+      flow: ['moi', 'da_xac_nhan', 'dang_giao', 'hoan_tat'],
+      next: { moi: ['da_xac_nhan', 'Xác nhận đơn'], da_xac_nhan: ['dang_giao', 'Xuất kho'], dang_giao: ['hoan_tat', 'Đã giao xong'] },
+      final: ['hoan_tat', 'huy'], counted: ['da_xac_nhan', 'dang_giao', 'hoan_tat'], stockOn: ['dang_giao', 'hoan_tat'],
+      priceOf: p => p.price
+    },
+    purchase: {
+      type: 'purchase', route: 'mua-hang', name: 'Đơn mua', one: 'đơn mua', partnerRoute: 'nha-cung-cap', partnerLabel: 'Nhà cung cấp',
+      partnersKey: 'suppliers', listKey: 'purchases', payDir: 'chi', payFk: 'purchase_id', partnerFk: 'supplier_id', payVerb: 'Trả tiền NCC', paidLabel: 'Đã trả', leftLabel: 'Còn phải trả',
+      STATUS: {
+        nhap: { label: 'Nháp', c: 'var(--s-moi)' }, da_dat: { label: 'Đã đặt hàng', c: 'var(--s-xn)' },
+        da_nhan: { label: 'Đã nhận hàng', c: 'var(--s-ht)' }, huy: { label: 'Đã huỷ', c: 'var(--s-huy)' }
+      },
+      flow: ['nhap', 'da_dat', 'da_nhan'],
+      next: { nhap: ['da_dat', 'Xác nhận đặt hàng'], da_dat: ['da_nhan', 'Nhận hàng vào kho'] },
+      final: ['da_nhan', 'huy'], counted: ['da_nhan'], stockOn: ['da_nhan'],
+      priceOf: p => p.cost
+    }
+  };
+  // Lý do phiếu kho; pnl = tính vào lời lỗ như một khoản chi phí
+  D.REASON = {
+    mua: { t: 'nhap', label: 'Nhập mua' }, tra_ban: { t: 'nhap', label: 'Khách trả / huỷ đơn' }, nhap_khac: { t: 'nhap', label: 'Nhập khác, tồn đầu kỳ', manual: true },
+    ban: { t: 'xuat', label: 'Xuất bán' }, tra_mua: { t: 'xuat', label: 'Trả nhà cung cấp' },
+    hang_hong: { t: 'xuat', label: 'Hàng hỏng, hết hạn', manual: true, pnl: true }, qua_tang: { t: 'xuat', label: 'Quà tặng, khuyến mãi', manual: true, pnl: true },
+    noi_bo: { t: 'xuat', label: 'Dùng nội bộ', manual: true, pnl: true }, xuat_khac: { t: 'xuat', label: 'Xuất khác', manual: true, pnl: true },
+    bao_hanh: { t: 'xuat', label: 'Xuất bảo hành, đổi mới', manual: true, pnl: true },
+    chuyen_kho: { t: 'noi_bo', label: 'Chuyển kho nội bộ', manual: true }
+  };
+  D.MOVE = Object.fromEntries([...Object.entries(D.REASON).map(([k, r]) => [k, r.label]), ['kiem_ke', 'Kiểm kê']]);
+  D.PICK = {
+    nhap: { label: 'Nháp', c: 'var(--gray)' }, san_sang: { label: 'Sẵn sàng', c: 'var(--s-moi)' },
+    hoan_tat: { label: 'Hoàn tất', c: 'var(--s-ht)' }, huy: { label: 'Đã huỷ', c: 'var(--s-huy)' }
+  };
+  D.COUNT = { nhap: { label: 'Đang đếm', c: 'var(--s-moi)' }, da_ap_dung: { label: 'Đã áp dụng', c: 'var(--s-ht)' }, huy: { label: 'Đã huỷ', c: 'var(--s-huy)' } };
+  D.CAT = {
+    thu: { ban_hang: 'Khách hàng trả', ncc_hoan: 'NCC hoàn tiền', thu_khac: 'Thu nhập khác' },
+    chi: { mua_hang: 'Trả nhà cung cấp', hoan_khach: 'Hoàn tiền khách', hoa_hong: 'Chi hoa hồng', mat_bang: 'Thuê mặt bằng', luong: 'Lương, thưởng', van_chuyen: 'Vận chuyển', marketing: 'Quảng cáo, marketing', dien_nuoc: 'Điện, nước, internet', thue_phi: 'Thuế, phí', bao_hanh: 'Chi phí bảo hành', chi_khac: 'Chi phí khác' }
+  };
+  // Chi phí hoạt động = phiếu chi không phải trả NCC và không phải chi hoa hồng (hoa hồng tính dồn tích theo đơn)
+  D.isExpense = p => p.direction === 'chi' && !['mua_hang', 'hoa_hong', 'hoan_khach'].includes(p.category || 'mua_hang');
+  // Phiếu gắn đối tác: thu bán hàng / hoàn tiền khách gắn khách; trả NCC / NCC hoàn tiền gắn NCC. Chỉ tác động công nợ, không vào lời lỗ
+  D.PARTNER_CAT = { ban_hang: 'customer', hoan_khach: 'customer', mua_hang: 'supplier', ncc_hoan: 'supplier' };
+  // Dấu của phiếu với công nợ: +1 giảm nợ (khách trả, mình trả NCC), -1 tăng lại nợ (hoàn tiền)
+  D.paySign = (p, kind) => (kind === 'customer' ? (p.direction === 'thu' ? 1 : -1) : (p.direction === 'chi' ? 1 : -1));
+  // Số đã thu (trả) của từng chứng từ: phiếu gắn đơn tính thẳng; phiếu không gắn đơn tự trừ vào đơn cũ nhất còn nợ (như đối trừ của Odoo)
+  D.allocPaid = (kind, docs, payments, counted) => {
+    const docFk = kind === 'customer' ? 'order_id' : 'purchase_id', fk = kind === 'customer' ? 'customer_id' : 'supplier_id';
+    const out = {}, pool = {};
+    payments.forEach(x => {
+      if (!(x[docFk] || x[fk])) return;
+      const v = Number(x.amount) * D.paySign(x, kind);
+      if (x[docFk]) out[x[docFk]] = (out[x[docFk]] || 0) + v;
+      else pool[x[fk]] = (pool[x[fk]] || 0) + v;
+    });
+    docs.filter(d => counted.includes(d.status) && d.partner_id && pool[d.partner_id] > 0)
+      .sort((a, b) => a.order_date.localeCompare(b.order_date) || a.id - b.id)
+      .forEach(d => { const left = Number(d.total) - (out[d.id] || 0); if (left <= 0) return; const use = Math.min(left, pool[d.partner_id]); out[d.id] = (out[d.id] || 0) + use; pool[d.partner_id] -= use; });
+    return out;
+  };
+
+  // ---------- Chiết khấu ----------
+  D.lineAmt = i => (i.amount != null ? Number(i.amount) : Math.round(Number(i.qty) * Number(i.price) * (1 - (Number(i.discount) || 0) / 100)));
+  // % chiết khấu dòng lưu tới 8 chữ số thập phân; hiển thị tối đa 2 chữ số
+  D.pctRound = x => Math.round((Number(x) || 0) * 1e8) / 1e8;
+  D.pctTxt = x => String(Math.round((Number(x) || 0) * 100) / 100).replace('.', ',');
+  // Kiểm hạn mức chiết khấu nhân viên, cùng công thức với hàm lưu đơn (store.js):
+  // chiết khấu do bảng giá / chính sách đang hiệu lực không tính vào hạn mức
+  D.discountCheck = (customerId, items, date, orderDisc, max) => {
+    const allowL = i => Math.max(max, Number(D.suggestLineDiscount(customerId || null, i.product_id || null, Number(i.qty), date)?.percent || 0));
+    const amt = (i, d) => Math.round(Number(i.qty) * Number(i.price) * (1 - (Number(d) || 0) / 100));
+    const list = items.reduce((s, i) => s + Number(i.qty) * Number(i.price), 0);
+    const sub = items.reduce((s, i) => s + amt(i, i.discount), 0);
+    const overLines = items.filter(i => Number(i.discount || 0) > allowL(i) + 1e-6).map(i => ({ ...i, allow: allowL(i) }));
+    const allowedSub = items.reduce((s, i) => s + amt(i, Math.min(Number(i.discount || 0), allowL(i))), 0);
+    const ruleO = Number(D.suggestOrderDiscount(allowedSub, date)?.percent || 0);
+    const allowedPct = list ? (list - allowedSub * (1 - ruleO / 100)) / list * 100 : 0;
+    const totalPct = list ? (list - sub + Number(orderDisc || 0)) / list * 100 : 0;
+    const overTotal = totalPct > Math.max(max, allowedPct) + 0.01;
+    return { overLines, overTotal, totalPct, allowedPct: Math.max(max, allowedPct), over: !!overLines.length || overTotal };
+  };
+  D.DISC_KIND = { khach: 'Theo khách hàng', san_pham: 'Theo sản phẩm (khuyến mãi)', so_luong: 'Theo số lượng mua', don_hang: 'Theo giá trị đơn' };
+  D.ruleActive = (r, date) => r.active && (!r.from_date || date >= r.from_date) && (!r.to_date || date <= r.to_date);
+  // Chiết khấu dòng gợi ý: lấy mức cao nhất trong các chính sách đang hiệu lực khớp khách / sản phẩm / số lượng
+  D.suggestLineDiscount = (customerId, productId, qty, date) => {
+    // Khách có bảng giá khớp quy tắc thì dùng bảng giá (như Odoo); không thì dùng chính sách chiết khấu cũ
+    const pr = D.priceRule ? D.priceRule(customerId, productId, qty, date) : null;
+    if (pr && (pr.pricelist && (D.S.pricelist_items || []).length)) return pr;
+    const hits = (D.S.discount_rules || []).filter(r => D.ruleActive(r, date) && (
+      (r.kind === 'khach' && customerId && r.customer_id === customerId) ||
+      (r.kind === 'san_pham' && productId && r.product_id === productId) ||
+      (r.kind === 'so_luong' && productId && (!r.product_id || r.product_id === productId) && Number(qty) >= Number(r.min_qty))));
+    return hits.reduce((best, r) => (!best || Number(r.percent) > Number(best.percent) ? r : best), null);
+  };
+  D.suggestOrderDiscount = (amount, date) => (D.S.discount_rules || []).filter(r => r.kind === 'don_hang' && D.ruleActive(r, date) && amount >= Number(r.min_amount))
+    .reduce((best, r) => (!best || Number(r.percent) > Number(best.percent) ? r : best), null);
+
+  // ================= Bảng giá (pricelist) như Odoo Sales =================
+  // Mỗi khách gắn 1 bảng giá (không gắn thì dùng bảng giá mặc định). Quy tắc áp theo thứ tự: sản phẩm > brand > tất cả,
+  // trong cùng mức thì số lượng tối thiểu lớn hơn và "thứ tự" nhỏ hơn được ưu tiên. compute: pct (giảm %), fixed (giá cố định),
+  // minus (giảm tiền mỗi đơn vị), promo (mua X tặng Y)
+  D.PL_COMPUTE = { pct: 'Giảm % trên giá niêm yết', fixed: 'Giá cố định', minus: 'Giảm tiền mỗi đơn vị', promo: 'Mua X tặng Y' };
+  D.PL_APPLY = { all: 'Tất cả sản phẩm', categ: 'Theo danh mục', brand: 'Theo brand', product: 'Theo sản phẩm' };
+  D.pricelistOf = customerId => {
+    const c = customerId && (D.S.customers || []).find(x => x.id === customerId);
+    const pls = (D.S.pricelists || []).filter(p => p.active !== false);
+    return (c && c.pricelist_id && pls.find(p => p.id === c.pricelist_id)) || pls.find(p => p.is_default) || null;
+  };
+  const plActive = (r, date) => (!r.from_date || date >= r.from_date) && (!r.to_date || date <= r.to_date);
+  const plMatch = (r, p, qty, date) => plActive(r, date) && Number(qty) >= Number(r.min_qty || 0) &&
+    (r.apply === 'all' || (r.apply === 'brand' && p && r.brand_id === p.brand_id) || (r.apply === 'categ' && p && D.inCateg(p, r.categ_id)) || (r.apply === 'product' && p && r.product_id === p.id));
+  // Như Odoo: sản phẩm > danh mục (danh mục con cụ thể hơn thắng danh mục cha) > brand > tất cả
+  const plRank = r => (r.apply === 'product' ? 0 : r.apply === 'categ' ? 1 - D.categDepth(r.categ_id) / 100 : r.apply === 'brand' ? 2 : 3);
+  D.plItemText = r => {
+    const p = r.apply === 'product' ? (D.S.products || []).find(x => x.id === r.product_id)?.name : r.apply === 'brand' ? (D.S.brands || []).find(b => b.id === r.brand_id)?.name : r.apply === 'categ' ? (r.categ_id ? 'Danh mục ' + D.categFull(r.categ_id) : '') : 'Tất cả';
+    const v = r.compute === 'pct' ? `giảm ${D.num(r.value)}%` : r.compute === 'fixed' ? `giá ${D.money(r.value)}` : r.compute === 'minus' ? `giảm ${D.money(r.value)}/đv` : `mua ${D.num(r.buy_qty)} tặng ${D.num(r.free_qty)}`;
+    return `${p || '?'}: ${v}${Number(r.min_qty) ? ` từ ${D.num(r.min_qty)}` : ''}`;
+  };
+  // Quy tắc giá áp cho 1 dòng (không tính khuyến mãi tặng hàng)
+  D.priceRule = (customerId, productId, qty, date) => {
+    const pl = D.pricelistOf(customerId); if (!pl) return null;
+    const p = (D.S.products || []).find(x => x.id === productId);
+    const hits = (D.S.pricelist_items || []).filter(r => r.pricelist_id === pl.id && r.compute !== 'promo' && plMatch(r, p, qty, date))
+      .sort((a, b) => plRank(a) - plRank(b) || Number(b.min_qty || 0) - Number(a.min_qty || 0) || Number(a.sequence || 10) - Number(b.sequence || 10));
+    if (!hits.length) return null;
+    const r = hits[0], list = Number(p?.price || 0);
+    let pct = r.compute === 'pct' ? Number(r.value) : list > 0 ? (r.compute === 'fixed' ? (1 - Number(r.value) / list) * 100 : Number(r.value) / list * 100) : 0;
+    // Giữ % tới 8 chữ số để giá cố định / giảm tiền ra đúng tới đồng (làm tròn 2 chữ số làm lệch vài đồng, lệch tăng theo số lượng)
+    pct = Math.max(0, Math.min(100, D.pctRound(pct)));
+    return { percent: pct, name: `${pl.name} · ${D.plItemText(r)}`, pricelist: pl, item: r, net: list > 0 ? Math.round(list * (1 - pct / 100)) : 0 };
+  };
+  // Khuyến mãi tặng hàng: số lượng được tặng cho 1 dòng
+  D.promoFor = (customerId, productId, qty, date) => {
+    const pl = D.pricelistOf(customerId); if (!pl || !productId) return null;
+    const p = (D.S.products || []).find(x => x.id === productId);
+    const r = (D.S.pricelist_items || []).filter(x => x.pricelist_id === pl.id && x.compute === 'promo' && Number(x.buy_qty) > 0 && plMatch(x, p, qty, date)).sort((a, b) => plRank(a) - plRank(b))[0];
+    if (!r) return null;
+    const free = Math.floor(Number(qty) / Number(r.buy_qty)) * Number(r.free_qty);
+    return free > 0 ? { free, rule: r, name: r.note || D.plItemText(r) } : { free: 0, rule: r, name: r.note || D.plItemText(r) };
+  };
+
+  // ================= Giai đoạn bán hàng (Kanban đơn bán) =================
+  D.STAGES = {
+    bao_gia: { label: 'Báo giá', c: 'var(--s-moi)', sla: 3 }, dam_phan: { label: 'Đàm phán', c: 'var(--indigo)', sla: 5 },
+    cho_duyet: { label: 'Chờ duyệt giá', c: 'var(--orange)', sla: 1 }, don_ban: { label: 'Đã chốt', c: 'var(--s-xn)', sla: 2 },
+    xuat_kho: { label: 'Đã xuất kho', c: 'var(--s-giao)', sla: 3 }, da_giao: { label: 'Đã giao', c: 'var(--s-ht)', sla: 15 },
+    thu_du: { label: 'Đã thu đủ', c: 'var(--good)', sla: 0 }, huy: { label: 'Huỷ / mất đơn', c: 'var(--s-huy)', sla: 0 }
+  };
+  D.STAGE_ORDER = ['bao_gia', 'dam_phan', 'cho_duyet', 'don_ban', 'xuat_kho', 'da_giao', 'thu_du'];
+  D.HELP = { gia: 'Giá, chiết khấu', ton_kho: 'Tồn kho, hàng về', giao_hang: 'Giao hàng', cong_no: 'Công nợ khách', ky_thuat: 'Kỹ thuật, sản phẩm', khac: 'Khác' };
+  D.LOST = { gia_cao: 'Giá cao hơn nơi khác', het_hang: 'Hết hàng, giao trễ', khach_hoan: 'Khách hoãn, chưa cần', hang_khac: 'Chọn hãng khác', cong_no: 'Vướng công nợ', tra_hang: 'Khách trả hàng', nhap_sai: 'Lập nhầm, trùng đơn', khac: 'Khác' };
+  D.slaDays = k => Number((D.S.settings?.stage_sla || {})[k] ?? D.STAGES[k]?.sla ?? 0);
+  D.stageOf = o => {
+    if (o.status === 'moi') return o.approval_state === 'can_duyet' ? 'cho_duyet' : o.stage || 'bao_gia';
+    if (o.status === 'da_xac_nhan') return 'don_ban';
+    if (o.status === 'dang_giao') return 'xuat_kho';
+    if (o.status === 'hoan_tat') return D.calc.payState(D.DOCS.order, o).left <= 0.5 ? 'thu_du' : 'da_giao';
+    return 'huy';
+  };
+  // Thời điểm vào giai đoạn hiện tại (từ nhật ký giai đoạn, không sửa được); "Đã thu đủ" lấy ngày phiếu thu làm đủ
+  D.stageSince = o => {
+    const k = D.stageOf(o);
+    const logs = (D.S.order_stages || []).filter(x => x.doc_id === o.id);
+    if (k === 'thu_du') {
+      const giao = logs.filter(x => x.stage === 'da_giao').pop()?.at || o.updated_at;
+      const pays = (D.S.payments || []).filter(p => p.order_id === o.id).map(p => p.pay_date + 'T12:00:00').sort();
+      return [giao, pays.pop() || giao].sort().pop();
+    }
+    return logs.filter(x => x.stage === k).pop()?.at || o.updated_at || o.created_at;
+  };
+  D.stageDays = o => Math.max(0, Math.floor((Date.now() - new Date(D.stageSince(o)).getTime()) / 864e5));
+  D.isOverdue = o => { const k = D.stageOf(o), s = D.slaDays(k); return !!s && !['thu_du', 'huy'].includes(k) && D.stageDays(o) > s; };
+  // Thời gian đã nằm ở từng giai đoạn của 1 đơn: [{stage, from, to, days}]
+  D.stageTimeline = o => {
+    const logs = (D.S.order_stages || []).filter(x => x.doc_id === o.id).sort((a, b) => a.at.localeCompare(b.at));
+    return logs.map((l, i) => { const to = logs[i + 1]?.at || null; return { stage: l.stage, from: l.at, to, by: l.by, days: ((to ? new Date(to) : new Date()) - new Date(l.at)) / 864e5 }; });
+  };
+
+  // ================= Vòng đời khách (thay module CRM) =================
+  D.LIFE = {
+    tiem_nang: { label: 'Tiềm năng', c: 'var(--gray)', d: 'Chưa có đơn chốt' }, moi: { label: 'Khách mới', c: 'var(--s-moi)', d: 'Đơn đầu tiên trong 30 ngày' },
+    dang_mua: { label: 'Đang mua', c: 'var(--good)', d: 'Mua đều theo chu kỳ' }, nguy_co: { label: 'Có nguy cơ', c: 'var(--orange)', d: 'Quá 1,5 lần chu kỳ mua chưa mua lại' },
+    ngu_dong: { label: 'Ngủ đông', c: 'var(--indigo)', d: 'Trên 90 ngày không mua' }, mat: { label: 'Đã mất', c: 'var(--bad)', d: 'Trên 180 ngày không mua' }
+  };
+  D.custStats = c => {
+    const os = (D.S.orders || []).filter(o => o.partner_id === c.id && D.DOCS.order.counted.includes(o.status)).sort((a, b) => a.order_date.localeCompare(b.order_date));
+    const dates = [...new Set(os.map(o => o.order_date))];
+    const gaps = dates.slice(1).map((d, i) => (new Date(d) - new Date(dates[i])) / 864e5);
+    const cycle = gaps.length ? Math.round(gaps.reduce((s, x) => s + x, 0) / gaps.length) : 0;
+    const last = dates[dates.length - 1] || '', first = dates[0] || '';
+    return { orders: os, n: os.length, first, last, cycle, since: last ? D.daysSince(last) : null, sinceFirst: first ? D.daysSince(first) : null, revenue: D.sum(os, 'total') };
+  };
+  D.lifecycleCalc = c => {
+    const s = D.custStats(c);
+    if (!s.n) return 'tiem_nang';
+    if (s.since > 180) return 'mat';
+    if (s.since > 90) return 'ngu_dong';
+    if (s.sinceFirst <= 30) return 'moi';
+    if (s.since > Math.max((s.cycle || 30) * 1.5, 30)) return 'nguy_co';
+    return 'dang_mua';
+  };
+  D.SUP_LIFE = {
+    tiem_nang: { label: 'Chưa nhập hàng', c: 'var(--gray)', d: 'Chưa có đơn mua nhận hàng' }, moi: { label: 'NCC mới', c: 'var(--s-moi)', d: 'Đơn nhập đầu tiên trong 30 ngày' },
+    dang_nhap: { label: 'Đang nhập', c: 'var(--good)', d: 'Nhập đều theo chu kỳ' }, cham: { label: 'Lâu chưa nhập', c: 'var(--orange)', d: 'Quá 1,5 lần chu kỳ nhập' },
+    ngung: { label: 'Ngừng giao dịch', c: 'var(--bad)', d: 'Trên 180 ngày không nhập' }
+  };
+  D.supStats = s => {
+    const os = (D.S.purchases || []).filter(o => o.partner_id === s.id && D.DOCS.purchase.counted.includes(o.status)).sort((a, b) => a.order_date.localeCompare(b.order_date));
+    const dates = [...new Set(os.map(o => o.order_date))];
+    const gaps = dates.slice(1).map((d, i) => (new Date(d) - new Date(dates[i])) / 864e5);
+    const cycle = gaps.length ? Math.round(gaps.reduce((a, x) => a + x, 0) / gaps.length) : 0;
+    const last = dates[dates.length - 1] || '', first = dates[0] || '';
+    return { orders: os, n: os.length, first, last, cycle, since: last ? D.daysSince(last) : null, sinceFirst: first ? D.daysSince(first) : null, value: D.sum(os, 'total') };
+  };
+  D.supLifeOf = s => {
+    const st = D.supStats(s);
+    if (!st.n) return 'tiem_nang';
+    if (st.since > 180) return 'ngung';
+    if (st.sinceFirst <= 30) return 'moi';
+    if (st.since > Math.max((st.cycle || 30) * 1.5, 30)) return 'cham';
+    return 'dang_nhap';
+  };
+  // Vòng đời luôn do app tự tính từ lịch sử mua, không ai đặt tay được
+  D.lifecycleOf = c => D.lifecycleCalc(c);
+
+  // ================= Brand, hình ảnh =================
+  D.brandOf = p => (p && p.brand_id ? (D.S.brands || []).find(b => b.id === p.brand_id) : null);
+
+  // ================= Danh mục sản phẩm (cha / con như product.category của Odoo) =================
+  D.categById = id => (id ? (D.S.product_categories || []).find(c => c.id === id) || null : null);
+  // Chuỗi tổ tiên từ gốc tới danh mục id (chặn vòng lặp nếu dữ liệu lỗi)
+  D.categChain = id => { const out = []; let c = D.categById(id); while (c && out.length < 20 && !out.includes(c)) { out.unshift(c); c = D.categById(c.parent_id); } return out; };
+  D.categFull = id => D.categChain(id).map(c => c.name).join(' / ');
+  D.categDepth = id => D.categChain(id).length;
+  D.categOf = p => (p && p.categ_id ? D.categById(p.categ_id) : null);
+  D.categName = p => (p && p.categ_id ? D.categFull(p.categ_id) : '');
+  D.categRootName = p => (p && p.categ_id ? D.categChain(p.categ_id)[0]?.name || '' : '');
+  // Sản phẩm thuộc danh mục id hoặc bất kỳ danh mục con nào của nó
+  D.inCateg = (p, id) => !!(p && p.categ_id && id && D.categChain(p.categ_id).some(c => c.id === id));
+  // Danh mục và mọi danh mục con (để chặn chọn cha vòng lặp, đếm sản phẩm)
+  D.categDescendants = id => { const set = new Set([id]); let grew = true; while (grew) { grew = false; (D.S.product_categories || []).forEach(c => { if (c.parent_id && set.has(c.parent_id) && !set.has(c.id)) { set.add(c.id); grew = true; } }); } return set; };
+  // Danh sách đã sắp theo tên đầy đủ: [[id, 'Cha / Con'], ...] cho ô chọn
+  D.categOptions = (exclude = null) => { const ex = exclude ? D.categDescendants(exclude) : new Set(); return (D.S.product_categories || []).filter(c => !ex.has(c.id)).map(c => [c.id, D.categFull(c.id)]).sort((a, b) => a[1].localeCompare(b[1], 'vi')); };
+  // Doanh số / số lượng theo danh mục: gom về danh mục gốc (level 1) hoặc danh mục đầy đủ
+  D.categLabel = (productId, root = true) => { const p = (D.S.products || []).find(x => x.id === productId); return (root ? D.categRootName(p) : D.categName(p)) || 'Chưa có danh mục'; };
+  // Ảnh thu nhỏ: có ảnh thì hiện ảnh, không có thì ô màu + chữ viết tắt
+  D.thumb = (src, name, size = 40, cls = '') => src
+    ? `<img class="thumb ${cls}" src="${esc(src)}" alt="" width="${size}" height="${size}" loading="lazy" decoding="async">`
+    : `<span class="thumb ph ${cls}" style="width:${size}px;height:${size}px" aria-hidden="true">${esc(D.initials(name || '?'))}</span>`;
+  // Chọn ảnh từ máy, thu nhỏ còn tối đa max px (giữ tỉ lệ), nén WebP/JPEG; trả về data URL
+  D.pickImage = (max = 640) => new Promise((ok, fail) => {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+    inp.onchange = () => {
+      const file = inp.files?.[0]; if (!file) return fail(new Error('Chưa chọn ảnh'));
+      if (file.size > 15 * 1024 * 1024) return fail(new Error('Ảnh quá lớn (tối đa 15 MB)'));
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, max / Math.max(img.width, img.height));
+        const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+        let out = cv.toDataURL('image/webp', 0.82);
+        if (!out.startsWith('data:image/webp')) out = cv.toDataURL('image/jpeg', 0.84);
+        ok(out);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); fail(new Error('Không đọc được ảnh')); };
+      img.src = url;
+    };
+    inp.click();
+  });
+  // Lưu ảnh: bản thật đưa lên kho ảnh Supabase (trả về đường dẫn), chạy thử giữ data URL
+  D.saveImage = (folder, dataUrl, max) => (D.Store.mode === 'demo' ? D.shrinkData(dataUrl, max || 240) : D.Store.uploadImage(folder, dataUrl));
+  D.shrinkData = (dataUrl, max) => new Promise(ok => {
+    const img = new Image();
+    img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)); const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); ok(cv.toDataURL('image/webp', 0.78)); };
+    img.onerror = () => ok(dataUrl); img.src = dataUrl;
+  });
+
+  D.maxStaffDiscount = () => Number(D.S.settings?.staff_max_discount ?? 10);
+
+  // ---------- Hoa hồng ----------
+  D.COMM = {
+    bao_gia: { label: 'Chưa tính (báo giá)', c: 'var(--gray)' }, tam_tinh: { label: 'Tạm tính', c: 'var(--s-moi)' },
+    du_dieu_kien: { label: 'Đủ điều kiện chi', c: 'var(--orange)' }, da_chi: { label: 'Đã chi', c: 'var(--s-ht)' }, huy: { label: 'Huỷ (đơn huỷ)', c: 'var(--s-huy)' }
+  };
+  D.COMM_BASE = { doanh_thu: 'Doanh thu hàng', lai_gop: 'Lãi gộp' };
+  D.COMM_APPLY = { nhan_vien: 'Nhân viên', ctv: 'Cộng tác viên', tat_ca: 'Tất cả' };
+  D.commBase = (o, base) => {
+    const rev = Number(o.total) - Number(o.shipping_fee || 0);
+    return base === 'lai_gop' ? rev - sum(o.items || [], i => Number(i.qty) * Number(i.unit_cost || 0)) : rev;
+  };
+  D.commAmount = (l, o) => (l.payment_id ? Number(l.paid_amount) : Math.max(0, Math.round(D.commBase(o, l.base) * Number(l.rate) / 100)));
+  D.commStatus = (l, o) => {
+    if (!o || o.status === 'huy') return l.payment_id ? 'da_chi' : 'huy';
+    if (l.payment_id) return 'da_chi';
+    if (o.status === 'moi') return 'bao_gia';
+    return D.calc.payState(D.DOCS.order, o)?.left <= 0 ? 'du_dieu_kien' : 'tam_tinh';
+  };
+  D.commOf = orderId => (D.S.commissions || []).filter(l => l.doc_id === orderId);
+  D.recipientKey = l => (l.recipient_type === 'ctv' ? 'a' + l.agent_id : 'u' + l.profile_id);
+  // Lời lỗ theo kỳ (dồn tích): doanh thu tính theo ngày đơn đã xác nhận, giá vốn theo giá vốn lúc bán,
+  // chi phí theo ngày phiếu chi, hàng xuất khác và chênh lệch kiểm kê theo ngày ghi sổ kho
+  D.pnlOf = (data, from, to) => {
+    const inP = d => d && String(d).slice(0, 10) >= from && String(d).slice(0, 10) <= to;
+    const counted = ['da_xac_nhan', 'dang_giao', 'hoan_tat'];
+    const os = data.orders.filter(o => counted.includes(o.status) && inP(o.order_date));
+    const listGoods = Math.round(sum(os, o => sum(o.items || [], i => Number(i.qty) * Number(i.price))));
+    const goods = sum(os, 'subtotal'), ship = sum(os, 'shipping_fee'), disc = sum(os, 'discount'), revenue = sum(os, 'total');
+    const lineDisc = listGoods - goods;
+    const byOrder = {};
+    (data.commissions || os.flatMap(o => o.commissions || [])).forEach(l => { (byOrder[l.doc_id] ||= []).push(l); });
+    const commission = sum(os, o => sum(byOrder[o.id] || [], l => D.commAmount(l, o)));
+    const cogs = Math.round(sum(os, o => sum(o.items || [], i => Number(i.qty) * Number(i.unit_cost || 0))));
+    const expenses = {};
+    data.payments.filter(p => D.isExpense(p) && inP(p.pay_date)).forEach(p => { expenses[p.category] = (expenses[p.category] || 0) + Number(p.amount); });
+    const stockOut = {};
+    data.moves.filter(m => D.REASON[m.kind]?.pnl && inP(m.move_date)).forEach(m => { stockOut[m.kind] = (stockOut[m.kind] || 0) + Math.round(-m.qty * m.unit_cost); });
+    const countDiff = Math.round(sum(data.moves.filter(m => m.kind === 'kiem_ke' && inP(m.move_date)), m => m.qty * m.unit_cost));
+    const otherIncome = sum(data.payments.filter(p => p.direction === 'thu' && p.category === 'thu_khac' && inP(p.pay_date)), 'amount');
+    const gross = revenue - cogs;
+    const opex = sum(Object.values(expenses), x => x), outCost = sum(Object.values(stockOut), x => x);
+    return { from, to, orders: os.length, listGoods, lineDisc, goods, ship, disc, revenue, cogs, gross, commission, expenses, opex, stockOut, outCost, countDiff, otherIncome, net: gross - commission - opex - outCost + countDiff + otherIncome };
+  };
+  // ---------- Vị trí, lô, tồn chi tiết (quant) ----------
+  D.locName = id => { const l = (D.S.locations || []).find(x => x.id === id); return l ? l.code : 'Không rõ'; };
+  D.locFull = id => { const l = (D.S.locations || []).find(x => x.id === id); return l ? `${l.code} · ${l.name}` : 'Không rõ'; };
+  D.quants = () => {
+    const m = new Map();
+    D.S.moves.forEach(x => { const k = x.product_id + '|' + x.location_id + '|' + (x.lot || ''); m.set(k, (m.get(k) || 0) + Number(x.qty)); });
+    return [...m.entries()].map(([k, q]) => { const [pid, loc, ...lot] = k.split('|'); return { product_id: +pid, location_id: +loc, lot: lot.join('|'), qty: Math.round(q * 100) / 100 }; });
+  };
+  D.qtyAt = (pid, loc, lot) => Math.round(D.S.moves.filter(m => m.product_id === pid && (loc == null || m.location_id === loc) && (lot == null || (m.lot || '') === lot)).reduce((s, m) => s + Number(m.qty), 0) * 100) / 100;
+  D.lockDate = () => (D.S.closings || []).reduce((m, c) => (c.to_date > m ? c.to_date : m), '');
+  D.isLocked = date => !!date && !!D.lockDate() && String(date).slice(0, 10) <= D.lockDate();
+  D.METHOD = { tien_mat: 'Tiền mặt', chuyen_khoan: 'Chuyển khoản', khac: 'Khác' };
+  D.ROLE = { quan_ly: 'Quản lý', nhan_vien: 'Nhân viên' };
+  D.pill = (label, c) => `<span class="pill" style="--c:${c}">${esc(label)}</span>`;
+  D.statusPill = (cfg, s) => D.pill(cfg.STATUS[s]?.label || s, cfg.STATUS[s]?.c || 'var(--gray)');
+
+  // ---------- Trạng thái ứng dụng ----------
+  const S = (D.S = {
+    me: null, warranty_claims: [], feedback: [], product_categories: [], brands: [], pricelists: [], pricelist_items: [], order_stages: [], customer_stages: [], profiles: [], customers: [], suppliers: [], products: [], orders: [], purchases: [], pickings: [], counts: [], payments: [], moves: [], closings: [],
+    locations: [], picking_ops: [],
+    discount_rules: [], agents: [], commission_plans: [], commissions: [], settings: {}, loadedAt: 0,
+    f: {}, period: '30'
+  });
+  D.isMgr = () => S.me?.role === 'quan_ly';
+  // Nhân viên bán hàng của đơn (như user_id của Odoo): mặc định người lập, Quản lý đổi được. Doanh số, hoa hồng tính theo người này
+  D.salesOf = o => o.salesperson_id || o.created_by;
+  D.canEditDoc = (cfg, d) => D.isMgr() || (d.created_by === S.me.id && !cfg.final.includes(d.status));
+  D.nameOf = id => S.profiles.find(p => p.id === id)?.full_name || 'Không rõ';
+  D.filter = (k, init) => (S.f[k] ||= { ...init });
+
+  D.loadAll = async () => {
+    Object.assign(S, await D.Store.loadAll(), { loadedAt: Date.now() });
+    D.calc.reset();
+    // Tài khoản bị khoá trong lúc đang mở app: đăng xuất ở lần tải lại kế tiếp
+    const me = S.me && S.profiles.find(p => p.id === S.me.id);
+    if (S.me && me && me.active === false) { S.f = {}; await D.Store.signOut().catch(() => {}); return; }
+    if (me) S.me = { ...S.me, role: me.role };
+    document.body.classList.toggle('nocost', S.me?.role !== 'quan_ly');
+  };
+  D.refresh = async force => { if (force || Date.now() - S.loadedAt > 20000) await D.loadAll(); };
+
+  // ---------- Tính toán (ghi nhớ đến lần tải lại) ----------
+  let memo = {};
+  const once = (k, fn) => (k in memo ? memo[k] : (memo[k] = fn()));
+  // Hàng hoá có tồn kho; dịch vụ (bảo hành, lắp đặt, vận chuyển...) không có tồn
+  D.PKIND = { hang_hoa: 'Hàng hoá', dich_vu: 'Dịch vụ' };
+  D.isService = p => (typeof p === 'object' ? p : (S.products || []).find(x => x.id === Number(p)))?.kind === 'dich_vu';
+  D.isGoods = p => !D.isService(p);
+  D.calc = {
+    reset() { memo = {}; },
+    onHand: () => once('onHand', () => { const m = {}; S.moves.forEach(x => { m[x.product_id] = (m[x.product_id] || 0) + Number(x.qty); }); return m; }),
+    qty: pid => Math.round((D.calc.onHand()[pid] || 0) * 100) / 100,
+    stockValue: () => once('stockValue', () => sum(S.products.filter(D.isGoods), p => Math.max(D.calc.qty(p.id), 0) * p.cost)),
+    paid: () => once('paid', () => ({
+      order: D.allocPaid('customer', S.orders, S.payments, D.DOCS.order.counted),
+      purchase: D.allocPaid('supplier', S.purchases, S.payments, D.DOCS.purchase.counted)
+    })),
+    docPaid: (type, id) => D.calc.paid()[type][id] || 0,
+    payState(cfg, d) {
+      if (d.status === 'huy') return null;
+      const paid = D.calc.docPaid(cfg.type, d.id), left = d.total - paid;
+      const thu = cfg.type === 'order';
+      if (left <= 0) return { label: thu ? 'Đã thu đủ' : 'Đã trả đủ', c: 'var(--good)', left: 0, paid };
+      if (paid > 0) return { label: thu ? 'Thu một phần' : 'Trả một phần', c: 'var(--orange)', left, paid };
+      return { label: thu ? 'Chưa thu' : 'Chưa trả', c: 'var(--gray)', left, paid };
+    },
+    // Công nợ = chứng từ đã ghi nhận (đơn bán đã xác nhận / đơn mua đã nhận) trừ tiền đã thu / trả
+    ledger: kind => once('ledger-' + kind, () => {
+      const cfg = kind === 'customer' ? D.DOCS.order : D.DOCS.purchase;
+      const fk = cfg.partnerFk;
+      const out = {};
+      const get = id => (out[id] ||= { id, debit: 0, credit: 0, docs: [], pays: [] });
+      S[cfg.listKey].forEach(d => { if (d.partner_id && cfg.counted.includes(d.status)) { const r = get(d.partner_id); r.debit += Number(d.total); r.docs.push(d); } });
+      S.payments.forEach(p => { if (p[fk] && D.PARTNER_CAT[p.category || (p.direction === 'thu' ? 'ban_hang' : 'mua_hang')] === kind) { const r = get(p[fk]); r.credit += Number(p.amount) * D.paySign(p, kind); r.pays.push(p); } });
+      Object.values(out).forEach(r => {
+        r.balance = r.debit - r.credit;
+        // Tuổi nợ: tiền trả trừ dần vào chứng từ cũ nhất trước (FIFO)
+        let pool = r.credit;
+        r.aging = [0, 0, 0, 0];
+        r.docs.slice().sort((a, b) => a.order_date.localeCompare(b.order_date)).forEach(d => {
+          const use = Math.min(pool, d.total); pool -= use;
+          const left = d.total - use;
+          if (left > 0) { const a = daysSince(d.order_date); r.aging[a <= 30 ? 0 : a <= 60 ? 1 : a <= 90 ? 2 : 3] += left; }
+        });
+      });
+      return out;
+    }),
+    balanceOf: (kind, id) => D.calc.ledger(kind)[id]?.balance || 0,
+    // Doanh thu, giá vốn của 1 đơn bán
+    orderCost: o => sum(o.items || [], i => Number(i.qty) * Number(i.unit_cost || 0)),
+    orderRevenue: o => Number(o.total)
+  };
+  D.AGING = ['0 - 30 ngày', '31 - 60 ngày', '61 - 90 ngày', 'Trên 90 ngày'];
+
+  // ---------- Thông báo ----------
+  D.toast = (msg, kind = '') => {
+    const el = document.createElement('div');
+    el.className = `toast glass ${kind}`;
+    el.textContent = msg;
+    $('#toasts').append(el);
+    setTimeout(() => el.remove(), kind === 'bad' ? 5200 : 2800);
+  };
+  D.attempt = async (fn, okMsg) => {
+    try { const r = await fn(); if (okMsg) D.toast(okMsg, 'good'); return r ?? true; }
+    catch (e) { console.error(e); D.toast(D.Store.viErr(e), 'bad'); return false; }
+  };
+
+  // ---------- Bảng trượt ----------
+  D.sheet = ({ title, sub = '', body, submit = 'Lưu', danger = null, onSubmit, onOpen, wide = false }) => {
+    const root = $('#modal');
+    root.innerHTML = `<div class="scrim" role="presentation"><form class="sheet ${wide ? 'wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}" novalidate>
+      <h2>${esc(title)}</h2>${sub ? `<p class="sheet-sub">${sub}</p>` : '<div style="height:12px"></div>'}
+      ${body}
+      <div class="foot">${danger ? `<button type="button" class="btn danger spacer" data-danger>${esc(danger.label)}</button>` : ''}
+        <button type="button" class="btn" data-close>Đóng</button>
+        ${onSubmit ? `<button class="btn primary" type="submit">${esc(submit)}</button>` : ''}</div>
+    </form></div>`;
+    const form = $('form', root);
+    const onKey = e => { if (e.key === 'Escape') close(); };
+    const close = () => { root.innerHTML = ''; document.removeEventListener('keydown', onKey); };
+    document.addEventListener('keydown', onKey);
+    $('.scrim', root).addEventListener('mousedown', e => { if (e.target.classList.contains('scrim')) close(); });
+    $('[data-close]', root).onclick = close;
+    if (danger) $('[data-danger]', root).onclick = async () => { if (await danger.run(form)) close(); };
+    form.onsubmit = async e => {
+      e.preventDefault();
+      const btn = $('button[type=submit]', form); btn.disabled = true;
+      try { if (await onSubmit(form)) close(); } finally { btn.disabled = false; }
+    };
+    onOpen?.(form);
+    setTimeout(() => $('input:not([type=checkbox]):not([readonly]),select,textarea', form)?.focus(), 30);
+    return { close, form };
+  };
+  D.confirm = (title, text, label = 'Đồng ý', isDanger = true) => new Promise(res => {
+    let done = false;
+    const s = D.sheet({ title, sub: esc(text), body: '', submit: label, onSubmit: async () => { done = true; res(true); return true; } });
+    if (isDanger) $('button[type=submit]', s.form).className = 'btn danger';
+    const obs = new MutationObserver(() => { if (!$('#modal').innerHTML) { obs.disconnect(); if (!done) res(false); } });
+    obs.observe($('#modal'), { childList: true });
+  });
+  D.moneyBlur = root => $$('input.money:not(.qty)', root).forEach(el => el.addEventListener('blur', () => { el.value = fmtMoneyInput(parseMoney(el.value)); }));
+
+  // ---------- Giao diện sáng/tối ----------
+  D.setTheme = t => {
+    try { t === 'auto' ? localStorage.removeItem('dolthai-theme') : localStorage.setItem('dolthai-theme', t); } catch (_) { /* bỏ qua */ }
+    if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+  };
+  D.curTheme = () => document.documentElement.dataset.theme || 'auto';
+
+  // ---------- Biểu tượng ----------
+  const ICON = {
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    image: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/>',
+    tag: '<path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.4"/>',
+    upload: '<path d="M12 16V4M7 9l5-5 5 5M4 16v3.5h16V16"/>',
+    chart: '<path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/>',
+    order: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+    cart: '<circle cx="9" cy="20" r="1.3"/><circle cx="18" cy="20" r="1.3"/><path d="M2.5 3.5h2.6l2.3 11.2h11.3l2-8H6.2"/>',
+    people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.8 3.1 2.6 3.5 5.2"/>',
+    box: '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>',
+    wallet: '<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/><path d="M6 6V5a2 2 0 0 1 2-2h9"/>',
+    team: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.3-6 8-6s7 2 8 6"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    more: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
+    truck: '<path d="M2 6h11v10H2zM13 10h4l3 3v3h-7z"/><circle cx="6" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>',
+    inbox: '<path d="M3 13h5l1.5 2.5h5L16 13h5"/><path d="M5 5h14l2 8v6H3v-6z"/>',
+    alert: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>',
+    down: '<path d="m6 9 6 6 6-6"/>',
+    coins: '<ellipse cx="9" cy="7" rx="6" ry="3"/><path d="M3 7v5c0 1.7 2.7 3 6 3s6-1.3 6-3V7"/><path d="M9 15v2c0 1.7 2.7 3 6 3s6-1.3 6-3v-5c0-1.7-2.7-3-6-3"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'
+  };
+  D.icon = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON[n] || ''}</svg>`;
+
+  // ---------- Xuất Excel ----------
+  D.download = (name, blob) => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  };
+  const toCsv = rows => {
+    if (!rows.length) return '';
+    const h = Object.keys(rows[0]);
+    const cell = v => { const s = String(v ?? ''); return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    return [h.map(cell).join(','), ...rows.map(r => h.map(k => cell(r[k])).join(','))].join('\r\n');
+  };
+  D.writeBook = async (name, sheets) => {
+    try { await D.loadXLSX(); } catch (_) { /* không tải được thì xuất CSV */ }
+    if (window.XLSX) {
+      const wb = XLSX.utils.book_new();
+      sheets.forEach(([title, rows]) => {
+        const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{ '(trống)': '' }]);
+        if (rows.length) ws['!cols'] = Object.keys(rows[0]).map(k => ({ wch: Math.min(40, Math.max(k.length + 2, ...rows.slice(0, 200).map(r => String(r[k] ?? '').length + 1))) }));
+        XLSX.utils.book_append_sheet(wb, ws, title.slice(0, 31));
+      });
+      XLSX.writeFile(wb, name + '.xlsx');
+    } else {
+      sheets.forEach(([title, rows]) => D.download(`${name}-${norm(title).replace(/\s+/g, '-')}.csv`, new Blob(['﻿' + toCsv(rows)], { type: 'text/csv;charset=utf-8' })));
+      D.toast('Không tải được thư viện Excel nên đã xuất CSV (mở được bằng Excel)');
+    }
+  };
+
+
+  // ---------- Thư viện Excel: chỉ tải khi cần xuất file (nhẹ trang ~880 KB), có mã kiểm tra toàn vẹn ----------
+  let xlsxP = null;
+  D.loadXLSX = () => window.XLSX ? Promise.resolve() : (xlsxP ||= new Promise((ok, fail) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    s.integrity = 'sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw';
+    s.crossOrigin = 'anonymous'; s.referrerPolicy = 'no-referrer';
+    s.onload = () => ok(); s.onerror = () => { xlsxP = null; fail(new Error('Không tải được thư viện Excel')); };
+    document.head.append(s);
+  }));
+
+  // ---------- Mật khẩu: quy tắc chung (giao diện + hàm máy chủ kiểm lại) ----------
+  const COMMON_PW = ['12345678', '123456789', '1234567890', 'password', 'password1', 'matkhau', 'matkhau123', 'qwerty123', '11111111', '88888888', '66666666', 'abc12345', 'abcd1234', 'admin123', 'iloveyou', 'leandms', 'dolthai'];
+  D.PW_MIN = 10;
+  D.pwIssues = (pw, ctx = {}) => {
+    const s = String(pw || ''), low = s.toLowerCase(), out = [];
+    if (s.length < D.PW_MIN) out.push(`ít nhất ${D.PW_MIN} ký tự`);
+    if (!/[a-zA-ZÀ-ỹ]/.test(s) || !/\d/.test(s)) out.push('có cả chữ và số');
+    const local = String(ctx.email || '').split('@')[0].toLowerCase();
+    if (local.length >= 4 && low.includes(local)) out.push('không chứa tên email');
+    if (COMMON_PW.some(c => low.includes(c)) || /^(.)\1+$/.test(s) || /^(0123|1234|2345|abcd)/i.test(s)) out.push('không quá dễ đoán');
+    return out;
+  };
+  // Điểm 0-4 cho thanh độ mạnh
+  D.pwScore = (pw, ctx) => {
+    const s = String(pw || '');
+    if (!s) return 0;
+    if (D.pwIssues(s, ctx).length) return 1;
+    const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^a-zA-Z\d]/].filter(r => r.test(s)).length;
+    return Math.min(4, 2 + (s.length >= 14 ? 1 : 0) + (kinds >= 3 ? 1 : 0));
+  };
+  const PW_LABEL = ['', 'Yếu', 'Tạm được', 'Mạnh', 'Rất mạnh'];
+  D.genPassword = () => {
+    const a = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ', d = '23456789', all = a + d;
+    for (;;) {
+      const r = new Uint32Array(12); crypto.getRandomValues(r);
+      const p = [...r].map(x => all[x % all.length]).join('');
+      if (/\d/.test(p) && /[a-z]/.test(p) && /[A-Z]/.test(p)) return p;
+    }
+  };
+  // Ô nhập mật khẩu có nút Hiện / Ẩn và thanh độ mạnh
+  D.pwField = (name, label, opt = {}) => `<label class="field pwf ${opt.wide ? 'wide' : ''}"><span>${esc(label)}</span>
+    <span class="pw-wrap"><input name="${name}" type="password" autocomplete="${opt.current ? 'current-password' : 'new-password'}" ${opt.required === false ? '' : 'required'} spellcheck="false" autocapitalize="off"><button type="button" class="pw-eye" aria-label="Hiện mật khẩu" aria-pressed="false">Hiện</button></span>
+    ${opt.meter ? `<span class="pw-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="pw-hint small" aria-live="polite">Ít nhất ${D.PW_MIN} ký tự, có cả chữ và số.</span>` : ''}</label>`;
+  D.pwBind = (root, ctx = {}) => {
+    root.querySelectorAll('.pwf').forEach(f => {
+      const inp = f.querySelector('input'), eye = f.querySelector('.pw-eye');
+      eye.onclick = () => { const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; eye.textContent = show ? 'Ẩn' : 'Hiện'; eye.setAttribute('aria-pressed', String(show)); eye.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'); };
+      const meter = f.querySelector('.pw-meter'), hint = f.querySelector('.pw-hint');
+      if (!meter) return;
+      const upd = () => {
+        const sc = D.pwScore(inp.value, ctx), iss = D.pwIssues(inp.value, ctx);
+        meter.dataset.s = sc;
+        hint.textContent = !inp.value ? `Ít nhất ${D.PW_MIN} ký tự, có cả chữ và số.` : iss.length ? 'Cần ' + iss.join(', ') + '.' : `${PW_LABEL[sc]}.${sc < 4 ? ' Dài hơn hoặc thêm chữ hoa, ký tự đặc biệt để mạnh hơn.' : ''}`;
+      };
+      inp.addEventListener('input', upd); upd();
+    });
+  };
+  // Hộp hiện mật khẩu tạm 1 lần (sau khi tạo tài khoản / đặt lại), có nút chép
+  D.showTempPassword = (who, email, pw) => D.sheet({
+    title: 'Mật khẩu tạm của ' + who,
+    sub: 'Chỉ hiện 1 lần. Gửi riêng cho người đó (Zalo, gọi điện), không đăng vào nhóm chung. Lần đăng nhập đầu họ phải đổi sang mật khẩu của riêng mình.',
+    body: `<dl class="kv"><dt>Email đăng nhập</dt><dd>${esc(email || '')}</dd><dt>Mật khẩu tạm</dt><dd><code class="tmp-pw">${esc(pw)}</code></dd></dl>
+      <div class="actbar" style="margin-top:14px"><button type="button" class="btn tint" id="cppw">Chép email và mật khẩu</button></div>`,
+    submit: 'Đã gửi xong',
+    onOpen: form => {
+      const b = form.querySelector('#cppw');
+      b.onclick = async () => { try { await navigator.clipboard.writeText(`Email: ${email}\nMật khẩu tạm: ${pw}`); b.textContent = 'Đã chép'; } catch (_) { D.toast('Không chép được, hãy bôi đen và chép tay', 'bad'); } };
+    },
+    onSubmit: () => true
+  });
+  // Đăng xuất thì xoá sạch dữ liệu đang giữ trong bộ nhớ trang
+  D.wipe = () => { Object.keys(S).forEach(k => { if (Array.isArray(S[k])) S[k] = []; }); S.f = {}; S.settings = {}; S.me = null; };
+
+  // ---------- Thành phần trang ----------
+  // Thanh con của 1 phân hệ (giống menu ngang trong từng app Odoo)
+  D.subnav = (items, cur) => `<div class="seg subnav" role="navigation">${items.map(([h, t]) => `<a href="#/${h}" aria-current="${h === cur ? 'page' : 'false'}">${t}</a>`).join('')}</div>`;
+  D.SUB = {
+    ban: [['ban-hang', 'Đơn bán'], ['khach-hang', 'Khách hàng'], ['chiet-khau', 'Chiết khấu'], ['hoa-hong', 'Hoa hồng']],
+    mua: [['mua-hang', 'Đơn mua'], ['nha-cung-cap', 'Nhà cung cấp']],
+    kho: [['kho', 'Tổng quan kho'], ['kho/phieu-nhap', 'Phiếu nhập kho'], ['kho/phieu-xuat', 'Phiếu xuất kho'], ['kho/kiem-ke', 'Kiểm kê'], ['kho/nhap-xuat', 'Sổ nhập xuất'], ['san-pham', 'Sản phẩm']],
+    no: [['cong-no', 'Phải thu khách hàng'], ['cong-no/phai-tra', 'Phải trả NCC'], ['cong-no/phieu', 'Phiếu thu chi']],
+    tc: [['lai-lo', 'Lời lỗ theo kỳ'], ['chi-phi', 'Chi phí'], ['chot-so', 'Chốt sổ kỳ']]
+  };
+  D.searchBox = (id, ph, val) => `<label class="search">${D.icon('search')}<input id="${id}" type="search" placeholder="${esc(ph)}" value="${esc(val || '')}" aria-label="${esc(ph)}"></label>`;
+  D.debounce = (fn, ms = 140) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+  D.empty = (title, text = '') => `<div class="empty"><b>${esc(title)}</b>${esc(text)}</div>`;
+  D.routes = {};
+})();

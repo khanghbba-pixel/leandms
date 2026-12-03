@@ -1,0 +1,14 @@
+# Dữ liệu thật của khách (Nghị định 13/2023): không bao giờ đưa lên GitHub
+js/ntk-data.js
+*.xlsx
+*.xls
+*.csv
+# Ghi chép nội bộ
+_NGU-CANH-CHAT.md
+NHU-CAU-NTK.md
+.DS_Store
+
+# Repo công khai (GitHub Pages) chỉ chứa phần app: ghi chép, kế hoạch, catalog giữ trên máy
+*.md
+!README.md
+catalog/
