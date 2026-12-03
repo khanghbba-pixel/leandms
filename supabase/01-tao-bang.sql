@@ -1768,3 +1768,10 @@ language sql stable security definer set search_path = public as $$
       and (r.apply = 'all' or (r.apply = 'brand' and r.brand_id = p.brand_id) or (r.apply = 'categ' and anc.id is not null) or (r.apply = 'product' and r.product_id = p.id))
     order by case r.apply when 'product' then 0 when 'categ' then 1 when 'brand' then 2 else 3 end, anc.up nulls last, r.min_qty desc, r.sequence, r.id limit 1), 0);
 $$;
+
+-- Người chưa đăng nhập (anon) không truy vấn được các bảng thêm từ bản 6.3 trở đi (RLS đã chặn dữ liệu, đây là lớp chặn thứ hai)
+do $$ declare t text; begin
+  foreach t in array array['warranty_claims','pricelists','pricelist_items','product_categories','feedback','brands','order_stages','customer_stages','locations'] loop
+    if to_regclass('public.' || t) is not null then execute format('revoke all on public.%I from anon', t); end if;
+  end loop;
+end $$;

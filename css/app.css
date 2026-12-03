@@ -1517,15 +1517,15 @@ a,button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .img-pick:not(:disabled):hover .thumb{outline:2px solid var(--accent);outline-offset:2px}
 .img-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .warn-t{color:var(--warn)}
-.pl-tbl{min-width:900px}
-.pl-tbl select,.pl-tbl input{width:100%;min-width:0}
-.pl-tbl td{vertical-align:top}
-.pl-tbl .pl-tg{margin-top:6px;display:flex}
-.pl-tbl .pl-tg[hidden]{display:none}
+.prl-tbl{min-width:900px}
+.prl-tbl select,.prl-tbl input{width:100%;min-width:0}
+.prl-tbl td{vertical-align:top}
+.prl-tbl .pl-tg{margin-top:6px;display:flex}
+.prl-tbl .pl-tg[hidden]{display:none}
 #plr td:first-child{min-width:300px;width:32%}
-.pl-tbl .v2{display:flex;gap:6px;align-items:center;font-size:13px}
-.pl-tbl .v2[hidden],.pl-tbl .v1[hidden]{display:none}
-.pl-tbl .v2 input{width:56px}
+.prl-tbl .v2{display:flex;gap:6px;align-items:center;font-size:13px}
+.prl-tbl .v2[hidden],.prl-tbl .v1[hidden]{display:none}
+.prl-tbl .v2 input{width:56px}
 .asg-q{width:100%;margin-bottom:10px}
 .asg-list{max-height:50vh;overflow:auto;display:flex;flex-direction:column;gap:2px}
 .imp-drop{display:flex;flex-direction:column;align-items:center;gap:8px;padding:32px 16px;border:2px dashed var(--line);border-radius:18px;cursor:pointer;text-align:center}
@@ -1576,18 +1576,51 @@ table td.r,table th.r{white-space:nowrap}
 
 /* 6.6: Danh mục sản phẩm cha / con: thụt lề theo cấp */
 .cg-name{display:inline-block;padding-left:calc(var(--lv, 0) * 14px)}
-.pl-tg.tg-c select{width:100%;margin-top:6px}
 /* 6.6.1: Bảng giá + dòng đơn (FEEDBACK-BANG-GIA-E2E) */
-.pl-tbl .pl-cp{width:100%;min-width:150px}
-.pl-tbl tr.ro td{vertical-align:top;line-height:1.4}
-.pl-tbl tr.ro td small{display:block;margin:2px 0 0}
-.pl-tbl td.r{text-align:right;white-space:nowrap}
+.prl-tbl .pl-cp{width:100%;min-width:150px}
+.prl-tbl tr.ro td{vertical-align:top;line-height:1.4}
+.prl-tbl tr.ro td small{display:block;margin:2px 0 0}
+.prl-tbl td.r{text-align:right;white-space:nowrap}
 /* Ô many2one trong bảng quy tắc: nút "Mở hồ sơ" nằm trong ô để mọi ô cùng bề rộng với ô "Áp cho" */
-.pl-tbl .m2o .m2o-open{position:absolute;right:32px;top:50%;transform:translateY(-50%);width:26px;height:26px;margin:0}
-.pl-tbl .m2o:has(.m2o-open:not([hidden]))>input{padding-right:62px}
+.prl-tbl .m2o .m2o-open{position:absolute;right:32px;top:50%;transform:translateY(-50%);width:26px;height:26px;margin:0}
+.prl-tbl .m2o:has(.m2o-open:not([hidden]))>input{padding-right:62px}
 .pl-try{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
 .pl-try>.m2o{flex:1 1 220px}
 .pl-try-n{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
 .pl-try-n input{width:72px}
 .pl-try input[type=date]{width:auto}
 .li .hint{white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+/* 6.6.2: bảng quy tắc giá có tên riêng (.prl-tbl), không dùng chung .pl-tbl của báo cáo Lời lỗ */
+.prl-tbl td small{display:block;color:var(--muted);font-size:12px}
+/* Laptop hẹp: các ô số lượng, ghi chú không bị bóp mất; thiếu chỗ thì bảng cuộn ngang trong khung */
+.prl-tbl{min-width:980px}
+.prl-tbl th{white-space:nowrap}
+.prl-tbl td,.prl-tbl th{padding-left:10px;padding-right:10px}
+.prl-tbl .val{min-width:96px}
+.prl-tbl .mq{min-width:60px}
+.prl-tbl .nt{min-width:110px}
+#plr td:first-child{min-width:280px;width:auto}
+#plr td[data-l="Cách tính"]{width:150px}
+#plr td[data-l="Giá trị"]{width:140px}
+#plr td[data-l="Từ số lượng"]{width:80px}
+#plr td[data-l="Từ ngày"],#plr td[data-l="Đến ngày"]{width:140px}
+#plr td[data-l="Ghi chú"]{width:150px}
+#plr td:last-child{width:36px}
+/* Màn hẹp: mỗi quy tắc thành 1 thẻ xếp dọc, không phải kéo ngang */
+@media (max-width:760px){
+  .prl-tbl{min-width:0;display:block}
+  .prl-tbl thead{display:none}
+  .prl-tbl tbody{display:block}
+  #plr tr{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;padding:14px 0;border-top:.5px solid var(--line);position:relative}
+  #plr tr:first-child{border-top:0}
+  #plr td{display:block;padding:0;border:0;min-width:0;width:auto;text-align:left}
+  #plr td:first-child{grid-column:1/-1;min-width:0;width:auto;padding-right:40px}
+  #plr td[data-l]{width:auto}
+  #plr td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+  /* Hàng 1: Cách tính | Giá trị; hàng 2: Từ ngày | Đến ngày; hàng 3: Từ số lượng | Ghi chú */
+  #plr td[data-l="Từ số lượng"],#plr td[data-l="Ghi chú"]{order:1}
+  #plr td:last-child{position:absolute;right:0;top:12px}
+  #plr tr.ro td:empty{display:none}
+  #plr tr.ro td:first-child{padding-right:0}
+  .prl-tbl .pl-cp{min-width:0}
+}

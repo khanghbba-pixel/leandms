@@ -266,7 +266,7 @@
         <span class="savebar" ${isNew ? '' : 'hidden'}><button type="button" class="btn sm primary" id="save">Lưu</button><button type="button" class="btn sm" id="discard">${isNew ? 'Huỷ bỏ' : 'Bỏ thay đổi'}</button><span class="small muted">${isNew ? 'Chưa lưu' : 'Có thay đổi chưa lưu'}</span></span></div>
       ${!isNew ? `<div class="doc-top">
         <div class="actbar">
-          ${canEdit && next ? `<button class="btn primary" data-to="${next[0]}">${next[1]}</button>` : ''}
+          ${canEdit && next && !(thu && o.approval_state === 'can_duyet') ? `<button class="btn primary" data-to="${next[0]}">${next[1]}</button>` : ''}
           ${ps && ps.left > 0 && o.status !== 'huy' && (thu || mgr) ? `<button class="btn tint" id="pay">${cfg.payVerb}</button>` : ''}
           ${!isNew && mgr && overPaid > 0.5 ? `<button class="btn" id="refund" title="${o.status === 'huy' ? 'Đơn đã huỷ nhưng còn tiền đã ' + (thu ? 'thu' : 'trả') : 'Đã ' + (thu ? 'thu' : 'trả') + ' thừa'} ${money(overPaid)}">${thu ? 'Hoàn tiền khách' : 'NCC hoàn tiền'}</button>` : ''}
           ${thu && canEdit && o.status === 'moi' && o.approval_state !== 'can_duyet' ? `<span class="seg stg" role="group" aria-label="Giai đoạn">${['bao_gia', 'dam_phan'].map(k => `<button type="button" data-stage="${k}" aria-pressed="${(o.stage || 'bao_gia') === k}">${D.STAGES[k].label}</button>`).join('')}</span>` : ''}
@@ -498,7 +498,8 @@
       const ol = chk.overLines;
       const why = [ol.length ? `${ol.length === 1 ? `Dòng "${esc(ol[0].product_name)}"` : `${ol.length} dòng`} có chiết khấu ${ol.map(i => D.pctTxt(i.discount) + '%').join(', ')} vượt mức được phép ${ol.map(i => D.pctTxt(i.allow) + '%').filter((x, k, a) => a.indexOf(x) === k).join(', ')}` : '',
         chk.overTotal ? `Tổng chiết khấu cả đơn ${D.pctTxt(chk.totalPct)}% vượt mức được phép ${D.pctTxt(chk.allowedPct)}%` : ''].filter(Boolean).join('. ');
-      $('#dwarn', v).innerHTML = thu && editable && why
+      // Đơn đã lưu và chưa sửa gì thì không nhắc lại (đã có khung "Chờ duyệt giá" / "Giá đã được duyệt" ở đầu trang)
+      $('#dwarn', v).innerHTML = thu && editable && why && (isNew || dirty)
         ? `<div class="banner warn" style="margin:12px 0 0">${D.icon('alert')}<span>${why} (hạn mức nhân viên ${maxDisc}%, ngoài bảng giá và chính sách).${mgr ? ' Bạn là Quản lý nên vẫn lưu được.' : ' Lưu được, nhưng đơn sẽ chờ Quản lý duyệt giá trước khi chốt.'}</span></div>` : '';
       if (comm) comm.calc();
     }

@@ -199,19 +199,19 @@
       return '';
     };
     const rowRo = r => `<tr class="pl-r ro"><td><b>${esc(D.PL_APPLY[r.apply] || '')}</b>${tgTxt(r) ? `<small>${tgTxt(r)}</small>` : ''}</td>
-      <td>${esc(CP_SHORT[r.compute] || '')}</td><td class="r">${valTxt(r)}</td><td class="r">${Number(r.min_qty) ? num(r.min_qty) : ''}</td>
-      <td>${r.from_date ? fmtDate(r.from_date) : ''}</td><td>${r.to_date ? fmtDate(r.to_date) : ''}</td><td>${esc(r.note || '')}</td><td></td></tr>`;
+      <td data-l="Cách tính">${esc(CP_SHORT[r.compute] || '')}</td><td class="r" data-l="Giá trị">${valTxt(r)}</td><td class="r" data-l="Từ số lượng">${Number(r.min_qty) ? num(r.min_qty) : ''}</td>
+      <td data-l="Từ ngày">${r.from_date ? fmtDate(r.from_date) : ''}</td><td data-l="Đến ngày">${r.to_date ? fmtDate(r.to_date) : ''}</td><td data-l="Ghi chú" class="wide">${esc(r.note || '')}</td><td></td></tr>`;
     const rowHtml = r => (!mgr ? rowRo(r) : `<tr class="pl-r" data-id="${r.id || ''}" data-pid="${r.product_id || ''}" data-bid="${r.brand_id || ''}" data-cid="${r.categ_id || ''}">
       <td><select class="ap" ${dis}>${Object.entries(D.PL_APPLY).map(([k, t]) => `<option value="${k}" ${r.apply === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
         <div class="pl-tg tg-b" ${r.apply === 'brand' ? '' : 'hidden'}><input class="tg-bi" placeholder="Gõ tên brand" aria-label="Brand" ${dis}></div>
-        <div class="pl-tg tg-c" ${r.apply === 'categ' ? '' : 'hidden'}><select class="tg-ci" aria-label="Danh mục" ${dis}><option value="">Chọn danh mục</option>${D.categOptions().map(([cid, n]) => `<option value="${cid}" ${r.categ_id === cid ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
+        <div class="pl-tg tg-c" ${r.apply === 'categ' ? '' : 'hidden'}><input class="tg-ci" placeholder="Gõ tên danh mục" aria-label="Danh mục" ${dis}></div>
         <div class="pl-tg tg-p" ${r.apply === 'product' ? '' : 'hidden'}><input class="tg-pi" placeholder="Gõ tên hoặc mã sản phẩm" aria-label="Sản phẩm" ${dis}></div></td>
-      <td><select class="pl-cp" aria-label="Cách tính" ${dis}>${Object.entries(CP_SHORT).map(([k, t]) => `<option value="${k}" ${r.compute === k ? 'selected' : ''} title="${esc(D.PL_COMPUTE[k])}">${t}</option>`).join('')}</select></td>
-      <td><span class="v1"><input class="val money" inputmode="decimal" value="${r.compute === 'promo' || r.value === '' || r.value == null ? '' : r.compute === 'pct' ? esc(D.pctTxt(r.value)) : fmtMoneyIn(r.value)}" placeholder="${r.compute === 'pct' ? '%' : '₫'}" ${dis}></span>
+      <td data-l="Cách tính"><select class="pl-cp" aria-label="Cách tính" ${dis}>${Object.entries(CP_SHORT).map(([k, t]) => `<option value="${k}" ${r.compute === k ? 'selected' : ''} title="${esc(D.PL_COMPUTE[k])}">${t}</option>`).join('')}</select></td>
+      <td data-l="Giá trị"><span class="v1"><input class="val money" inputmode="decimal" value="${r.compute === 'promo' || r.value === '' || r.value == null ? '' : r.compute === 'pct' ? esc(D.pctTxt(r.value)) : fmtMoneyIn(r.value)}" placeholder="${r.compute === 'pct' ? '%' : '₫'}" ${dis}></span>
         <span class="v2" ${r.compute === 'promo' ? '' : 'hidden'}>Mua <input class="buy money qty" inputmode="numeric" value="${esc(r.buy_qty || '')}" ${dis}> tặng <input class="free money qty" inputmode="numeric" value="${esc(r.free_qty || '')}" ${dis}></span></td>
-      <td><input class="mq money qty" inputmode="decimal" value="${Number(r.min_qty) ? esc(String(r.min_qty)) : ''}" placeholder="0" ${dis}></td>
-      <td><input class="fd" type="date" value="${esc(r.from_date || '')}" ${dis}></td><td><input class="td" type="date" value="${esc(r.to_date || '')}" ${dis}></td>
-      <td><input class="nt" value="${esc(r.note || '')}" placeholder="Ví dụ: CT tháng 10" ${dis}></td>
+      <td data-l="Từ số lượng"><input class="mq money qty" inputmode="decimal" value="${Number(r.min_qty) ? esc(String(r.min_qty)) : ''}" placeholder="0" ${dis}></td>
+      <td data-l="Từ ngày"><input class="fd" type="date" value="${esc(r.from_date || '')}" ${dis}></td><td data-l="Đến ngày"><input class="td" type="date" value="${esc(r.to_date || '')}" ${dis}></td>
+      <td data-l="Ghi chú" class="wide"><input class="nt" value="${esc(r.note || '')}" placeholder="Ví dụ: CT tháng 10" ${dis}></td>
       <td>${mgr ? '<button type="button" class="icon-btn" aria-label="Bỏ quy tắc">×</button>' : ''}</td></tr>`);
     v.innerHTML = `<div class="bc"><a href="#/ban-hang/bang-gia">Bảng giá</a><span>/</span><b>${id ? esc(pl.name) : 'Mới'}</b></div>
       <form id="plf" class="card doc-sheet ${mgr ? '' : 'ro'}" novalidate>
@@ -223,7 +223,7 @@
         </div>
         <h2 style="margin-top:18px">Quy tắc giá</h2>
         <p class="small" style="margin:0 0 8px">Ưu tiên quy tắc theo sản phẩm, rồi theo danh mục (danh mục con trước danh mục cha, áp cho cả sản phẩm trong danh mục con), rồi theo brand, rồi tất cả; cùng mức thì quy tắc có số lượng tối thiểu lớn hơn thắng. "Mua X tặng Y" hiện gợi ý thêm hàng tặng trên báo giá.</p>
-        <div class="sp-wrap"><table class="lines pl-tbl"><thead><tr><th>Áp cho</th><th>Cách tính</th><th>Giá trị</th><th>Từ SL</th><th>Từ ngày</th><th>Đến ngày</th><th>Ghi chú</th><th></th></tr></thead>
+        <div class="sp-wrap"><table class="lines prl-tbl"><thead><tr><th>Áp cho</th><th>Cách tính</th><th>Giá trị</th><th>Từ SL</th><th>Từ ngày</th><th>Đến ngày</th><th>Ghi chú</th><th></th></tr></thead>
           <tbody id="plr">${items.map(rowHtml).join('')}</tbody></table></div>
         ${mgr ? '<button type="button" class="btn tint sm" id="addr" style="margin-top:10px">+ Thêm quy tắc</button>' : ''}
         ${mgr ? `<div class="actbar" style="margin-top:16px"><button type="submit" class="btn primary">Lưu bảng giá</button>${id ? '<button type="button" class="btn" id="delpl">Xoá</button>' : ''}</div>` : ''}
@@ -243,6 +243,12 @@
       ap.onchange = () => { $('.tg-b', tr).hidden = ap.value !== 'brand'; $('.tg-c', tr).hidden = ap.value !== 'categ'; $('.tg-p', tr).hidden = ap.value !== 'product'; ($('.tg-' + ({ brand: 'b', categ: 'c' }[ap.value] || 'p') + ' input, .tg-' + ({ brand: 'b', categ: 'c' }[ap.value] || 'p') + ' select', tr) || {}).focus?.(); };
       // Không tạo nhanh sản phẩm từ màn bảng giá (dễ bấm nhầm sinh sản phẩm rác); cần sản phẩm mới thì tạo ở Sản phẩm
       D.m2oProduct($('.tg-pi', tr), { value: tr.dataset.pid, create: null, createEdit: null, onPick: p => { tr.dataset.pid = p ? p.id : ''; } });
+      D.m2o($('.tg-ci', tr), {
+        items: () => (S.product_categories || []).slice().sort((x, y) => D.categFull(x.id).localeCompare(D.categFull(y.id), 'vi')), value: tr.dataset.cid,
+        label: c => D.categFull(c.id),
+        sub: c => { const ids = D.categDescendants(c.id); return `${num(S.products.filter(p => p.categ_id && ids.has(p.categ_id)).length)} sản phẩm (cả danh mục con)`; },
+        onPick: c => { tr.dataset.cid = c ? c.id : ''; }
+      });
       D.m2o($('.tg-bi', tr), {
         items: () => S.brands.filter(b => b.active !== false || String(b.id) === tr.dataset.bid), value: tr.dataset.bid,
         sub: b => `${num(S.products.filter(p => p.brand_id === b.id).length)} sản phẩm`,
@@ -264,7 +270,7 @@
       for (const [i, tr] of $$('.pl-r', tb).entries()) {
         const cpv = $('.pl-cp', tr).value, vtxt = $('.val', tr).value.trim();
         const r = { id: Number(tr.dataset.id) || undefined, apply: $('.ap', tr).value, compute: cpv, sequence: (i + 1) * 10,
-          brand_id: $('.ap', tr).value === 'brand' ? Number(tr.dataset.bid) || null : null, categ_id: $('.ap', tr).value === 'categ' ? Number($('.tg-ci', tr).value) || null : null, product_id: $('.ap', tr).value === 'product' ? Number(tr.dataset.pid) || null : null,
+          brand_id: $('.ap', tr).value === 'brand' ? Number(tr.dataset.bid) || null : null, categ_id: $('.ap', tr).value === 'categ' ? Number(tr.dataset.cid) || null : null, product_id: $('.ap', tr).value === 'product' ? Number(tr.dataset.pid) || null : null,
           value: cpv === 'promo' ? 0 : vtxt === '' ? NaN : cpv === 'pct' ? D.parseQty(vtxt) : D.parseMoney(vtxt), buy_qty: D.parseQty($('.buy', tr).value), free_qty: D.parseQty($('.free', tr).value), min_qty: D.parseQty($('.mq', tr).value),
           from_date: $('.fd', tr).value || null, to_date: $('.td', tr).value || null, note: $('.nt', tr).value.trim() };
         if (r.apply === 'brand' && !r.brand_id) return D.toast(`Quy tắc ${i + 1}: chọn brand`, 'bad');

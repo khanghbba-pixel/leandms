@@ -499,18 +499,10 @@
       let needApproval = '';
       if (type === 'order' && by === undefined && !isMgr()) {
         const max = Number(db.settings.staff_max_discount ?? 10);
-        // Phần chiết khấu do chính sách Quản lý đã duyệt (khuyến mãi đang hiệu lực) không tính vào hạn mức
-        const Dx = window.DMS;
-        const ruleL = i => Number(Dx?.suggestLineDiscount?.(head.partner_id || null, i.product_id || null, Number(i.qty), head.order_date)?.percent || 0);
-        const allowL = i => Math.max(max, ruleL(i));
-        const over = items.find(i => Number(i.discount || 0) > allowL(i) + 1e-9);
-        const listTotal = items.reduce((s, i) => s + Number(i.qty) * Number(i.price), 0);
-        const allowedSub = items.reduce((s, i) => s + lineAmt(i.qty, i.price, Math.min(Number(i.discount || 0), allowL(i))), 0);
-        const ruleO = Number(Dx?.suggestOrderDiscount?.(allowedSub, head.order_date)?.percent || 0);
-        const allowedPct = listTotal ? (listTotal - allowedSub * (1 - ruleO / 100)) / listTotal * 100 : 0;
-        const totalPct = listTotal ? (listTotal - sub + disc) / listTotal * 100 : 0;
-        // Vượt hạn mức: không chặn nữa mà đánh dấu chờ Quản lý duyệt giá; chưa duyệt thì không chốt đơn được
-        if (over || totalPct > Math.max(max, allowedPct) + 0.01) needApproval = `Chiết khấu ${Math.round(totalPct * 10) / 10}% vượt hạn mức ${max}% (ngoài bảng giá, chính sách)`;
+        // Cùng một hàm với khung cảnh báo trên màn đơn (D.discountCheck ở core.js): chiết khấu theo bảng giá / chính sách không tính vào hạn mức.
+        // Vượt hạn mức: không chặn mà đánh dấu chờ Quản lý duyệt giá; chưa duyệt thì không chốt đơn được
+        const chk = window.DMS.discountCheck(head.partner_id || null, items, head.order_date, disc, max);
+        if (chk.over) needApproval = `Chiết khấu ${window.DMS.pctTxt(chk.totalPct)}% vượt mức được phép ${window.DMS.pctTxt(chk.allowedPct)}% (hạn mức nhân viên ${max}%, ngoài bảng giá và chính sách)`;
       }
       const h = {
         order_date: head.order_date, partner_id: head.partner_id || null, partner_name: String(head.partner_name).trim(),

@@ -35,7 +35,7 @@
       }) },
       ...(o.disc ? [{ k: 'ck', t: 'Đặt CK %', run: ps => askNum('Đặt chiết khấu dòng', `Áp cho ${ps.length} dòng đã chọn. Để 0 để bỏ chiết khấu.`, 'Chiết khấu %', fq(D.parseQty($('.ck', ps[0]).value) || 0), x => {
         if (x > 100) { D.toast('Chiết khấu tối đa 100%', 'bad'); return false; }
-        ps.forEach(r => { $('.ck', r).value = x ? fq(x) : ''; r.dataset.manual = '1'; r.dataset.rule = ''; }); done(`Đã đặt chiết khấu ${fq(x)}% cho ${ps.length} dòng`);
+        ps.forEach(r => { $('.ck', r).value = x ? fq(x) : ''; r.dataset.manual = '1'; r.dataset.rule = ''; r.dataset.ckx = ''; }); done(`Đã đặt chiết khấu ${fq(x)}% cho ${ps.length} dòng`);
       }) }] : []),
       { k: 'dup', t: 'Nhân bản', run: ps => {
         ps.forEach(r => { const nr = o.addLine(o.read(r)); r.after(nr); });
