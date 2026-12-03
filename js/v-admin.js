@@ -137,7 +137,7 @@
         <div class="card"><h2>Giao diện</h2><div class="seg" role="group" aria-label="Chế độ màu">${[['auto', 'Theo máy'], ['light', 'Sáng'], ['dark', 'Tối']].map(([k, t]) => `<button type="button" data-t="${k}" aria-pressed="${D.curTheme() === k}">${t}</button>`).join('')}</div></div>
         ${D.isMgr() ? `<div class="card"><h2>Sao lưu dữ liệu</h2><p class="muted" style="margin-top:0">Gói Free của Supabase không tự sao lưu. Nên tải bản sao lưu mỗi tuần và cất vào Google Drive.</p>
           <div class="actbar"><button class="btn tint" id="bk-xlsx">Tải Excel toàn bộ</button><button class="btn" id="bk-json">Tải bản sao lưu (JSON)</button></div></div>` : ''}
-        <div class="card"><h2>Kết nối</h2><dl class="kv"><dt>Chế độ</dt><dd>${demo ? 'Chạy thử, dữ liệu mẫu trên trình duyệt này' : 'Dữ liệu thật trên Supabase'}</dd><dt>Phiên bản</dt><dd>6.9.2 (04/12/2026)</dd></dl>
+        <div class="card"><h2>Kết nối</h2><dl class="kv"><dt>Chế độ</dt><dd>${demo ? 'Chạy thử, dữ liệu mẫu trên trình duyệt này' : 'Dữ liệu thật trên Supabase'}</dd><dt>Phiên bản</dt><dd>6.9.5 (03/12/2026)</dd></dl>
           ${demo ? `<div class="actbar" style="margin-top:14px"><button class="btn" id="switch">Đổi vai trò chạy thử</button><button class="btn danger" id="reset">Tạo lại dữ liệu mẫu</button></div>` : ''}</div>
       </div>`;
     $$('[data-t]', v).forEach(b => { b.onclick = () => { D.setTheme(b.dataset.t); account(v); }; });

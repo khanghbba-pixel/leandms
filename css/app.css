@@ -1704,6 +1704,13 @@ body.syncing::before{opacity:1;animation:sync-run 1s linear infinite}
 .st-ci{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px 0 10px;margin-right:6px;border-radius:999px;border:0;background:#0b6e4f;color:#fff;font:600 14px/1 var(--font);text-decoration:none;cursor:pointer;white-space:nowrap;box-shadow:0 2px 8px rgba(11,110,79,.28)}
 .st-ci svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;flex:none}
 .st-ci:hover{filter:brightness(1.08)}
+/* 6.9.5: nút Tuyển Sales mở landing page, viền mảnh để nhường nút Check-in làm nút chính */
+.st-lp{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px 0 10px;margin-right:6px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 14px/1 var(--font);text-decoration:none;white-space:nowrap}
+.st-lp svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round;flex:none}
+.st-lp:hover{background:var(--fill)}
+@media (max-width:1199px){.st-lp{width:40px;height:40px;padding:0;justify-content:center}.st-lp span{display:none}}
+@media (max-width:520px){.st-lp{width:36px;height:36px;margin-right:2px}}
+@media (max-width:360px){.st-lp{display:none}}
 /* Màn vừa (menu module hiện ngang): nút tròn chỉ có biểu tượng để không đè menu */
 @media (min-width:900px) and (max-width:1199px){.st-ci{width:40px;height:40px;padding:0;justify-content:center}.st-ci span{display:none}}
 /* Điện thoại: giữ chữ Check-in, ẩn tên module (còn biểu tượng) cho đủ chỗ */

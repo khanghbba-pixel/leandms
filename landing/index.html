@@ -1,0 +1,667 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#13296b">
+<title>Nam Tùng Khang tuyển Sales</title>
+<meta name="description" content="Nam Tùng Khang tuyển Sales thị trường TP.HCM bán dụng cụ cầm tay Yamasu chính hãng. Lương cơ bản 6 triệu, phụ cấp mỗi ngày, KPI 3 triệu, thưởng năng suất theo tiền thu về.">
+<link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap&subset=vietnamese">
+<style>
+/* Hallmark · macrostructure: Workbench (phiếu lương + máy tính thử là trung tâm) · tone: utilitarian công trường · anchor hue: navy 265 + cam đỏ 37
+ * theme: custom · vibe: "đại lý, công trường, bảng hiệu, tiền về tay" · paper oklch(97.5% 0.006 85) · accent oklch(62% 0.2 37)
+ * fonts: Barlow Condensed (display) + Be Vietnam Pro (body) · axes: light / display-condensed / warm
+ * nav: N1b (wordmark · liên kết · nút) · footer: Ft5 Statement · enrichment: ảnh sản phẩm thật (Yamasu) · pre-emit critique: P4 H5 E4 S5 R4 V4
+ */
+:root{
+  --color-paper: oklch(97.5% 0.006 85);
+  --color-paper-2: oklch(94% 0.01 85);
+  --color-card: oklch(100% 0 0);
+  --color-ink: oklch(21% 0.035 265);
+  --color-ink-2: oklch(42% 0.03 265);
+  --color-rule: oklch(88% 0.012 85);
+  --color-navy: oklch(30% 0.12 265);
+  --color-navy-2: oklch(24% 0.1 265);
+  --color-on-navy: oklch(96% 0.01 265);
+  --color-on-navy-2: oklch(78% 0.04 265);
+  --color-accent: oklch(62% 0.2 37);
+  --color-accent-ink: oklch(52% 0.19 35);
+  --color-accent-soft: oklch(93% 0.04 45);
+  --color-on-accent: oklch(99% 0 0);
+  --color-heat-0: oklch(96% 0.01 85);
+  --color-heat-1: oklch(90% 0.06 50);
+  --color-heat-2: oklch(80% 0.12 45);
+  --color-heat-3: oklch(66% 0.18 38);
+  --color-zero: oklch(55% 0.02 265);
+  --color-focus: oklch(55% 0.2 255);
+
+  --font-display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px;
+  --space-xl: 32px; --space-2xl: 48px; --space-3xl: 72px; --space-4xl: 112px;
+  --text-sm: .875rem; --text-base: 1rem; --text-lg: 1.125rem; --text-xl: 1.375rem;
+  --text-2xl: clamp(1.75rem, 1.3rem + 1.8vw, 2.5rem);
+  --text-3xl: clamp(2.25rem, 1.5rem + 3vw, 3.75rem);
+  --text-display: clamp(3rem, 1.6rem + 6vw, 6.25rem);
+  --radius-sm: 6px; --radius-md: 12px; --radius-lg: 20px;
+  --ease-out: cubic-bezier(.2,.7,.2,1); --ease-in: cubic-bezier(.4,0,1,1); --ease-in-out: cubic-bezier(.65,0,.35,1);
+  --dur-fast: 140ms; --dur-med: 240ms;
+  --wrap: 1180px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{overflow-x:clip}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--color-paper);color:var(--color-ink);font-family:var(--font-body);font-size:var(--text-base);line-height:1.6}
+img{max-width:100%;height:auto;display:block}
+fieldset{min-width:0}
+a{color:inherit}
+h1,h2,h3{font-family:var(--font-display);font-style:normal;font-weight:800;line-height:.95;letter-spacing:.005em;margin:0;text-transform:uppercase;overflow-wrap:anywhere;min-width:0}
+p{margin:0}
+:focus-visible{outline:3px solid var(--color-focus);outline-offset:3px;border-radius:4px}
+.wrap{max-width:var(--wrap);margin:0 auto;padding:0 var(--space-md)}
+@media (min-width:768px){.wrap{padding:0 var(--space-xl)}}
+.num{font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- Nút ---------- */
+.btn{display:inline-flex;align-items:center;gap:var(--space-xs);white-space:nowrap;font:600 var(--text-base)/1 var(--font-body);padding:14px 20px;border-radius:var(--radius-sm);border:2px solid transparent;text-decoration:none;cursor:pointer;transition:background-color var(--dur-fast) var(--ease-out),transform var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out)}
+.btn:active{transform:translateY(1px)}
+.btn svg{width:18px;height:18px;flex:none}
+.btn-accent{background:var(--color-accent);color:var(--color-on-accent)}
+.btn-accent:hover{background:var(--color-accent-ink)}
+.btn-line{border-color:currentColor;color:var(--color-ink)}
+.btn-line:hover{background:var(--color-paper-2)}
+.btn-ghost-light{border-color:var(--color-on-navy-2);color:var(--color-on-navy)}
+.btn-ghost-light:hover{background:var(--color-navy-2)}
+
+/* ---------- Thanh trên ---------- */
+.top{position:sticky;top:0;z-index:20;background:var(--color-navy);color:var(--color-on-navy)}
+.top .wrap{display:flex;align-items:center;gap:var(--space-lg);min-height:64px}
+.brand{display:flex;align-items:center;gap:var(--space-sm);text-decoration:none;white-space:nowrap}
+.mark{font:800 1.25rem/1 var(--font-display);background:var(--color-on-navy);color:var(--color-navy);padding:6px 7px 5px;border-radius:5px;letter-spacing:.02em}
+.mark b{color:var(--color-accent)}
+.brand-name{font:700 1.2rem/1 var(--font-display);text-transform:uppercase;letter-spacing:.03em}
+.nav{display:none;gap:var(--space-lg);margin-left:auto}
+.nav a{text-decoration:none;font-size:var(--text-sm);font-weight:500;color:var(--color-on-navy-2);white-space:nowrap;padding:6px 0;border-bottom:2px solid transparent}
+.nav a:hover{color:var(--color-on-navy);border-color:var(--color-accent)}
+.top-cta{margin-left:auto;display:flex;gap:var(--space-xs)}
+.top-cta .btn{padding:10px 14px;font-size:var(--text-sm)}
+.top-cta .login{display:none}
+@media (max-width:379px){.brand-name{display:none}.top .wrap{gap:var(--space-sm)}}
+@media (min-width:600px){.slip-photo{right:-8px}}
+@media (max-width:767px){.chips{flex-wrap:nowrap;overflow-x:auto;margin:0 calc(var(--space-md) * -1) var(--space-lg);padding:0 var(--space-md) 4px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}.result{position:static}.hero{padding-top:var(--space-xl)}}
+@media (min-width:960px){.nav{display:flex}.top-cta{margin-left:var(--space-md)}.top-cta .login{display:inline-flex}}
+
+/* ---------- Mở đầu ---------- */
+.hero{padding:var(--space-2xl) 0 var(--space-3xl);background:var(--color-paper)}
+.hero-grid{display:grid;gap:var(--space-2xl);grid-template-columns:minmax(0,1fr)}
+@media (min-width:960px){.hero-grid{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);align-items:center}.hero{padding:var(--space-3xl) 0 var(--space-4xl)}}
+.kicker{display:inline-flex;align-items:center;gap:var(--space-xs);font-weight:600;font-size:var(--text-sm);color:var(--color-accent-ink);margin-bottom:var(--space-lg)}
+.kicker::before{content:"";width:28px;height:3px;background:var(--color-accent)}
+.hero h1{font-size:var(--text-display);color:var(--color-navy)}
+.hero h1 span{color:var(--color-accent);display:block}
+.lede{margin-top:var(--space-lg);font-size:var(--text-lg);color:var(--color-ink-2);max-width:56ch}
+.lede b{color:var(--color-ink)}
+.actions{display:flex;flex-wrap:wrap;gap:var(--space-sm);margin-top:var(--space-xl)}
+
+/* Phiếu lương mẫu */
+.slip-wrap{position:relative;padding-top:var(--space-xl)}
+.slip-photo{position:absolute;right:0;top:-24px;width:46%;max-width:220px;border-radius:var(--radius-md);box-shadow:0 18px 40px -18px oklch(20% 0.05 265 / .45);transform:rotate(4deg);border:6px solid var(--color-card)}
+.slip{position:relative;background:var(--color-card);border:1px solid var(--color-rule);border-radius:var(--radius-md);padding:var(--space-lg);box-shadow:0 24px 60px -30px oklch(20% 0.05 265 / .35);max-width:440px}
+.slip-head{display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-sm);border-bottom:2px dashed var(--color-rule);padding-bottom:var(--space-sm);margin-bottom:var(--space-sm);font-size:var(--text-sm);color:var(--color-ink-2)}
+.slip-head strong{font:800 1.4rem/1 var(--font-display);text-transform:uppercase;color:var(--color-navy);letter-spacing:.02em}
+.slip-row{display:flex;justify-content:space-between;gap:var(--space-md);padding:10px 0;border-bottom:1px solid var(--color-rule)}
+.slip-row small{display:block;color:var(--color-ink-2);font-size:.8rem}
+.slip-row .num{font-weight:600;white-space:nowrap}
+.slip-total{display:flex;justify-content:space-between;align-items:flex-end;gap:var(--space-md);padding-top:var(--space-md)}
+.slip-total span{font-weight:600}
+.slip-total .num{font:800 2.6rem/1 var(--font-display);color:var(--color-accent-ink)}
+.slip-plus{margin-top:var(--space-sm);background:var(--color-accent-soft);border-radius:var(--radius-sm);padding:10px 12px;font-size:var(--text-sm)}
+.slip-plus b{color:var(--color-accent-ink)}
+
+/* Dải danh mục */
+.band{background:var(--color-accent);color:var(--color-on-accent);font:700 1.15rem/1 var(--font-display);text-transform:uppercase;letter-spacing:.04em}
+.band ul{list-style:none;margin:0 auto;padding:14px var(--space-md);display:flex;flex-wrap:wrap;justify-content:center;gap:6px 22px;max-width:var(--wrap)}
+.band li{white-space:nowrap}
+.band li+li::before{content:"/";margin-right:22px;opacity:.55}
+
+/* ---------- Khung mục ---------- */
+section.sec{padding:var(--space-3xl) 0}
+@media (min-width:960px){section.sec{padding:var(--space-4xl) 0}}
+.sec-head{display:grid;gap:var(--space-md);margin-bottom:var(--space-2xl);grid-template-columns:minmax(0,1fr)}
+@media (min-width:960px){.sec-head{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end}}
+.sec-head h2{font-size:var(--text-3xl);color:var(--color-navy)}
+.sec-head p{color:var(--color-ink-2);max-width:52ch}
+.dark{background:var(--color-navy);color:var(--color-on-navy)}
+.dark .sec-head h2{color:var(--color-on-navy)}
+.dark .sec-head p{color:var(--color-on-navy-2)}
+
+/* ---------- Sản phẩm ---------- */
+.chips{display:flex;flex-wrap:wrap;gap:var(--space-xs);margin-bottom:var(--space-lg)}
+.chip{font:600 var(--text-sm)/1 var(--font-body);white-space:nowrap;padding:10px 14px;border-radius:999px;border:1.5px solid var(--color-rule);background:var(--color-card);color:var(--color-ink);cursor:pointer;transition:background-color var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out)}
+.chip:hover{border-color:var(--color-ink-2)}
+.chip[aria-pressed="true"]{background:var(--color-navy);border-color:var(--color-navy);color:var(--color-on-navy)}
+.grid{display:grid;gap:var(--space-md);grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (min-width:768px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-lg)}}
+@media (min-width:1100px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.card{background:var(--color-card);border:1px solid var(--color-rule);border-radius:var(--radius-md);overflow:hidden;display:flex;flex-direction:column;transition:transform var(--dur-med) var(--ease-out),box-shadow var(--dur-med) var(--ease-out)}
+.card:hover{transform:translateY(-3px);box-shadow:0 18px 40px -24px oklch(20% 0.05 265 / .4)}
+.card[hidden]{display:none}
+.card img{aspect-ratio:1/1;object-fit:cover;width:100%;background:var(--color-card)}
+.card-body{padding:var(--space-sm) var(--space-md) var(--space-md);display:flex;flex-direction:column;gap:6px;flex:1;border-top:1px solid var(--color-rule)}
+.card .cat{font-size:.75rem;font-weight:600;color:var(--color-accent-ink)}
+.card h3{font-size:1.3rem;line-height:1;color:var(--color-navy)}
+.card .spec{font-size:var(--text-sm);color:var(--color-ink-2);line-height:1.45}
+.card .ask{margin-top:auto;padding-top:var(--space-xs);font-size:var(--text-sm);font-weight:600;color:var(--color-accent-ink);text-decoration:none;white-space:nowrap}
+.card .ask:hover{text-decoration:underline;text-underline-offset:3px}
+/* Điện thoại: mỗi sản phẩm 1 hàng ngang, ảnh trái chữ phải */
+@media (max-width:559px){
+  .grid{grid-template-columns:minmax(0,1fr);gap:var(--space-sm)}
+  .card{flex-direction:row;align-items:stretch}
+  .card img{width:42%;max-width:170px;flex:none;align-self:center}
+  .card-body{border-top:0;border-left:1px solid var(--color-rule);padding:var(--space-sm)}
+  .card h3{font-size:1.2rem}
+  .card:hover{transform:none}
+}
+.note{margin-top:var(--space-lg);font-size:var(--text-sm);color:var(--color-ink-2)}
+
+/* ---------- Thu nhập ---------- */
+.pay{display:grid;gap:var(--space-lg);grid-template-columns:minmax(0,1fr)}
+@media (min-width:960px){.pay{grid-template-columns:repeat(12,minmax(0,1fr))}.p-base{grid-column:span 5}.p-kpi{grid-column:span 7}.p-prod{grid-column:span 12}}
+.panel{background:var(--color-navy-2);border:1px solid oklch(38% 0.1 265);border-radius:var(--radius-lg);padding:var(--space-lg)}
+@media (min-width:768px){.panel{padding:var(--space-xl)}}
+.panel h3{font-size:var(--text-2xl);margin-bottom:var(--space-lg)}
+.panel h3 em{font-style:normal;color:var(--color-accent)}
+.big-list{list-style:none;margin:0;padding:0}
+.big-list li{display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-md);padding:14px 0;border-bottom:1px solid oklch(38% 0.1 265)}
+.big-list li:last-child{border:0}
+.big-list .num{font:800 2.2rem/1 var(--font-display);color:var(--color-on-navy);white-space:nowrap}
+.big-list .num small{font:500 .8rem/1 var(--font-body);color:var(--color-on-navy-2);margin-left:4px}
+.muted-l{color:var(--color-on-navy-2);font-size:var(--text-sm)}
+@media (max-width:419px){.big-list li>span:first-child{white-space:nowrap}.big-list .num{font-size:1.75rem}.panel{padding:var(--space-md)}}
+
+.kpi-bar{display:flex;height:44px;border-radius:var(--radius-sm);overflow:hidden;margin-bottom:var(--space-lg)}
+.kpi-bar span{display:flex;align-items:center;justify-content:center;font:800 1.1rem/1 var(--font-display);color:var(--color-on-accent);min-width:0}
+.k1{background:oklch(52% 0.12 255)}.k2{background:oklch(60% 0.13 235)}.k3{background:oklch(68% 0.12 200)}.k4{background:var(--color-accent)}.k5{background:oklch(78% 0.13 80);color:var(--color-ink)!important}
+.kpi-list{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-sm)}
+.kpi-list li{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:var(--space-sm);align-items:start}
+.kpi-list i{width:14px;height:14px;border-radius:3px;margin-top:5px}
+.kpi-list b{display:block}
+.kpi-list span{font-size:var(--text-sm);color:var(--color-on-navy-2)}
+.kpi-list .w{font:800 1.3rem/1.2 var(--font-display)}
+.formula{margin-top:var(--space-lg);background:var(--color-accent);color:var(--color-on-accent);border-radius:var(--radius-md);padding:var(--space-md) var(--space-lg)}
+.formula b{font:800 1.35rem/1.1 var(--font-display);text-transform:uppercase;display:block;margin-bottom:4px}
+.formula p{font-size:var(--text-sm)}
+
+.heat-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 calc(var(--space-lg) * -1);padding:0 var(--space-lg)}
+.heat{border-collapse:separate;border-spacing:6px;width:100%;min-width:560px}
+.heat th{font:600 var(--text-sm)/1.3 var(--font-body);color:var(--color-on-navy-2);text-align:center;padding:6px}
+.heat th[scope="row"]{text-align:left;color:var(--color-on-navy);white-space:nowrap}
+.heat td{text-align:center;border-radius:var(--radius-sm);padding:16px 6px;font:800 1.9rem/1 var(--font-display);color:var(--color-ink)}
+.h0{background:oklch(34% 0.06 265);color:var(--color-on-navy-2)!important}
+.h1{background:var(--color-heat-1)}.h2{background:var(--color-heat-2)}.h3{background:var(--color-heat-3);color:var(--color-on-accent)!important}
+.rules{display:grid;gap:var(--space-sm);grid-template-columns:minmax(0,1fr);margin-top:var(--space-lg);list-style:none;padding:0}
+@media (min-width:768px){.rules{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.rules li{border-left:3px solid var(--color-accent);padding:2px 0 2px var(--space-sm);font-size:var(--text-sm);color:var(--color-on-navy-2)}
+.rules li b{color:var(--color-on-navy)}
+
+/* ---------- Tính thử ---------- */
+.calc{display:grid;gap:var(--space-lg);grid-template-columns:minmax(0,1fr)}
+@media (min-width:960px){.calc{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--space-2xl)}}
+.form{background:var(--color-card);border:1px solid var(--color-rule);border-radius:var(--radius-lg);padding:var(--space-lg);display:grid;gap:var(--space-lg);grid-template-columns:minmax(0,1fr)}
+.f input[type=range]{min-width:0}
+@media (min-width:768px){.form{padding:var(--space-xl)}}
+@media (max-width:379px){.form{padding:var(--space-md)}}
+.f label,.f .lbl{display:flex;justify-content:space-between;gap:var(--space-sm);font-weight:600;font-size:var(--text-sm);margin-bottom:var(--space-xs)}
+.f output{color:var(--color-accent-ink);font-variant-numeric:tabular-nums}
+.f small{display:block;color:var(--color-ink-2);font-size:.8rem;margin-top:4px;font-weight:400}
+input[type=range]{width:100%;accent-color:var(--color-accent);height:28px}
+.money{display:flex;align-items:center;border:1.5px solid var(--color-rule);border-radius:var(--radius-sm);background:var(--color-paper);transition:border-color var(--dur-fast) var(--ease-out)}
+.money:focus-within{border-color:var(--color-navy)}
+.money input{flex:1;min-width:0;border:0;background:transparent;font:600 var(--text-lg)/1 var(--font-body);padding:12px;color:var(--color-ink);font-variant-numeric:tabular-nums}
+.money input:focus{outline:none}
+.money span{padding:0 12px;color:var(--color-ink-2);font-size:var(--text-sm)}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+@media (min-width:480px){.seg.four{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{display:block;margin:0;text-align:center;padding:10px 6px;border:1.5px solid var(--color-rule);border-radius:var(--radius-sm);cursor:pointer;font-weight:600;font-size:var(--text-sm);white-space:nowrap;background:var(--color-paper);transition:background-color var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out)}
+.seg label:hover{border-color:var(--color-ink-2)}
+.seg input:checked+label{background:var(--color-navy);border-color:var(--color-navy);color:var(--color-on-navy)}
+.seg input:focus-visible+label{outline:3px solid var(--color-focus);outline-offset:2px}
+.result{background:var(--color-navy);color:var(--color-on-navy);border-radius:var(--radius-lg);padding:var(--space-lg);align-self:start;position:sticky;top:84px}
+@media (min-width:768px){.result{padding:var(--space-xl)}}
+.result h3{font-size:var(--text-xl);color:var(--color-on-navy-2);margin-bottom:var(--space-xs)}
+.result .total{display:flex;flex-wrap:wrap;align-items:baseline;row-gap:4px;font:800 clamp(2.6rem,1.4rem + 6vw,4.75rem)/1 var(--font-display);color:var(--color-on-navy);font-variant-numeric:tabular-nums}
+.result .total small{font:600 1rem/1 var(--font-body);color:var(--color-on-navy-2);margin-left:6px}
+.result ul{list-style:none;margin:var(--space-lg) 0 0;padding:0}
+.result li{display:flex;justify-content:space-between;gap:var(--space-md);padding:10px 0;border-top:1px solid oklch(40% 0.1 265);font-size:var(--text-sm)}
+.result li .num{font-weight:600;white-space:nowrap}
+.result li.hi .num{color:var(--color-accent)}
+.warn{margin-top:var(--space-md);font-size:var(--text-sm);background:var(--color-accent);color:var(--color-on-accent);border-radius:var(--radius-sm);padding:10px 12px}
+.warn[hidden]{display:none}
+.result .fine{margin-top:var(--space-md);font-size:.8rem;color:var(--color-on-navy-2)}
+
+/* ---------- Một ngày ---------- */
+.day{list-style:none;margin:0;padding:0;display:grid;gap:0;grid-template-columns:minmax(0,1fr);counter-reset:d}
+@media (min-width:960px){.day{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.day li{position:relative;padding:var(--space-lg) var(--space-lg) var(--space-lg) 0;border-top:3px solid var(--color-navy)}
+@media (max-width:959px){.day li{padding-left:0}}
+.day .t{font:800 2.2rem/1 var(--font-display);color:var(--color-accent-ink);display:block;margin-bottom:var(--space-sm)}
+.day h3{font-size:1.5rem;color:var(--color-navy);margin-bottom:var(--space-xs)}
+.day p{color:var(--color-ink-2);font-size:var(--text-sm);max-width:38ch}
+.tool{margin-top:var(--space-2xl);display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-md);padding:var(--space-lg);border-radius:var(--radius-md);background:var(--color-paper-2)}
+.tool p{flex:1 1 320px;color:var(--color-ink-2)}
+.tool p b{color:var(--color-ink)}
+
+/* ---------- Điều kiện ---------- */
+.cond{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-md);grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (min-width:768px){.cond{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.cond li{background:var(--color-card);border:1px solid var(--color-rule);border-radius:var(--radius-md);padding:var(--space-md);font-weight:600;display:flex;gap:var(--space-sm);align-items:flex-start;font-size:var(--text-sm)}
+.cond svg{width:22px;height:22px;flex:none;color:var(--color-accent)}
+
+/* ---------- Kết ---------- */
+.end{background:var(--color-accent);color:var(--color-on-accent);padding:var(--space-3xl) 0;position:relative;overflow:hidden}
+@media (min-width:960px){.end{padding:var(--space-4xl) 0}}
+.end h2{font-size:clamp(3.25rem,1.5rem + 8vw,8.5rem);line-height:.88}
+.end-grid{display:grid;gap:var(--space-xl);grid-template-columns:minmax(0,1fr)}
+@media (min-width:960px){.end-grid{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);align-items:end}}
+.end p{font-size:var(--text-lg);max-width:44ch}
+.phone{display:block;font:800 clamp(2.4rem,1.6rem + 3vw,3.6rem)/1 var(--font-display);text-decoration:none;letter-spacing:.02em;margin:var(--space-xs) 0 var(--space-md);white-space:nowrap}
+.phone:hover{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px}
+.end .actions{margin-top:0}
+.btn-paper{background:var(--color-card);color:var(--color-accent-ink)}
+.btn-paper:hover{background:var(--color-paper-2)}
+.btn-ink{border-color:var(--color-on-accent);color:var(--color-on-accent)}
+.btn-ink:hover{background:var(--color-accent-ink)}
+footer{background:var(--color-navy-2);color:var(--color-on-navy-2);font-size:var(--text-sm);padding:var(--space-xl) 0}
+footer .wrap{display:flex;flex-wrap:wrap;gap:var(--space-md) var(--space-xl);justify-content:space-between;align-items:center}
+footer b{color:var(--color-on-navy)}
+footer a{white-space:nowrap}
+
+
+/* Điện thoại: bảng thưởng vừa màn, thanh gọi dính đáy */
+@media (max-width:599px){
+  .heat-scroll{overflow:visible;margin:0;padding:0}
+  .heat{min-width:0;border-spacing:4px;table-layout:fixed}
+  .heat th{font-size:.72rem;padding:4px 2px}
+  .heat th[scope="row"]{white-space:normal;width:22%}
+  .heat td{font-size:1.25rem;padding:12px 2px}
+}
+.callbar{display:none}
+@media (max-width:767px){
+  .callbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;position:fixed;left:0;right:0;bottom:0;z-index:30;padding:10px var(--space-md) calc(10px + env(safe-area-inset-bottom));background:var(--color-navy);box-shadow:0 -10px 30px -12px oklch(20% 0.05 265 / .5);transition:transform var(--dur-med) var(--ease-out)}
+  .callbar .btn{justify-content:center;padding:13px 10px}
+  .callbar.off{transform:translateY(110%)}
+  body{padding-bottom:76px}
+}
+@media (prefers-reduced-motion:reduce){.callbar{transition:none}}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{transition-duration:120ms!important;animation:none!important}
+  .card:hover{transform:none}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#dau" aria-label="Nam Tùng Khang, về đầu trang"><span class="mark">N<b>T</b>K</span><span class="brand-name">Nam Tùng Khang</span></a>
+    <nav class="nav" aria-label="Mục trên trang">
+      <a href="#san-pham">Sản phẩm</a>
+      <a href="#thu-nhap">Thu nhập</a>
+      <a href="#tinh-thu">Tính thử</a>
+      <a href="#mot-ngay">Một ngày làm việc</a>
+    </nav>
+    <div class="top-cta">
+      <a class="btn btn-ghost-light login" href="../">Đăng nhập LeanDMS</a>
+      <a class="btn btn-accent" href="#ung-tuyen">Ứng tuyển</a>
+    </div>
+  </div>
+</header>
+
+<main id="dau">
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <p class="kicker">Tuyển Sales thị trường TP.HCM</p>
+        <h1>Bán Yamasu.<span>Thu nhập không trần.</span></h1>
+        <p class="lede">Nam Tùng Khang phân phối dụng cụ cầm tay và nông cơ chính hãng. Bạn chăm đại lý trên địa bàn, mở thêm đại lý mới, thu tiền đúng hạn. <b>Lương cứng 6 triệu, phụ cấp mỗi ngày, KPI 3 triệu</b> và thưởng theo tiền thu về, càng thu nhanh thưởng càng cao.</p>
+        <div class="actions">
+          <a class="btn btn-accent" href="#ung-tuyen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>Gọi anh Long</a>
+          <a class="btn btn-line" href="#tinh-thu">Tính thử thu nhập</a>
+        </div>
+      </div>
+
+      <div class="slip-wrap">
+        <img class="slip-photo" src="img/mkp1013bg2.jpg" alt="Máy khoan pin Yamasu YMS-MKP1013BG2W" width="480" height="480">
+        <div class="slip" aria-label="Ví dụ thu nhập một tháng">
+          <div class="slip-head"><strong>Phiếu lương mẫu</strong><span>ví dụ 26 ngày công</span></div>
+          <div class="slip-row"><span>Lương cơ bản</span><span class="num">6.000.000</span></div>
+          <div class="slip-row"><span>Phụ cấp cơm + xăng<small>50.000 + 50.000 mỗi ngày</small></span><span class="num">2.600.000</span></div>
+          <div class="slip-row"><span>KPI tháng đạt 100%</span><span class="num">3.000.000</span></div>
+          <div class="slip-total"><span>Cộng</span><span class="num">11.600.000</span></div>
+          <p class="slip-plus">Chưa tính <b>thưởng vượt doanh số</b> (không giới hạn) và <b>thưởng năng suất</b> đến 3% tiền thu về.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="band" aria-label="Nhóm hàng">
+    <ul>
+      <li>Máy khoan pin</li><li>Máy siết ốc pin</li><li>Laser cân bằng</li><li>Máy cắt cỏ pin</li><li>Máy mài</li><li>Pin, sạc 21V</li>
+    </ul>
+  </div>
+
+  <!-- ===== Sản phẩm ===== -->
+  <section class="sec" id="san-pham">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Hàng bạn sẽ bán: Yamasu chính hãng</h2>
+        <p>Dòng máy pin 21V dùng chung pin, chung sạc: đại lý bán được một máy là dễ bán thêm máy thứ hai. Dưới đây là các mã NTK đang phân phối, xem thoải mái, không cần đăng nhập.</p>
+      </div>
+
+      <div class="chips" role="group" aria-label="Lọc theo nhóm hàng">
+        <button class="chip" type="button" data-f="all" aria-pressed="true">Tất cả</button>
+        <button class="chip" type="button" data-f="khoan" aria-pressed="false">Máy khoan pin</button>
+        <button class="chip" type="button" data-f="laser" aria-pressed="false">Laser cân bằng</button>
+        <button class="chip" type="button" data-f="vuon" aria-pressed="false">Làm vườn</button>
+        <button class="chip" type="button" data-f="mai" aria-pressed="false">Máy mài</button>
+        <button class="chip" type="button" data-f="pin" aria-pressed="false">Pin, sạc</button>
+      </div>
+
+      <div class="grid" id="grid">
+        <article class="card" data-c="khoan"><img src="img/mkp1013bg2.jpg" alt="Máy khoan pin Yamasu YMS-MKP1013BG2W" loading="lazy" width="480" height="480"><div class="card-body"><span class="cat">Máy khoan pin</span><h3>YMS-MKP1013BG2W</h3><p class="spec">Đa năng, lực siết 90N, pin 21V, đầu mũi 13mm</p><a class="ask" href="#ung-tuyen">Hỏi giá đại lý</a></div></article>
+        <article class="card" data-c="khoan"><img src="img/mkp1010g2.jpg" alt="Máy khoan pin Yamasu YMS-MKP1010G2" loading="lazy" width="480" height="480"><div class="card-body"><span class="cat">Máy khoan pin</span><h3>YMS-MKP1010G2</h3><p class="spec">Lực siết 45N, pin 21V, gọn tay cho thợ điện nước</p><a class="ask" href="#ung-tuyen">Hỏi giá đại lý</a></div></article>
+        <article class="card" data-c="khoan"><img src="img/m150t.jpg" alt="Thân máy khoan pin Yamasu YMS-M150T" loading="lazy" width="480" height="480"><div class="card-body"><span class="cat">Máy khoan pin</span><h3>YMS-M150T</h3><p class="spec">Thân máy lực siết 150N, dùng chung pin 21V</p><a class="ask" href="#ung-tuyen">Hỏi giá đại lý</a></div></article>
+        <article class="card" data-c="laser"><img src="img/dx600.jpg" alt="Máy cân bằng laser Yamasu YMS-DX600" loading="lazy" width="480" height="480"><div class="card-body"><span class="cat">Laser cân bằng</span><h3>YMS-DX600</h3><p class="spec">5 tia xanh, đế xoay tự động</p><a class="ask" href="#ung-tuyen">Hỏi giá đại lý</a></div></article>
+        <article class="card" data-c="laser"><img src="img/s850g2.jpg" alt="Máy bắn cốt laser Yamasu YMS-S850G2" loading="lazy" width="480" height="480"><div class="card-body"><span class="cat">Laser cân bằng</span><h3>YMS-S850G2</h3><p class="spec">Máy bắn cốt 5 tia xanh, dòng S</p><a class="ask" href="#ung-tuyen">Hỏi giá đại lý</a></div></article>
+        <article class="card" data-c="laser"><img src="img/16dg2.jpg" alt="Máy cân bằng laser Yamasu YMS-16DG2" loading="lazy" width="480" height="480"><div class="card-body"><span class="cat">Laser cân bằng</span><h3>YMS-16DG2</h3><p class="spec">16 tia xanh, cho thợ ốp lát, trần thạch cao</p><a class="ask" href="#ung-tuyen">Hỏi giá đại lý</a></div></article>
+        <article class="card" data-c="vuon"><img src="img/mcc1400.jpg" alt="Máy cắt cỏ pin Yamasu YMS-MCC1400" loading="lazy" width="480" height="480"><div class="card-body"><span class="cat">Làm vườn</span><h3>YMS-MCC1400</h3><p class="spec">Máy cắt cỏ pin công suất 1400W</p><a class="ask" href="#ung-tuyen">Hỏi giá đại lý</a></div></article>
+        <article class="card" data-c="vuon"><img src="img/mcc800g2.jpg" alt="Máy cắt cỏ pin Yamasu YMS-MCC800G2" loading="lazy" width="480" height="480"><div class="card-body"><span class="cat">Làm vườn</span><h3>YMS-MCC800G2</h3><p class="spec">Máy cắt cỏ pin 21V, nhẹ, dễ bán cho nhà vườn</p><a class="ask" href="#ung-tuyen">Hỏi giá đại lý</a></div></article>
+        <article class="card" data-c="vuon"><img src="img/mhc001g2.jpg" alt="Máy hái chè pin Yamasu YMS-MHC001G2" loading="lazy" width="480" height="480"><div class="card-body"><span class="cat">Làm vườn</span><h3>YMS-MHC001G2</h3><p class="spec">Máy hái chè pin 21V (thân máy)</p><a class="ask" href="#ung-tuyen">Hỏi giá đại lý</a></div></article>
+        <article class="card" data-c="mai"><img src="img/mmp10101g2.jpg" alt="Máy cắt mài pin Yamasu YMS-MMP10101G2" loading="lazy" width="480" height="480"><div class="card-body"><span class="cat">Máy mài</span><h3>YMS-MMP10101G2</h3><p class="spec">Máy cắt mài pin 21V, tải 950W, công tắc bóp</p><a class="ask" href="#ung-tuyen">Hỏi giá đại lý</a></div></article>
+        <article class="card" data-c="mai"><img src="img/td100g2.jpg" alt="Máy mài góc tay dài Yamasu YMS-TD100G2" loading="lazy" width="480" height="480"><div class="card-body"><span class="cat">Máy mài</span><h3>YMS-TD100G2</h3><p class="spec">Máy mài góc tay dài 980W, công tắc bóp</p><a class="ask" href="#ung-tuyen">Hỏi giá đại lý</a></div></article>
+        <article class="card" data-c="pin"><img src="img/cr40a2.jpg" alt="Sạc đôi Yamasu YMS-CR4.0A/2" loading="lazy" width="480" height="480"><div class="card-body"><span class="cat">Pin, sạc</span><h3>YMS-CR4.0A/2</h3><p class="spec">Sạc đôi 21V 4.0A, có tản nhiệt, sạc nhanh</p><a class="ask" href="#ung-tuyen">Hỏi giá đại lý</a></div></article>
+      </div>
+      <p class="note">NTK còn phân phối máy siết ốc pin, máy cưa pin, pin 4.5Ah và 6.0Ah Yamasu, laser Laisai, máy bơm và máy rửa xe. Giá đại lý theo chính sách NTK, liên hệ để nhận bảng giá. Ảnh sản phẩm: yamasu.com.vn.</p>
+    </div>
+  </section>
+
+  <!-- ===== Thu nhập ===== -->
+  <section class="sec dark" id="thu-nhap">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Thu nhập gồm 4 phần, phần nào cũng rõ cách tính</h2>
+        <p>Áp dụng cho Sales địa bàn TP.HCM. Lương cứng giữ đáy, KPI thưởng cho việc đều tay, thưởng vượt và thưởng năng suất là phần không giới hạn.</p>
+      </div>
+
+      <div class="pay">
+        <div class="panel p-base">
+          <h3>1. Lương cơ bản và phụ cấp</h3>
+          <ul class="big-list">
+            <li><span>Lương cơ bản</span><span class="num">6.000.000<small>/tháng</small></span></li>
+            <li><span>Phụ cấp cơm</span><span class="num">50.000<small>/ngày</small></span></li>
+            <li><span>Phụ cấp xăng xe</span><span class="num">50.000<small>/ngày</small></span></li>
+          </ul>
+        </div>
+
+        <div class="panel p-kpi">
+          <h3>2. KPI tháng: <em>3.000.000</em></h3>
+          <div class="kpi-bar" aria-hidden="true">
+            <span class="k1" style="flex:15">15%</span><span class="k2" style="flex:15">15%</span><span class="k3" style="flex:20">20%</span><span class="k4" style="flex:40">40%</span><span class="k5" style="flex:10">10%</span>
+          </div>
+          <ul class="kpi-list">
+            <li><i class="k1"></i><div><b>Đại lý tiếp cận</b><span>Viếng thăm từ 8 đại lý mỗi ngày, check-in có GPS và hình ảnh</span></div><span class="w">15%</span></li>
+            <li><i class="k2"></i><div><b>Đại lý mở mới</b><span>Từ 3 đại lý mỗi tháng có đơn thứ 2, mỗi đơn từ 5 triệu</span></div><span class="w">15%</span></li>
+            <li><i class="k3"></i><div><b>Đại lý tái mua</b><span>Từ 50% khách đã mở các tháng trước mua lại, từ 10 triệu mỗi lần hoặc đạt doanh số giao</span></div><span class="w">20%</span></li>
+            <li><i class="k4"></i><div><b>Đạt doanh số tháng</b><span>Theo chỉ tiêu doanh số được giao</span></div><span class="w">40%</span></li>
+            <li><i class="k5"></i><div><b>Cập nhật tiến độ</b><span>Tiếp cận, mở mới, tái mua, doanh số bán, tiền thu</span></div><span class="w">10%</span></li>
+          </ul>
+          <div class="formula">
+            <b>Vượt doanh số: thưởng không giới hạn</b>
+            <p>Thưởng = tỷ lệ vượt × 40% × 3.000.000. Ví dụ vượt 50% chỉ tiêu: 50% × 40% × 3.000.000 = 600.000 đồng.</p>
+          </div>
+        </div>
+
+        <div class="panel p-prod">
+          <h3>3. Thưởng năng suất: <em>thu càng nhanh, thưởng càng cao</em></h3>
+          <p class="muted-l" style="margin-bottom:var(--space-md)">Tính trên tiền thực thu trước VAT của từng đơn hàng, theo mức chiết khấu của đại lý và số ngày thu được tiền.</p>
+          <div class="heat-scroll">
+            <table class="heat">
+              <caption class="sr">Tỷ lệ thưởng năng suất theo chiết khấu khách hàng và thời gian thu tiền</caption>
+              <thead><tr><th scope="col">Chiết khấu đại lý</th><th scope="col">1 - 15 ngày</th><th scope="col">16 - 25 ngày</th><th scope="col">26 - 29 ngày</th><th scope="col">Từ 30 ngày</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Đến 15%</th><td class="h3">3%</td><td class="h2">2%</td><td class="h1">1%</td><td class="h0">0%</td></tr>
+                <tr><th scope="row">Đến 18%</th><td class="h2">2%</td><td class="h2">1,5%</td><td class="h1">1%</td><td class="h0">0%</td></tr>
+                <tr><th scope="row">Đến 23%</th><td class="h1">1%</td><td class="h1">1%</td><td class="h1">1%</td><td class="h0">0%</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ul class="rules">
+            <li><b>Không áp dụng</b> cho đơn hàng bị trả lại hoặc công nợ quá hạn.</li>
+            <li><b>Nợ từ 30 ngày:</b> tạm giữ tối đa 50% thưởng năng suất, hoàn trả vào kỳ lương kế tiếp khi thu hết nợ.</li>
+            <li><b>Ví dụ:</b> thu 100 triệu trong 10 ngày từ đại lý chiết khấu 15% là 3 triệu tiền thưởng.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Tính thử ===== -->
+  <section class="sec" id="tinh-thu">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Tính thử tháng của bạn</h2>
+        <p>Kéo thử theo sức mình. Số chỉ để tham khảo; thu nhập thật do LeanDMS tự tính từ check-in, đơn hàng và phiếu thu mỗi tháng.</p>
+      </div>
+
+      <div class="calc">
+        <form class="form" id="calc" onsubmit="return false">
+          <div class="f">
+            <label for="days">Số ngày công <output for="days" id="o-days">26 ngày</output></label>
+            <input type="range" id="days" min="0" max="27" step="1" value="26">
+          </div>
+          <div class="f">
+            <label for="kpi">Hoàn thành KPI tháng <output for="kpi" id="o-kpi">100%</output></label>
+            <input type="range" id="kpi" min="0" max="100" step="5" value="100">
+          </div>
+          <div class="f">
+            <label for="over">Vượt chỉ tiêu doanh số <output for="over" id="o-over">20%</output></label>
+            <input type="range" id="over" min="0" max="150" step="5" value="20">
+            <small>Phần doanh số vượt trên chỉ tiêu được giao.</small>
+          </div>
+          <div class="f">
+            <label for="cash">Tiền thu về trong tháng (trước VAT)</label>
+            <div class="money"><input id="cash" inputmode="numeric" autocomplete="off" value="150.000.000" aria-describedby="cash-u"><span id="cash-u">đồng</span></div>
+          </div>
+          <fieldset class="f" style="border:0;margin:0;padding:0">
+            <legend class="lbl">Chiết khấu đại lý</legend>
+            <div class="seg four">
+              <span><input type="radio" name="ck" id="ck0" value="0" checked><label for="ck0">Đến 15%</label></span>
+              <span><input type="radio" name="ck" id="ck1" value="1"><label for="ck1">Đến 18%</label></span>
+              <span><input type="radio" name="ck" id="ck2" value="2"><label for="ck2">Đến 23%</label></span>
+              <span><input type="radio" name="ck" id="ck3" value="3"><label for="ck3">Trên 23%</label></span>
+            </div>
+          </fieldset>
+          <fieldset class="f" style="border:0;margin:0;padding:0">
+            <legend class="lbl">Thu được tiền sau</legend>
+            <div class="seg four">
+              <span><input type="radio" name="dd" id="dd0" value="0" checked><label for="dd0">1 - 15 ngày</label></span>
+              <span><input type="radio" name="dd" id="dd1" value="1"><label for="dd1">16 - 25 ngày</label></span>
+              <span><input type="radio" name="dd" id="dd2" value="2"><label for="dd2">26 - 29 ngày</label></span>
+              <span><input type="radio" name="dd" id="dd3" value="3"><label for="dd3">Từ 30 ngày</label></span>
+            </div>
+          </fieldset>
+        </form>
+
+        <div class="result" aria-live="polite">
+          <h3>Thu nhập tháng ước tính</h3>
+          <p class="total num"><span id="r-total">0</span><small>đồng</small></p>
+          <ul>
+            <li><span>Lương cơ bản</span><span class="num" id="r-base">6.000.000</span></li>
+            <li><span>Phụ cấp cơm + xăng</span><span class="num" id="r-allow">0</span></li>
+            <li><span>KPI tháng</span><span class="num" id="r-kpi">0</span></li>
+            <li class="hi"><span>Thưởng vượt doanh số</span><span class="num" id="r-over">0</span></li>
+            <li class="hi"><span>Thưởng năng suất <span id="r-rate"></span></span><span class="num" id="r-prod">0</span></li>
+          </ul>
+          <p class="warn" id="r-warn" hidden></p>
+          <p class="fine">Ví dụ giả định cả tháng thu tiền cùng một mức chiết khấu và thời hạn. Thực tế mỗi đơn tính riêng.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Một ngày ===== -->
+  <section class="sec" id="mot-ngay" style="padding-top:0">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Một ngày đi thị trường</h2>
+        <p>Mọi việc ghi ngay trên điện thoại bằng LeanDMS, phần mềm bán hàng của NTK. Cuối tháng không phải ngồi đối chiếu sổ tay.</p>
+      </div>
+      <ol class="day">
+        <li><span class="t">8:00</span><h3>Check-in đại lý</h3><p>Đến đại lý, bấm Check-in: app ghi vị trí GPS và ảnh cửa hàng. Đủ 8 đại lý một ngày là đạt KPI tiếp cận.</p></li>
+        <li><span class="t">10:00</span><h3>Lên đơn tại chỗ</h3><p>Chọn sản phẩm, app tự áp giá theo bảng giá của đại lý đó, gửi báo giá ngay khi khách còn đứng trước mặt.</p></li>
+        <li><span class="t">15:00</span><h3>Nhắc thu tiền</h3><p>App báo đơn nào sắp qua mốc 15, 25, 30 ngày. Thu trước mốc là giữ được mức thưởng năng suất cao.</p></li>
+        <li><span class="t">Cuối tháng</span><h3>Xem bảng lương</h3><p>KPI, thưởng vượt, thưởng năng suất tự tính từ dữ liệu của bạn. Thấy rõ từng đồng đến từ đâu.</p></li>
+      </ol>
+      <div class="tool">
+        <p><b>Đã là nhân viên NTK?</b> Đăng nhập LeanDMS để check-in, lên đơn và xem KPI của bạn.</p>
+        <a class="btn btn-line" href="../">Đăng nhập LeanDMS</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Điều kiện ===== -->
+  <section class="sec" style="padding-top:0">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Điều kiện để nhận đủ</h2>
+        <p>Thu nhập của Sales không giới hạn, phụ thuộc năng lực, kết quả bán hàng và tốc độ thu hồi công nợ.</p>
+      </div>
+      <ul class="cond">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Hoàn thành KPI được giao</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Tuân thủ chính sách giá</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Không bán sai khu vực, khách hàng được phân công</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Báo cáo đầy đủ, đúng hạn</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Không để công nợ quá hạn do lỗi quản lý</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Tuân thủ nội quy, quy trình của nhà phân phối</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ===== Ứng tuyển ===== -->
+  <section class="end" id="ung-tuyen">
+    <div class="wrap end-grid">
+      <h2>Làm nhiều.<br>Thu nhiều.</h2>
+      <div>
+        <p>Gọi hoặc nhắn Zalo cho anh Long, nói bạn muốn ứng tuyển Sales thị trường. Hỏi giá đại lý cũng gọi số này.</p>
+        <a class="phone" data-phone-link href="#">-</a>
+        <div class="actions">
+          <a class="btn btn-paper" data-phone-link href="#">Gọi anh Long</a>
+          <a class="btn btn-ink" data-zalo-link href="#" target="_blank" rel="noopener">Nhắn Zalo</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="callbar off" id="callbar" aria-label="Liên hệ nhanh">
+  <a class="btn btn-accent" data-phone-link href="#">Gọi anh Long</a>
+  <a class="btn btn-ghost-light" data-zalo-link href="#" target="_blank" rel="noopener">Nhắn Zalo</a>
+</div>
+
+<footer>
+  <div class="wrap">
+    <p><b>Công ty TNHH Nam Tùng Khang</b> · Nhà phân phối dụng cụ cầm tay và nông cơ chính hãng</p>
+    <p>Yamasu là thương hiệu của Công ty TNHH Điện máy Yamasu Việt Nam · <a href="../">Đăng nhập LeanDMS</a></p>
+  </div>
+</footer>
+
+<script>
+(() => {
+  // Số liên hệ: sửa đúng 1 chỗ này
+  const PHONE = '096141989';
+
+  const tel = 'tel:' + PHONE.replace(/\D/g, '');
+  const pretty = PHONE.replace(/\D/g, '').replace(/^(\d{4})(\d{3})(\d+)$/, '$1 $2 $3');
+  document.querySelectorAll('[data-phone-link]').forEach(a => {
+    a.href = tel;
+    if (a.classList.contains('phone')) a.textContent = pretty;
+  });
+  document.querySelectorAll('[data-zalo-link]').forEach(a => { a.href = 'https://zalo.me/' + PHONE.replace(/\D/g, ''); });
+  // Nút "Gọi anh Long" ở đầu trang gọi thẳng trên điện thoại
+  const heroCall = document.querySelector('.hero .btn-accent');
+  if (heroCall && matchMedia('(pointer:coarse)').matches) heroCall.href = tel;
+
+  // Ẩn thanh gọi dính đáy khi đang ở mục Ứng tuyển (đã có nút to ở đó)
+  const bar = document.getElementById('callbar'), end = document.getElementById('ung-tuyen');
+  if (bar && end && 'IntersectionObserver' in window) {
+    // Hiện khi đã cuộn qua 2 nút ở đầu trang và chưa tới mục Ứng tuyển
+    const top = document.querySelector('.hero .actions');
+    let seeTop = true, seeEnd = false;
+    const sync = () => bar.classList.toggle('off', seeTop || seeEnd);
+    new IntersectionObserver(([e]) => { seeEnd = e.isIntersecting; sync(); }, { threshold: .25 }).observe(end);
+    new IntersectionObserver(([e]) => { seeTop = e.isIntersecting || e.boundingClientRect.top > 0; sync(); }).observe(top);
+    sync();
+  }
+
+  // Lọc sản phẩm
+  const chips = document.querySelectorAll('.chip');
+  const cards = document.querySelectorAll('#grid .card');
+  chips.forEach(c => c.addEventListener('click', () => {
+    chips.forEach(x => x.setAttribute('aria-pressed', String(x === c)));
+    const f = c.dataset.f;
+    cards.forEach(k => { k.hidden = f !== 'all' && k.dataset.c !== f; });
+  }));
+
+  // Tính thử thu nhập, đúng theo chính sách
+  const BASE = 6000000, ALLOW = 100000, KPI = 3000000, OVER_RATE = 0.4;
+  // Hàng: chiết khấu đến 15% / 18% / 23% / trên 23%. Cột: 1-15 / 16-25 / 26-29 / từ 30 ngày
+  const RATE = [[3, 2, 1, 0], [2, 1.5, 1, 0], [1, 1, 1, 0], [0, 0, 0, 0]];
+  const $ = id => document.getElementById(id);
+  const vnd = n => Math.round(n).toLocaleString('vi-VN');
+  const cash = $('cash');
+  const parse = s => Number(String(s).replace(/\D/g, '')) || 0;
+
+  function calc() {
+    const days = +$('days').value, kpi = +$('kpi').value, over = +$('over').value;
+    const ck = +document.querySelector('input[name=ck]:checked').value;
+    const dd = +document.querySelector('input[name=dd]:checked').value;
+    const money = parse(cash.value);
+    const rate = RATE[ck][dd];
+    const allow = days * ALLOW, k = KPI * kpi / 100;
+    const ov = KPI * OVER_RATE * over / 100;
+    const prod = money * rate / 100;
+    $('o-days').textContent = days + ' ngày';
+    $('o-kpi').textContent = kpi + '%';
+    $('o-over').textContent = over + '%';
+    $('r-allow').textContent = vnd(allow);
+    $('r-kpi').textContent = vnd(k);
+    $('r-over').textContent = vnd(ov);
+    $('r-rate').textContent = '(' + String(rate).replace('.', ',') + '%)';
+    $('r-prod').textContent = vnd(prod);
+    $('r-total').textContent = vnd(BASE + allow + k + ov + prod);
+    const w = $('r-warn');
+    if (ck === 3) { w.hidden = false; w.textContent = 'Đơn của đại lý chiết khấu trên 23% không có thưởng năng suất.'; }
+    else if (dd === 3) { w.hidden = false; w.textContent = 'Thu sau 30 ngày: không có thưởng năng suất cho đơn đó, và nếu còn nợ từ 30 ngày thì bị tạm giữ tối đa 50% thưởng năng suất đến khi thu hết.'; }
+    else w.hidden = true;
+  }
+  cash.addEventListener('input', () => {
+    const n = parse(cash.value);
+    cash.value = n ? n.toLocaleString('vi-VN') : '';
+    calc();
+  });
+  document.getElementById('calc').addEventListener('input', e => { if (e.target !== cash) calc(); });
+  calc();
+})();
+</script>
+</body>
+</html>

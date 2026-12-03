@@ -270,7 +270,10 @@
   const ciBtn = () => {
     const box = $('.systray'); if (!box || !S.me || $('.st-ci', box)) return;
     const pin = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>';
-    box.insertAdjacentHTML('afterbegin', '<a class="st-ci" href="#/vieng-tham/chon" title="Check-in khách hàng">' + pin + '<span>Check-in</span></a>');
+    // Nút mở trang giới thiệu sản phẩm + chính sách tuyển Sales (landing/), mở tab mới để không rời app
+    const lp = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4a1 1 0 0 0 1 1h2l5 4V5L6 9H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+    box.insertAdjacentHTML('afterbegin', '<a class="st-lp" href="landing/" target="_blank" rel="noopener" title="Sản phẩm Yamasu và chính sách tuyển Sales">' + lp + '<span>Tuyển Sales</span></a>'
+      + '<a class="st-ci" href="#/vieng-tham/chon" title="Check-in khách hàng">' + pin + '<span>Check-in</span></a>');
   };
   const baseTray = D.systray;
   D.systray = () => { baseTray?.(); ciBtn(); };
