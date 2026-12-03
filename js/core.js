@@ -408,6 +408,10 @@
   D.PKIND = { hang_hoa: 'Hàng hoá', dich_vu: 'Dịch vụ' };
   D.isService = p => (typeof p === 'object' ? p : (S.products || []).find(x => x.id === Number(p)))?.kind === 'dich_vu';
   D.isGoods = p => !D.isService(p);
+  // Tên đăng nhập ngắn (vd khanghb) được lưu thành email nội bộ khanghb@dolthai.local; gõ email đầy đủ vẫn được
+  D.LOGIN_DOMAIN = (window.DMS_CONFIG && window.DMS_CONFIG.loginDomain) || 'dolthai.local';
+  D.loginEmail = v => { v = String(v || '').trim().toLowerCase(); return !v || v.includes('@') ? v : v + '@' + D.LOGIN_DOMAIN; };
+  D.loginName = e => { e = String(e || ''); return e.endsWith('@' + D.LOGIN_DOMAIN) ? e.slice(0, -D.LOGIN_DOMAIN.length - 1) : e; };
   D.calc = {
     reset() { memo = {}; },
     onHand: () => once('onHand', () => { const m = {}; S.moves.forEach(x => { m[x.product_id] = (m[x.product_id] || 0) + Number(x.qty); }); return m; }),
@@ -624,8 +628,8 @@
   D.showTempPassword = (who, email, pw) => D.sheet({
     title: 'Mật khẩu tạm của ' + who,
     sub: 'Chỉ hiện 1 lần. Gửi riêng cho người đó (Zalo, gọi điện), không đăng vào nhóm chung. Lần đăng nhập đầu họ phải đổi sang mật khẩu của riêng mình.',
-    body: `<dl class="kv"><dt>Email đăng nhập</dt><dd>${esc(email || '')}</dd><dt>Mật khẩu tạm</dt><dd><code class="tmp-pw">${esc(pw)}</code></dd></dl>
-      <div class="actbar" style="margin-top:14px"><button type="button" class="btn tint" id="cppw">Chép email và mật khẩu</button></div>`,
+    body: `<dl class="kv"><dt>Tên đăng nhập</dt><dd>${esc(email || '')}</dd><dt>Mật khẩu tạm</dt><dd><code class="tmp-pw">${esc(pw)}</code></dd></dl>
+      <div class="actbar" style="margin-top:14px"><button type="button" class="btn tint" id="cppw">Chép tên đăng nhập và mật khẩu</button></div>`,
     submit: 'Đã gửi xong',
     onOpen: form => {
       const b = form.querySelector('#cppw');

@@ -70,7 +70,7 @@
       <h1>${esc(APP)}</h1>
       <p class="sub">${esc(C.appSubtitle || 'Quản lý bán hàng')}${demo ? ' · bản chạy thử' : ''}</p>
       <form id="login" novalidate>
-        <label class="field"><span>Email</span><input name="email" type="email" autocomplete="username" required inputmode="email"></label>
+        <label class="field"><span>Tên đăng nhập</span><input name="email" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="vd khanghb" required></label>
         ${D.pwField('password', 'Mật khẩu', { current: true })}
         <label class="check remember"><input type="checkbox" name="remember" ${rememberOn() ? 'checked' : ''}> Ghi nhớ đăng nhập trên máy này</label>
         <div class="err" role="alert">${esc(msg)}</div>
@@ -93,8 +93,8 @@
     };
     f.onsubmit = e => {
       e.preventDefault();
-      const email = f.email.value.trim(), pw = f.password.value;
-      if (!email || !pw) { err.textContent = 'Nhập email và mật khẩu'; return; }
+      const email = D.loginEmail(f.email.value), pw = f.password.value;
+      if (!email || !pw) { err.textContent = 'Nhập tên đăng nhập và mật khẩu'; return; }
       doLogin(email, pw);
     };
     $$('.demo-users button').forEach(b => { b.onclick = () => doLogin(b.dataset.email, 'demo'); });
@@ -106,6 +106,7 @@
       onSubmit: async form => {
         const em = form.email.value.trim();
         if (!em) { D.toast('Nhập email', 'bad'); return false; }
+        if (!em.includes('@') || em.endsWith('@' + D.LOGIN_DOMAIN)) { D.toast('Tài khoản đăng nhập bằng tên không nhận được email. Nhờ Quản lý đặt lại mật khẩu trong mục Thành viên.', 'bad'); return false; }
         return D.attempt(() => D.Store.sendReset(em), 'Đã gửi, kiểm tra hộp thư (cả mục Spam)');
       }
     });

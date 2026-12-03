@@ -44,7 +44,7 @@
       rowClass: p => (p.active ? '' : 'off'),
       columns: [
         { key: 'name', label: 'Họ tên', get: p => p.full_name, render: p => `<span class="who"><span class="avatar sm" style="${p.active ? '' : 'background:var(--gray)'}">${esc(D.initials(p.full_name))}</span><b>${esc(p.full_name)}${p.id === S.me.id ? ' (bạn)' : ''}</b></span>`, required: true },
-        { key: 'email', label: 'Email', get: p => p.email || '' },
+        { key: 'email', label: 'Tên đăng nhập', get: p => D.loginName(p.email) },
         { key: 'role', label: 'Vai trò', get: p => D.ROLE[p.role], render: p => D.pill(D.ROLE[p.role], p.role === 'quan_ly' ? 'var(--accent)' : 'var(--gray)') },
         { key: 'active', label: 'Trạng thái', get: p => (p.active ? 'Đang dùng' : 'Đã khoá'), render: p => D.pill(p.active ? 'Đang dùng' : 'Đã khoá', p.active ? 'var(--good)' : 'var(--bad)') },
         { key: 'orders', label: 'Đơn đã bán', get: p => cnt(p.id), align: 'r', fmt: D.num },
@@ -67,15 +67,15 @@
       sub: 'App tạo sẵn mật khẩu tạm ngẫu nhiên. Lần đăng nhập đầu, người đó phải đổi sang mật khẩu của riêng mình.',
       body: `<div class="form-grid">
         <label class="field wide"><span>Họ tên</span><input name="full_name" required maxlength="120"></label>
-        <label class="field wide"><span>Email đăng nhập</span><input name="email" type="email" inputmode="email" autocapitalize="off" spellcheck="false" required></label>
+        <label class="field wide"><span>Tên đăng nhập (hoặc email)</span><input name="email" type="text" autocapitalize="off" spellcheck="false" placeholder="vd thaihq" required></label>
         <label class="field wide"><span>Vai trò</span><select name="role"><option value="nhan_vien">Nhân viên</option><option value="quan_ly">Quản lý</option></select></label></div>`,
       submit: 'Tạo tài khoản',
       onSubmit: async form => {
-        const m = { full_name: form.full_name.value.trim(), email: form.email.value.trim().toLowerCase(), role: form.role.value, password: D.genPassword() };
-        if (!m.full_name || !m.email) { D.toast('Nhập họ tên và email', 'bad'); return false; }
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m.email)) { D.toast('Email không hợp lệ', 'bad'); return false; }
+        const m = { full_name: form.full_name.value.trim(), email: D.loginEmail(form.email.value), role: form.role.value, password: D.genPassword() };
+        if (!m.full_name || !m.email) { D.toast('Nhập họ tên và tên đăng nhập', 'bad'); return false; }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m.email)) { D.toast('Tên đăng nhập chỉ gồm chữ không dấu, số, dấu chấm', 'bad'); return false; }
         const ok = await D.attempt(() => D.Store.createMember(m), 'Đã tạo tài khoản cho ' + m.full_name);
-        if (ok) { await D.refresh(true); await members(v); setTimeout(() => D.showTempPassword(m.full_name, m.email, m.password), 0); }
+        if (ok) { await D.refresh(true); await members(v); setTimeout(() => D.showTempPassword(m.full_name, D.loginName(m.email), m.password), 0); }
         return false;
       }
     });
@@ -83,7 +83,7 @@
   function editMember(p, v) {
     const self = p.id === S.me.id;
     D.sheet({
-      title: p.full_name, sub: esc(p.email || ''),
+      title: p.full_name, sub: esc(D.loginName(p.email)),
       body: `<div class="form-grid">
         <label class="field wide"><span>Họ tên</span><input name="full_name" value="${esc(p.full_name)}" required></label>
         <label class="field"><span>Vai trò</span><select name="role" ${self ? 'disabled' : ''}><option value="nhan_vien">Nhân viên</option><option value="quan_ly">Quản lý</option></select></label>
@@ -95,7 +95,7 @@
         if (rb) rb.onclick = async () => {
           if (!(await D.confirm(`Cấp mật khẩu tạm mới cho ${p.full_name}?`, 'Mật khẩu hiện tại của họ sẽ không dùng được nữa.', 'Cấp mật khẩu tạm'))) return;
           const pw = D.genPassword();
-          if (await D.attempt(() => D.Store.resetMemberPassword(p.id, pw))) { await D.refresh(true); await members(v); D.showTempPassword(p.full_name, p.email, pw); }
+          if (await D.attempt(() => D.Store.resetMemberPassword(p.id, pw))) { await D.refresh(true); await members(v); D.showTempPassword(p.full_name, D.loginName(p.email), pw); }
         };
       },
       onSubmit: async form => {
@@ -116,7 +116,7 @@
       <div class="page-head"><div><h1>Tài khoản</h1></div></div>
       <div class="grid g2">
         <div class="card"><div style="display:flex;gap:14px;align-items:center;margin-bottom:16px"><span class="avatar lg">${esc(D.initials(S.me.full_name))}</span>
-          <div><h2 style="margin:0">${esc(S.me.full_name)}</h2><span class="muted">${esc(S.me.email || '')} · ${D.ROLE[S.me.role]}</span></div></div>
+          <div><h2 style="margin:0">${esc(S.me.full_name)}</h2><span class="muted">${esc(D.loginName(S.me.email))} · ${D.ROLE[S.me.role]}</span></div></div>
           <div class="actbar"><button class="btn" id="name">Sửa họ tên</button>${D.isMgr() ? '<a class="btn" href="#/thanh-vien">Thành viên</a>' : ''}<button class="btn danger" id="out">Đăng xuất</button></div></div>
         <div class="card"><h2>Bảo mật</h2>
           <dl class="kv"><dt>Lần đăng nhập</dt><dd>${S.me.last_sign_in_at ? D.fmtDT(S.me.last_sign_in_at) : 'Không rõ'}</dd>
