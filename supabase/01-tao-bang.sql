@@ -269,13 +269,16 @@ do $$ declare t text; begin
   end loop;
 end $$;
 
+-- Hàm dùng chung cho nhiều bảng: đọc cột riêng (type, direction) qua jsonb, vì PL/pgSQL dịch cả biểu thức CASE
+-- nên viết new.type sẽ lỗi "record new has no field type" ở bảng không có cột đó (đơn hàng, đơn mua...)
 create or replace function public.set_code() returns trigger language plpgsql set search_path = public as $$
+declare j jsonb := to_jsonb(new);
 begin
   if tg_op = 'UPDATE' then new.code := old.code; return new; end if;
   new.code := (case tg_table_name
       when 'orders' then 'DH' when 'purchases' then 'MH' when 'stock_counts' then 'KK' when 'warranty_claims' then 'BH'
-      when 'pickings' then (case when new.type = 'nhap' then 'PN' else 'PX' end)
-      else (case when new.direction = 'thu' then 'PT' else 'PC' end) end) || lpad(new.id::text, 5, '0');
+      when 'pickings' then (case j->>'type' when 'nhap' then 'PN' when 'noi_bo' then 'CK' else 'PX' end)
+      else (case when j->>'direction' = 'thu' then 'PT' else 'PC' end) end) || lpad(new.id::text, 5, '0');
   return new;
 end $$;
 do $$ declare t text; begin
@@ -1775,3 +1778,101 @@ do $$ declare t text; begin
     if to_regclass('public.' || t) is not null then execute format('revoke all on public.%I from anon', t); end if;
   end loop;
 end $$;
+
+-- Bản 6.6.3: sản phẩm theo dõi theo lô / serial (app gửi cột này khi lưu sản phẩm)
+alter table public.products add column if not exists tracking text not null default 'none';
+alter table public.products drop constraint if exists products_tracking_check;
+alter table public.products add constraint products_tracking_check check (tracking in ('none','lot'));
+
+-- =====================================================================
+-- Bản 6.7 (04/12/2026): nhật ký hệ thống (audit log) cho Quản lý
+-- Ai, lúc nào, làm gì, đổi gì. Do trigger trong cơ sở dữ liệu ghi nên người dùng không bỏ qua được,
+-- không ai (kể cả Quản lý) sửa hay xoá từng dòng; chỉ dọn theo tuổi bằng hàm audit_purge.
+-- =====================================================================
+create table if not exists public.audit_log (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  actor_id uuid,                              -- người thực hiện (null = hệ thống / chạy từ SQL Editor)
+  actor_name text not null default '',        -- tên lúc thực hiện, giữ lại kể cả khi tài khoản đổi tên
+  action text not null,                       -- tao, sua, xoa, trang_thai, dang_nhap, dang_xuat, xuat_excel, xuat_du_lieu, nhap_du_lieu, doi_mat_khau, don_nhat_ky
+  model text not null default '',             -- tên bảng
+  res_id bigint,                              -- id bản ghi (bảng có khoá không phải số thì để trống)
+  label text not null default '',             -- mã / tên bản ghi lúc đó
+  detail jsonb                                -- [{f: trường, old: cũ, new: mới}]
+);
+create index if not exists audit_log_at_idx on public.audit_log (at desc);
+create index if not exists audit_log_model_idx on public.audit_log (model, res_id);
+alter table public.audit_log enable row level security;
+drop policy if exists audit_log_read on public.audit_log;
+create policy audit_log_read on public.audit_log for select to authenticated using (public.is_manager());
+-- Không có policy insert / update / delete: chỉ trigger và hàm security definer bên dưới ghi được
+revoke all on public.audit_log from public, anon, authenticated;
+grant select on public.audit_log to authenticated;
+
+create or replace function public.audit_row() returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  o jsonb := case when tg_op in ('UPDATE', 'DELETE') then to_jsonb(old) end;
+  n jsonb := case when tg_op in ('UPDATE', 'INSERT') then to_jsonb(new) end;
+  r jsonb;
+  d jsonb;
+  skip text[] := array['id', 'created_at', 'created_by', 'updated_at', 'updated_by', 'image', 'logo', 'approval_sig'];
+begin
+  r := coalesce(n, o);
+  if tg_op = 'UPDATE' then
+    select jsonb_agg(jsonb_build_object('f', k, 'old', o -> k, 'new', n -> k)) into d
+    from jsonb_object_keys(n) as k
+    where not (k = any (skip)) and (o -> k) is distinct from (n -> k);
+    if d is null then return null; end if;   -- chỉ đổi các cột kỹ thuật thì không ghi
+  end if;
+  insert into audit_log (actor_id, actor_name, action, model, res_id, label, detail)
+  values (
+    auth.uid(),
+    coalesce((select full_name from profiles where id = auth.uid()), ''),
+    case tg_op when 'INSERT' then 'tao' when 'DELETE' then 'xoa'
+      else case when d @> '[{"f":"status"}]'::jsonb then 'trang_thai' else 'sua' end end,
+    tg_table_name,
+    case when (r ->> 'id') ~ '^[0-9]+$' then (r ->> 'id')::bigint end,
+    left(coalesce(r ->> 'code', r ->> 'name', r ->> 'full_name', r ->> 'partner_name', r ->> 'key', ''), 200),
+    d
+  );
+  return null;
+end $$;
+revoke execute on function public.audit_row() from public, anon, authenticated;
+
+do $$ declare t text; begin
+  foreach t in array array['profiles','customers','suppliers','products','product_categories','brands','pricelists','pricelist_items','discount_rules',
+                           'orders','purchases','pickings','stock_counts','payments','period_closings','app_settings','agents','commission_plans','locations','warranty_claims'] loop
+    if to_regclass('public.' || t) is not null then
+      execute format('drop trigger if exists %I on public.%I', t || '_audit', t);
+      execute format('create trigger %I after insert or update or delete on public.%I for each row execute function public.audit_row()', t || '_audit', t);
+    end if;
+  end loop;
+end $$;
+
+-- Sự kiện phía giao diện (đăng nhập, đăng xuất, xuất file...): chỉ nhận hành động trong danh sách, người gọi phải là thành viên đang hoạt động
+create or replace function public.log_event(p_action text, p_detail jsonb default null) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or not public.is_member() then raise exception 'Bạn không có quyền thực hiện thao tác này'; end if;
+  if p_action not in ('dang_nhap', 'dang_xuat', 'xuat_excel', 'xuat_du_lieu', 'nhap_du_lieu', 'doi_mat_khau') then raise exception 'Hành động không hợp lệ'; end if;
+  insert into audit_log (actor_id, actor_name, action, model, label)
+  values (auth.uid(), coalesce((select full_name from profiles where id = auth.uid()), ''), p_action,
+          left(coalesce(p_detail ->> 'model', ''), 60), left(coalesce(p_detail ->> 'label', ''), 200));
+end $$;
+revoke execute on function public.log_event(text, jsonb) from public, anon;
+grant execute on function public.log_event(text, jsonb) to authenticated;
+
+-- Dọn nhật ký cũ: chỉ Quản lý, giữ tối thiểu 30 ngày, việc dọn cũng được ghi lại
+create or replace function public.audit_purge(p_days int) returns int language plpgsql security definer set search_path = public as $$
+declare v_n int;
+begin
+  if not public.is_manager() then raise exception 'Bạn không có quyền thực hiện thao tác này'; end if;
+  if p_days is null or p_days < 30 then raise exception 'Giữ nhật ký ít nhất 30 ngày'; end if;
+  delete from audit_log where at < now() - make_interval(days => p_days);
+  get diagnostics v_n = row_count;
+  insert into audit_log (actor_id, actor_name, action, model, label, detail)
+  values (auth.uid(), coalesce((select full_name from profiles where id = auth.uid()), ''), 'don_nhat_ky', 'audit_log',
+          format('Xoá nhật ký cũ hơn %s ngày', p_days), jsonb_build_array(jsonb_build_object('f', 'so_dong', 'old', v_n, 'new', 0)));
+  return v_n;
+end $$;
+revoke execute on function public.audit_purge(int) from public, anon;
+grant execute on function public.audit_purge(int) to authenticated;
