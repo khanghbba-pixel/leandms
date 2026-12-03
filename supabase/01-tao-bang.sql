@@ -397,6 +397,7 @@ declare
   d record; v_sign int; v_active boolean; v_wait boolean;
   v_main_t text; v_main_r text; v_rev_t text; v_rev_r text;
   v_main jsonb; v_rev jsonb; v_all jsonb; v_pend bigint; v_new bigint;
+  v_k numeric := 1; v_sub numeric; v_extra numeric;
 begin
   if p_type = 'order' then
     select id, code, status, partner_name, order_date, null::date as expected_date into d from orders where id = p_id;
@@ -408,11 +409,19 @@ begin
     v_main_t := 'nhap'; v_main_r := 'mua'; v_rev_t := 'xuat'; v_rev_r := 'tra_mua';
   end if;
   if d.id is null then return; end if;
+  -- Đơn mua: phí ship, chiết khấu cả đơn và thuế GTGT (khi cài đặt vat_in_cost bật, mặc định bật) chia theo giá trị từng dòng vào giá nhập,
+  -- để giá vốn = đúng số tiền phải trả (giống app)
+  if p_type = 'purchase' then
+    select coalesce(sum(qty * price * (1 - discount / 100)), 0) into v_sub from purchase_items where doc_id = p_id;
+    select shipping_fee - discount + case when coalesce((select value from app_settings where key = 'vat_in_cost'), 'true'::jsonb) <> 'false'::jsonb then vat_amount else 0 end
+      into v_extra from purchases where id = p_id;
+    if v_sub > 0 then v_k := (v_sub + coalesce(v_extra, 0)) / v_sub; end if;
+  end if;
 
   with items as (
     select product_id, qty, price * (1 - discount / 100) as price from order_items where p_type = 'order' and doc_id = p_id and product_id is not null and not public.is_service(product_id)
     union all
-    select product_id, qty, price * (1 - discount / 100) as price from purchase_items where p_type = 'purchase' and doc_id = p_id and product_id is not null and not public.is_service(product_id)
+    select product_id, qty, price * (1 - discount / 100) * v_k as price from purchase_items where p_type = 'purchase' and doc_id = p_id and product_id is not null and not public.is_service(product_id)
   ), want as (
     select product_id, sum(qty) q, sum(qty * price) / nullif(sum(qty), 0) avgp from items group by product_id
   ), have as (
@@ -447,7 +456,7 @@ begin
       into v_all
       from (select product_id, sum(qty) q, sum(qty * price) / nullif(sum(qty), 0) avgp
               from (select product_id, qty, price * (1 - discount / 100) as price from order_items where p_type = 'order' and doc_id = p_id and product_id is not null and not public.is_service(product_id)
-                    union all select product_id, qty, price * (1 - discount / 100) as price from purchase_items where p_type = 'purchase' and doc_id = p_id and product_id is not null and not public.is_service(product_id)) x
+                    union all select product_id, qty, price * (1 - discount / 100) * v_k as price from purchase_items where p_type = 'purchase' and doc_id = p_id and product_id is not null and not public.is_service(product_id)) x
              group by product_id) y;
     if v_all is not null then
       if v_pend is null then
