@@ -2099,3 +2099,82 @@ begin
   end if;
   return new;
 end $$;
+
+-- =====================================================================
+-- Bản 6.9.2 (03/12/2026): tải toàn bộ dữ liệu trong MỘT lượt gọi (thay cho ~38 lượt song song)
+-- Dùng khi mở app, sau mỗi lần lưu, khi tải lại ở nền. Máy chủ ở Tokyo: mỗi lượt gọi tốn 150-250 ms đường truyền,
+-- gom lại thì chỉ tốn một lần. Chạy với quyền của CHÍNH người gọi (security invoker): RLS từng bảng áp y như khi gọi lẻ.
+-- App tự quay về cách cũ nếu hàm chưa có hoặc lỗi, nên chạy khối này lúc nào cũng được. Không đọc / sửa dữ liệu gì khác.
+-- =====================================================================
+create or replace function public.app_snapshot() returns jsonb
+language plpgsql stable security invoker set search_path = public as $$
+declare
+  tabs text[] := array['profiles','customers','suppliers','products','orders','order_items','purchases','purchase_items','pickings','picking_items',
+                       'stock_counts','count_items','payments','stock_moves','period_closings','discount_rules','agents','commission_plans','order_commissions','app_settings',
+                       'locations','picking_ops','brands','pricelists','pricelist_items','order_stages','customer_stages','warranty_claims','feedback','product_categories',
+                       'sales_visits','sales_targets','payroll_runs','inventory_counts','activities','messages','followers','notifications'];
+  ords text[] := array['created_at','name','name','name','id','id','id','id','id','id',
+                       'id','id','id','id','to_date','id','name','id','id','key',
+                       'code','id','name','name','id','at','at','id','created_at','name',
+                       'check_in_at','month','month','id','due_date','created_at','id','created_at'];
+  out jsonb := '{}'::jsonb;
+  v jsonb;
+begin
+  if auth.uid() is null then raise exception 'Bạn cần đăng nhập'; end if;
+  for i in 1 .. array_length(tabs, 1) loop
+    if to_regclass('public.' || tabs[i]) is null then continue; end if;   -- bảng của bản sau chưa tạo: bỏ qua
+    execute format('select coalesce(jsonb_agg(to_jsonb(x) order by x.%I nulls last, x.%I), ''[]''::jsonb) from public.%I x',
+                   ords[i], case when tabs[i] = 'app_settings' then 'key' else 'id' end, tabs[i])
+      into v;
+    out := out || jsonb_build_object(tabs[i], v);
+  end loop;
+  return out;
+end $$;
+revoke execute on function public.app_snapshot() from public, anon;
+grant execute on function public.app_snapshot() to authenticated;
+
+-- =====================================================================
+-- Bản 6.9.1 (03/12/2026): kiểm kê kiểu Odoo Physical Inventory
+-- Số đếm đang dở theo sản phẩm × vị trí × lô (như inventory_quantity trên stock.quant). Áp dụng vẫn qua save_count + count_action.
+-- =====================================================================
+create table if not exists public.inventory_counts (
+  id bigint generated always as identity primary key,
+  product_id bigint not null references public.products(id) on delete cascade,
+  location_id bigint references public.locations(id) on delete cascade,
+  lot text not null default '',
+  counted_qty numeric(12,2) check (counted_qty is null or counted_qty >= 0),
+  assigned_to uuid references public.profiles(id) on delete set null,
+  scheduled_date date, note text not null default '',
+  created_by uuid references public.profiles(id) on delete set null default auth.uid(), created_at timestamptz not null default now(),
+  updated_by uuid references public.profiles(id) on delete set null, updated_at timestamptz not null default now()
+);
+create unique index if not exists inventory_counts_key_uq on public.inventory_counts (product_id, coalesce(location_id, 0), lot);
+drop trigger if exists inventory_counts_audit on public.inventory_counts;
+create trigger inventory_counts_audit before insert or update on public.inventory_counts for each row execute function public.set_audit();
+-- Nhân viên nhập số đếm; chỉ Quản lý giao việc đếm; dòng đã giao người khác thì nhân viên không sửa
+create or replace function public.guard_inventory_count() returns trigger language plpgsql set search_path = public as $$
+begin
+  if public.is_manager() then return new; end if;
+  if tg_op = 'INSERT' then
+    if new.assigned_to is not null then raise exception 'Chỉ Quản lý giao việc đếm'; end if;
+    return new;
+  end if;
+  if old.assigned_to is not null and old.assigned_to is distinct from auth.uid() then raise exception 'Dòng này đã giao cho người khác đếm'; end if;
+  if new.assigned_to is distinct from old.assigned_to or new.scheduled_date is distinct from old.scheduled_date
+     or new.product_id is distinct from old.product_id or new.location_id is distinct from old.location_id or new.lot is distinct from old.lot then
+    raise exception 'Nhân viên chỉ nhập được số đếm';
+  end if;
+  return new;
+end $$;
+drop trigger if exists inventory_counts_guard on public.inventory_counts;
+create trigger inventory_counts_guard before insert or update on public.inventory_counts for each row execute function public.guard_inventory_count();
+alter table public.inventory_counts enable row level security;
+drop policy if exists inventory_counts_select on public.inventory_counts;
+create policy inventory_counts_select on public.inventory_counts for select to authenticated using (public.is_member());
+drop policy if exists inventory_counts_insert on public.inventory_counts;
+create policy inventory_counts_insert on public.inventory_counts for insert to authenticated with check (public.is_member());
+drop policy if exists inventory_counts_update on public.inventory_counts;
+create policy inventory_counts_update on public.inventory_counts for update to authenticated using (public.is_member()) with check (public.is_member());
+drop policy if exists inventory_counts_delete on public.inventory_counts;
+create policy inventory_counts_delete on public.inventory_counts for delete to authenticated using (public.is_manager());
+revoke all on public.inventory_counts from anon;

@@ -40,6 +40,7 @@
     return s < 60 ? 'vừa xong' : s < 3600 ? `${Math.floor(s / 60)} phút trước` : s < 86400 ? `${Math.floor(s / 3600)} giờ trước` : s < 7 * 86400 ? `${Math.floor(s / 86400)} ngày trước` : fmtDate(iso.slice(0, 10));
   };
   const avatar = pid => `<span class="avatar sm">${esc(D.initials(D.nameOf(pid) || '?'))}</span>`;
+  // Sau khi ghi (gửi tin, xong hoạt động, theo dõi...): tải lại dữ liệu rồi vẽ lại phần liên quan (đã có thanh đồng bộ báo đang tải)
   const after = async (cb) => { await D.loadAll(); D.systray(); if (cb) cb(); else D.route(); };
 
   // Văn bản: xuống dòng, tô @nhắc tên
@@ -149,7 +150,8 @@
     const isDoc = model === 'order' || model === 'purchase';
     const load = async () => { if (isDoc && hist === null) { try { hist = await D.Store.history(model, res_id); } catch (_) { hist = []; } } };
     const draw = async () => {
-      await load();
+      // Lịch sử chứng từ lấy riêng từ máy chủ: không bắt khung chờ, vẽ ngay rồi vẽ lại khi có lịch sử
+      if (isDoc && hist === null && !draw.wait) { draw.wait = true; load().then(() => { draw.wait = false; if (host.isConnected) draw(); }); }
       const acts = (S.activities || []).filter(a => a.model === model && a.res_id === res_id).sort((a, b) => a.due_date.localeCompare(b.due_date));
       const fol = (S.followers || []).filter(f => f.model === model && f.res_id === res_id).map(f => f.profile_id);
       const mine = fol.includes(S.me.id);

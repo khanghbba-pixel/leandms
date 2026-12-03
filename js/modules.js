@@ -44,7 +44,7 @@
           { t: 'Báo cáo', ch: [{ t: 'Phân tích mua hàng', h: 'mua-hang/phan-tich' }, { t: 'Phân tích giá mua', h: 'mua-hang/gia' }] }, { t: 'Nhà cung cấp', h: 'nha-cung-cap' }] },
       { k: 'kho', t: 'Kho vận', g: 'stock', c: '#8e5a2f', home: 'kho', pages: ['kho', 'san-pham'],
         menu: [{ t: 'Tổng quan', h: 'kho' }, { t: 'Hoạt động', ch: [{ t: 'Phiếu nhập kho', h: 'kho/phieu-nhap' }, { t: 'Phiếu xuất kho', h: 'kho/phieu-xuat' }, { t: 'Chuyển kho', h: 'kho/chuyen-kho' }, { t: 'Kiểm kê', h: 'kho/kiem-ke' }] },
-          { t: 'Sản phẩm', ch: [{ t: 'Sản phẩm', h: 'san-pham' }, { t: 'Danh mục sản phẩm', h: 'san-pham/danh-muc' }, { t: 'Brand', h: 'san-pham/brand' }] }, { t: 'Báo cáo', ch: [{ t: 'Phân tích nhập xuất', h: 'kho/phan-tich' }, { t: 'Xuất nhập tồn', h: 'kho/xuat-nhap-ton' }, { t: 'Tồn kho chi tiết', h: 'kho/ton-kho' }, { t: 'Sổ nhập xuất', h: 'kho/nhap-xuat' }] },
+          { t: 'Sản phẩm', ch: [{ t: 'Sản phẩm', h: 'san-pham' }, { t: 'Danh mục sản phẩm', h: 'san-pham/danh-muc' }, { t: 'Brand', h: 'san-pham/brand' }] }, { t: 'Báo cáo', ch: [{ t: 'Phân tích nhập xuất', h: 'kho/phan-tich' }, { t: 'Xuất nhập tồn', h: 'kho/xuat-nhap-ton' }, { t: 'Tồn kho chi tiết', h: 'kho/ton-kho' }, { t: 'Sổ nhập xuất', h: 'kho/nhap-xuat' }, { t: 'Lịch sử kiểm kê', h: 'kho/kiem-ke/lich-su' }] },
           { t: 'Cấu hình', ch: [{ t: 'Vị trí kho', h: 'kho/vi-tri' }] }] },
       // Kế toán: gom Công nợ + Tài chính như module Kế toán của Odoo
       { k: 'kt', t: 'Kế toán', g: 'finance', c: '#5b4fc9', home: 'ke-toan', pages: ['ke-toan', 'cong-no', 'so-quy', 'lai-lo', 'chi-phi', 'chot-so'],

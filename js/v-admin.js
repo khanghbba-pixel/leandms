@@ -4,11 +4,18 @@
   const D = window.DMS;
   const { $, $$, esc, money, fmtDT, S, sum } = D;
 
-  let logins = {};
+  // "Đăng nhập gần nhất" lấy qua hàm máy chủ (0,5-0,8 giây). Không bắt trang chờ: vẽ ngay bằng số đã có,
+  // lấy số mới ở nền (tối đa 1 lần / 60 giây), có số mới thì vẽ lại trang nếu người dùng không đang thao tác dở
+  let logins = {}, loginsAt = 0, loginsP = null;
+  const fetchLogins = () => (loginsP ||= D.Store.memberLogins()
+    .then(rs => { const nx = Object.fromEntries((rs || []).map(x => [x.id, x.last_sign_in_at])); const ch = !loginsAt || JSON.stringify(nx) !== JSON.stringify(logins); logins = nx; loginsAt = Date.now(); return ch; })
+    .catch(() => false).finally(() => { loginsP = null; }));
+  const idleUi = v => v.isConnected && location.hash.replace(/^#\/?/, '').split('?')[0] === 'thanh-vien' && !$('#modal').innerHTML.trim()
+    && !(document.activeElement && v.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) && !v.querySelector('tr.sel');
   async function members(v) {
     if (!D.isMgr()) return D.go('ban-hang');
     const cnt = id => S.orders.filter(o => D.salesOf(o) === id).length;
-    logins = Object.fromEntries((await D.Store.memberLogins()).map(x => [x.id, x.last_sign_in_at]));
+    if (Date.now() - loginsAt > 60000) fetchLogins().then(ch => { if (ch && idleUi(v)) members(v); });
     const idleNow = Number(S.settings?.idle_logout_minutes ?? 30);
     v.innerHTML = `
       <div class="page-head"><div><h1>Thành viên</h1><p class="sub">Chỉ Quản lý thấy trang này. Người ngoài không tự đăng ký được. Khoá tài khoản thay vì xoá để giữ lịch sử chứng từ.</p></div></div>
@@ -48,7 +55,7 @@
         { key: 'role', label: 'Vai trò', get: p => D.ROLE[p.role], render: p => D.pill(D.ROLE[p.role], p.role === 'quan_ly' ? 'var(--accent)' : 'var(--gray)') },
         { key: 'active', label: 'Trạng thái', get: p => (p.active ? 'Đang dùng' : 'Đã khoá'), render: p => D.pill(p.active ? 'Đang dùng' : 'Đã khoá', p.active ? 'var(--good)' : 'var(--bad)') },
         { key: 'orders', label: 'Đơn đã bán', get: p => cnt(p.id), align: 'r', fmt: D.num },
-        { key: 'login', label: 'Đăng nhập gần nhất', get: p => logins[p.id] || '', render: p => (logins[p.id] ? D.fmtDT(logins[p.id]) : '<span class="muted">Chưa đăng nhập</span>') },
+        { key: 'login', label: 'Đăng nhập gần nhất', get: p => logins[p.id] || '', render: p => (logins[p.id] ? D.fmtDT(logins[p.id]) : `<span class="muted">${loginsAt ? 'Chưa đăng nhập' : 'Đang lấy...'}</span>`) },
         { key: 'pw', label: 'Mật khẩu', get: p => (p.must_change_password ? 'Đang dùng mật khẩu tạm' : 'Đã tự đặt'), render: p => (p.must_change_password ? D.pill('Mật khẩu tạm', 'var(--warn)') : '<span class="muted">Đã tự đặt</span>'), optional: 'hide' },
         { key: 'acts', label: 'Hoạt động đang mở', get: p => openAct(p.id), align: 'r', fmt: D.num },
         { key: 'created', label: 'Ngày tạo', get: p => (p.created_at || '').slice(0, 10), fmt: D.fmtDate, optional: 'hide' }
@@ -75,7 +82,7 @@
         if (!m.full_name || !m.email) { D.toast('Nhập họ tên và tên đăng nhập', 'bad'); return false; }
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m.email)) { D.toast('Tên đăng nhập chỉ gồm chữ không dấu, số, dấu chấm', 'bad'); return false; }
         const ok = await D.attempt(() => D.Store.createMember(m), 'Đã tạo tài khoản cho ' + m.full_name);
-        if (ok) { await D.refresh(true); await members(v); setTimeout(() => D.showTempPassword(m.full_name, D.loginName(m.email), m.password), 0); }
+        if (ok) { loginsAt = 0; await D.refresh(true); await members(v); setTimeout(() => D.showTempPassword(m.full_name, D.loginName(m.email), m.password), 0); }
         return false;
       }
     });
@@ -130,7 +137,7 @@
         <div class="card"><h2>Giao diện</h2><div class="seg" role="group" aria-label="Chế độ màu">${[['auto', 'Theo máy'], ['light', 'Sáng'], ['dark', 'Tối']].map(([k, t]) => `<button type="button" data-t="${k}" aria-pressed="${D.curTheme() === k}">${t}</button>`).join('')}</div></div>
         ${D.isMgr() ? `<div class="card"><h2>Sao lưu dữ liệu</h2><p class="muted" style="margin-top:0">Gói Free của Supabase không tự sao lưu. Nên tải bản sao lưu mỗi tuần và cất vào Google Drive.</p>
           <div class="actbar"><button class="btn tint" id="bk-xlsx">Tải Excel toàn bộ</button><button class="btn" id="bk-json">Tải bản sao lưu (JSON)</button></div></div>` : ''}
-        <div class="card"><h2>Kết nối</h2><dl class="kv"><dt>Chế độ</dt><dd>${demo ? 'Chạy thử, dữ liệu mẫu trên trình duyệt này' : 'Dữ liệu thật trên Supabase'}</dd><dt>Phiên bản</dt><dd>6.8.1 (04/12/2026)</dd></dl>
+        <div class="card"><h2>Kết nối</h2><dl class="kv"><dt>Chế độ</dt><dd>${demo ? 'Chạy thử, dữ liệu mẫu trên trình duyệt này' : 'Dữ liệu thật trên Supabase'}</dd><dt>Phiên bản</dt><dd>6.9.2 (04/12/2026)</dd></dl>
           ${demo ? `<div class="actbar" style="margin-top:14px"><button class="btn" id="switch">Đổi vai trò chạy thử</button><button class="btn danger" id="reset">Tạo lại dữ liệu mẫu</button></div>` : ''}</div>
       </div>`;
     $$('[data-t]', v).forEach(b => { b.onclick = () => { D.setTheme(b.dataset.t); account(v); }; });
@@ -266,13 +273,24 @@
     const path = AUD_MODEL[r.model]?.[1], key = { orders: 'orders', purchases: 'purchases', customers: 'customers', suppliers: 'suppliers', products: 'products', pickings: 'pickings', pricelists: 'pricelists' }[r.model];
     return path && r.res_id && (S[key] || []).some(x => x.id === r.res_id) ? `#/${path}/${r.res_id}` : '';
   };
-  let audRows = [], audMore = false;
+  let audRows = [], audMore = false, audAt = 0;
   const AUD_PAGE = 500;
   async function auditPage(v) {
     if (!D.isMgr()) return D.go('tai-khoan');
     D.nav = 'nhat-ky';
     v.innerHTML = `<div class="page-head"><div><h1>Nhật ký hệ thống</h1><p class="sub">Ai làm gì, lúc nào, đổi gì. Hệ thống tự ghi, không ai sửa hay xoá từng dòng được. Chỉ Quản lý thấy trang này.</p></div></div><div id="aud"><p class="muted">Đang tải nhật ký</p></div>`;
-    try { audRows = await D.Store.auditList({ limit: AUD_PAGE }); audMore = audRows.length === AUD_PAGE; }
+    // Đã tải trước đó: hiện ngay, lấy dòng mới ở nền rồi vẽ lại nếu có thay đổi và người dùng không đang thao tác
+    if (audAt) {
+      draw(v);
+      D.Store.auditList({ limit: AUD_PAGE }).then(rs => {
+        if (!rs || (rs[0]?.id === audRows[0]?.id && rs.length === Math.min(audRows.length, AUD_PAGE))) return;
+        audRows = rs; audMore = rs.length === AUD_PAGE; audAt = Date.now();
+        const a = document.activeElement;
+        if (v.isConnected && location.hash.startsWith('#/nhat-ky') && !$('#modal').innerHTML.trim() && !(a && v.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) && !v.querySelector('tr.sel')) draw(v);
+      }).catch(() => {});
+      return;
+    }
+    try { audRows = await D.Store.auditList({ limit: AUD_PAGE }); audMore = audRows.length === AUD_PAGE; audAt = Date.now(); }
     catch (e) {
       $('#aud', v).innerHTML = `<div class="banner warn">${D.icon('alert')}<span><b>Chưa đọc được nhật ký.</b> ${esc(D.Store.viErr(e))}. Nếu đang dùng Supabase: chạy khối "Bản 6.7" ở cuối file supabase/01-tao-bang.sql để tạo bảng nhật ký.</span></div>`;
       return;
@@ -328,7 +346,7 @@
         if (!(await D.confirm(`Xoá nhật ký cũ hơn ${days} ngày?`, 'Các dòng bị xoá không khôi phục được.', 'Xoá'))) return false;
         const n = await D.attempt(() => D.Store.auditPurge(days));
         if (n === false) return false;
-        D.toast(`Đã xoá ${D.num(n === true ? 0 : n)} dòng nhật ký cũ`, 'good'); auditPage(v); return true;
+        D.toast(`Đã xoá ${D.num(n === true ? 0 : n)} dòng nhật ký cũ`, 'good'); audAt = 0; auditPage(v); return true;
       }
     });
   }

@@ -378,7 +378,7 @@
 
   // ---------- Trạng thái ứng dụng ----------
   const S = (D.S = {
-    me: null, warranty_claims: [], feedback: [], product_categories: [], sales_visits: [], sales_targets: [], payroll_runs: [], brands: [], pricelists: [], pricelist_items: [], order_stages: [], customer_stages: [], profiles: [], customers: [], suppliers: [], products: [], orders: [], purchases: [], pickings: [], counts: [], payments: [], moves: [], closings: [],
+    me: null, warranty_claims: [], feedback: [], product_categories: [], sales_visits: [], sales_targets: [], payroll_runs: [], inventory_counts: [], brands: [], pricelists: [], pricelist_items: [], order_stages: [], customer_stages: [], profiles: [], customers: [], suppliers: [], products: [], orders: [], purchases: [], pickings: [], counts: [], payments: [], moves: [], closings: [],
     locations: [], picking_ops: [],
     discount_rules: [], agents: [], commission_plans: [], commissions: [], settings: {}, loadedAt: 0,
     f: {}, period: '30'

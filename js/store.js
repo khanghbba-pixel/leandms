@@ -32,6 +32,7 @@
     sales_visits: ['profile_id', 'customer_id', 'partner_name', 'visit_date', 'check_in_at', 'in_lat', 'in_lng', 'in_acc', 'photo', 'check_out_at', 'out_lat', 'out_lng', 'result', 'note'],
     sales_targets: ['profile_id', 'month', 'revenue_target', 'base_salary', 'allowance', 'work_days', 'update_score', 'adjust', 'note'],
     payroll_runs: ['month', 'status', 'lines', 'note'],
+    inventory_counts: ['product_id', 'location_id', 'lot', 'counted_qty', 'assigned_to', 'scheduled_date', 'note'],
     warranty_claims: ['customer_id', 'partner_name', 'phone', 'product_id', 'product_name', 'order_id', 'serial', 'qty', 'issue', 'received_date', 'status', 'resolution', 'assigned_to', 'supplier_id', 'cost', 'note', 'done_date', 'returned_date', 'in_warranty', 'warranty_end', 'picking_id', 'payment_id'],
     feedback: ['node', 'title', 'body', 'status', 'reply'],
     brands: ['name', 'code_prefix', 'logo', 'note', 'active'],
@@ -94,6 +95,9 @@
     const sb = window.supabase.createClient(C.supabaseUrl, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage } });
     const chk = ({ data, error }) => { if (error) throw new Error(viErr(error)); return data; };
     const appUrl = () => location.origin + location.pathname;
+    // Hàm app_snapshot dùng được không (xem loadAll). Thử thất bại thì nhớ 1 giờ, khỏi tốn thêm một lượt gọi hỏng mỗi lần mở app
+    const SNAP_K = 'leandms-nosnap';
+    let snapOk = (() => { try { return Date.now() - Number(localStorage.getItem(SNAP_K) || 0) > 3600e3; } catch (_) { return true; } })();
     async function all(table, order = 'id') {
       let out = [], from = 0;
       for (;;) {
@@ -147,24 +151,50 @@
       },
 
       async loadAll() {
+        // Cách nhanh: MỘT lượt gọi hàm app_snapshot (SQL bản 6.9.2) lấy đủ mọi bảng, RLS áp như gọi lẻ.
+        // Hàm chưa có / lỗi / thiếu bảng chính: dùng cách cũ (gọi từng bảng song song) cho tới khi tải lại trang
+        if (snapOk) {
+          try {
+            const [{ data, error }, session] = await Promise.all([sb.rpc('app_snapshot'), sb.auth.getSession()]);
+            if (error) throw error;
+            if (!data || !Array.isArray(data.orders) || !Array.isArray(data.profiles)) throw new Error('app_snapshot trả về thiếu dữ liệu');
+            const g = k => (Array.isArray(data[k]) ? data[k] : []);
+            const uidNow = session.data.session?.user?.id;
+            return {
+              profiles: g('profiles'), customers: g('customers'), suppliers: g('suppliers'), products: g('products'), payments: g('payments'), moves: g('stock_moves'),
+              closings: g('period_closings'), discount_rules: g('discount_rules'), agents: g('agents'), commission_plans: g('commission_plans'), commissions: g('order_commissions'),
+              locations: g('locations'), picking_ops: g('picking_ops'), brands: g('brands'), pricelists: g('pricelists'), pricelist_items: g('pricelist_items'),
+              order_stages: g('order_stages'), customer_stages: g('customer_stages'), warranty_claims: g('warranty_claims'), feedback: g('feedback'), product_categories: g('product_categories'),
+              sales_visits: g('sales_visits'), sales_targets: g('sales_targets'), payroll_runs: g('payroll_runs'), inventory_counts: g('inventory_counts'),
+              activities: g('activities'), messages: g('messages'), followers: g('followers'), notifications: g('notifications').filter(n => n.profile_id === uidNow),
+              settings: Object.fromEntries(g('app_settings').map(x => [x.key, x.value])),
+              orders: attachItems(g('orders'), g('order_items')), purchases: attachItems(g('purchases'), g('purchase_items')),
+              pickings: attachItems(g('pickings'), g('picking_items')), counts: attachItems(g('stock_counts'), g('count_items'))
+            };
+          } catch (e) {
+            snapOk = false;
+            try { localStorage.setItem(SNAP_K, String(Date.now())); } catch (_) { /* bỏ qua */ }
+            console.info('LeanDMS: chưa dùng được app_snapshot, tải theo từng bảng.', e?.message || e);
+          }
+        }
         // Tải mọi bảng trong MỘT lượt song song (trước đây 5 lượt nối tiếp nhau: mỗi lượt chờ thêm một nhịp tới máy chủ Tokyo)
         // Bảng của các bản sau (vị trí, bảng giá, hoạt động, trao đổi...): chưa tạo thì coi như rỗng, không chặn mở app
         const opt = (t, o) => all(t, o).catch(() => []);
         const [profiles, customers, suppliers, products, orders, order_items, purchases, purchase_items, pickings, picking_items, stock_counts, count_items, payments, moves, closings, discount_rules, agents, commission_plans, commissions, settings,
-          locations, picking_ops, brands, pricelists, pricelist_items, order_stages, customer_stages, warranty_claims, feedback, product_categories, sales_visits, sales_targets, payroll_runs, activities, messages, followers, notifications, session] = await Promise.all([
+          locations, picking_ops, brands, pricelists, pricelist_items, order_stages, customer_stages, warranty_claims, feedback, product_categories, sales_visits, sales_targets, payroll_runs, inventory_counts, activities, messages, followers, notifications, session] = await Promise.all([
           all('profiles', 'created_at'), all('customers', 'name'), all('suppliers', 'name'), all('products', 'name'),
           all('orders'), all('order_items'), all('purchases'), all('purchase_items'), all('pickings'), all('picking_items'),
           all('stock_counts'), all('count_items'), all('payments'), all('stock_moves'), all('period_closings', 'to_date'),
           all('discount_rules'), all('agents', 'name'), all('commission_plans'), all('order_commissions'), all('app_settings', 'key'),
           opt('locations', 'code'), opt('picking_ops'), opt('brands', 'name'), opt('pricelists', 'name'), opt('pricelist_items'), opt('order_stages', 'at'), opt('customer_stages', 'at'),
-          opt('warranty_claims'), opt('feedback', 'created_at'), opt('product_categories', 'name'), opt('sales_visits', 'check_in_at'), opt('sales_targets', 'month'), opt('payroll_runs', 'month'),
+          opt('warranty_claims'), opt('feedback', 'created_at'), opt('product_categories', 'name'), opt('sales_visits', 'check_in_at'), opt('sales_targets', 'month'), opt('payroll_runs', 'month'), opt('inventory_counts'),
           opt('activities', 'due_date'), opt('messages', 'created_at'), opt('followers'), opt('notifications', 'created_at'),
           sb.auth.getSession()
         ]);
         const uidNow = session.data.session?.user?.id;
         return {
           profiles, customers, suppliers, products, payments, moves, closings, discount_rules, agents, commission_plans, commissions, locations, picking_ops,
-          brands, pricelists, pricelist_items, order_stages, customer_stages, warranty_claims, feedback, product_categories, sales_visits, sales_targets, payroll_runs,
+          brands, pricelists, pricelist_items, order_stages, customer_stages, warranty_claims, feedback, product_categories, sales_visits, sales_targets, payroll_runs, inventory_counts,
           activities, messages, followers, notifications: notifications.filter(n => n.profile_id === uidNow),
           settings: Object.fromEntries(settings.map(x => [x.key, x.value])),
           orders: attachItems(orders, order_items), purchases: attachItems(purchases, purchase_items),
@@ -744,12 +774,21 @@
     // Bản 6.6: danh mục sản phẩm cha / con kiểu Odoo; dữ liệu cũ tự phân nhóm 1 lần theo tên sản phẩm
     if (db && !db.product_categories) { db.product_categories = []; autoCateg(); save(); }
     // Bản 6.8: lương thưởng Sales (viếng thăm, chỉ tiêu tháng, bảng lương)
-    if (db) ['sales_visits', 'sales_targets', 'payroll_runs'].forEach(k => { db[k] ||= []; });
+    if (db) ['sales_visits', 'sales_targets', 'payroll_runs', 'inventory_counts'].forEach(k => { db[k] ||= []; });
     ['dolthai-demo-v1', 'dolthai-demo-v2', 'dolthai-demo-v3', 'dolthai-demo-v4'].forEach(k => ls.del(k));
 
     function upsert(t, row) {
       const r = pickFields(t, row);
       const model = TABLE_MODEL[t];
+      if (t === 'inventory_counts') {
+        const cur = row.id ? db.inventory_counts.find(x => x.id === row.id) : null;
+        const k = x => `${x.product_id}|${x.location_id}|${x.lot || ''}`;
+        const nk = k({ ...(cur || {}), ...r });
+        if (db.inventory_counts.some(x => x.id !== row.id && k(x) === nk)) throw new Error('Dòng kiểm kê này đã có, sửa số đếm trên dòng đó');
+        if (r.counted_qty != null && r.counted_qty !== '' && Number(r.counted_qty) < 0) throw new Error('Số đếm không âm');
+        if (cur && !isMgr() && cur.assigned_to && cur.assigned_to !== uid) throw new Error('Dòng này đã giao cho người khác đếm');
+        if (!isMgr() && ('assigned_to' in r) && (cur?.assigned_to || null) !== (r.assigned_to || null)) throw new Error('Chỉ Quản lý giao việc đếm');
+      }
       if (t === 'sales_visits') {
         const cur = row.id ? db.sales_visits.find(x => x.id === row.id) : null;
         const owner = cur ? cur.profile_id : r.profile_id;
@@ -913,7 +952,7 @@
           brands: s(db.brands), pricelists: s(db.pricelists), pricelist_items: db.pricelist_items, order_stages: db.order_stages, customer_stages: db.customer_stages,
           warranty_claims: db.warranty_claims || [], feedback: db.feedback || [],
           product_categories: s(db.product_categories || []),
-          sales_visits: db.sales_visits || [], sales_targets: db.sales_targets || [], payroll_runs: db.payroll_runs || []
+          sales_visits: db.sales_visits || [], sales_targets: db.sales_targets || [], payroll_runs: db.payroll_runs || [], inventory_counts: db.inventory_counts || []
         });
       },
       async saveRow(t, row) {

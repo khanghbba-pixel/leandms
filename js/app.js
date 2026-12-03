@@ -56,7 +56,8 @@
     idle.start();
     shell();
     if (!S.routed) { window.addEventListener('hashchange', route); S.routed = true; }
-    if (/access_token|type=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+    // Chỉ dọn token đăng nhập Supabase (#access_token=...&type=recovery|invite|signup...), không xoá đường dẫn app có ?type= (vd kho/phieu/moi?type=nhap)
+    if (/access_token=|[#&]type=(recovery|invite|signup|magiclink|email_change)\b/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
     route();
     // Tự nhắc quá hạn giai đoạn, cập nhật vòng đời khách (chạy nền, không chặn mở app)
     setTimeout(() => D.autoSweep?.(), 1500);
@@ -79,6 +80,7 @@
         <button class="btn primary block" type="submit">Đăng nhập</button>
         <div class="alt"><button type="button" class="linkbtn" id="forgot">Quên mật khẩu?</button><span class="muted">Chưa có tài khoản? Nhờ Quản lý thêm.</span></div>
       </form>
+      <p class="sub" style="margin-top:16px"><a href="landing/">Xem sản phẩm Yamasu và chính sách tuyển Sales</a></p>
       ${demo ? `<div class="demo-users"><p>Chạy thử: bấm để vào nhanh với vai trò</p>${users.map(u => `
         <button type="button" data-email="${esc(u.email)}"><span class="avatar">${esc(D.initials(u.full_name))}</span><span><b>${esc(u.full_name)}</b><span>${D.ROLE[u.role]} · ${esc(u.email)}</span></span></button>`).join('')}</div>` : ''}
     </div></div>`;

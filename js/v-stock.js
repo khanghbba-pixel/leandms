@@ -112,73 +112,171 @@
   }
 
   // ================= Chi tiết phiếu =================
-  function pickingDetail(v, id) {
-    const p = S.pickings.find(x => x.id === id);
+  // ================= Phiếu kho (nhập / xuất / chuyển): 1 form theo design system =================
+  // Như đơn mua: xem = sửa, Lưu / Bỏ thay đổi, tự lưu khi rời trang; trái: thông tin phiếu; phải: tab Dòng hàng, Chi tiết thao tác, Trao đổi.
+  // Chỉ phiếu khác (không sinh từ đơn) đang nháp mới sửa được; phiếu sinh từ đơn / đã ghi sổ / đã huỷ chỉ xem.
+  function pickingDoc(v, id, params) {
+    const isNew = !id;
+    const tp = params?.get?.('type');
+    const p = isNew ? { type: ['xuat', 'noi_bo'].includes(tp) ? tp : 'nhap', reason: '', status: 'nhap', partner_name: '', pick_date: D.today(), note: '', items: [], location_id: null, dest_location_id: null }
+      : S.pickings.find(x => x.id === id);
     if (!p) { v.innerHTML = `<div class="card">${D.empty('Không tìm thấy phiếu kho')}</div>`; return; }
     D.nav = navOf(p.type);
+    const mgr = D.isMgr();
     const linked = !!p.src_type;
     const cfg = linked ? D.DOCS[p.src_type] : null;
     const src = linked ? S[cfg.listKey].find(d => d.id === p.src_id) : null;
     const pending = p.status === 'nhap' || p.status === 'san_sang';
-    const canValidate = pending && (linked ? src && D.canEditDoc(cfg, src) : D.isMgr());
-    const canEdit = !linked && p.status === 'nhap' && (D.isMgr() || p.created_by === S.me.id);
-    const moves = S.moves.filter(m => m.picking_id === p.id);
-    const short = p.type === 'xuat' && pending ? p.items.filter(i => i.product_id && D.calc.qty(i.product_id) < i.qty) : [];
-    const val = p.status === 'hoan_tat' ? sum(moves, m => Math.abs(m.qty) * m.unit_cost) : sum(p.items, i => i.qty * (i.unit_cost || S.products.find(x => x.id === i.product_id)?.cost || 0));
+    const canValidate = !isNew && pending && (linked ? src && D.canEditDoc(cfg, src) : mgr);
+    const editable = isNew || (!linked && p.status === 'nhap' && (mgr || p.created_by === S.me.id));
+    const dis = editable ? '' : 'disabled';
+    const reasons = Object.entries(D.REASON).filter(([, r]) => r.t === p.type && (r.manual || r === D.REASON[p.reason]));
+    if (!p.reason) p.reason = reasons[0][0];
+    const noi = p.type === 'noi_bo';
+    const moves = isNew ? [] : S.moves.filter(m => m.picking_id === p.id);
+    const short = p.type === 'xuat' && pending && !isNew ? p.items.filter(i => i.product_id && D.calc.qty(i.product_id) < i.qty) : [];
+    const costOf = i => i.unit_cost || S.products.find(x => x.id === i.product_id)?.cost || 0;
+    const val = p.status === 'hoan_tat' ? sum(moves, m => Math.abs(m.qty) * m.unit_cost) : sum(p.items, i => i.qty * costOf(i));
+    const pnl = D.REASON[p.reason]?.pnl;
+    const nOps = isNew ? 0 : (p.status === 'hoan_tat' ? moves.length : S.picking_ops.filter(o => o.doc_id === p.id).length);
+    const nChat = isNew ? 0 : (S.messages || []).filter(m => m.model === 'picking' && m.res_id === p.id).length;
+    const steps = ['nhap', 'san_sang', 'hoan_tat'].filter(s => (linked ? s !== 'nhap' : s !== 'san_sang'));
     v.innerHTML = `${D.subnav(D.SUB.kho, 'kho/phieu-' + p.type)}
-      <div class="bc"><a href="#/${navOf(p.type)}">${typeName(p.type)}</a><span>/</span><b>${esc(p.code)}</b></div>
-      <div class="doc-top">
-        <div class="actbar">
-          ${canValidate ? `<button class="btn primary" id="ok">${p.type === 'nhap' ? 'Xác nhận nhập kho' : 'Xác nhận xuất kho'}</button>` : ''}
-          ${canEdit ? `<a class="btn" href="#/kho/phieu/${p.id}/sua">Sửa</a>` : ''}
-          ${!linked && pending && (D.isMgr() || p.created_by === S.me.id) ? '<button class="btn danger" id="cancel">Huỷ phiếu</button>' : ''}
-          ${!linked && p.status !== 'hoan_tat' && D.isMgr() ? '<button class="btn" id="del">Xoá</button>' : ''}
+      <div class="bc"><a href="#/${navOf(p.type)}">${typeName(p.type)}</a><span>/</span><b>${isNew ? 'Mới' : esc(p.code)}</b>
+        <span class="savebar" ${isNew ? '' : 'hidden'}><button type="button" class="btn sm primary" id="save">${isNew ? 'Lưu nháp' : 'Lưu'}</button><button type="button" class="btn sm" id="discard">${isNew ? 'Huỷ bỏ' : 'Bỏ thay đổi'}</button><span class="small muted">${isNew ? 'Chưa lưu' : 'Có thay đổi chưa lưu'}</span></span></div>
+      ${!isNew ? `<div class="doc-top"><div class="actbar">
+          ${canValidate ? `<button class="btn primary" id="ok">${p.type === 'nhap' ? 'Xác nhận nhập kho' : noi ? 'Xác nhận chuyển kho' : 'Xác nhận xuất kho'}</button>` : ''}
           ${src ? `<a class="btn tint" href="${srcHref(p)}">Mở ${esc(p.src_code)}</a>` : ''}
+          ${!linked && pending && (mgr || p.created_by === S.me.id) ? '<button class="btn danger" id="cancel">Huỷ phiếu</button>' : ''}
+          ${!linked && p.status !== 'hoan_tat' && mgr ? '<button class="btn" id="del">Xoá</button>' : ''}
         </div>
-        <div class="statusbar">${p.status === 'huy' ? '<span class="cur cancel">Đã huỷ</span>' : ['nhap', 'san_sang', 'hoan_tat'].filter(s => linked ? s !== 'nhap' : s !== 'san_sang').map((s, k, arr) => `<span class="${arr.indexOf(p.status) > k ? 'done' : s === p.status ? 'cur' : ''}">${D.PICK[s].label}</span>`).join('')}</div>
-      </div>
+        <div class="statusbar">${p.status === 'huy' ? '<span class="cur cancel">Đã huỷ</span>' : steps.map((s2, k) => `<span class="${steps.indexOf(p.status) > k ? 'done' : s2 === p.status ? 'cur' : ''}">${D.PICK[s2].label}</span>`).join('')}</div></div>` : ''}
       ${short.length ? `<div class="banner warn">${D.icon('alert')}<span>Không đủ hàng: ${esc(short.map(i => `${i.product_name} (tồn ${num(D.calc.qty(i.product_id))}, cần ${num(i.qty)})`).join('; '))}. Xác nhận vẫn được nhưng tồn sẽ âm.</span></div>` : ''}
-      ${linked && pending && !canValidate ? `<p class="small" style="margin:0 0 12px">Phiếu sinh từ ${esc(p.src_code)}, chỉ người tạo đơn hoặc Quản lý xác nhận được.</p>` : ''}
-      ${!linked && pending && !D.isMgr() ? `<p class="small" style="margin:0 0 12px">Phiếu ${p.type === 'nhap' ? 'nhập' : 'xuất'} khác cần Quản lý xác nhận vì ảnh hưởng giá trị kho${D.REASON[p.reason].pnl ? ' và lời lỗ' : ''}.</p>` : ''}
-      <div class="card doc-sheet">
-        <div class="smart">
-          <div><span class="k">Số lượng</span><b>${num(sum(p.items, 'qty'))}</b></div>
-          <div class="cc"><span class="k">Giá trị ${p.status === 'hoan_tat' ? '' : '(ước tính)'}</span><b>${money(val)}</b></div>
-          ${D.REASON[p.reason].pnl ? `<div><span class="k">Tính vào lời lỗ</span><b class="owe">-${money(val)}</b></div>` : ''}
+      ${!isNew && linked && pending && !canValidate ? `<div class="banner">${D.icon('lock')}<span>Phiếu sinh từ ${esc(p.src_code)}: chỉ người tạo đơn hoặc Quản lý xác nhận được.</span></div>` : ''}
+      ${!linked && pending && !mgr ? `<div class="banner">${D.icon('lock')}<span>Phiếu ${p.type === 'nhap' ? 'nhập' : noi ? 'chuyển' : 'xuất'} khác cần Quản lý xác nhận vì ảnh hưởng giá trị kho${pnl ? ' và lời lỗ' : ''}.</span></div>` : ''}
+      <form id="pkf" class="split ${editable ? '' : 'ro'}" novalidate>
+        <div class="card split-l doc-sheet ${editable ? '' : 'ro'}">
+          <div class="doc-title"><span class="small">${typeName(p.type)}${isNew ? '' : ' · ' + pickPill(p)}</span><h1>${isNew ? 'Mới' : esc(p.code)}</h1></div>
+          <div class="smart col">
+            <div><span class="k">Số lượng</span><b id="sq">${num(sum(p.items, 'qty'))}</b></div>
+            <div class="cc"><span class="k">Giá trị${p.status === 'hoan_tat' ? '' : ' (ước tính)'}</span><b id="sv">${money(val)}</b></div>
+            ${src ? `<a href="${srcHref(p)}"><span class="k">Chứng từ gốc</span><b>${esc(p.src_code)}</b></a>` : ''}
+            <div id="spnl" ${pnl ? '' : 'hidden'}><span class="k">Tính vào chi phí</span><b class="owe">${money(val)}</b></div>
+          </div>
+          <fieldset class="fs"><legend>Thông tin phiếu</legend>
+            <label class="frow"><span>Lý do</span><span class="fval"><select name="reason" ${editable && !linked ? '' : 'disabled'}>${reasons.map(([k, r]) => `<option value="${k}" ${k === p.reason ? 'selected' : ''}>${esc(r.label)}</option>`).join('')}</select></span></label>
+            ${noi ? `<label class="frow"><span>Từ vị trí</span><span class="fval"><select name="loc" ${dis}>${locOpts(p.location_id || Number(S.settings.default_location_id))}</select></span></label>
+              <label class="frow"><span>Đến vị trí</span><span class="fval"><select name="dest" ${dis}>${locOpts(p.dest_location_id || S.locations.find(l => l.id !== Number(S.settings.default_location_id))?.id)}</select></span></label>`
+              : `<label class="frow"><span>${p.type === 'nhap' ? 'Nhập vào vị trí' : 'Xuất từ vị trí'}</span><span class="fval"><select name="loc" ${dis}>${locOpts(p.location_id, p.type === 'nhap' ? 'Vị trí mặc định' : 'Tự chọn theo tồn (lô cũ trước)')}</select></span></label>`}
+            ${pending || isNew ? `<label class="frow"><span>Ngày dự kiến</span><span class="fval"><input name="pick_date" type="date" value="${esc(p.pick_date || D.today())}" ${dis}></span></label>`
+              : `<div class="frow"><span>Ngày ghi sổ</span><span class="fval ro-val">${p.done_at ? D.fmtDT(p.done_at) : fmtDate(p.pick_date)}</span></div>`}
+            <label class="frow"><span>${p.type === 'nhap' ? 'Nhà cung cấp / người giao' : 'Đối tác / người nhận'}</span><span class="fval"><input name="partner_name" value="${esc(p.partner_name || '')}" placeholder="Không bắt buộc" ${dis}></span></label>
+            ${!isNew ? `<div class="frow"><span>Người tạo</span><span class="fval ro-val">${esc(D.nameOf(p.created_by))}</span></div>` : ''}
+            ${!isNew && p.updated_at ? `<div class="frow"><span>Sửa lần cuối</span><span class="fval ro-val">${D.fmtDT(p.updated_at)}</span></div>` : ''}
+            <label class="frow"><span>Ghi chú</span><span class="fval"><textarea name="note" rows="2" ${dis} placeholder="${p.type === 'xuat' ? 'Hàng lỗi, tặng khách...' : 'Tồn đầu kỳ, hàng mẫu được tặng...'}">${esc(p.note || '')}</textarea></span></label>
+          </fieldset>
+          ${editable && !isNew ? `<p class="small muted" style="margin:10px 2px 0">Lưu là nháp; ${mgr ? 'bấm "Xác nhận"' : 'Quản lý bấm "Xác nhận"'} thì mới ghi sổ kho.</p>` : ''}
         </div>
-        <div class="doc-title"><span class="small">${typeName(p.type)} · ${D.REASON[p.reason].label}</span><h1>${esc(p.code)}</h1></div>
-        <div class="grid g2" style="gap:12px 28px">
-          <dl class="kv plain">
-            ${p.type === 'noi_bo' ? `<dt>Từ vị trí</dt><dd>${esc(D.locFull(p.location_id))}</dd><dt>Đến vị trí</dt><dd>${esc(D.locFull(p.dest_location_id))}</dd>` : p.location_id ? `<dt>${p.type === 'nhap' ? 'Nhập vào' : 'Xuất từ'}</dt><dd>${esc(D.locFull(p.location_id))}</dd>` : ''}
-            <dt>Chứng từ gốc</dt><dd>${src ? `<a href="${srcHref(p)}">${esc(p.src_code)}</a>` : '<span class="muted">Không có (phiếu khác)</span>'}</dd>
-            <dt>Đối tác</dt><dd>${esc(p.partner_name) || '<span class="muted">-</span>'}</dd>
-            <dt>Ghi chú</dt><dd>${esc(p.note) || '<span class="muted">-</span>'}</dd>
-          </dl>
-          <dl class="kv plain">
-            <dt>${pending ? 'Ngày dự kiến' : 'Ngày ghi sổ'}</dt><dd>${pending ? fmtDate(p.pick_date) : fmtDT(p.done_at)}</dd>
-            <dt>Người tạo</dt><dd>${esc(D.nameOf(p.created_by))}</dd>
-            <dt>Trạng thái</dt><dd>${pickPill(p)}</dd>
-          </dl>
+        <div class="split-r">
+          <nav class="ftabs" role="tablist">
+            <button type="button" data-tab="lines">Dòng hàng<span class="c">${p.items.length || ''}</span></button>
+            ${!isNew ? `<button type="button" data-tab="ops">Chi tiết thao tác<span class="c">${nOps || ''}</span></button><button type="button" data-tab="chat">Trao đổi<span class="c">${nChat || ''}</span></button>` : ''}
+          </nav>
+          <div class="card fpanel" data-panel="lines">
+            ${editable ? `<div class="li-head pk"><span>Sản phẩm</span><span>SL</span>${p.type === 'nhap' ? '<span>Giá vốn / đơn vị</span>' : '<span></span>'}<span style="text-align:right">Tồn hiện tại</span><span></span></div>
+              <div id="lines"></div><button type="button" class="btn tint sm" id="addline" style="margin-top:10px">+ Thêm dòng</button>`
+              : `<div class="tbl-scroll"><table class="lines"><thead><tr><th>Sản phẩm</th><th class="r">Số lượng</th><th class="r">Tồn hiện tại</th><th class="r cc">Giá vốn</th><th class="r cc">Giá trị</th></tr></thead><tbody>
+                ${p.items.map(i => `<tr><td>${i.product_id ? `<a href="#/san-pham/${i.product_id}">${esc(i.product_name)}</a>` : esc(i.product_name)}<small>${esc(i.unit || '')}</small></td><td class="r"><b>${p.type === 'nhap' ? '+' : p.type === 'xuat' ? '-' : ''}${num(i.qty)}</b></td><td class="r muted">${i.product_id ? num(D.calc.qty(i.product_id)) : ''}</td><td class="r cc muted">${money(costOf(i))}</td><td class="r cc">${money(i.qty * costOf(i))}</td></tr>`).join('')}
+              </tbody></table></div>`}
+          </div>
+          ${!isNew ? '<div class="card fpanel" data-panel="ops" hidden></div><div class="card fpanel" data-panel="chat" hidden><div id="chat"></div></div>' : ''}
         </div>
-        <div class="tbl-scroll"><table class="lines"><thead><tr><th>Sản phẩm</th><th class="r">Số lượng</th><th class="r">Tồn hiện tại</th><th class="r cc">Giá vốn</th><th class="r cc">Giá trị</th></tr></thead><tbody>
-          ${p.items.map(i => { const c = i.unit_cost || S.products.find(x => x.id === i.product_id)?.cost || 0; return `<tr><td>${i.product_id ? `<a href="#/san-pham/${i.product_id}">${esc(i.product_name)}</a>` : esc(i.product_name)}<small>${esc(i.unit)}</small></td><td class="r"><b>${p.type === 'nhap' ? '+' : p.type === 'xuat' ? '-' : ''}${num(i.qty)}</b></td><td class="r muted">${i.product_id ? num(D.calc.qty(i.product_id)) : '-'}</td><td class="r muted cc">${money(c)}</td><td class="r cc">${money(i.qty * c)}</td></tr>`; }).join('')}
-        </tbody></table></div>
-      </div>
-      <div class="card" style="margin-top:16px" id="opsCard"></div>
-      <div class="card" style="margin-top:16px"><h2>Trao đổi</h2><div id="chat"></div></div>`;
-    D.chatter($('#chat', v), 'picking', p.id, p.code);
-    drawOps($('#opsCard', v), p, pending && (canValidate || (!linked && p.created_by === S.me.id)));
+      </form>`;
+    // Tab bên phải
+    const ft = D.filter('ftab-picking', { t: 'lines' });
+    let opsDrawn = false, chatDrawn = false;
+    const showTab = t => {
+      if (!$(`[data-panel="${t}"]`, v)) t = 'lines';
+      ft.t = t;
+      $$('.ftabs button', v).forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
+      $$('.fpanel', v).forEach(x => { x.hidden = x.dataset.panel !== t; });
+      if (t === 'ops' && !opsDrawn) { opsDrawn = true; drawOps($('[data-panel="ops"]', v), p, pending && (canValidate || (!linked && p.created_by === S.me.id))); }
+      if (t === 'chat' && !chatDrawn) { chatDrawn = true; D.chatter($('#chat', v), 'picking', p.id, p.code); }
+    };
+    $$('.ftabs button', v).forEach(b => { b.onclick = () => showTab(b.dataset.tab); });
+    showTab(ft.t);
+
+    const f = $('#pkf', v);
+    let dirty = isNew;
+    const savebar = $('.savebar', v);
+    const markDirty = () => { if (!editable || dirty) return; dirty = true; savebar.hidden = false; };
+    const calc = () => {
+      if (!editable) return;
+      let tv = 0, tq = 0;
+      $$('.li', $('#lines', v)).forEach(r => {
+        const x = S.products.find(y => y.id === +r.dataset.pid);
+        const q = D.parseQty($('.qty', r).value);
+        $('.amt', r).textContent = x ? `${num(D.calc.qty(x.id))} ${x.unit}` : '';
+        tv += q * (x ? ($('.pr', r) && D.parseMoney($('.pr', r).value)) || x.cost : 0); tq += q;
+      });
+      $('#sq', v).textContent = num(tq); $('#sv', v).textContent = money(tv);
+      const pl = D.REASON[f.reason.value]?.pnl;
+      $('#spnl', v).hidden = !pl; if (pl) $('#spnl b', v).textContent = money(tv);
+    };
+    let read = () => [];
+    if (editable) {
+      const lines = $('#lines', v);
+      const lt = D.lineTools({ head: $('.li-head.pk', v), lines, addLine: it => addLine(it), onChange: () => { markDirty(); calc(); },
+        read: r => ({ product_id: +r.dataset.pid || null, product_name: $('.nm', r).value.trim(), qty: D.parseQty($('.qty', r).value), unit_cost: $('.pr', r) ? D.parseMoney($('.pr', r).value) : undefined }) });
+      const addLine = (it = {}) => {
+        const row = document.createElement('div');
+        row.className = 'li pk'; row.dataset.pid = it.product_id || '';
+        row.innerHTML = `<input class="nm" placeholder="Tên sản phẩm" aria-label="Sản phẩm" value="${esc(it.product_name || '')}">
+          <input class="qty money" inputmode="decimal" aria-label="Số lượng" value="${esc(String(it.qty ?? 1).replace('.', ','))}">
+          ${p.type === 'nhap' ? `<input class="pr money" inputmode="numeric" aria-label="Giá vốn" value="${D.fmtMoneyInput(it.unit_cost)}" placeholder="Giá vốn hiện tại">` : '<span></span>'}
+          <div class="amt muted"></div><button type="button" class="icon-btn" aria-label="Xoá dòng">×</button>`;
+        D.m2oProduct($('.nm', row), { value: it.product_id, goodsOnly: true, onPick: x => { row.dataset.pid = x ? x.id : ''; markDirty(); calc(); },
+          onPickMany: ps => { let after = row; ps.forEach(x => { const nr = addLine({ product_id: x.id, product_name: x.name, qty: 1 }); after.after(nr); after = nr; }); markDirty(); calc(); } });
+        $('.icon-btn', row).onclick = () => { row.remove(); if (!lines.children.length) addLine(); markDirty(); calc(); };
+        lt.decorate(row); lines.append(row); return row;
+      };
+      (p.items.length ? p.items : [{}]).forEach(addLine);
+      $('#addline', v).onclick = () => $('.nm', addLine()).focus();
+      read = () => $$('.li', lines).map(r => ({ product_id: +r.dataset.pid || null, product_name: $('.nm', r).value.trim(), qty: D.parseQty($('.qty', r).value), unit_cost: $('.pr', r) ? D.parseMoney($('.pr', r).value) : 0 }));
+      f.addEventListener('input', () => { markDirty(); calc(); }); f.addEventListener('change', () => { markDirty(); calc(); });
+      D.moneyBlur(f); calc();
+    }
+    const save = async () => {
+      const items = read().filter(i => i.product_name);
+      if (!items.length) { D.toast('Thêm ít nhất 1 dòng hàng', 'bad'); showTab('lines'); return false; }
+      if (items.some(i => !i.product_id)) { D.toast('Chọn sản phẩm có trong danh mục (gõ rồi chọn từ danh sách)', 'bad'); showTab('lines'); return false; }
+      if (items.some(i => !(i.qty > 0))) { D.toast('Số lượng phải lớn hơn 0', 'bad'); showTab('lines'); return false; }
+      if (noi && f.loc.value === f.dest.value) { D.toast('Vị trí đi và đến phải khác nhau', 'bad'); return false; }
+      const saved = await D.attempt(() => D.Store.savePicking({ id: id || null, type: p.type, reason: f.reason.value, partner_name: f.partner_name.value.trim(), pick_date: f.pick_date?.value || D.today(), note: f.note.value.trim(), location_id: Number(f.loc.value) || null, dest_location_id: f.dest ? Number(f.dest.value) : null }, items), isNew ? 'Đã tạo phiếu nháp' : 'Đã lưu');
+      if (saved) { dirty = false; D.formGuard = null; await D.refresh(true); }
+      return saved;
+    };
+    if (editable) {
+      D.formGuard = { dirty: () => dirty && !isNew, save };
+      $('#save', v).onclick = async e => { e.target.disabled = true; const sv = await save(); e.target.disabled = false; if (sv) { if (isNew) D.go('kho/phieu/' + sv.id); else D.route(); } };
+      $('#discard', v).onclick = () => { dirty = false; D.formGuard = null; isNew ? history.back() : D.route(); };
+      f.onsubmit = e => { e.preventDefault(); $('#save', v).click(); };
+    } else f.onsubmit = e => e.preventDefault();
+    if (isNew) setTimeout(() => $('.nm', v)?.focus(), 30);
+
     const ok = $('#ok', v);
     if (ok) ok.onclick = async () => {
+      if (dirty && !(await save())) return;
       if (D.opsDirty && !(await D.opsDirty())) return;
-      if (!(await D.confirm(p.type === 'nhap' ? 'Nhập kho?' : 'Xuất kho?', `${p.type === 'nhap' ? 'Cộng' : 'Trừ'} ${num(sum(p.items, 'qty'))} đơn vị ${p.type === 'nhap' ? 'vào' : 'khỏi'} tồn kho${linked ? ` và chuyển ${p.src_code} sang "${cfg.STATUS[cfg.stockOn[0]].label}"` : ''}. Phiếu đã ghi sổ không sửa được.`, 'Xác nhận', false))) return;
-      if (await D.attempt(() => D.Store.pickingAction(p.id, 'validate'), `${p.code}: đã ${p.type === 'nhap' ? 'nhập' : 'xuất'} kho`)) await D.refresh(true);
+      const live = S.pickings.find(x => x.id === p.id) || p;
+      if (!(await D.confirm(p.type === 'nhap' ? 'Nhập kho?' : noi ? 'Chuyển kho?' : 'Xuất kho?', `${p.type === 'nhap' ? 'Cộng' : noi ? 'Chuyển' : 'Trừ'} ${num(sum(live.items, 'qty'))} đơn vị ${p.type === 'nhap' ? 'vào' : noi ? 'giữa các vị trí trong' : 'khỏi'} tồn kho${linked ? ` và chuyển ${p.src_code} sang "${cfg.STATUS[cfg.stockOn[0]].label}"` : ''}. Phiếu đã ghi sổ không sửa được.`, 'Xác nhận', false))) return;
+      if (await D.attempt(() => D.Store.pickingAction(p.id, 'validate'), `${p.code}: đã ${p.type === 'nhap' ? 'nhập' : noi ? 'chuyển' : 'xuất'} kho`)) await D.refresh(true);
       D.route();
     };
     const cn = $('#cancel', v);
-    if (cn) cn.onclick = async () => { if (await D.confirm(`Huỷ ${p.code}?`, 'Phiếu chưa ghi sổ nên tồn kho không đổi.', 'Huỷ phiếu')) { if (await D.attempt(() => D.Store.pickingAction(p.id, 'cancel'), 'Đã huỷ phiếu')) await D.refresh(true); D.route(); } };
+    if (cn) cn.onclick = async () => { if (await D.confirm(`Huỷ ${p.code}?`, 'Phiếu chưa ghi sổ nên tồn kho không đổi.', 'Huỷ phiếu')) { dirty = false; D.formGuard = null; if (await D.attempt(() => D.Store.pickingAction(p.id, 'cancel'), 'Đã huỷ phiếu')) await D.refresh(true); D.route(); } };
     const dl = $('#del', v);
-    if (dl) dl.onclick = async () => { if (await D.confirm(`Xoá ${p.code}?`, 'Không khôi phục được.', 'Xoá')) { if (await D.attempt(() => D.Store.pickingAction(p.id, 'delete'), 'Đã xoá')) { await D.refresh(true); D.go('kho/phieu-' + p.type); } } };
+    if (dl) dl.onclick = async () => { if (await D.confirm(`Xoá ${p.code}?`, 'Không khôi phục được.', 'Xoá')) { dirty = false; D.formGuard = null; if (await D.attempt(() => D.Store.pickingAction(p.id, 'delete'), 'Đã xoá')) { await D.refresh(true); D.go(navOf(p.type)); } } };
   }
 
   // ================= Chi tiết thao tác (như stock.move.line của Odoo) =================
@@ -232,93 +330,14 @@
     D.opsDirty = async () => { if (!dirty) return true; $$('tbody tr', box).length; const ok = await D.attempt(() => D.Store.savePickingOps(pk.id, ops)); if (ok) dirty = false; return !!ok; };
   }
 
-  // ================= Biểu mẫu phiếu nhập / xuất khác =================
-  function pickingForm(v, id, params) {
-    const tp = params.get('type');
-    let p = { type: ['xuat', 'noi_bo'].includes(tp) ? tp : 'nhap', reason: '', partner_name: '', pick_date: D.today(), note: '', items: [], location_id: null, dest_location_id: null };
-    if (id) {
-      const x = S.pickings.find(y => y.id === id);
-      if (!x || x.src_type || x.status !== 'nhap') { D.toast('Chỉ sửa được phiếu khác đang nháp', 'bad'); return D.go('kho/phieu/' + id); }
-      p = JSON.parse(JSON.stringify(x));
-    }
-    D.nav = navOf(p.type);
-    const reasons = Object.entries(D.REASON).filter(([, r]) => r.t === p.type && r.manual);
-    if (!p.reason) p.reason = reasons[0][0];
-    const prods = S.products.filter(x => x.active && D.isGoods(x));
-    const back = id ? `#/kho/phieu/${id}` : `#/${navOf(p.type)}`;
-    v.innerHTML = `${D.subnav(D.SUB.kho, 'kho/phieu-' + p.type)}
-      <div class="bc"><a href="#/${navOf(p.type)}">${typeName(p.type)}</a><span>/</span>${id ? `<a href="${back}">${esc(p.code)}</a><span>/</span><b>Sửa</b>` : '<b>Mới</b>'}</div>
-      <div class="page-head"><div><h1>${id ? 'Sửa ' + esc(p.code) : p.type === 'nhap' ? 'Phiếu nhập khác' : p.type === 'noi_bo' ? 'Phiếu chuyển kho' : 'Phiếu xuất khác'}</h1><p class="sub">Lưu là nháp; Quản lý bấm "Xác nhận" thì mới ghi sổ kho.${p.type === 'xuat' ? ' Giá trị hàng xuất (theo giá vốn) được tính là chi phí trong lời lỗ.' : ' Nhập khác dùng cho tồn đầu kỳ hoặc hàng được tặng, không tính vào lời lỗ.'}</p></div></div>
-      <form id="pf" novalidate><div class="grid g-main">
-        <div class="stack">
-          <div class="card"><h2>Thông tin phiếu</h2><div class="form-grid">
-            <label class="field"><span>Lý do</span><select name="reason">${reasons.map(([k, r]) => `<option value="${k}">${r.label}</option>`).join('')}</select></label>
-            ${p.type === 'noi_bo' ? `<label class="field"><span>Từ vị trí</span><select name="loc">${locOpts(p.location_id || Number(S.settings.default_location_id))}</select></label><label class="field"><span>Đến vị trí</span><select name="dest">${locOpts(p.dest_location_id || S.locations.find(l => l.id !== Number(S.settings.default_location_id))?.id)}</select></label>`
-              : `<label class="field"><span>${p.type === 'nhap' ? 'Nhập vào vị trí' : 'Xuất từ vị trí'}</span><select name="loc">${locOpts(p.location_id, p.type === 'nhap' ? 'Vị trí mặc định' : 'Tự chọn theo tồn (lô cũ trước)')}</select></label>`}
-            <label class="field"><span>Ngày</span><input name="pick_date" type="date" value="${esc(p.pick_date)}"></label>
-            <label class="field wide"><span>Đối tác / người nhận (không bắt buộc)</span><input name="partner_name" value="${esc(p.partner_name)}"></label>
-            <label class="field wide"><span>Ghi chú</span><input name="note" value="${esc(p.note)}" placeholder="${p.type === 'xuat' ? 'Hàng lỗi đường may, tặng khách...' : 'Tồn đầu kỳ, hàng mẫu được tặng...'}"></label></div></div>
-          <div class="card"><h2>Dòng hàng</h2>
-            <div class="li-head pk"><span>Sản phẩm</span><span>SL</span>${p.type === 'nhap' ? '<span>Giá vốn / đơn vị</span>' : '<span></span>'}<span style="text-align:right">Tồn hiện tại</span><span></span></div>
-            <div id="lines"></div><button type="button" class="btn tint sm" id="addline" style="margin-top:10px">+ Thêm dòng</button></div>
-        </div>
-        <div class="stack"><div class="card"><h2>Tóm tắt</h2><div class="totals" id="tot"></div></div></div>
-      </div>
-      <div class="sticky-save glass"><span class="sum">Giá trị <b id="sumtot">0 ₫</b></span><span class="actbar"><a class="btn" href="${back}">Huỷ bỏ</a><button class="btn primary" type="submit">Lưu nháp</button></span></div></form>`;
-    const f = $('#pf', v);
-    f.reason.value = p.reason;
-    const lines = $('#lines', v);
-    const lt = D.lineTools({ head: $('.li-head.pk', v), lines, addLine: it => addLine(it), onChange: () => calc(),
-      read: r => ({ product_id: +r.dataset.pid || null, product_name: $('.nm', r).value.trim(), qty: D.parseQty($('.qty', r).value), unit_cost: $('.pr', r) ? D.parseMoney($('.pr', r).value) : undefined }) });
-    const addLine = (it = {}) => {
-      const row = document.createElement('div');
-      row.className = 'li pk'; row.dataset.pid = it.product_id || '';
-      row.innerHTML = `<input class="nm" placeholder="Tên sản phẩm" aria-label="Sản phẩm" value="${esc(it.product_name || '')}">
-        <input class="qty money" inputmode="decimal" aria-label="Số lượng" value="${esc(String(it.qty ?? 1).replace('.', ','))}">
-        ${p.type === 'nhap' ? `<input class="pr money" inputmode="numeric" aria-label="Giá vốn" value="${D.fmtMoneyInput(it.unit_cost)}" placeholder="Giá vốn hiện tại">` : '<span></span>'}
-        <div class="amt muted"></div><button type="button" class="icon-btn" aria-label="Xoá dòng">×</button>`;
-      const nm = $('.nm', row);
-      D.m2oProduct(nm, { value: it.product_id, goodsOnly: true, onPick: x => { row.dataset.pid = x ? x.id : ''; calc(); },
-        onPickMany: ps => { let after = row; ps.forEach(x => { const nr = addLine({ product_id: x.id, product_name: x.name, qty: 1 }); after.after(nr); after = nr; }); calc(); } });
-      $('.icon-btn', row).onclick = () => { row.remove(); if (!lines.children.length) addLine(); calc(); };
-      lt.decorate(row); lines.append(row); return row;
-    };
-    (p.items.length ? p.items : [{}]).forEach(addLine);
-    $('#addline', v).onclick = () => $('.nm', addLine()).focus();
-    const read = () => $$('.li', lines).map(r => ({ product_id: +r.dataset.pid || null, product_name: $('.nm', r).value.trim(), qty: D.parseQty($('.qty', r).value), unit_cost: $('.pr', r) ? D.parseMoney($('.pr', r).value) : 0 }));
-    function calc() {
-      let tv = 0, tq = 0;
-      $$('.li', lines).forEach(r => {
-        const x = S.products.find(y => y.id === +r.dataset.pid);
-        const q = D.parseQty($('.qty', r).value);
-        $('.amt', r).textContent = x ? `${num(D.calc.qty(x.id))} ${x.unit}` : '';
-        const c = x ? ($('.pr', r) && D.parseMoney($('.pr', r).value)) || x.cost : 0;
-        tv += q * c; tq += q;
-      });
-      $('#tot', v).innerHTML = `<div><span class="muted">Số lượng</span><span>${num(tq)}</span></div><div class="big"><span>Giá trị</span><span>${money(tv)}</span></div>${p.type === 'xuat' && D.REASON[f.reason.value]?.pnl ? `<div class="owe"><span>Tính vào chi phí</span><b>${money(tv)}</b></div>` : ''}`;
-      $('#sumtot', v).textContent = money(tv);
-    }
-    f.addEventListener('input', calc); f.reason.onchange = calc; D.moneyBlur(f); calc();
-    f.onsubmit = async e => {
-      e.preventDefault();
-      const items = read().filter(i => i.product_name);
-      if (!items.length) return D.toast('Thêm ít nhất 1 dòng hàng', 'bad');
-      if (items.some(i => !i.product_id)) return D.toast('Chọn sản phẩm có trong danh mục (gõ rồi chọn từ danh sách)', 'bad');
-      if (items.some(i => !(i.qty > 0))) return D.toast('Số lượng phải lớn hơn 0', 'bad');
-      if (p.type === 'noi_bo' && f.loc.value === f.dest.value) return D.toast('Vị trí đi và đến phải khác nhau', 'bad');
-      const saved = await D.attempt(() => D.Store.savePicking({ id: id || null, type: p.type, reason: f.reason.value, partner_name: f.partner_name.value.trim(), pick_date: f.pick_date.value || D.today(), note: f.note.value.trim(), location_id: Number(f.loc.value) || null, dest_location_id: f.dest ? Number(f.dest.value) : null }, items), 'Đã lưu phiếu nháp');
-      if (saved) { await D.refresh(true); D.go('kho/phieu/' + saved.id); }
-    };
-  }
-
   // ================= Kiểm kê =================
   // ================= Danh sách kiểm kê =================
   function counts(v) {
     D.nav = 'kho/kiem-ke';
     const diffOf = c => Math.round(c.status === 'da_ap_dung' ? sum(S.moves.filter(m => m.count_id === c.id), m => m.qty * m.unit_cost) : sum(c.items.filter(i => i.counted_qty != null), i => (i.counted_qty - D.calc.qty(i.product_id)) * (S.products.find(p => p.id === i.product_id)?.cost || 0)));
-    v.innerHTML = `<div class="page-head"><div><h1>Kiểm kê</h1><p class="sub">Tạo phiếu, đếm thực tế, Quản lý bấm "Áp dụng" để cân tồn kho. Chênh lệch tính vào lời lỗ theo giá vốn.</p></div></div><div id="lv"></div>`;
+    v.innerHTML = `<div class="page-head"><div><h1>Lịch sử kiểm kê</h1><p class="sub">Mỗi lần bấm "Áp dụng" ở màn Kiểm kê sinh 1 phiếu ở đây, kèm chênh lệch đã ghi vào sổ kho. Phiếu nháp cũ (trước bản 6.9.1) vẫn mở, áp dụng hoặc huỷ được.</p></div></div><div id="lv"></div>`;
     D.listView($('#lv', v), {
-      key: 'counts', title: 'Kiểm kê',
+      key: 'counts', title: 'Lịch sử kiểm kê',
       model: 'count', resName: c => c.code,
       bulk: [
         { label: 'Áp dụng', mgr: true, only: c => c.status === 'nhap', none: 'Chỉ áp dụng được phiếu nháp',
@@ -328,7 +347,7 @@
         { label: 'Xoá', mgr: true, danger: true, only: c => c.status !== 'da_ap_dung', none: 'Phiếu đã áp dụng vào sổ kho, không xoá được',
           confirm: rs => [`Xoá ${rs.length} phiếu kiểm kê?`, 'Xoá hẳn phiếu, không khôi phục được.', 'Xoá'], run: rs => D.bulkRun(rs, c => D.Store.deleteCount(c.id), 'Đã xoá') }
       ],
-      actions: '<a class="btn primary" href="#/kho/kiem-ke/moi">Mới</a>',
+      actions: '<a class="btn primary" href="#/kho/kiem-ke">Kiểm kê</a>',
       rows: () => S.counts,
       defaultGroups: ['date:thang'],
       defaultOrder: (a, b) => b.count_date.localeCompare(a.count_date) || b.id - a.id,
@@ -394,7 +413,7 @@
     const draft = c.status === 'nhap';
     const moves = S.moves.filter(m => m.count_id === c.id);
     v.innerHTML = `${D.subnav(D.SUB.kho, 'kho/kiem-ke')}
-      <div class="bc"><a href="#/kho/kiem-ke">Kiểm kê</a><span>/</span><b>${esc(c.code)}</b></div>
+      <div class="bc"><a href="#/kho/kiem-ke/lich-su">Lịch sử kiểm kê</a><span>/</span><b>${esc(c.code)}</b></div>
       <div class="doc-top"><div class="actbar">
           ${draft ? '<button class="btn" id="save">Lưu số đếm</button>' : ''}
           ${draft && D.isMgr() ? '<button class="btn primary" id="apply">Áp dụng</button>' : ''}
@@ -790,7 +809,7 @@
       crumbs: [['#/san-pham', 'Sản phẩm']], titleKey: 'name', titleLabel: 'Tên sản phẩm',
       record: p ? { ...p, kind: p.kind || 'hang_hoa' } : { unit: 'cái', price: 0, cost: 0, min_qty: 0, active: true, tracking: 'none', kind: 'hang_hoa' }, isNew, editable: mgr,
       avatar: `<button type="button" class="img-pick" id="pimg" ${mgr ? '' : 'disabled'} title="${mgr ? 'Đổi ảnh sản phẩm' : ''}">${D.thumb(p?.image, p?.name || '?', 64)}</button>`,
-      actions: isNew ? '' : `${svc ? '' : `<a class="btn" href="#/kho/kiem-ke/moi?sp=${id}">Kiểm kê</a>`}<a class="btn tint" href="#/mua-hang/moi?sp=${id}">Đặt mua thêm</a>${mgr ? '<button class="btn" id="delsp">Xoá</button>' : ''}`,
+      actions: isNew ? '' : `${svc ? '' : `<a class="btn" href="#/kho/kiem-ke?sp=${id}">Kiểm kê</a>`}<a class="btn tint" href="#/mua-hang/moi?sp=${id}">Đặt mua thêm</a>${mgr ? '<button class="btn" id="delsp">Xoá</button>' : ''}`,
       summary,
       fields: [
         { key: 'kind', label: 'Loại', type: 'select', options: [['hang_hoa', 'Hàng hoá (có tồn kho)'], ['dich_vu', 'Dịch vụ (không tồn kho)']] },
@@ -868,9 +887,9 @@
     if (b === 'vi-tri') return locationsView(v);
     if (b === 'phieu-nhap') return pickings(v, 'nhap', params);
     if (b === 'phieu-xuat') return pickings(v, 'xuat', params);
-    if (b === 'phieu' && c === 'moi') return pickingForm(v, null, params);
-    if (b === 'phieu' && c && d === 'sua') return pickingForm(v, Number(c), params);
-    if (b === 'phieu' && c) return pickingDetail(v, Number(c));
+    if (b === 'phieu' && c === 'moi') return pickingDoc(v, null, params);
+    if (b === 'phieu' && c && d === 'sua') return D.go('kho/phieu/' + c);
+    if (b === 'phieu' && c) return pickingDoc(v, Number(c), params);
     if (b === 'kiem-ke' && c === 'moi') { counts(v); return countNew(v, params); }
     if (b === 'kiem-ke' && c) return countDetail(v, Number(c));
     if (b === 'kiem-ke') return counts(v);
