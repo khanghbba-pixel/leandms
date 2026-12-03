@@ -29,6 +29,9 @@
     suppliers: ['name', 'phone', 'email', 'address', 'tax_code', 'note'],
     products: ['sku', 'name', 'unit', 'price', 'cost', 'min_qty', 'active', 'tracking', 'brand_id', 'categ_id', 'image', 'invoice_name', 'category', 'warranty_months', 'kind'],
     product_categories: ['name', 'parent_id', 'note'],
+    sales_visits: ['profile_id', 'customer_id', 'partner_name', 'visit_date', 'check_in_at', 'in_lat', 'in_lng', 'in_acc', 'photo', 'check_out_at', 'out_lat', 'out_lng', 'note'],
+    sales_targets: ['profile_id', 'month', 'revenue_target', 'base_salary', 'allowance', 'work_days', 'update_score', 'adjust', 'note'],
+    payroll_runs: ['month', 'status', 'lines', 'note'],
     warranty_claims: ['customer_id', 'partner_name', 'phone', 'product_id', 'product_name', 'order_id', 'serial', 'qty', 'issue', 'received_date', 'status', 'resolution', 'assigned_to', 'supplier_id', 'cost', 'note', 'done_date', 'returned_date', 'in_warranty', 'warranty_end', 'picking_id', 'payment_id'],
     feedback: ['node', 'title', 'body', 'status', 'reply'],
     brands: ['name', 'code_prefix', 'logo', 'note', 'active'],
@@ -40,7 +43,7 @@
     agents: ['name', 'phone', 'email', 'bank_info', 'note', 'active'],
     commission_plans: ['name', 'applies_to', 'base', 'rate', 'is_default', 'active', 'note']
   };
-  const MGR_TABLES = ['products', 'discount_rules', 'agents', 'commission_plans', 'locations', 'brands', 'pricelists', 'pricelist_items', 'product_categories'];
+  const MGR_TABLES = ['products', 'discount_rules', 'agents', 'commission_plans', 'locations', 'brands', 'pricelists', 'pricelist_items', 'product_categories', 'sales_targets', 'payroll_runs'];
   // Giai đoạn bán hàng của đơn: tính từ trạng thái + giai đoạn trước chốt (Báo giá / Đàm phán) + duyệt giá
   const stageKey = d => (d.status === 'moi' ? (d.approval_state === 'can_duyet' ? 'cho_duyet' : d.stage || 'bao_gia')
     : d.status === 'da_xac_nhan' ? 'don_ban' : d.status === 'dang_giao' ? 'xuat_kho' : d.status === 'hoan_tat' ? 'da_giao' : 'huy');
@@ -118,8 +121,12 @@
       mode: 'supabase', pendingAuthType,
       async user() { const { data } = await sb.auth.getSession(); return data.session?.user || null; },
       onAuth(cb) { sb.auth.onAuthStateChange(ev => cb(ev)); },
-      async signIn(email, password, remember = true) { setRemember(remember); chk(await sb.auth.signInWithPassword({ email: email.trim(), password })); },
-      async signOut() { await sb.auth.signOut(); },
+      async signIn(email, password, remember = true) { setRemember(remember); chk(await sb.auth.signInWithPassword({ email: email.trim(), password })); this.logEvent('dang_nhap'); },
+      async signOut() { await this.logEvent('dang_xuat'); await sb.auth.signOut(); },
+      // ----- Nhật ký hệ thống: dòng thay đổi dữ liệu do trigger trong cơ sở dữ liệu ghi; ở đây chỉ đọc và ghi sự kiện giao diện -----
+      async auditList({ limit = 500, before } = {}) { let q = sb.from('audit_log').select('*').order('id', { ascending: false }).limit(limit); if (before) q = q.lt('id', before); return chk(await q); },
+      async logEvent(action, detail) { try { await sb.rpc('log_event', { p_action: action, p_detail: detail || null }); } catch (_) { /* chưa tạo bảng nhật ký thì bỏ qua, không chặn thao tác */ } },
+      async auditPurge(days) { return chk(await sb.rpc('audit_purge', { p_days: Math.floor(Number(days)) })); },
       async sendReset(email) { chk(await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: appUrl() })); },
       async setPassword(password) { chk(await sb.auth.updateUser({ password })); },
       // Đổi mật khẩu: xác minh lại mật khẩu đang dùng trước (người khác cầm máy đang mở sẵn cũng không đổi được)
@@ -140,22 +147,24 @@
       },
 
       async loadAll() {
-        const [profiles, customers, suppliers, products, orders, order_items, purchases, purchase_items, pickings, picking_items, stock_counts, count_items, payments, moves, closings, discount_rules, agents, commission_plans, commissions, settings] = await Promise.all([
+        // Tải mọi bảng trong MỘT lượt song song (trước đây 5 lượt nối tiếp nhau: mỗi lượt chờ thêm một nhịp tới máy chủ Tokyo)
+        // Bảng của các bản sau (vị trí, bảng giá, hoạt động, trao đổi...): chưa tạo thì coi như rỗng, không chặn mở app
+        const opt = (t, o) => all(t, o).catch(() => []);
+        const [profiles, customers, suppliers, products, orders, order_items, purchases, purchase_items, pickings, picking_items, stock_counts, count_items, payments, moves, closings, discount_rules, agents, commission_plans, commissions, settings,
+          locations, picking_ops, brands, pricelists, pricelist_items, order_stages, customer_stages, warranty_claims, feedback, product_categories, sales_visits, sales_targets, payroll_runs, activities, messages, followers, notifications, session] = await Promise.all([
           all('profiles', 'created_at'), all('customers', 'name'), all('suppliers', 'name'), all('products', 'name'),
           all('orders'), all('order_items'), all('purchases'), all('purchase_items'), all('pickings'), all('picking_items'),
           all('stock_counts'), all('count_items'), all('payments'), all('stock_moves'), all('period_closings', 'to_date'),
-          all('discount_rules'), all('agents', 'name'), all('commission_plans'), all('order_commissions'), all('app_settings', 'key')
+          all('discount_rules'), all('agents', 'name'), all('commission_plans'), all('order_commissions'), all('app_settings', 'key'),
+          opt('locations', 'code'), opt('picking_ops'), opt('brands', 'name'), opt('pricelists', 'name'), opt('pricelist_items'), opt('order_stages', 'at'), opt('customer_stages', 'at'),
+          opt('warranty_claims'), opt('feedback', 'created_at'), opt('product_categories', 'name'), opt('sales_visits', 'check_in_at'), opt('sales_targets', 'month'), opt('payroll_runs', 'month'),
+          opt('activities', 'due_date'), opt('messages', 'created_at'), opt('followers'), opt('notifications', 'created_at'),
+          sb.auth.getSession()
         ]);
-        // Bảng của bản 5.0 (vị trí, chi tiết thao tác) và 6.0 (hoạt động, trao đổi, thông báo): chưa tạo thì coi như rỗng, không chặn mở app
-        const opt = async (t, o) => { try { return await all(t, o); } catch (_) { return []; } };
-        const [locations, picking_ops] = await Promise.all([opt('locations', 'code'), opt('picking_ops')]);
-        const [brands, pricelists, pricelist_items, order_stages, customer_stages] = await Promise.all([opt('brands', 'name'), opt('pricelists', 'name'), opt('pricelist_items'), opt('order_stages', 'at'), opt('customer_stages', 'at')]);
-        const [warranty_claims, feedback, product_categories] = await Promise.all([opt('warranty_claims'), opt('feedback', 'created_at'), opt('product_categories', 'name')]);
-        const uidNow = (await sb.auth.getSession()).data.session?.user?.id;
-        const [activities, messages, followers, notifications] = await Promise.all([opt('activities', 'due_date'), opt('messages', 'created_at'), opt('followers'), opt('notifications', 'created_at')]);
+        const uidNow = session.data.session?.user?.id;
         return {
           profiles, customers, suppliers, products, payments, moves, closings, discount_rules, agents, commission_plans, commissions, locations, picking_ops,
-          brands, pricelists, pricelist_items, order_stages, customer_stages, warranty_claims, feedback, product_categories,
+          brands, pricelists, pricelist_items, order_stages, customer_stages, warranty_claims, feedback, product_categories, sales_visits, sales_targets, payroll_runs,
           activities, messages, followers, notifications: notifications.filter(n => n.profile_id === uidNow),
           settings: Object.fromEntries(settings.map(x => [x.key, x.value])),
           orders: attachItems(orders, order_items), purchases: attachItems(purchases, purchase_items),
@@ -214,10 +223,10 @@
       async reopenPeriod(id) { chk(await sb.from('period_closings').delete().eq('id', id).select().single()); },
 
       async exportAll() {
+        // Tải song song (trước đây từng bảng một). Bảng chưa tạo thì bỏ qua
         const out = {};
-        for (const n of TABLES) { try { out[n] = await all(n, n === 'profiles' ? 'created_at' : 'id'); } catch (_) { out[n] = []; } }
-        // Bản sao lưu gồm cả hoạt động, trao đổi, người theo dõi (bảng chưa tạo thì bỏ qua)
-        for (const n of ['activities', 'messages', 'followers']) { try { out[n] = await all(n, 'id'); } catch (_) { /* chưa có bảng */ } }
+        await Promise.all([...TABLES, 'activities', 'messages', 'followers'].map(async n => { try { out[n] = await all(n, n === 'profiles' ? 'created_at' : 'id'); } catch (_) { if (TABLES.includes(n)) out[n] = []; } }));
+        this.logEvent('xuat_du_lieu', { label: 'Sao lưu toàn bộ dữ liệu' });
         return out;
       }
     };
@@ -734,11 +743,22 @@
     }
     // Bản 6.6: danh mục sản phẩm cha / con kiểu Odoo; dữ liệu cũ tự phân nhóm 1 lần theo tên sản phẩm
     if (db && !db.product_categories) { db.product_categories = []; autoCateg(); save(); }
+    // Bản 6.8: lương thưởng Sales (viếng thăm, chỉ tiêu tháng, bảng lương)
+    if (db) ['sales_visits', 'sales_targets', 'payroll_runs'].forEach(k => { db[k] ||= []; });
     ['dolthai-demo-v1', 'dolthai-demo-v2', 'dolthai-demo-v3', 'dolthai-demo-v4'].forEach(k => ls.del(k));
 
     function upsert(t, row) {
       const r = pickFields(t, row);
       const model = TABLE_MODEL[t];
+      if (t === 'sales_visits') {
+        const cur = row.id ? db.sales_visits.find(x => x.id === row.id) : null;
+        const owner = cur ? cur.profile_id : r.profile_id;
+        if (owner !== uid && !isMgr()) throw new Error('Chỉ sửa được lượt viếng thăm của mình');
+        if (!cur && db.sales_visits.some(x => x.profile_id === r.profile_id && !x.check_out_at)) throw new Error('Đang có lượt viếng thăm chưa check-out');
+      }
+      if (t === 'sales_targets' && db.sales_targets.some(x => x.id !== row.id && x.profile_id === (r.profile_id ?? db.sales_targets.find(y => y.id === row.id)?.profile_id) && x.month === (r.month ?? db.sales_targets.find(y => y.id === row.id)?.month))) throw new Error('Sales này đã có chỉ tiêu trong tháng');
+      if (t === 'sales_targets' && db.payroll_runs.some(x => x.month === (r.month ?? db.sales_targets.find(y => y.id === row.id)?.month))) throw new Error('Bảng lương tháng này đã chốt, mở lại bảng lương rồi mới sửa chỉ tiêu');
+      if (t === 'payroll_runs' && !row.id && db.payroll_runs.some(x => x.month === r.month)) throw new Error('Tháng này đã có bảng lương chốt');
       if (t === 'product_categories') {
         if ('name' in r) { r.name = String(r.name || '').trim(); if (!r.name) throw new Error('Nhập tên danh mục'); }
         const pid = 'parent_id' in r ? r.parent_id || null : (row.id ? db.product_categories.find(x => x.id === row.id)?.parent_id || null : null);
@@ -777,7 +797,86 @@
       ['activities', 'followers', 'notifications', 'messages'].forEach(k => { db[k] = (db[k] || []).filter(x => !hit(x)); });
     };
 
-    return {
+    // ===== Nhật ký hệ thống (chạy thử): mỗi thao tác ghi dữ liệu để lại 1 dòng: ai, lúc nào, làm gì, đổi gì =====
+    // Chỉ thêm, không sửa hay xoá từng dòng. Trên Supabase phần này do trigger trong cơ sở dữ liệu ghi (người dùng không bỏ qua được).
+    const AUD_MAX = 5000;
+    const AUD_SKIP = new Set(['notifications', 'followers', 'messages', 'activities', 'order_stages', 'customer_stages', 'feedback']);
+    const AUD_IGNORE = new Set(['id', 'created_at', 'created_by', 'updated_at', 'updated_by', 'items', 'image', 'logo', 'photo', 'approval_sig', 'last_sign_in_at']);
+    const AUD_EVENTS = ['dang_nhap', 'dang_xuat', 'xuat_excel', 'xuat_du_lieu', 'nhap_du_lieu', 'doi_mat_khau'];
+    const audLabel = r => (r ? String(r.code || r.name || r.full_name || r.partner_name || r.key || '') : '');
+    const audDiff = (a, b, only) => (only || Object.keys(b || {})).filter(k => !AUD_IGNORE.has(k) && JSON.stringify(a?.[k] ?? null) !== JSON.stringify(b?.[k] ?? null)).map(k => ({ f: k, old: a?.[k] ?? null, new: b?.[k] ?? null }));
+    const audPush = (action, model, res_id, label, detail, who) => {
+      const by = who || uid, p = db.profiles.find(x => x.id === by);
+      (db.audit_log ||= []).push({ id: nextId('audit_log'), at: nowIso(), actor_id: by || null, actor_name: p?.full_name || '', action, model: model || '', res_id: typeof res_id === 'number' ? res_id : null, label: String(label || '').slice(0, 200), detail: Array.isArray(detail) && detail.length ? detail : null });
+      if (db.audit_log.length > AUD_MAX) db.audit_log.splice(0, db.audit_log.length - AUD_MAX);
+      save();
+    };
+    const audRow = (t, id) => { const r = (db[t] || []).find(x => x.id === id); return r ? clone(r) : null; };
+    const audDoc = (type, id) => { const d = audRow(DOC[type].table, id); if (d) d._n = db[DOC[type].items].filter(i => i.doc_id === id).length; return d; };
+    const audSaved = (t, b, r, only) => { if (!r) return; if (!b) return audPush('tao', t, r.id, audLabel(r)); const d = audDiff(b, r, only); if (d.length) audPush(d.some(x => x.f === 'status') ? 'trang_thai' : 'sua', t, r.id, audLabel(r), d); };
+    const DOC_F = ['partner_name', 'order_date', 'expected_date', 'subtotal', 'discount', 'shipping_fee', 'vat_amount', 'total', 'note', 'salesperson_id', 'location_id', 'status'];
+    // tên hàm của lớp dữ liệu → { pre: chụp trạng thái trước khi ghi, post: ghi 1 dòng nhật ký sau khi ghi xong }
+    const AUD = {
+      signIn: { post: () => audPush('dang_nhap') },
+      signOut: { pre: () => uid, post: b => { if (b) audPush('dang_xuat', '', null, '', null, b); } },
+      changePassword: { post: () => audPush('doi_mat_khau') },
+      setPassword: { post: () => audPush('doi_mat_khau') },
+      saveRow: { pre: (t, row) => (row.id ? audRow(t, row.id) : null), post: (b, r, t) => { if (!AUD_SKIP.has(t)) audSaved(t, b, r); } },
+      deleteRow: { pre: (t, id) => audRow(t, id), post: (b, r, t, id) => { if (!AUD_SKIP.has(t)) audPush('xoa', t, id, audLabel(b)); } },
+      saveProfile: { pre: p => audRow('profiles', p.id), post: (b, r, p) => audSaved('profiles', b, audRow('profiles', p.id), ['full_name', 'role', 'active']) },
+      createMember: { post: (b, r, m) => audPush('tao', 'profiles', null, m.full_name || m.email || '') },
+      resetMemberPassword: { post: (b, r, id) => audPush('dat_lai_mat_khau', 'profiles', null, audLabel(audRow('profiles', id))) },
+      saveDoc: { pre: (type, head) => (head.id ? audDoc(type, head.id) : null), post: (b, r, type) => {
+        if (!r) return; const t = DOC[type].table;
+        if (!b) return audPush('tao', t, r.id, r.code, [{ f: 'total', old: null, new: r.total }]);
+        const a = audDoc(type, r.id), d = audDiff(b, a, DOC_F); if (b._n !== a._n) d.push({ f: 'so_dong', old: b._n, new: a._n });
+        if (d.length) audPush('sua', t, r.id, r.code, d);
+      } },
+      setDocStatus: { pre: (type, id) => audDoc(type, id), post: (b, r, type, id) => { const a = audDoc(type, id); if (b && a && b.status !== a.status) audPush('trang_thai', DOC[type].table, id, a.code, [{ f: 'status', old: b.status, new: a.status }]); } },
+      deleteDoc: { pre: (type, id) => audDoc(type, id), post: (b, r, type, id) => audPush('xoa', DOC[type].table, id, b?.code, [{ f: 'total', old: b?.total ?? null, new: null }]) },
+      approvePrice: { post: (b, r, id, ok, note) => audPush(ok ? 'duyet_gia' : 'tu_choi_gia', 'orders', id, audRow('orders', id)?.code, note ? [{ f: 'note', old: null, new: note }] : null) },
+      savePicking: { pre: head => (head.id ? audRow('pickings', head.id) : null), post: (b, r) => audSaved('pickings', b, r && audRow('pickings', r.id), ['pick_date', 'note', 'status', 'partner_name']) },
+      pickingAction: { pre: id => audRow('pickings', id), post: (b, r, id) => audSaved('pickings', b, audRow('pickings', id), ['status']) },
+      saveCount: { pre: head => (head.id ? audRow('stock_counts', head.id) : null), post: (b, r) => audSaved('stock_counts', b, r && audRow('stock_counts', r.id), ['count_date', 'note', 'status']) },
+      countAction: { pre: id => audRow('stock_counts', id), post: (b, r, id) => audSaved('stock_counts', b, audRow('stock_counts', id), ['status']) },
+      deleteCount: { pre: id => audRow('stock_counts', id), post: (b, r, id) => audPush('xoa', 'stock_counts', id, audLabel(b)) },
+      saveSetting: { pre: key => clone(db.settings[key] ?? null), post: (b, r, key, value) => { if (JSON.stringify(b) !== JSON.stringify(value ?? null)) audPush('cai_dat', 'app_settings', null, key, [{ f: key, old: b, new: value ?? null }]); } },
+      closePeriod: { post: (b, r, row) => audPush('chot_so', 'period_closings', r?.id, 'Chốt sổ đến ' + (row?.to_date || '')) },
+      reopenPeriod: { pre: id => audRow('period_closings', id), post: (b, r, id) => audPush('mo_so', 'period_closings', id, 'Mở lại kỳ chốt đến ' + (b?.to_date || '')) },
+      saveCommissions: { post: (b, r, orderId) => audPush('sua', 'order_commissions', orderId, audRow('orders', orderId)?.code) },
+      payCommissions: { post: (b, r, ids) => audPush('chi_hoa_hong', 'order_commissions', null, `${(ids || []).length} dòng hoa hồng`) },
+      // Xoá sạch dữ liệu: nhật ký được giữ lại (đây chính là thao tác cần lưu vết nhất)
+      clearData: { pre: () => ({ log: db.audit_log || [], seq: db.seq.audit_log || 0 }), post: b => { db.audit_log = b.log; db.seq.audit_log = b.seq; audPush('xoa_du_lieu', '', null, 'Xoá toàn bộ dữ liệu nghiệp vụ'); } },
+      importData: { post: () => audPush('nhap_du_lieu', '', null, 'Nhập dữ liệu từ Excel') },
+      exportAll: { post: () => audPush('xuat_du_lieu', '', null, 'Sao lưu toàn bộ dữ liệu') }
+    };
+    const audited = api => {
+      Object.entries(AUD).forEach(([name, h]) => {
+        const fn = api[name]; if (typeof fn !== 'function') return;
+        api[name] = async function (...args) {
+          let before; try { before = h.pre ? h.pre(...args) : undefined; } catch (_) { before = undefined; }
+          const res = await fn.apply(api, args);
+          try { h.post(before, res, ...args); } catch (e) { console.error('Không ghi được nhật ký', e); }
+          return res;
+        };
+      });
+      // Đọc nhật ký: chỉ Quản lý. Mới nhất trước; before = id của dòng cũ nhất đã có để tải tiếp
+      api.auditList = async ({ limit = 500, before } = {}) => { need(isMgr()); return delay((db.audit_log || []).filter(r => !before || r.id < before).sort((x, y) => y.id - x.id).slice(0, limit)); };
+      // Sự kiện phía giao diện (xuất Excel...): chỉ nhận các hành động trong danh sách
+      api.logEvent = async (action, detail) => { if (!me() || !AUD_EVENTS.includes(action)) return; audPush(action, String(detail?.model || '').slice(0, 60), null, detail?.label || ''); };
+      // Dọn nhật ký cũ: chỉ Quản lý, giữ tối thiểu 30 ngày, việc dọn cũng được ghi lại
+      api.auditPurge = async days => {
+        need(isMgr()); days = Math.floor(Number(days)); if (!(days >= 30)) throw new Error('Giữ nhật ký ít nhất 30 ngày');
+        const cut = new Date(Date.now() - days * 864e5).toISOString(), n0 = (db.audit_log || []).length;
+        db.audit_log = (db.audit_log || []).filter(r => r.at >= cut);
+        const n = n0 - db.audit_log.length;
+        audPush('don_nhat_ky', 'audit_log', null, `Xoá nhật ký cũ hơn ${days} ngày`, [{ f: 'so_dong', old: n, new: 0 }]);
+        return delay(n);
+      };
+      return api;
+    };
+
+    const api = {
       mode: 'demo', pendingAuthType: null, dataset: DATASET,
       demoUsers: () => clone(db.profiles.filter(p => p.active)),
       resetDemo() { fresh(); },
@@ -814,7 +913,8 @@
           activities: db.activities, messages: db.messages, followers: db.followers, notifications: db.notifications.filter(n => n.profile_id === uid),
           brands: s(db.brands), pricelists: s(db.pricelists), pricelist_items: db.pricelist_items, order_stages: db.order_stages, customer_stages: db.customer_stages,
           warranty_claims: db.warranty_claims || [], feedback: db.feedback || [],
-          product_categories: s(db.product_categories || [])
+          product_categories: s(db.product_categories || []),
+          sales_visits: db.sales_visits || [], sales_targets: db.sales_targets || [], payroll_runs: db.payroll_runs || []
         });
       },
       async saveRow(t, row) {
@@ -841,6 +941,8 @@
         if (t === 'customers' && (db.orders.some(o => o.partner_id === id && DOC.order.counted.includes(o.status)) || db.payments.some(p => p.customer_id === id))) throw new Error('Khách đã có đơn ghi nợ hoặc phiếu thu, xoá sẽ làm mất công nợ. Giữ hồ sơ (có thể ghi chú "ngừng giao dịch") thay vì xoá.');
         if (t === 'suppliers' && (db.purchases.some(o => o.partner_id === id && DOC.purchase.counted.includes(o.status)) || db.payments.some(p => p.supplier_id === id))) throw new Error('Nhà cung cấp đã có đơn nhận hàng hoặc phiếu chi, xoá sẽ làm mất công nợ. Giữ hồ sơ thay vì xoá.');
         if (t === 'products' && db.stock_moves.some(m => m.product_id === id)) throw new Error('Sản phẩm đã có nhập xuất kho, xoá sẽ làm sai báo cáo kho và lời lỗ các kỳ trước. Bỏ chọn "Đang bán" thay vì xoá.');
+        if (t === 'payroll_runs' && db.payroll_runs.find(x => x.id === id)?.status === 'da_chi') throw new Error('Bảng lương đã chi, không mở lại được. Muốn sửa thì ghi điều chỉnh vào tháng sau.');
+        if (t === 'sales_targets' && db.payroll_runs.some(x => x.month === db.sales_targets.find(y => y.id === id)?.month)) throw new Error('Bảng lương tháng này đã chốt, mở lại bảng lương rồi mới sửa chỉ tiêu');
         if (t === 'product_categories' && db.products.some(p => p.categ_id === id)) throw new Error('Danh mục đang gắn với sản phẩm. Chuyển các sản phẩm sang danh mục khác rồi mới xoá.');
         if (t === 'product_categories' && db.product_categories.some(c => c.parent_id === id)) throw new Error('Danh mục còn danh mục con. Xoá hoặc chuyển danh mục con trước.');
         if (t === 'product_categories') db.pricelist_items = db.pricelist_items.filter(r => r.categ_id !== id);
@@ -1178,6 +1280,7 @@
       async markRead(ids) { need(true); db.notifications.forEach(n => { if (n.profile_id === uid && (!ids || ids.includes(n.id))) n.read = true; }); save(); },
       async exportAll() { need(isMgr()); const { seq, version, ...rest } = db; return clone(rest); }
     };
+    return audited(api);
   }
 
   // Ghi nhớ đăng nhập trên máy này (mặc định có). Máy dùng chung thì bỏ chọn

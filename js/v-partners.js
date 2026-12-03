@@ -216,7 +216,7 @@
     st.orders.forEach(o => { const i = idx(o.order_date); if (i != null) ser[i].values.v += Number(o.total); });
     const nextBuy = st.cycle && st.last ? D.ymd(new Date(new Date(st.last).getTime() + st.cycle * 864e5)) : '';
     el.innerHTML = `<div class="c360-head" style="--c:${lf.c}"><div><span class="small">Vòng đời</span><b>${lf.label}</b><span class="small">${esc(lf.d)} · app tự tính</span></div>
-        <button type="button" class="btn sm" id="life2">Vì sao?</button></div>
+        <span class="c360-acts"><button type="button" class="btn sm" id="life2">Vì sao?</button>${D.visitSummary ? '<button type="button" class="btn sm tint" id="vchk">Check-in</button>' : ''}</span></div>
       <div class="c360-kpi">
         <div><span class="k">Doanh số 12 tháng</span><b>${money(sum(os12, 'total'))}</b><small>${num(os12.length)} đơn</small></div>
         <div><span class="k">Giá trị TB / đơn</span><b>${money(st.n ? st.revenue / st.n : 0)}</b><small>tổng ${num(st.n)} đơn</small></div>
@@ -224,6 +224,7 @@
         <div><span class="k">Mua gần nhất</span><b>${st.last ? fmtDate(st.last) : 'Chưa mua'}</b><small>${st.last ? num(st.since) + ' ngày trước' : ''}</small></div>
         <div><span class="k">Công nợ</span><b class="${r.balance > 0 ? 'owe' : ''}">${money(Math.max(r.balance, 0))}</b><small>${r.aging[1] + r.aging[2] + r.aging[3] > 0 ? 'có nợ quá 30 ngày' : 'trong hạn'}</small></div>
         <div><span class="k">Bảng giá</span><b>${pl ? `<a href="#/ban-hang/bang-gia/${pl.id}">${esc(pl.name)}</a>` : 'Giá niêm yết'}</b><small>${esc(c.province || '')}</small></div>
+        ${D.visitSummary ? (() => { const vs = D.visitSummary(c.id); return `<div><span class="k">Viếng thăm 90 ngày</span><b>${num(vs.n90)} lượt</b><small>${vs.last ? 'gần nhất ' + fmtDate(vs.last.visit_date) + ' · ' + esc(D.nameOf(vs.last.profile_id)) : 'chưa có'}</small></div>`; })() : ''}
       </div>
       <h3>Doanh số 12 tháng</h3><div id="c360ch"></div>
       <div class="c360-grid">
@@ -236,6 +237,7 @@
       <h3>Lịch sử vòng đời</h3>${hist.length ? `<ol class="stg-tl">${hist.slice(0, 10).map(h => `<li style="--c:${D.LIFE[h.state]?.c || 'var(--gray)'}"><b>${esc(D.LIFE[h.state]?.label || h.state)}${h.manual ? ' (đặt tay, bản cũ)' : ''}</b><span class="small">${D.fmtDT(h.at)} · ${esc(D.nameOf(h.by) || 'Hệ thống')}${h.note ? ' · ' + esc(h.note) : ''}</span></li>`).join('')}</ol>` : '<p class="muted">Chưa có thay đổi.</p>'}`;
     D.chart.bars($('#c360ch', el), { data: ser, series: [{ key: 'v', label: 'Doanh số', color: 'var(--series-1)' }], height: 160 });
     const l2 = $('#life2', el); if (l2) l2.onclick = () => D.lifeSheet(c);
+    const vc = $('#vchk', el); if (vc) vc.onclick = () => D.checkInAt(c);
   }
 
   // ================= Nhà cung cấp 360 =================

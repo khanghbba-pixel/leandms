@@ -378,7 +378,7 @@
 
   // ---------- Trạng thái ứng dụng ----------
   const S = (D.S = {
-    me: null, warranty_claims: [], feedback: [], product_categories: [], brands: [], pricelists: [], pricelist_items: [], order_stages: [], customer_stages: [], profiles: [], customers: [], suppliers: [], products: [], orders: [], purchases: [], pickings: [], counts: [], payments: [], moves: [], closings: [],
+    me: null, warranty_claims: [], feedback: [], product_categories: [], sales_visits: [], sales_targets: [], payroll_runs: [], brands: [], pricelists: [], pricelist_items: [], order_stages: [], customer_stages: [], profiles: [], customers: [], suppliers: [], products: [], orders: [], purchases: [], pickings: [], counts: [], payments: [], moves: [], closings: [],
     locations: [], picking_ops: [],
     discount_rules: [], agents: [], commission_plans: [], commissions: [], settings: {}, loadedAt: 0,
     f: {}, period: '30'
@@ -390,8 +390,9 @@
   D.nameOf = id => S.profiles.find(p => p.id === id)?.full_name || 'Không rõ';
   D.filter = (k, init) => (S.f[k] ||= { ...init });
 
-  D.loadAll = async () => {
-    Object.assign(S, await D.Store.loadAll(), { loadedAt: Date.now() });
+  // pre: lượt tải đã khởi động sẵn từ trước (lúc mở app, chạy song song với việc đọc hồ sơ người dùng)
+  D.loadAll = async pre => {
+    Object.assign(S, await ((pre && typeof pre.then === 'function') ? pre : D.Store.loadAll()), { loadedAt: Date.now() });
     D.calc.reset();
     // Tài khoản bị khoá trong lúc đang mở app: đăng xuất ở lần tải lại kế tiếp
     const me = S.me && S.profiles.find(p => p.id === S.me.id);
@@ -550,6 +551,8 @@
     return [h.map(cell).join(','), ...rows.map(r => h.map(k => cell(r[k])).join(','))].join('\r\n');
   };
   D.writeBook = async (name, sheets) => {
+    // Xuất file là thao tác đưa dữ liệu ra khỏi hệ thống: ghi vào nhật ký (ai, lúc nào, file gì, bao nhiêu dòng)
+    try { D.Store.logEvent?.('xuat_excel', { label: `${name} (${D.num(sheets.reduce((n, x) => n + (x[1]?.length || 0), 0))} dòng)` }); } catch (_) { /* không chặn việc xuất */ }
     try { await D.loadXLSX(); } catch (_) { /* không tải được thì xuất CSV */ }
     if (window.XLSX) {
       const wb = XLSX.utils.book_new();

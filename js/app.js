@@ -43,6 +43,8 @@
   }
 
   async function enter() {
+    // Tải dữ liệu song song với việc đọc hồ sơ người dùng (bớt một nhịp chờ khi mở app); tài khoản bị khoá thì RLS trả rỗng và kết quả bị bỏ
+    const pre = D.Store.loadAll(); pre.catch(() => {});
     try { S.me = await D.Store.me(); } catch (e) { S.me = null; }
     if (!S.me || !S.me.active) {
       await D.Store.signOut().catch(() => {});
@@ -50,7 +52,7 @@
     }
     // Mật khẩu tạm do Quản lý cấp: bắt đổi trước khi vào
     if (S.me.must_change_password) return viewSetPassword('force');
-    if (!(await D.attempt(D.loadAll))) return;
+    if (!(await D.attempt(() => D.loadAll(pre)))) return;
     idle.start();
     shell();
     if (!S.routed) { window.addEventListener('hashchange', route); S.routed = true; }

@@ -130,7 +130,7 @@
         <div class="card"><h2>Giao diện</h2><div class="seg" role="group" aria-label="Chế độ màu">${[['auto', 'Theo máy'], ['light', 'Sáng'], ['dark', 'Tối']].map(([k, t]) => `<button type="button" data-t="${k}" aria-pressed="${D.curTheme() === k}">${t}</button>`).join('')}</div></div>
         ${D.isMgr() ? `<div class="card"><h2>Sao lưu dữ liệu</h2><p class="muted" style="margin-top:0">Gói Free của Supabase không tự sao lưu. Nên tải bản sao lưu mỗi tuần và cất vào Google Drive.</p>
           <div class="actbar"><button class="btn tint" id="bk-xlsx">Tải Excel toàn bộ</button><button class="btn" id="bk-json">Tải bản sao lưu (JSON)</button></div></div>` : ''}
-        <div class="card"><h2>Kết nối</h2><dl class="kv"><dt>Chế độ</dt><dd>${demo ? 'Chạy thử, dữ liệu mẫu trên trình duyệt này' : 'Dữ liệu thật trên Supabase'}</dd><dt>Phiên bản</dt><dd>6.5.2 (04/12/2026)</dd></dl>
+        <div class="card"><h2>Kết nối</h2><dl class="kv"><dt>Chế độ</dt><dd>${demo ? 'Chạy thử, dữ liệu mẫu trên trình duyệt này' : 'Dữ liệu thật trên Supabase'}</dd><dt>Phiên bản</dt><dd>6.7.0 (04/12/2026)</dd></dl>
           ${demo ? `<div class="actbar" style="margin-top:14px"><button class="btn" id="switch">Đổi vai trò chạy thử</button><button class="btn danger" id="reset">Tạo lại dữ liệu mẫu</button></div>` : ''}</div>
       </div>`;
     $$('[data-t]', v).forEach(b => { b.onclick = () => { D.setTheme(b.dataset.t); account(v); }; });
@@ -205,6 +205,149 @@
     }, 'Đã tải bản sao lưu');
   }
 
+  // ================= Nhật ký hệ thống (chỉ Quản lý) =================
+  // Ai, lúc nào, làm gì, đổi gì. Dữ liệu chỉ thêm, không sửa / xoá từng dòng; chỉ dọn theo tuổi (giữ ít nhất 30 ngày).
+  const AUD_ACT = {
+    tao: ['Tạo mới', 'var(--good)'], sua: ['Sửa', 'var(--accent)'], xoa: ['Xoá', 'var(--bad)'], trang_thai: ['Đổi trạng thái', 'var(--indigo)'],
+    duyet_gia: ['Duyệt giá', 'var(--good)'], tu_choi_gia: ['Từ chối giá', 'var(--warn)'], cai_dat: ['Đổi cài đặt', 'var(--warn)'],
+    chot_so: ['Chốt sổ', 'var(--indigo)'], mo_so: ['Mở lại sổ', 'var(--warn)'], chi_hoa_hong: ['Chi hoa hồng', 'var(--accent)'],
+    dang_nhap: ['Đăng nhập', 'var(--gray)'], dang_xuat: ['Đăng xuất', 'var(--gray)'], doi_mat_khau: ['Đổi mật khẩu', 'var(--warn)'], dat_lai_mat_khau: ['Đặt lại mật khẩu', 'var(--warn)'],
+    xuat_excel: ['Xuất Excel', 'var(--warn)'], xuat_du_lieu: ['Sao lưu dữ liệu', 'var(--warn)'], nhap_du_lieu: ['Nhập dữ liệu', 'var(--warn)'],
+    xoa_du_lieu: ['Xoá toàn bộ dữ liệu', 'var(--bad)'], don_nhat_ky: ['Dọn nhật ký', 'var(--bad)']
+  };
+  const AUD_GROUP = [
+    ['Tạo, sửa', ['tao', 'sua', 'trang_thai']], ['Xoá', ['xoa', 'xoa_du_lieu', 'don_nhat_ky']], ['Đưa dữ liệu ra / vào', ['xuat_excel', 'xuat_du_lieu', 'nhap_du_lieu']],
+    ['Đăng nhập, mật khẩu', ['dang_nhap', 'dang_xuat', 'doi_mat_khau', 'dat_lai_mat_khau']], ['Duyệt, chốt sổ, cài đặt', ['duyet_gia', 'tu_choi_gia', 'cai_dat', 'chot_so', 'mo_so', 'chi_hoa_hong']]
+  ];
+  const AUD_MODEL = {
+    orders: ['Đơn bán', 'ban-hang'], purchases: ['Đơn mua', 'mua-hang'], customers: ['Khách hàng', 'khach-hang'], suppliers: ['Nhà cung cấp', 'nha-cung-cap'],
+    products: ['Sản phẩm', 'san-pham'], pickings: ['Phiếu kho', 'kho/phieu'], pricelists: ['Bảng giá', 'ban-hang/bang-gia'],
+    product_categories: ['Danh mục sản phẩm'], brands: ['Brand'], pricelist_items: ['Quy tắc giá'], discount_rules: ['Chính sách chiết khấu'], stock_counts: ['Phiếu kiểm kê'],
+    payments: ['Phiếu thu chi'], period_closings: ['Chốt sổ'], app_settings: ['Cài đặt'], agents: ['Cộng tác viên'], commission_plans: ['Chính sách hoa hồng'],
+    order_commissions: ['Hoa hồng'], locations: ['Vị trí kho'], warranty_claims: ['Phiếu bảo hành'], profiles: ['Thành viên'], audit_log: ['Nhật ký'],
+    sales_visits: ['Viếng thăm khách'], sales_targets: ['Chỉ tiêu bán hàng'], payroll_runs: ['Bảng lương thưởng']
+  };
+  const AUD_F = {
+    name: 'Tên', code: 'Mã', sku: 'Mã sản phẩm', phone: 'Điện thoại', address: 'Địa chỉ', province: 'Tỉnh', note: 'Ghi chú', unit: 'Đơn vị',
+    price: 'Giá bán', cost: 'Giá vốn', min_qty: 'Tồn tối thiểu', status: 'Trạng thái', stage: 'Giai đoạn', total: 'Tổng tiền', subtotal: 'Tạm tính',
+    discount: 'Chiết khấu', shipping_fee: 'Phí ship', vat_amount: 'Thuế GTGT', partner_name: 'Đối tác', order_date: 'Ngày chứng từ', expected_date: 'Dự kiến nhận',
+    pick_date: 'Ngày phiếu', count_date: 'Ngày kiểm', pay_date: 'Ngày thu chi', amount: 'Số tiền', method: 'Hình thức', role: 'Vai trò', active: 'Đang dùng',
+    full_name: 'Họ tên', pricelist_id: 'Bảng giá', salesperson_id: 'Nhân viên bán hàng', location_id: 'Kho', brand_id: 'Brand', categ_id: 'Danh mục',
+    is_default: 'Mặc định', value: 'Giá trị', so_dong: 'Số dòng', from_date: 'Từ ngày', to_date: 'Đến ngày', approval_state: 'Duyệt giá', approval_note: 'Ghi chú duyệt giá',
+    must_change_password: 'Mật khẩu tạm', staff_max_discount: 'Hạn mức chiết khấu nhân viên (%)', idle_logout_minutes: 'Tự đăng xuất sau (phút)', kind: 'Loại', tracking: 'Theo dõi lô',
+    compute: 'Cách tính', apply: 'Áp cho', percent: 'Phần trăm', rate: 'Tỉ lệ', email: 'Tên đăng nhập', lifecycle: 'Vòng đời', help_reason: 'Cần hỗ trợ', lost_reason: 'Lý do mất đơn'
+  };
+  const AUD_MONEY = new Set(['price', 'cost', 'total', 'subtotal', 'discount', 'shipping_fee', 'vat_amount', 'amount']);
+  const audAct = r => AUD_ACT[r.action]?.[0] || r.action;
+  const audModel = r => AUD_MODEL[r.model]?.[0] || r.model || '';
+  const audWho = r => r.actor_name || (r.actor_id ? D.nameOf(r.actor_id) : 'Hệ thống');
+  const audDay = r => D.ymd(new Date(r.at));
+  // Tên bản ghi; cài đặt thì hiện tên dễ đọc thay cho khoá kỹ thuật
+  const audRec = r => (r.model === 'app_settings' ? (AUD_F[r.label] || r.label || '') : (r.label || ''));
+  // Giá trị cũ / mới thành chữ dễ đọc (luôn là chữ thuần, nơi hiển thị tự esc)
+  const audVal = (f, v, r) => {
+    if (v === null || v === undefined || v === '') return '(trống)';
+    if (typeof v === 'boolean') return v ? 'Có' : 'Không';
+    if (f === 'status') { const st = D.DOCS.order.STATUS[v] || D.DOCS.purchase.STATUS[v] || D.PICK?.[v]; return st?.label || String(v); }
+    if (f === 'role') return D.ROLE[v] || String(v);
+    if (f === 'method') return D.METHOD[v] || String(v);
+    if (f === 'salesperson_id') return D.nameOf(v);
+    if (f === 'pricelist_id') return S.pricelists.find(x => x.id === v)?.name || '#' + v;
+    if (f === 'brand_id') return S.brands.find(x => x.id === v)?.name || '#' + v;
+    if (f === 'categ_id') return D.categFull ? (D.categFull(v) || '#' + v) : '#' + v;
+    if (typeof v === 'number') return AUD_MONEY.has(f) && !(r?.model === 'order_items') ? money(v) : D.num(v);
+    if (typeof v === 'object') { const t = JSON.stringify(v); return t.length > 120 ? t.slice(0, 120) + '...' : t; }
+    const t = /^\d{4}-\d{2}-\d{2}$/.test(v) ? D.fmtDate(v) : String(v);
+    return t.length > 120 ? t.slice(0, 120) + '...' : t;
+  };
+  const audText = r => (Array.isArray(r.detail) ? r.detail.map(d => `${AUD_F[d.f] || d.f}: ${audVal(d.f, d.old, r)} → ${audVal(d.f, d.new, r)}`).join('; ') : '');
+  // Đường dẫn tới bản ghi nếu bản ghi còn tồn tại
+  const audHref = r => {
+    const path = AUD_MODEL[r.model]?.[1], key = { orders: 'orders', purchases: 'purchases', customers: 'customers', suppliers: 'suppliers', products: 'products', pickings: 'pickings', pricelists: 'pricelists' }[r.model];
+    return path && r.res_id && (S[key] || []).some(x => x.id === r.res_id) ? `#/${path}/${r.res_id}` : '';
+  };
+  let audRows = [], audMore = false;
+  const AUD_PAGE = 500;
+  async function auditPage(v) {
+    if (!D.isMgr()) return D.go('tai-khoan');
+    D.nav = 'nhat-ky';
+    v.innerHTML = `<div class="page-head"><div><h1>Nhật ký hệ thống</h1><p class="sub">Ai làm gì, lúc nào, đổi gì. Hệ thống tự ghi, không ai sửa hay xoá từng dòng được. Chỉ Quản lý thấy trang này.</p></div></div><div id="aud"><p class="muted">Đang tải nhật ký</p></div>`;
+    try { audRows = await D.Store.auditList({ limit: AUD_PAGE }); audMore = audRows.length === AUD_PAGE; }
+    catch (e) {
+      $('#aud', v).innerHTML = `<div class="banner warn">${D.icon('alert')}<span><b>Chưa đọc được nhật ký.</b> ${esc(D.Store.viErr(e))}. Nếu đang dùng Supabase: chạy khối "Bản 6.7" ở cuối file supabase/01-tao-bang.sql để tạo bảng nhật ký.</span></div>`;
+      return;
+    }
+    draw(v);
+  }
+  function draw(v) {
+    const today = D.today(), within = (r, n) => D.daysSince(audDay(r)) < n;
+    const kpi = (k, n, d) => `<div class="kpi"><div class="k">${k}</div><div class="v">${D.num(n)}</div><div class="d">${d}</div></div>`;
+    const t = audRows.filter(r => audDay(r) === today), w = audRows.filter(r => within(r, 7));
+    const inSet = (rs, g) => rs.filter(r => AUD_GROUP[g][1].includes(r.action)).length;
+    const host = $('#aud', v);
+    host.innerHTML = '<div id="lv"></div>';
+    D.listView($('#lv', host), {
+      key: 'audit', title: 'Nhật ký hệ thống',
+      above: `<div class="kpis aud-kpis">${kpi('Hôm nay', t.length, `${D.num(new Set(t.map(r => r.actor_id)).size)} người thao tác`)}${kpi('Xoá trong 7 ngày', inSet(w, 1), 'bản ghi, dữ liệu, nhật ký')}${kpi('Đưa dữ liệu ra / vào, 7 ngày', inSet(w, 2), 'xuất Excel, sao lưu, nhập file')}${kpi('Đăng nhập trong 7 ngày', w.filter(r => r.action === 'dang_nhap').length, `${D.num(new Set(w.filter(r => r.action === 'dang_nhap').map(r => r.actor_id)).size)} tài khoản`)}</div>`,
+      actions: `${audMore ? '<button type="button" class="btn" id="audmore">Tải thêm dòng cũ hơn</button>' : ''}<button type="button" class="btn" id="audpurge">Dọn nhật ký cũ</button>`,
+      rows: () => audRows, rowKey: r => r.id,
+      defaultOrder: (a, b) => b.id - a.id,
+      onRow: r => audSheet(r),
+      columns: [
+        { key: 'at', label: 'Thời gian', get: r => r.at, render: r => esc(fmtDT(r.at)), exp: r => fmtDT(r.at), required: true },
+        { key: 'who', label: 'Người thực hiện', get: audWho, render: r => `<span class="who"><span class="avatar sm">${esc(D.initials(audWho(r)))}</span>${esc(audWho(r))}</span>` },
+        { key: 'act', label: 'Hành động', get: audAct, render: r => D.pill(audAct(r), AUD_ACT[r.action]?.[1] || 'var(--gray)') },
+        { key: 'model', label: 'Đối tượng', get: audModel },
+        { key: 'label', label: 'Bản ghi', get: audRec, render: r => (audHref(r) ? `<a href="${audHref(r)}">${esc(audRec(r) || '#' + r.res_id)}</a>` : esc(audRec(r))) },
+        { key: 'detail', label: 'Thay đổi', get: audText, cls: 'clip' },
+        { key: 'day', label: 'Ngày', get: audDay, fmt: D.fmtDate, optional: 'hide' }
+      ],
+      searchFields: [{ key: 'label', label: 'Bản ghi', get: audRec }, { key: 'who', label: 'Người thực hiện', get: audWho }, { key: 'detail', label: 'Thay đổi', get: audText }],
+      filters: [
+        { key: 't0', group: 'Thời gian', label: 'Hôm nay', fn: r => audDay(r) === today }, { key: 't7', group: 'Thời gian', label: '7 ngày qua', fn: r => within(r, 7) },
+        ...D.dateFilters(audDay).filter(x => x.key !== 'd:nam'),
+        ...AUD_GROUP.map(([label, acts], i) => ({ key: 'g' + i, group: 'Hành động', label, fn: r => acts.includes(r.action) })),
+        { key: 'me', group: 'Người', label: 'Của tôi', fn: r => r.actor_id === S.me.id }, { key: 'sys', group: 'Người', label: 'Hệ thống', fn: r => !r.actor_id }
+      ],
+      groupBys: [{ key: 'who', label: 'Người thực hiện', get: audWho }, { key: 'act', label: 'Hành động', get: audAct }, { key: 'model', label: 'Đối tượng', get: r => audModel(r) || 'Không gắn bản ghi' },
+        { key: 'day', label: 'Ngày', get: r => D.fmtDate(audDay(r)), sortKey: audDay, desc: true }],
+      pivotRow: 'who', pivotCol: 'act', pivotMeasure: '__count'
+    });
+    const more = $('#audmore', host);
+    if (more) more.onclick = async () => {
+      more.disabled = true;
+      const older = await D.attempt(() => D.Store.auditList({ limit: AUD_PAGE, before: Math.min(...audRows.map(r => r.id)) }));
+      if (older) { audRows = audRows.concat(older); audMore = older.length === AUD_PAGE; draw(v); if (!older.length) D.toast('Đã tải hết nhật ký'); } else more.disabled = false;
+    };
+    $('#audpurge', host).onclick = () => D.sheet({
+      title: 'Dọn nhật ký cũ', submit: 'Xoá nhật ký cũ',
+      sub: 'Xoá hẳn các dòng cũ hơn số ngày bạn chọn để nhẹ cơ sở dữ liệu. Không khôi phục được; nên bấm "Xuất Excel" trên danh sách để lưu lại trước. Việc dọn cũng được ghi vào nhật ký.',
+      body: `<label class="field"><span>Giữ lại nhật ký trong</span><select name="days">${[[90, '90 ngày gần nhất'], [180, '180 ngày gần nhất'], [365, '1 năm gần nhất'], [730, '2 năm gần nhất']].map(([d, t2]) => `<option value="${d}" ${d === 365 ? 'selected' : ''}>${t2}</option>`).join('')}</select></label>`,
+      onSubmit: async form => {
+        const days = Number(form.days.value);
+        if (!(await D.confirm(`Xoá nhật ký cũ hơn ${days} ngày?`, 'Các dòng bị xoá không khôi phục được.', 'Xoá'))) return false;
+        const n = await D.attempt(() => D.Store.auditPurge(days));
+        if (n === false) return false;
+        D.toast(`Đã xoá ${D.num(n === true ? 0 : n)} dòng nhật ký cũ`, 'good'); auditPage(v); return true;
+      }
+    });
+  }
+  function audSheet(r) {
+    const href = audHref(r), ds = Array.isArray(r.detail) ? r.detail : [];
+    D.sheet({
+      title: `${audAct(r)}${audModel(r) ? ': ' + audModel(r) : ''}`, wide: ds.length > 0,
+      body: `<div class="aud-meta">
+          <div><span class="k">Thời gian</span><b>${esc(fmtDT(r.at))}</b></div>
+          <div><span class="k">Người thực hiện</span><b>${esc(audWho(r))}</b></div>
+          ${audRec(r) ? `<div><span class="k">Bản ghi</span><b>${href ? `<a href="${href}" data-close-go>${esc(audRec(r))}</a>` : esc(audRec(r))}</b></div>` : ''}
+        </div>
+        ${ds.length ? `<div class="sp-wrap"><table class="lines aud-diff"><thead><tr><th>Trường</th><th>Trước</th><th>Sau</th></tr></thead><tbody>${ds.map(d => `<tr><td>${esc(AUD_F[d.f] || d.f)}</td><td class="old">${esc(audVal(d.f, d.old, r))}</td><td class="new">${esc(audVal(d.f, d.new, r))}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted" style="margin:12px 0 0">Thao tác này không có chi tiết thay đổi.</p>'}
+        ${r.res_id && !href && AUD_MODEL[r.model]?.[1] ? '<p class="small" style="margin:10px 0 0">Bản ghi này đã bị xoá nên không mở được.</p>' : ''}`,
+      onOpen: form => { const a = $('[data-close-go]', form); if (a) a.onclick = () => $('[data-close]', form).click(); }
+    });
+  }
+
   D.routes['thanh-vien'] = v => members(v);
+  D.routes['nhat-ky'] = v => auditPage(v);
   D.routes['tai-khoan'] = v => account(v);
 })();

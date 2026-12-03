@@ -1,7 +1,7 @@
 // Service worker của LeanDMS: lưu sẵn giao diện (HTML, CSS, JS, biểu tượng) để mở nhanh và cài như app.
 // KHÔNG lưu dữ liệu nghiệp vụ: mọi yêu cầu tới Supabase đi thẳng ra mạng (dữ liệu cá nhân của khách không nằm trong bộ nhớ đệm).
 // Đổi VERSION mỗi lần phát hành để máy người dùng tải bản mới.
-const VERSION = 'leandms-6.6.3';
+const VERSION = 'leandms-6.8.0';
 // Giao diện cố định; file CSS / JS lấy từ index.html lúc cài (đúng số ?v=, không phải ghi tay)
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 const shellFromIndex = async () => {
@@ -30,9 +30,16 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   const same = url.origin === self.location.origin;
   if (!same && !CDN.includes(url.origin)) return; // Supabase và mọi nơi khác: không can thiệp
-  // Mở trang: lấy bản mới trên mạng trước, mất mạng thì dùng bản đã lưu
+  // Mở trang: trả ngay bản đã lưu (mở app tức thì, không chờ mạng), đồng thời tải bản mới về để lần mở sau dùng.
+  // Khi phát hành bản mới (đổi VERSION), service worker mới tự cài rồi trang tự tải lại (xem js/app.js).
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then(r => { const cp = r.clone(); caches.open(VERSION).then(c => c.put('index.html', cp)); return r; }).catch(() => caches.match('index.html')));
+    e.respondWith((async () => {
+      const c = await caches.open(VERSION);
+      const hit = await c.match('index.html');
+      const net = fetch(req).then(r => { if (r.ok) c.put('index.html', r.clone()); return r; });
+      if (hit) { e.waitUntil(net.catch(() => null)); return hit; }
+      return net.catch(() => caches.match('index.html'));
+    })());
     return;
   }
   // File tĩnh có số phiên bản: dùng bản đã lưu, chưa có thì tải rồi lưu

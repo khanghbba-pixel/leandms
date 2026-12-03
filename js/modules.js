@@ -15,6 +15,7 @@
     tasks: '<rect x="14" y="12" width="36" height="42" rx="6" fill="#fff" fill-opacity=".4"/><rect x="18" y="16" width="36" height="40" rx="6" fill="#fff"/><path d="M24 28l3.5 3.5L34 25M24 41l3.5 3.5L34 38" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M39 29h9M39 42h9" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-opacity=".55"/>',
     contacts: '<rect x="13" y="10" width="38" height="46" rx="6" fill="#fff"/><rect x="9" y="17" width="5" height="7" rx="2" fill="#fff" fill-opacity=".6"/><rect x="9" y="29" width="5" height="7" rx="2" fill="#fff" fill-opacity=".6"/><rect x="9" y="41" width="5" height="7" rx="2" fill="#fff" fill-opacity=".6"/><circle cx="32" cy="27" r="6.5" fill="currentColor"/><path d="M20.5 46a11.5 11.5 0 0 1 23 0z" fill="currentColor"/>',
     shield: '<path d="M32 9 51 16v15c0 12-8 20-19 25-11-5-19-13-19-25V16z" fill="#fff"/><path d="M23.5 32.5l6 6L41.5 26" stroke="currentColor" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+    payroll: '<rect x="12" y="14" width="40" height="36" rx="5" fill="#fff"/><circle cx="25" cy="27" r="5" fill="#0b6e4f"/><path d="M17 41c1.5-5 5-7 8-7s6.5 2 8 7" fill="#0b6e4f"/><path d="M38 25h9M38 32h9M38 39h6" stroke="#0b6e4f" stroke-width="3" stroke-linecap="round"/>',
     settings: '<path d="M32 13l4 4 5.6-1.2 1.6 5.4 5.4 1.6L47.4 28l4 4-4 4 1.2 5.6-5.4 1.6-1.6 5.4L36 47.4l-4 4-4-4-5.6 1.2-1.6-5.4-5.4-1.6 1.2-5.6-4-4 4-4-1.2-5.6 5.4-1.6 1.6-5.4L28 17z" fill="#fff"/><circle cx="32" cy="32" r="7" fill="currentColor"/>'
   };
   D.appIcon = (g, color, size = 56) => `<svg class="appic" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true" style="color:${color}">
@@ -52,10 +53,12 @@
           { t: 'Nhà cung cấp', ch: [{ t: 'Phải trả nhà cung cấp', h: 'cong-no/phai-tra' }, { t: 'Phiếu chi', h: 'cong-no/phieu?loai=chi', mgr: true }] },
           { t: 'Kế toán', ch: [{ t: 'Tất cả phiếu thu chi', h: 'cong-no/phieu' }, { t: 'Chi phí', h: 'chi-phi', mgr: true }, { t: 'Khoá sổ (chốt sổ kỳ)', h: 'chot-so', mgr: true }] },
           { t: 'Báo cáo', mgr: true, ch: [{ t: 'Phân tích thu chi', h: 'ke-toan/phan-tich' }, { t: 'Lời lỗ theo kỳ', h: 'lai-lo' }, { t: 'Sổ quỹ tiền mặt, ngân hàng', h: 'so-quy' }, { t: 'Tuổi nợ phải thu', h: 'cong-no' }, { t: 'Tuổi nợ phải trả', h: 'cong-no/phai-tra' }] }] },
+      { k: 'lt', t: 'Lương thưởng Sales', g: 'payroll', c: '#0b6e4f', home: 'vieng-tham', pages: ['vieng-tham', 'luong-thuong'],
+        menu: [{ t: 'Viếng thăm đại lý', h: 'vieng-tham' }, { t: 'KPI tháng', h: 'luong-thuong/kpi' }, { t: 'Bảng lương', h: 'luong-thuong', mgr: true }, { t: 'Chỉ tiêu tháng', h: 'luong-thuong/chi-tieu', mgr: true }, { t: 'Chính sách lương thưởng', h: 'luong-thuong/chinh-sach' }] },
       { k: 'bh', t: 'Bảo hành', g: 'shield', c: '#0e7490', home: 'bao-hanh', pages: ['bao-hanh'],
         menu: [{ t: 'Phiếu bảo hành', h: 'bao-hanh' }, { t: 'Theo trạng thái (Kanban)', h: 'bao-hanh/kanban' }, { t: 'Tra cứu bảo hành', h: 'bao-hanh/tra-cuu' }, { t: 'Báo cáo', ch: [{ t: 'Phân tích bảo hành', h: 'bao-hanh/phan-tich' }] }] },
-      { k: 'cd', t: 'Cài đặt', g: 'settings', c: '#5f6368', home: 'tai-khoan', pages: ['tai-khoan', 'thanh-vien', 'nhap-du-lieu'],
-        menu: [{ t: 'Tài khoản', h: 'tai-khoan' }, { t: 'Thành viên', h: 'thanh-vien', mgr: true }, { t: 'Nhập dữ liệu từ Excel', h: 'nhap-du-lieu', mgr: true }] }
+      { k: 'cd', t: 'Cài đặt', g: 'settings', c: '#5f6368', home: 'tai-khoan', pages: ['tai-khoan', 'thanh-vien', 'nhap-du-lieu', 'nhat-ky'],
+        menu: [{ t: 'Tài khoản', h: 'tai-khoan' }, { t: 'Thành viên', h: 'thanh-vien', mgr: true }, { t: 'Nhật ký hệ thống', h: 'nhat-ky', mgr: true }, { t: 'Nhập dữ liệu từ Excel', h: 'nhap-du-lieu', mgr: true }] }
     ];
     const ok = x => mgr || !x.mgr;
     return mods.filter(ok).map(m => ({ ...m, menu: m.menu.filter(ok).map(i => (i.ch ? { ...i, ch: i.ch.filter(ok) } : i)) }));

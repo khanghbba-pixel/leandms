@@ -1824,7 +1824,7 @@ declare
   n jsonb := case when tg_op in ('UPDATE', 'INSERT') then to_jsonb(new) end;
   r jsonb;
   d jsonb;
-  skip text[] := array['id', 'created_at', 'created_by', 'updated_at', 'updated_by', 'image', 'logo', 'approval_sig'];
+  skip text[] := array['id', 'created_at', 'created_by', 'updated_at', 'updated_by', 'image', 'logo', 'photo', 'approval_sig'];   -- ảnh không đưa vào nhật ký
 begin
   r := coalesce(n, o);
   if tg_op = 'UPDATE' then
@@ -1850,7 +1850,8 @@ revoke execute on function public.audit_row() from public, anon, authenticated;
 
 do $$ declare t text; begin
   foreach t in array array['profiles','customers','suppliers','products','product_categories','brands','pricelists','pricelist_items','discount_rules',
-                           'orders','purchases','pickings','stock_counts','payments','period_closings','app_settings','agents','commission_plans','locations','warranty_claims'] loop
+                           'orders','purchases','pickings','stock_counts','payments','period_closings','app_settings','agents','commission_plans','locations','warranty_claims',
+                           'sales_visits','sales_targets','payroll_runs'] loop
     if to_regclass('public.' || t) is not null then
       execute format('drop trigger if exists %I on public.%I', t || '_audit', t);
       execute format('create trigger %I after insert or update or delete on public.%I for each row execute function public.audit_row()', t || '_audit', t);
@@ -1885,3 +1886,193 @@ begin
 end $$;
 revoke execute on function public.audit_purge(int) from public, anon;
 grant execute on function public.audit_purge(int) to authenticated;
+
+-- =====================================================================
+-- Bản 6.7 (04/12/2026): vá bảo mật sau đợt rà phân quyền
+-- Chạy lại nhiều lần được. Không xoá, không sửa dữ liệu.
+-- =====================================================================
+-- (1) comm_amount: trước đây người CHƯA đăng nhập gọi được qua /rpc và đọc được doanh thu, lãi gộp của đơn bất kỳ
+revoke execute on function public.comm_amount(public.order_commissions) from public, anon;
+grant execute on function public.comm_amount(public.order_commissions) to authenticated;
+
+-- (2) apply_order_commissions: trước đây nhân viên gọi lặp lại để tự nhân thêm dòng hoa hồng trên đơn; tài khoản bị khoá vẫn gọi được
+create or replace function public.apply_order_commissions(p_order_id bigint, p_lines jsonb, p_new boolean)
+returns void language plpgsql security definer set search_path = public as $$
+declare o record; pl record;
+begin
+  -- Người gọi phải là thành viên đang hoạt động (tài khoản bị khoá không gọi được). Chạy từ SQL Editor (không có auth.uid()) vẫn được
+  if auth.uid() is not null and not public.is_member() then return; end if;
+  select * into o from orders where id = p_order_id;
+  if o.id is null then return; end if;
+  if public.is_manager() and p_lines is not null then
+    if o.status <> 'moi' then perform public.check_lock(o.order_date); end if;
+    delete from order_commissions where doc_id = p_order_id and payment_id is null;
+    insert into order_commissions (doc_id, recipient_type, profile_id, agent_id, recipient_name, base, rate, plan_id, note)
+    select p_order_id, case when l->>'recipient_type' = 'ctv' then 'ctv' else 'nhan_vien' end,
+           case when l->>'recipient_type' = 'ctv' then null else nullif(l->>'profile_id', '')::uuid end,
+           case when l->>'recipient_type' = 'ctv' then nullif(l->>'agent_id', '')::bigint else null end,
+           coalesce(case when l->>'recipient_type' = 'ctv' then (select name from agents a where a.id = nullif(l->>'agent_id', '')::bigint)
+                         else (select full_name from profiles p where p.id = nullif(l->>'profile_id', '')::uuid) end, ''),
+           case when l->>'base' = 'lai_gop' then 'lai_gop' else 'doanh_thu' end, coalesce(nullif(l->>'rate', '')::numeric, 0),
+           nullif(l->>'plan_id', '')::bigint, coalesce(l->>'note', '')
+    from jsonb_array_elements(p_lines) l where l->>'payment_id' is null;
+  elsif p_new then
+    select * into pl from commission_plans where active and is_default and applies_to <> 'ctv' order by id limit 1;
+    -- Chỉ tạo dòng mặc định khi đơn chưa có dòng hoa hồng nào (gọi lặp lại không nhân thêm dòng)
+    if pl.id is not null and not exists (select 1 from order_commissions where doc_id = p_order_id) then
+      insert into order_commissions (doc_id, recipient_type, profile_id, recipient_name, base, rate, plan_id)
+      values (p_order_id, 'nhan_vien', coalesce(o.salesperson_id, o.created_by), coalesce((select full_name from profiles where id = coalesce(o.salesperson_id, o.created_by)), ''), pl.base, pl.rate, pl.id);
+    end if;
+  end if;
+end $$;
+revoke execute on function public.apply_order_commissions(bigint, jsonb, boolean) from public, anon;
+grant execute on function public.apply_order_commissions(bigint, jsonb, boolean) to authenticated;
+
+-- (3) Tài khoản mới: mặc định CHƯA hoạt động (trừ tài khoản đầu tiên = Quản lý). Nếu lỡ bật "Allow new users to sign up",
+--     người lạ đăng ký xong vẫn không đọc được dữ liệu cho tới khi Quản lý kích hoạt. Thêm thành viên qua app (hàm quan-ly-thanh-vien) vẫn hoạt động ngay.
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare v_first boolean := not exists (select 1 from public.profiles);
+begin
+  insert into public.profiles (id, email, full_name, role, active)
+  values (new.id, new.email,
+    coalesce(nullif(trim(new.raw_user_meta_data->>'full_name'), ''), split_part(new.email, '@', 1)),
+    case when v_first then 'quan_ly' else 'nhan_vien' end, v_first)
+  on conflict (id) do nothing;
+  return new;
+end $$;
+
+-- (4) Lớp chặn thứ hai cho người chưa đăng nhập trên các bảng còn sót
+do $$ declare t text; begin
+  foreach t in array array['followers','activities','messages','notifications','audit_log'] loop
+    if to_regclass('public.' || t) is not null then execute format('revoke all on public.%I from anon', t); end if;
+  end loop;
+end $$;
+
+-- =====================================================================
+-- Bản 6.8 (03/12/2026): lương thưởng Sales theo chính sách NTK
+-- Viếng thăm đại lý (check-in / check-out, GPS, ảnh), chỉ tiêu tháng, bảng lương đã chốt.
+-- Chính sách (lương cơ bản, phụ cấp, KPI, bảng thưởng năng suất) lưu ở app_settings, key 'sales_policy'.
+-- Không xoá dữ liệu nào; chạy lại nhiều lần được.
+-- =====================================================================
+create table if not exists public.sales_visits (
+  id bigint generated always as identity primary key,
+  profile_id uuid not null default auth.uid() references public.profiles(id) on delete restrict,
+  customer_id bigint references public.customers(id) on delete set null,
+  partner_name text not null default '',
+  visit_date date not null default current_date,
+  check_in_at timestamptz not null default now(),
+  in_lat numeric, in_lng numeric, in_acc numeric, photo text not null default '',
+  check_out_at timestamptz, out_lat numeric, out_lng numeric,
+  note text not null default '',
+  created_by uuid references public.profiles(id) on delete set null default auth.uid(), created_at timestamptz not null default now(),
+  updated_by uuid references public.profiles(id) on delete set null, updated_at timestamptz not null default now(),
+  check (check_out_at is null or check_out_at >= check_in_at)
+);
+create index if not exists sales_visits_who_idx on public.sales_visits (profile_id, visit_date);
+create index if not exists sales_visits_cust_idx on public.sales_visits (customer_id);
+-- Mỗi Sales chỉ có 1 lượt đang mở (chưa check-out)
+create unique index if not exists sales_visits_open_uq on public.sales_visits (profile_id) where check_out_at is null;
+
+create table if not exists public.sales_targets (
+  id bigint generated always as identity primary key,
+  profile_id uuid not null references public.profiles(id) on delete restrict,
+  month text not null check (month ~ '^\d{4}-\d{2}$'),
+  revenue_target numeric not null default 0 check (revenue_target >= 0),
+  base_salary numeric check (base_salary is null or base_salary >= 0),
+  allowance boolean not null default true,
+  work_days numeric check (work_days is null or (work_days >= 0 and work_days <= 31)),
+  update_score numeric check (update_score is null or (update_score >= 0 and update_score <= 100)),
+  adjust numeric not null default 0, note text not null default '',
+  created_by uuid references public.profiles(id) on delete set null default auth.uid(), created_at timestamptz not null default now(),
+  updated_by uuid references public.profiles(id) on delete set null, updated_at timestamptz not null default now(),
+  unique (profile_id, month)
+);
+
+create table if not exists public.payroll_runs (
+  id bigint generated always as identity primary key,
+  month text not null unique check (month ~ '^\d{4}-\d{2}$'),
+  status text not null default 'chot' check (status in ('chot','da_chi')),
+  lines jsonb not null default '[]'::jsonb, note text not null default '',
+  created_by uuid references public.profiles(id) on delete set null default auth.uid(), created_at timestamptz not null default now(),
+  updated_by uuid references public.profiles(id) on delete set null, updated_at timestamptz not null default now()
+);
+
+do $$ declare t text; begin
+  foreach t in array array['sales_visits','sales_targets','payroll_runs'] loop
+    execute format('drop trigger if exists %I on public.%I', t || '_audit', t);
+    execute format('create trigger %I before insert or update on public.%I for each row execute function public.set_audit()', t || '_audit', t);
+  end loop;
+end $$;
+
+-- Viếng thăm: nhân viên chỉ ghi cho chính mình, chỉ được check-out 1 lần, không sửa giờ / GPS / ảnh check-in
+create or replace function public.guard_sales_visit() returns trigger language plpgsql set search_path = public as $$
+begin
+  if public.is_manager() then return new; end if;
+  if tg_op = 'INSERT' then
+    if new.profile_id is distinct from auth.uid() then raise exception 'Chỉ ghi được viếng thăm của chính mình'; end if;
+    new.check_in_at := now(); new.visit_date := (now() at time zone 'Asia/Ho_Chi_Minh')::date;
+    return new;
+  end if;
+  if old.check_out_at is not null then raise exception 'Lượt viếng thăm đã check-out, không sửa được'; end if;
+  if new.profile_id is distinct from old.profile_id or new.customer_id is distinct from old.customer_id or new.check_in_at is distinct from old.check_in_at
+     or new.in_lat is distinct from old.in_lat or new.in_lng is distinct from old.in_lng or new.photo is distinct from old.photo or new.visit_date is distinct from old.visit_date then
+    raise exception 'Chỉ được check-out, không sửa thông tin check-in';
+  end if;
+  if new.check_out_at is not null then new.check_out_at := now(); end if;
+  return new;
+end $$;
+drop trigger if exists sales_visits_guard on public.sales_visits;
+create trigger sales_visits_guard before insert or update on public.sales_visits for each row execute function public.guard_sales_visit();
+
+-- Bảng lương đã chi thì không xoá (mở lại) được; chỉ tiêu tháng đã chốt lương thì khoá
+create or replace function public.guard_payroll_run() returns trigger language plpgsql set search_path = public as $$
+begin
+  if old.status = 'da_chi' then raise exception 'Bảng lương đã chi, không mở lại được'; end if;
+  return old;
+end $$;
+drop trigger if exists payroll_runs_guard on public.payroll_runs;
+create trigger payroll_runs_guard before delete on public.payroll_runs for each row execute function public.guard_payroll_run();
+create or replace function public.guard_sales_target() returns trigger language plpgsql set search_path = public as $$
+declare m text := case when tg_op = 'DELETE' then old.month else new.month end;
+begin
+  if exists (select 1 from payroll_runs where month = m) or (tg_op = 'UPDATE' and exists (select 1 from payroll_runs where month = old.month)) then
+    raise exception 'Bảng lương tháng này đã chốt, mở lại bảng lương rồi mới sửa chỉ tiêu';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end $$;
+drop trigger if exists sales_targets_guard on public.sales_targets;
+create trigger sales_targets_guard before insert or update or delete on public.sales_targets for each row execute function public.guard_sales_target();
+
+alter table public.sales_visits enable row level security;
+alter table public.sales_targets enable row level security;
+alter table public.payroll_runs enable row level security;
+-- Viếng thăm, chỉ tiêu: Quản lý thấy hết, nhân viên thấy của mình. Bảng lương: chỉ Quản lý
+drop policy if exists sales_visits_select on public.sales_visits;
+create policy sales_visits_select on public.sales_visits for select to authenticated using (public.is_manager() or (public.is_member() and profile_id = auth.uid()));
+drop policy if exists sales_visits_insert on public.sales_visits;
+create policy sales_visits_insert on public.sales_visits for insert to authenticated with check (public.is_manager() or (public.is_member() and profile_id = auth.uid()));
+drop policy if exists sales_visits_update on public.sales_visits;
+create policy sales_visits_update on public.sales_visits for update to authenticated using (public.is_manager() or (public.is_member() and profile_id = auth.uid())) with check (public.is_manager() or profile_id = auth.uid());
+drop policy if exists sales_visits_delete on public.sales_visits;
+create policy sales_visits_delete on public.sales_visits for delete to authenticated using (public.is_manager());
+drop policy if exists sales_targets_select on public.sales_targets;
+create policy sales_targets_select on public.sales_targets for select to authenticated using (public.is_manager() or (public.is_member() and profile_id = auth.uid()));
+drop policy if exists sales_targets_write on public.sales_targets;
+create policy sales_targets_write on public.sales_targets for all to authenticated using (public.is_manager()) with check (public.is_manager());
+drop policy if exists payroll_runs_all on public.payroll_runs;
+create policy payroll_runs_all on public.payroll_runs for all to authenticated using (public.is_manager()) with check (public.is_manager());
+do $$ declare t text; begin
+  foreach t in array array['sales_visits','sales_targets','payroll_runs'] loop execute format('revoke all on public.%I from anon', t); end loop;
+end $$;
+
+-- Bản 6.8: gắn nhật ký hệ thống cho 3 bảng lương thưởng (các bảng này được tạo SAU khối gắn trigger của bản 6.7 nên phải gắn lại ở đây)
+do $$ declare t text; begin
+  if to_regprocedure('public.audit_row()') is null then return; end if;
+  foreach t in array array['sales_visits','sales_targets','payroll_runs'] loop
+    if to_regclass('public.' || t) is not null then
+      execute format('drop trigger if exists %I on public.%I', t || '_audit', t);
+      execute format('create trigger %I after insert or update or delete on public.%I for each row execute function public.audit_row()', t || '_audit', t);
+    end if;
+  end loop;
+end $$;
