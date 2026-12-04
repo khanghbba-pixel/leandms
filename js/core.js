@@ -12,7 +12,7 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const nf = new Intl.NumberFormat('vi-VN');
-  const money = n => nf.format(Math.round(Number(n) || 0)) + ' ₫';
+  const money = n => nf.format(Math.round(Number(n) || 0)) + '\u00a0₫'; // khoảng trắng không ngắt: ký hiệu ₫ không rơi xuống dòng riêng
   const num = n => nf.format(Math.round((Number(n) || 0) * 100) / 100);
   const short = n => { n = Number(n) || 0; const a = Math.abs(n); return a >= 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' tỷ' : a >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' tr' : a >= 1e3 ? Math.round(n / 1e3) + 'k' : String(Math.round(n)); };
   const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0).toString().replace('.', ',') + '%';
