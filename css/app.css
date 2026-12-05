@@ -1885,6 +1885,9 @@ nav.dock,.fab{display:none}
 .ml-m i{font-style:normal;margin:0 6px;color:var(--tertiary)}
 .ml-m .pill,.ml-m .avatar{display:none}
 .ml-side{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none;max-width:48%}
+/* Bản 9.1: nhãn trạng thái nằm 1 hàng ngang dưới tên, không xếp dọc bên phải */
+.ml-row:has(>.ml-tags){flex-wrap:wrap;row-gap:8px}
+.ml-tags{flex:0 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .ml-side>b{font-size:15px;font-weight:600;white-space:nowrap}
 .ml-more{display:block;width:100%;margin:12px 0 0;min-height:44px}
 .lv-phone .cp-grp,.lv-phone .vsw [data-v="pivot"],.lv-phone [data-colq]{display:none!important}
@@ -1971,7 +1974,7 @@ nav.dock a{position:relative}
 .ml-t>*{min-width:0;max-width:100%}
 .ml-t .who{display:flex;min-width:0}
 .ml-t .who b,.ml-t>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.ml-side .pill{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ml-side .pill,.ml-tags .pill{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 /* Điện thoại: đầu trang danh sách như tiêu đề app (tên trang lớn ở trên, nút thao tác hàng dưới), bỏ câu giải thích dài */
 @media (max-width:640px){
   .cp-l{flex-wrap:wrap;row-gap:8px}

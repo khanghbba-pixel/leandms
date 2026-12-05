@@ -547,7 +547,7 @@
         const href = cfg.rowHref && cfg.rowHref(r);
         return `<div class="ml-row ${cfg.rowClass ? cfg.rowClass(r) : ''}" ${href ? `data-href="${esc(href)}"` : cfg.onRow ? `data-ri="${lastRows.indexOf(r)}"` : ''} tabindex="0" role="${href || cfg.onRow ? 'link' : 'listitem'}">
           <div class="ml-main"><div class="ml-t">${cellHtml(c0, r)}</div>${meta.length ? `<div class="ml-m">${meta.join('<i>·</i>')}</div>` : ''}</div>
-          <div class="ml-side">${amt ? `${cfg.phoneAmt ? `<small class="ml-al">${esc(amt.label)}</small>` : ''}<b class="num">${cellHtml(amt, r)}</b>` : ''}${pills.join('')}</div></div>`;
+          <div class="ml-side">${amt ? `${cfg.phoneAmt ? `<small class="ml-al">${esc(amt.label)}</small>` : ''}<b class="num">${cellHtml(amt, r)}</b>` : ''}</div>${pills.length ? `<div class="ml-tags">${pills.join('')}</div>` : ''}</div>`;
       };
       const body = $('.lv-body', host);
       body.innerHTML = rows.length ? `<div class="ml">${rows.slice(0, lim).map(card).join('')}</div>${rows.length > lim ? `<button type="button" class="btn ml-more" data-more>Xem thêm ${num(Math.min(40, rows.length - lim))} / còn ${num(rows.length - lim)}</button>` : ''}`
