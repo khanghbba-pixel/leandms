@@ -171,5 +171,16 @@ const pu2 = await saveDoc(M, 'purchase', { partner_id: SUP, partner_name: 'NCC X
 await setSt(M, 'purchase', pu2.id, 'da_dat'); await setSt(M, 'purchase', pu2.id, 'da_nhan');
 ok(await onhand() === 7, 'đơn mua nhận hàng như cũ');
 
+// Giá trên đơn đã gồm thuế: tách ngược, tổng giữ đúng số trên đơn
+await db.query(`insert into public.app_settings (key, value) values ('price_incl_vat', 'true') on conflict (key) do update set value = excluded.value`);
+const so3 = await saveDoc(S1, 'order', { partner_id: KC, partner_name: 'Cty Cường' }, [{ product_id: P1, product_name: 'Máy bơm A', qty: 1, price: 108000 }]);
+await setSt(S1, 'order', so3.id, 'da_xac_nhan');
+const pk3 = (await db.query(`select id from public.pickings where src_type = 'order' and src_id = $1 and status = 'san_sang'`, [so3.id])).rows[0].id;
+await dp(S1, pk3, [{ product_id: P1, qty: 1 }]);
+const pk3d = (await db.query(`select id from public.pickings where src_type = 'order' and src_id = $1 and status = 'hoan_tat'`, [so3.id])).rows[0].id;
+const d5 = await req(S1, pk3d);
+ok(Number(d5.amount_untaxed) === 100000 && Number(d5.vat_amount) === 8000 && Number(d5.total) === 108000 && Number(d5.lines[0].price) === 100000,
+  'giá đã gồm thuế: 108.000 tách thành 100.000 + thuế 8.000', [d5.amount_untaxed, d5.vat_amount, d5.total]);
+
 console.log(`\n${pass} đạt, ${fail} hỏng`);
 process.exit(fail ? 1 : 0);

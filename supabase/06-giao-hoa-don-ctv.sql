@@ -272,6 +272,7 @@ end $$;
 create or replace function public.request_invoice(p_picking bigint, p_note text default '')
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare pk pickings; o orders; c customers; r invoice_requests; v_rate numeric; v_k numeric := 1; v_first boolean; v_lines jsonb;
+  v_incl boolean := coalesce((select value from app_settings where key = 'price_incl_vat'), 'false'::jsonb) = 'true'::jsonb;
 begin
   if not public.is_member() then raise exception 'Bạn không có quyền thực hiện thao tác này'; end if;
   select * into pk from pickings where id = p_picking;
@@ -295,9 +296,12 @@ begin
        svc as (select i.line_no ln, i.product_id, i.product_name nm, i.unit un, i.qty q, round(i.amount / nullif(i.qty, 0) * v_k) price
                  from order_items i where v_first and i.doc_id = o.id and (i.product_id is null or public.is_service(i.product_id))),
        ship as (select 100000 ln, null::bigint product_id, 'Phí vận chuyển'::text nm, ''::text un, 1::numeric q, o.shipping_fee price where v_first and o.shipping_fee > 0),
-       l as (select *, round(q * price) amt from (select * from goods union all select * from svc union all select * from ship) u)
-  select jsonb_agg(jsonb_build_object('product_id', product_id, 'product_name', nm, 'unit', un, 'qty', q, 'price', price, 'amount', amt,
-                                      'vat_rate', v_rate, 'vat', round(amt * v_rate / 100)) order by ln)
+       g as (select *, round(q * price) gross from (select * from goods union all select * from svc union all select * from ship) u),
+       -- Giá trên đơn đã gồm thuế (cài đặt price_incl_vat): tách ngược ra tiền hàng chưa thuế + thuế, tổng giữ đúng số trên đơn
+       l as (select *, case when v_incl then round(gross * 100 / (100 + v_rate)) else gross end amt,
+                       case when v_incl then round(price * 100 / (100 + v_rate)) else price end net_price from g)
+  select jsonb_agg(jsonb_build_object('product_id', product_id, 'product_name', nm, 'unit', un, 'qty', q, 'price', net_price, 'amount', amt,
+                                      'vat_rate', v_rate, 'vat', case when v_incl then gross - amt else round(amt * v_rate / 100) end) order by ln)
     into v_lines from l;
   if v_lines is null then raise exception 'Phiếu không có dòng hàng nào để xuất hoá đơn'; end if;
 

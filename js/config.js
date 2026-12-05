@@ -7,7 +7,7 @@ window.DMS_CONFIG = {
   appName: 'LeanDMS',
   appSubtitle: 'Bán hàng, kho, công nợ',
   loginDomain: 'dolthai.local', // tên đăng nhập ngắn được lưu thành <tên>@dolthai.local
-  telegramBot: '', // username bot Telegram (không có @), không phải bí mật. Điền 'leandms_ntk_bot' khi bot đã nối vào project thật (đợt 2)
+  telegramBot: 'leandms_ntk_bot', // username bot Telegram (không có @), không phải bí mật. Điền 'leandms_ntk_bot' khi bot đã nối vào project thật (đợt 2)
   supabaseUrl: 'https://seqagrlkabpgmbdrewvw.supabase.co',
   supabaseKey: 'sb_publishable_fSZsh7JHUA51vl0t75wyCQ_4duWP3dQ'
 };

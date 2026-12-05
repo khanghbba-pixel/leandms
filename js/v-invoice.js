@@ -124,6 +124,7 @@
       <div class="filters">
         <div class="seg" id="st">${[['cho_xuat', 'Chờ xuất'], ['da_xuat', 'Đã xuất'], ['huy', 'Đã huỷ'], ['all', 'Tất cả']].map(([k, t]) => `<button type="button" data-s="${k}" aria-pressed="${st.s === k}">${t}</button>`).join('')}</div>
         <input type="search" id="q" placeholder="Tìm mã, khách, MST, số HĐ" value="${esc(st.q)}" aria-label="Tìm">
+        ${D.isMgr() ? `<label class="check small"><input type="checkbox" id="incl" ${S.settings.price_incl_vat === true ? 'checked' : ''}> Giá trên đơn bán đã gồm thuế GTGT</label>` : ''}
       </div>
       <section class="card flush">${rows.length ? `<div class="tbl-scroll" style="margin:0"><table class="lines inv-tbl"><thead><tr><th>Mã</th><th>Ngày</th><th>Đơn · lần giao</th><th>Khách</th><th>MST</th><th class="r">Tổng</th><th>Trạng thái</th><th>Số HĐ</th></tr></thead><tbody>
         ${rows.map(r => `<tr class="click" data-id="${r.id}"><td><a href="#/hoa-don/${r.id}"><b>${esc(r.code)}</b></a></td><td>${fmtDate(day(r.requested_at))}</td>
@@ -135,6 +136,8 @@
         ${notReq.slice(0, 30).map(p => `<tr class="click" data-pk="${p.id}"><td><a href="#/kho/phieu/${p.id}">${esc(p.code)}</a></td><td>${fmtDate(day(p.done_at || p.pick_date))}</td><td>${esc(p.src_code)}</td><td>${esc(p.partner_name)}</td><td class="r">${num((p.items || []).reduce((s, i) => s + Number(i.qty), 0))}</td></tr>`).join('')}
         </tbody></table></div></section>` : ''}`;
     $$('#st button', v).forEach(b => { b.onclick = () => { st.s = b.dataset.s; list(v); }; });
+    const inc = $('#incl', v);
+    if (inc) inc.onchange = async () => { if (await D.attempt(() => D.Store.saveSetting('price_incl_vat', inc.checked), inc.checked ? 'Đề nghị mới: tách thuế từ giá đã gồm thuế' : 'Đề nghị mới: cộng thuế vào giá chưa thuế')) { await D.refresh(true); list(v); } else inc.checked = !inc.checked; };
     const qi = $('#q', v); qi.oninput = D.debounce(() => { st.q = qi.value; list(v); const x = $('#q', v); x.focus(); x.setSelectionRange(x.value.length, x.value.length); }, 300);
     $$('tr[data-id]', v).forEach(tr => { tr.onclick = e => { if (!e.target.closest('a')) D.go('hoa-don/' + tr.dataset.id); }; });
     $$('tr[data-pk]', v).forEach(tr => { tr.onclick = e => { if (!e.target.closest('a')) D.go('kho/phieu/' + tr.dataset.pk); }; });
@@ -184,7 +187,7 @@
         <div class="split-r"><div class="card"><div class="tbl-scroll"><table class="lines"><thead><tr><th>Hàng hoá, dịch vụ</th><th class="r">SL</th><th class="r">Đơn giá</th><th class="r">Thành tiền</th><th class="r">Thuế</th></tr></thead><tbody>
           ${(r.lines || []).map(l => `<tr><td>${esc(l.product_name)}<small>${esc(l.unit || '')}</small></td><td class="r">${num(l.qty)}</td><td class="r">${money(l.price)}</td><td class="r">${money(l.amount)}</td><td class="r">${num(l.vat_rate)}%</td></tr>`).join('')}
           <tr class="sub"><td colspan="3" class="r">Cộng tiền hàng</td><td class="r">${money(r.amount_untaxed)}</td><td class="r">${money(r.vat_amount)}</td></tr>
-        </tbody></table></div><p class="small muted" style="margin-top:8px">Đơn giá = giá trên đơn sau chiết khấu, chưa gồm thuế GTGT. Thuế suất theo ngày giao (8% tới hết 2026, 10% từ 2027; đổi bằng cài đặt "vat_out_rate").</p></div></div>
+        </tbody></table></div><p class="small muted" style="margin-top:8px">Đơn giá = giá trên đơn sau chiết khấu, ${S.settings.price_incl_vat === true ? 'đã tách thuế GTGT (cài đặt: giá trên đơn đã gồm thuế)' : 'chưa gồm thuế GTGT'}. Thuế suất theo ngày giao (8% tới hết 2026, 10% từ 2027; đổi bằng cài đặt "vat_out_rate").</p></div></div>
       </div>`;
     $$('[data-f]', v).forEach(b => { b.onclick = async () => {
       const path = r[b.dataset.f + '_path'];
@@ -272,7 +275,8 @@
         const rule = pl ? D.priceRuleIn(pl, i.product_id, i.qty, o.order_date) : null;
         const ctv = rule ? rule.net : Number(p?.price || 0);
         const diff = (sale - ctv) * Number(i.qty);
-        const vat = diff > 0 ? Math.round(diff * rate(o) / 100) : 0;
+        // Giá đã gồm thuế: thuế nằm sẵn trong chênh lệch, tách ra; giá chưa thuế: thuế = chênh lệch × thuế suất
+        const vat = diff > 0 ? Math.round(S.settings.price_incl_vat === true ? diff * rate(o) / (100 + rate(o)) : diff * rate(o) / 100) : 0;
         const after = diff - vat;
         const pit = after > 0 ? Math.round(after * 0.1) : 0;
         rows.push({ o, i, paid, sale, ctv, ruled: !!rule, diff, rateV: rate(o), vat, after, pit, net: after - pit });

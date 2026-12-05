@@ -39,7 +39,8 @@
         ...(pc.kind === 'customer' ? [
           { key: 'life', label: 'Vòng đời', get: p => D.LIFE[D.lifecycleOf(p)].label, render: p => D.pill(D.LIFE[D.lifecycleOf(p)].label, D.LIFE[D.lifecycleOf(p)].c) },
           { key: 'prov', label: 'Tỉnh / thành', get: p => p.province || '' },
-          { key: 'pl', label: 'Bảng giá', get: p => D.pricelistOf(p.id)?.name || '', optional: 'hide' }] : []),
+          { key: 'pl', label: 'Bảng giá', get: p => D.pricelistOf(p.id)?.name || '', optional: 'hide' },
+          { key: 'tax', label: 'Mã số thuế', get: p => p.tax_code || '', optional: 'hide' }] : []),
         ...(pc.kind === 'supplier' ? [{ key: 'tax', label: 'Mã số thuế', get: p => p.tax_code },
           { key: 'life', label: 'Vòng đời', get: p => D.SUP_LIFE[D.supLifeOf(p)].label, render: p => D.pill(D.SUP_LIFE[D.supLifeOf(p)].label, D.SUP_LIFE[D.supLifeOf(p)].c) }] : []),
         { key: 'docs', label: 'Số chứng từ', get: p => docsOf(p).length, align: 'r', fmt: num },
@@ -58,6 +59,7 @@
         { key: 'act', group: 'Giao dịch', label: 'Có giao dịch', fn: p => docsOf(p).length > 0 },
         { key: 'none', group: 'Giao dịch', label: 'Chưa giao dịch', fn: p => !docsOf(p).length },
         { key: 'recent', group: 'Gần đây', label: 'Mua trong 30 ngày', fn: p => lastOf(p) && D.daysSince(lastOf(p)) < 30 },
+        { key: 'nomst', group: 'Hồ sơ', label: 'Chưa có mã số thuế', fn: p => !String(p.tax_code || '').trim() },
         ...(pc.kind === 'customer' ? Object.entries(D.LIFE).map(([k, x]) => ({ key: 'lf:' + k, group: 'Vòng đời', label: x.label, fn: p => D.lifecycleOf(p) === k }))
           : Object.entries(D.SUP_LIFE).map(([k, x]) => ({ key: 'lf:' + k, group: 'Vòng đời', label: x.label, fn: p => D.supLifeOf(p) === k })))
       ],

@@ -1307,7 +1307,9 @@
           if (Number(o.shipping_fee) > 0) out.push({ ln: 100000, product_id: null, product_name: 'Phí vận chuyển', unit: '', qty: 1, price: Number(o.shipping_fee) });
         }
         if (!out.length) throw new Error('Phiếu không có dòng hàng nào để xuất hoá đơn');
-        const L = out.sort((a, b) => a.ln - b.ln).map(({ ln, ...l }) => { const amount = Math.round(l.qty * l.price); return { ...l, amount, vat_rate: rate, vat: Math.round(amount * rate / 100) }; });
+        const incl = db.settings.price_incl_vat === true;
+        const L = out.sort((a, b) => a.ln - b.ln).map(({ ln, ...l }) => { const gross = Math.round(l.qty * l.price); const amount = incl ? Math.round(gross * 100 / (100 + rate)) : gross;
+          return { ...l, price: incl ? Math.round(l.price * 100 / (100 + rate)) : l.price, amount, vat_rate: rate, vat: incl ? gross - amount : Math.round(amount * rate / 100) }; });
         const u = L.reduce((x, l) => x + l.amount, 0), v = L.reduce((x, l) => x + l.vat, 0);
         const id = nextId('invoice_requests');
         const r = { id, code: 'DN' + String(id).padStart(4, '0'), order_id: o.id, picking_id: pk.id, partner_id: o.partner_id, partner_name: o.partner_name, tax_code: c.tax_code || '', address: c.address || o.address || '',
