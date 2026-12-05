@@ -132,4 +132,21 @@
       ${p.note ? `<div class="pr-note"><b>Diễn giải</b><p>${esc(p.note)}</p></div>` : ''}
       ${signs(thu ? ['Người nộp tiền', 'Người lập phiếu', 'Thủ quỹ'] : ['Người nhận tiền', 'Người lập phiếu', 'Thủ quỹ'])}${foot()}`);
   };
+
+  // ---- Đề nghị xuất hoá đơn (8.4) ----
+  D.printInvoiceRequest = r => {
+    const o = S.orders.find(x => x.id === r.order_id), pk = S.pickings.find(x => x.id === r.picking_id);
+    const L = r.lines || [];
+    D.printHtml(`${head()}
+      <div class="pr-top">${party('Người mua', r.partner_name, [r.tax_code && 'Mã số thuế: ' + r.tax_code, r.address])}
+        <div class="pr-doc"><h1>ĐỀ NGHỊ XUẤT HOÁ ĐƠN</h1><b>${esc(r.code)}</b></div></div>
+      ${info([['Ngày đề nghị', fmtDate(String(r.requested_at || '').slice(0, 10))], ['Đơn hàng', o?.code], ['Lần giao', pk?.code], ['Người đề nghị', D.nameOf(r.requested_by)], ['Số hoá đơn', [r.inv_series, r.inv_no].filter(Boolean).join(' ')]])}
+      <table class="pr-tbl"><thead><tr><th class="c">STT</th><th>Mã hàng</th><th>Tên hàng hoá, dịch vụ</th><th class="c">ĐVT</th><th class="r">Số lượng</th><th class="r">Đơn giá</th><th class="r">Thành tiền</th><th class="r">Thuế suất</th><th class="r">Tiền thuế</th></tr></thead>
+        <tbody>${L.map((l, k) => `<tr><td class="c">${k + 1}</td><td>${esc(skuOf(l.product_id))}</td><td>${esc(l.product_name)}</td><td class="c">${esc(l.unit || '')}</td><td class="r">${num(l.qty)}</td><td class="r">${money(l.price)}</td><td class="r">${money(l.amount)}</td><td class="r">${num(l.vat_rate)}%</td><td class="r">${money(l.vat)}</td></tr>`).join('')}
+        <tr class="sum"><td colspan="6" class="r">Cộng tiền hàng</td><td class="r">${money(r.amount_untaxed)}</td><td></td><td class="r">${money(r.vat_amount)}</td></tr>
+        <tr class="sum"><td colspan="6" class="r">Tổng cộng thanh toán</td><td class="r" colspan="3"><b>${money(r.total)}</b></td></tr></tbody></table>
+      <p class="pr-words">Bằng chữ: <i>${esc(D.moneyWords(r.total))}</i></p>
+      ${r.note ? `<div class="pr-note"><b>Ghi chú</b><p>${esc(r.note)}</p></div>` : ''}
+      ${signs(['Người đề nghị', 'Kế toán'])}${foot()}`);
+  };
 })();

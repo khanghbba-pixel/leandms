@@ -157,8 +157,10 @@
     return `${p || '?'}: ${v}${Number(r.min_qty) ? ` từ ${D.num(r.min_qty)}` : ''}`;
   };
   // Quy tắc giá áp cho 1 dòng (không tính khuyến mãi tặng hàng)
-  D.priceRule = (customerId, productId, qty, date) => {
-    const pl = D.pricelistOf(customerId); if (!pl) return null;
+  D.priceRule = (customerId, productId, qty, date) => D.priceRuleIn(D.pricelistOf(customerId), productId, qty, date);
+  // Như trên nhưng với 1 bảng giá cho trước (vd bảng giá giao cộng tác viên)
+  D.priceRuleIn = (pl, productId, qty, date) => {
+    if (!pl) return null;
     const p = (D.S.products || []).find(x => x.id === productId);
     const hits = (D.S.pricelist_items || []).filter(r => r.pricelist_id === pl.id && r.compute !== 'promo' && plMatch(r, p, qty, date))
       .sort((a, b) => plRank(a) - plRank(b) || Number(b.min_qty || 0) - Number(a.min_qty || 0) || Number(a.sequence || 10) - Number(b.sequence || 10));

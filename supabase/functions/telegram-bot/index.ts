@@ -64,12 +64,53 @@ async function lookup(tool: Tool, chat: number, q = "", role: L.Role = "nhan_vie
 
 // ---------- Webhook ----------
 type Msg = {
-  message_id: number; text?: string; chat: { id: number; type: string; is_forum?: boolean };
+  message_id: number; text?: string; caption?: string; chat: { id: number; type: string; is_forum?: boolean };
   from?: { id: number; username?: string; is_bot?: boolean }; reply_to_message?: { text?: string };
+  document?: { file_id: string; file_name?: string; mime_type?: string; file_size?: number };
 };
+
+// ---------- Hoá đơn điện tử: kế toán gửi file XML / PDF vào group Việc (hoặc nhắn riêng bot) ----------
+// Bot tải file, đọc XML, tìm đề nghị xuất hoá đơn khớp (mã DN ghi kèm, hoặc MST + số tiền), lưu vào kho riêng tư "hddt", gắn vào đơn.
+async function onInvoiceFile(m: Msg, kind: "xml" | "pdf") {
+  const chat = m.chat.id, doc = m.document!;
+  const reply = (html: string) => tg("sendMessage", { chat_id: chat, text: html, parse_mode: "HTML", reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true }, link_preview_options: { is_disabled: true } });
+  if ((doc.file_size ?? 0) > 10 * 1024 * 1024) { await reply("File quá 10 MB, bot không nhận."); return; }
+  const f = await tg("getFile", { file_id: doc.file_id });
+  const fp = (f.result as { file_path?: string } | undefined)?.file_path;
+  if (!f.ok || !fp) { await reply("Không tải được file từ Telegram, gửi lại giúp nhé."); return; }
+  const res = await fetch(`https://api.telegram.org/file/bot${TOKEN}/${fp}`);
+  if (!res.ok) { await reply("Không tải được file từ Telegram, gửi lại giúp nhé."); return; }
+  const buf = new Uint8Array(await res.arrayBuffer());
+  const meta: L.EInv = kind === "xml" ? (L.parseInvoiceXml(new TextDecoder().decode(buf)) ?? {}) : {};
+  if (kind === "xml" && !meta.inv_no && meta.total == null) { await reply("File XML này không phải hoá đơn điện tử (không đọc được số hoá đơn, số tiền)."); return; }
+  const code = L.invCode(m.caption);
+  if (kind === "pdf" && !code) {
+    // PDF không có số liệu: ghi kèm mã đề nghị, hoặc số hoá đơn đã gửi XML trước đó
+    const no = (m.caption ?? doc.file_name ?? "").match(/\b(\d{1,8})\b/)?.[1];
+    if (no) meta.inv_no = String(Number(no));
+  }
+  const hit = await rpc<{ ok: boolean; reason?: string; id?: number; code?: string; order_code?: string; partner?: string; warn?: string[] }>(
+    "einvoice_match", { p: { code, ...meta } });
+  if (!hit.ok || !hit.id) { await reply(L.esc(hit.reason ?? "Không tìm thấy đề nghị khớp.")); return; }
+  const key = `${hit.id}/${Date.now()}-${kind}.${kind}`;
+  const up = await db.storage.from("hddt").upload(key, buf, { contentType: kind === "xml" ? "text/xml" : "application/pdf", upsert: false });
+  if (up.error) throw new Error("hddt upload: " + up.error.message);
+  await rpc("invoice_attach", { p_id: hit.id, p: { ...meta, [kind + "_path"]: key, via: "bot", note: (hit.warn ?? []).join(". ") } });
+  const warn = (hit.warn ?? []).length ? "\nLưu ý: " + L.esc((hit.warn ?? []).join(". ")) : "";
+  await reply(`Đã gắn ${kind.toUpperCase()} hoá đơn${meta.inv_no ? " số " + L.esc(meta.inv_no) : ""} vào <b>${L.esc(hit.code)}</b> · đơn ${L.esc(hit.order_code)} · ${L.esc(hit.partner)}.${warn}`);
+}
 
 async function onMessage(m: Msg) {
   const chat = m.chat.id;
+  // File hoá đơn: nhận ở group Việc, hoặc chat riêng của người đã liên kết
+  const fk = m.document && !m.from?.is_bot ? L.isInvoiceFile(m.document.file_name, m.document.mime_type) : null;
+  if (fk) {
+    const ok = m.chat.type === "private"
+      ? !!(await rpc<unknown>("tg_whoami", { p_chat: chat }))
+      : String(chat) === String(await rpc<string | null>("tg_cfg", { p_key: "group_work_chat_id" }));
+    if (ok) { await onInvoiceFile(m, fk); return; }
+    if (m.chat.type === "private") { await send(chat, L.notLinked(), { remove_keyboard: true }); return; }
+  }
   const intent = L.parse(m.text, m.reply_to_message?.text);
 
   // Group: chỉ nhận /bantin, /nhomviec của Quản lý; mọi thứ khác im lặng
@@ -82,7 +123,7 @@ async function onMessage(m: Msg) {
     return;
   }
   if (m.from?.is_bot) return;
-  if (!m.text) { await send(chat, "Bot hiện chỉ đọc tin nhắn chữ."); return; }
+  if (!m.text) { await send(chat, "Bot đọc tin nhắn chữ và file hoá đơn điện tử (XML, PDF)."); return; }
 
   // Nút "Tạo đơn" ở group Việc dẫn về đây (t.me/bot?start=taodon): mở biểu mẫu
   if (intent.k === "start" && intent.arg === "taodon") {

@@ -148,6 +148,7 @@
           ${canValidate ? `<button class="btn primary" id="ok">${p.type === 'nhap' ? 'Xác nhận nhập kho' : noi ? 'Xác nhận chuyển kho' : 'Xác nhận xuất kho'}</button>` : ''}
           ${src ? `<a class="btn tint" href="${srcHref(p)}">Mở ${esc(p.src_code)}</a>` : ''}
           ${!linked && pending && (mgr || p.created_by === S.me.id) ? '<button class="btn danger" id="cancel">Huỷ phiếu</button>' : ''}
+          ${D.pickExtraBtns ? D.pickExtraBtns(p) : ''}
           <button type="button" class="btn" id="print">In</button>
           ${!linked && p.status !== 'hoan_tat' && mgr ? '<button class="btn" id="del">Xoá</button>' : ''}
         </div>
@@ -277,6 +278,7 @@
     const cn = $('#cancel', v);
     if (cn) cn.onclick = async () => { if (await D.confirm(`Huỷ ${p.code}?`, 'Phiếu chưa ghi sổ nên tồn kho không đổi.', 'Huỷ phiếu')) { dirty = false; D.formGuard = null; if (await D.attempt(() => D.Store.pickingAction(p.id, 'cancel'), 'Đã huỷ phiếu')) await D.refresh(true); D.route(); } };
     $('#print', v)?.addEventListener('click', () => D.printPicking(p));
+    D.pickExtraBind?.(v, p);
     const dl = $('#del', v);
     if (dl) dl.onclick = async () => { if (await D.confirm(`Xoá ${p.code}?`, 'Không khôi phục được.', 'Xoá')) { dirty = false; D.formGuard = null; if (await D.attempt(() => D.Store.pickingAction(p.id, 'delete'), 'Đã xoá')) { await D.refresh(true); D.go(navOf(p.type)); } } };
   }

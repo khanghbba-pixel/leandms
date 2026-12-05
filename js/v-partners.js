@@ -50,7 +50,7 @@
         { key: 'note', label: 'Ghi chú', get: p => p.note, optional: 'hide', cls: 'clip' },
         { key: 'by', label: 'Người tạo', get: p => D.nameOf(p.created_by), optional: 'hide' }
       ],
-      searchFields: [{ key: 'name', label: 'Tên', get: p => p.name }, { key: 'phone', label: 'Điện thoại', get: p => p.phone }, { key: 'address', label: 'Địa chỉ', get: p => p.address }, ...(pc.kind === 'supplier' ? [{ key: 'tax', label: 'Mã số thuế', get: p => p.tax_code }] : []), { key: 'note', label: 'Ghi chú', get: p => p.note }],
+      searchFields: [{ key: 'name', label: 'Tên', get: p => p.name }, { key: 'phone', label: 'Điện thoại', get: p => p.phone }, { key: 'address', label: 'Địa chỉ', get: p => p.address }, { key: 'tax', label: 'Mã số thuế', get: p => p.tax_code }, { key: 'note', label: 'Ghi chú', get: p => p.note }],
       filters: [
         { key: 'debt', group: 'Công nợ', label: pc.kind === 'customer' ? 'Còn nợ' : 'Mình còn nợ', fn: p => R(p).balance > 0 },
         { key: 'over', group: 'Công nợ', label: 'Nợ quá 30 ngày', fn: p => R(p).aging[1] + R(p).aging[2] + R(p).aging[3] > 0 },
@@ -293,7 +293,7 @@
         { key: 'address', label: 'Địa chỉ', wide: true },
         ...(pc.kind === 'customer' ? [{ key: 'province', label: 'Tỉnh / thành', placeholder: 'Bến Tre' },
           { key: 'pricelist_id', label: 'Bảng giá', type: 'select', num: true, options: [['', `Mặc định${S.pricelists.find(x => x.is_default) ? ' (' + S.pricelists.find(x => x.is_default).name + ')' : ''}`], ...S.pricelists.filter(x => x.active !== false || x.id === p?.pricelist_id).map(x => [x.id, x.name])] }] : []),
-        ...(pc.kind === 'supplier' ? [{ key: 'tax_code', label: 'Mã số thuế' }] : []),
+        { key: 'tax_code', label: 'Mã số thuế', placeholder: pc.kind === 'customer' ? 'In trên hoá đơn, bot dùng để khớp HĐĐT' : '' },
         { key: 'note', label: 'Ghi chú', type: 'textarea', wide: true }
       ],
       onSave: vals => D.attempt(async () => { const sv = await D.Store.saveRow(pc.table, { id: p?.id, tax_code: '', ...vals }); await D.refresh(true); return sv; }),
@@ -310,7 +310,7 @@
         <label class="field"><span>Số điện thoại</span><input name="phone" type="tel" inputmode="tel" value="${esc(p.phone)}"></label>
         <label class="field"><span>Email</span><input name="email" type="email" inputmode="email" value="${esc(p.email)}"></label>
         <label class="field wide"><span>Địa chỉ</span><input name="address" value="${esc(p.address)}"></label>
-        ${pc.kind === 'supplier' ? `<label class="field wide"><span>Mã số thuế</span><input name="tax_code" value="${esc(p.tax_code)}"></label>` : ''}
+        <label class="field wide"><span>Mã số thuế</span><input name="tax_code" inputmode="numeric" value="${esc(p.tax_code || '')}"></label>
         <label class="field wide"><span>Ghi chú</span><textarea name="note">${esc(p.note)}</textarea></label></div>`,
       danger: !isNew && D.isMgr() ? { label: 'Xoá', run: async () => {
         if (!(await D.confirm(`Xoá ${p.name}?`, 'Chứng từ và phiếu thu chi cũ vẫn giữ tên đã ghi, nhưng không còn gắn vào hồ sơ này nên sổ công nợ của hồ sơ mất theo.', 'Xoá'))) return false;
@@ -320,7 +320,7 @@
       } } : null,
       onSubmit: async form => {
         const row = { id: p.id, name: form.name.value.trim(), phone: form.phone.value.trim(), email: form.email.value.trim(), address: form.address.value.trim(), note: form.note.value.trim() };
-        if (pc.kind === 'supplier') row.tax_code = form.tax_code.value.trim();
+        row.tax_code = form.tax_code.value.trim();
         if (!row.name) { D.toast('Nhập tên', 'bad'); return false; }
         const saved = await D.attempt(() => D.Store.saveRow(pc.table, row), isNew ? 'Đã thêm' : 'Đã lưu');
         if (!saved) return false;

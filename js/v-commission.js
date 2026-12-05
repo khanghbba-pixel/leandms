@@ -424,6 +424,7 @@
         <label class="field"><span>Số điện thoại</span><input name="phone" type="tel" inputmode="tel" value="${esc(a.phone)}"></label>
         <label class="field"><span>Email</span><input name="email" type="email" value="${esc(a.email)}"></label>
         <label class="field wide"><span>Tài khoản nhận tiền</span><input name="bank_info" value="${esc(a.bank_info)}" placeholder="Ngân hàng, số tài khoản"></label>
+        <label class="field wide"><span>Bảng giá giao CTV</span><select name="pricelist_id"><option value="">Chưa chọn (lấy giá niêm yết)</option>${(S.pricelists || []).filter(x => x.active !== false || x.id === a.pricelist_id).map(x => `<option value="${x.id}" ${x.id === a.pricelist_id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
         <label class="field wide"><span>Ghi chú</span><input name="note" value="${esc(a.note)}"></label>
         <label class="check wide"><input type="checkbox" name="active" ${a.active ? 'checked' : ''}> Đang hợp tác</label></div>`,
       danger: !isNew ? { label: 'Xoá', run: async () => {
@@ -433,7 +434,7 @@
         return ok;
       } } : null,
       onSubmit: async form => {
-        const row = { id: a.id, name: form.name.value.trim(), phone: form.phone.value.trim(), email: form.email.value.trim(), bank_info: form.bank_info.value.trim(), note: form.note.value.trim(), active: form.active.checked };
+        const row = { id: a.id, name: form.name.value.trim(), phone: form.phone.value.trim(), email: form.email.value.trim(), bank_info: form.bank_info.value.trim(), note: form.note.value.trim(), active: form.active.checked, pricelist_id: Number(form.pricelist_id.value) || null };
         if (!row.name) { D.toast('Nhập họ tên', 'bad'); return false; }
         const ok = await D.attempt(() => D.Store.saveRow('agents', row), isNew ? 'Đã thêm' : 'Đã lưu');
         if (ok) { await D.refresh(true); D.route(); }

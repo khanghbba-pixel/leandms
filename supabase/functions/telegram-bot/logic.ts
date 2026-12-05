@@ -471,3 +471,19 @@ export const TOPIC_INTRO: Record<string, string> = {
   canh_bao: "[Cảnh báo] Hàng tồn âm, dưới mức tối thiểu. Chủ đề duy nhất kêu ngay khi có việc.",
   chung: "[Chung] Chỗ anh em trao đổi. Bot không đăng vào đây.",
 };
+
+// ---------- Hoá đơn điện tử (8.4) ----------
+// Đọc file XML hoá đơn theo Thông tư 78 (không cần thư viện XML): ký hiệu, số, ngày, MST người mua, tiền hàng, thuế, tổng.
+export type EInv = { inv_series?: string; inv_no?: string; inv_date?: string; tax_code?: string; untaxed?: number; vat?: number; total?: number };
+const xtag = (s: string, t: string) => s.match(new RegExp(`<(?:[\\w-]+:)?${t}(?:\\s[^>]*)?>([^<]*)</(?:[\\w-]+:)?${t}>`))?.[1]?.trim() ?? "";
+export function parseInvoiceXml(xml: string): EInv | null {
+  if (!/<(?:[\w-]+:)?(HDon|DLHDon|TTChung)\b/.test(xml)) return null;
+  const buyer = xml.match(/<(?:[\w-]+:)?NMua\b[^>]*>([\s\S]*?)<\/(?:[\w-]+:)?NMua>/)?.[1] ?? "";
+  const n = (t: string) => { const v = xtag(xml, t); return v === "" || isNaN(Number(v)) ? undefined : Number(v); };
+  const out: EInv = { inv_series: xtag(xml, "KHMSHDon") + xtag(xml, "KHHDon"), inv_no: xtag(xml, "SHDon"), inv_date: xtag(xml, "NLap").slice(0, 10), tax_code: xtag(buyer, "MST"),
+    untaxed: n("TgTCThue"), vat: n("TgTThue"), total: n("TgTTTBSo") };
+  return out.inv_no || out.total != null ? out : null;
+}
+// Mã đề nghị ghi kèm file (vd "DN0012", "dn 12")
+export const invCode = (caption?: string) => { const m = (caption ?? "").match(/\bDN\s?(\d{1,6})\b/i); return m ? "DN" + m[1].padStart(4, "0") : ""; };
+export const isInvoiceFile = (name = "", mime = "") => /\.xml$/i.test(name) || /xml/i.test(mime) ? "xml" : /\.pdf$/i.test(name) || mime === "application/pdf" ? "pdf" : null;
