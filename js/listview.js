@@ -145,6 +145,32 @@
     bc.insertAdjacentHTML('beforeend', `<span class="rec-pg" role="group" aria-label="Xem bản ghi khác"><span class="small">${num(i + 1)} / ${num(n)}</span><button type="button" class="icon-btn" data-pg="-1" aria-label="Bản ghi trước" title="Bản ghi trước (Alt + ←)">‹</button><button type="button" class="icon-btn" data-pg="1" aria-label="Bản ghi sau" title="Bản ghi sau (Alt + →)">›</button></span>`);
     $$('[data-pg]', bc).forEach(b => { b.onclick = () => { location.hash = p.hrefs[(i + Number(b.dataset.pg) + n) % n]; }; });
   };
+  // Bản 8.9: điện thoại gom nút phụ của thanh thao tác vào 1 nút "Thao tác" xổ xuống (giữ nút chính, nút tô màu, nút vòng đời)
+  const phoneQ = window.matchMedia('(max-width:640px)');
+  let actOpen = null;
+  const closeActs = () => { if (!actOpen) return; actOpen.menu.hidden = true; actOpen.btn.setAttribute('aria-expanded', 'false'); actOpen = null; };
+  D.compactActs = (root = document) => {
+    if (!phoneQ.matches) return;
+    $$('.actbar', root).forEach(bar => {
+      if (bar.dataset.compact || bar.closest('.act-menu')) return;
+      const items = [...bar.children].filter(el => el.matches('a.btn,button.btn') && !el.hidden);
+      const extra = items.filter(el => !el.matches('.primary,.tint,.life-btn'));
+      if (items.length < 3 || extra.length < 2) return;
+      bar.dataset.compact = '1';
+      const wrap = document.createElement('div'); wrap.className = 'act-more';
+      wrap.innerHTML = `<button type="button" class="btn" aria-haspopup="menu" aria-expanded="false">Thao tác <span aria-hidden="true">▾</span></button><div class="act-menu glass-solid" role="menu" hidden></div>`;
+      const btn = wrap.firstElementChild, menu = wrap.lastElementChild;
+      extra.forEach(el => { el.setAttribute('role', 'menuitem'); menu.append(el); });
+      bar.append(wrap);
+      btn.onclick = e => { e.stopPropagation(); const open = menu.hidden; closeActs(); if (open) { const lft = btn.getBoundingClientRect().left < window.innerWidth / 2; menu.style.left = lft ? '0' : 'auto'; menu.style.right = lft ? 'auto' : '0'; menu.hidden = false; btn.setAttribute('aria-expanded', 'true'); actOpen = { menu, btn }; } };
+      menu.addEventListener('click', () => setTimeout(closeActs, 0));
+    });
+  };
+  document.addEventListener('click', e => { if (actOpen && !e.target.closest('.act-more')) closeActs(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeActs(); });
+  const watchActs = () => { const v = document.getElementById('view'); if (!v || v._actObs) return; v._actObs = new MutationObserver(D.debounce(() => D.compactActs(v), 30)); v._actObs.observe(v, { childList: true, subtree: true }); D.compactActs(v); };
+  // #view có thể chưa có lúc nạp file: thử lại khi nạp xong trang và mỗi lần đổi màn
+  watchActs(); window.addEventListener('load', watchActs); window.addEventListener('hashchange', watchActs);
   document.addEventListener('keydown', e => {
     if (!e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || /input|textarea|select/i.test(e.target.tagName)) return;
     const b = $(`#view .rec-pg [data-pg="${e.key === 'ArrowLeft' ? -1 : 1}"]`);
@@ -470,9 +496,12 @@
       const lim = Math.max(st.phoneLim || 40, 40);
       $('.pager', host).innerHTML = '';
       const card = r => {
-        const parts = rest.map(c => cellHtml(c, r)).filter(h => h && String(h).replace(/<[^>]*>/g, '').trim());
+        const has = h => h && String(h).replace(/<[^>]*>/g, '').trim();
+        const parts = rest.filter(c => !c.phoneAlways).map(c => cellHtml(c, r)).filter(has);
+        // Cột phoneAlways (vd nhân viên bán, người phụ trách): luôn có trên thẻ điện thoại, sau 2 ô đầu
+        const always = rest.filter(c => c.phoneAlways).map(c => cellHtml(c, r)).filter(has);
         const pills = [...new Map(parts.filter(h => /class="pill/.test(h)).map(h => [h.replace(/<[^>]*>/g, '').trim(), h])).values()].slice(0, 2);
-        const meta = cfg.phoneMeta ? cfg.phoneMeta.map(k => vc.find(c => c.key === k) || cfg.columns.find(c => c.key === k)).filter(Boolean).map(c => `${esc(c.label)} ${cellHtml(c, r)}`) : parts.filter(h => !/class="pill/.test(h)).slice(0, 2);
+        const meta = cfg.phoneMeta ? cfg.phoneMeta.map(k => vc.find(c => c.key === k) || cfg.columns.find(c => c.key === k)).filter(Boolean).map(c => `${esc(c.label)} ${cellHtml(c, r)}`) : [...parts.filter(h => !/class="pill/.test(h)).slice(0, 2), ...always];
         const href = cfg.rowHref && cfg.rowHref(r);
         return `<div class="ml-row ${cfg.rowClass ? cfg.rowClass(r) : ''}" ${href ? `data-href="${esc(href)}"` : cfg.onRow ? `data-ri="${lastRows.indexOf(r)}"` : ''} tabindex="0" role="${href || cfg.onRow ? 'link' : 'listitem'}">
           <div class="ml-main"><div class="ml-t">${cellHtml(c0, r)}</div>${meta.length ? `<div class="ml-m">${meta.join('<i>·</i>')}</div>` : ''}</div>

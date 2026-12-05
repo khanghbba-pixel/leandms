@@ -40,7 +40,7 @@
       columns: [
         { key: 'name', label: cust ? 'Khách hàng' : 'Nhà cung cấp', get: p => p.name, render: p => `<b>${esc(p.name)}</b>`, required: true },
         { key: 'phone', label: 'Điện thoại', get: p => p.phone },
-        ...(cust ? [{ key: 'owner', label: 'Phụ trách', get: p => D.ownerName(p), render: p => (p.salesperson_id ? esc(D.ownerName(p)) : '<span class="muted">Chưa giao</span>') }] : []),
+        ...(cust ? [{ key: 'owner', label: 'Phụ trách', get: p => D.ownerName(p), render: p => (p.salesperson_id ? esc(D.ownerName(p)) : '<span class="muted">Chưa giao</span>'), phoneAlways: true }] : []),
         { key: 'debit', label: 'Phát sinh', get: p => R(p).debit, align: 'r', sum: true, optional: 'hide' },
         { key: 'credit', label: cust ? 'Đã thu' : 'Đã trả', get: p => R(p).credit, align: 'r', sum: true, optional: 'hide' },
         ...D.AGING.map((t, i) => ({ key: 'a' + i, label: t, get: p => R(p).aging[i], align: 'r', sum: true, render: p => { const x = R(p).aging[i]; return x ? `<span class="${i ? 'owe' : ''}">${money(x)}</span>` : '<span class="muted">-</span>'; } })),

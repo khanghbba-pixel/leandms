@@ -257,6 +257,11 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent);padding:0
 .timeline li:last-child::after{display:none}
 .timeline small{display:block;color:var(--muted);font-size:12.5px}
 .actbar{display:flex;gap:8px;flex-wrap:wrap}
+.act-more{position:relative}
+.act-menu{position:absolute;right:0;background:var(--surface);color:var(--ink);top:calc(100% + 6px);z-index:40;min-width:200px;display:flex;flex-direction:column;gap:2px;padding:6px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.act-menu[hidden]{display:none}
+.act-menu .btn{justify-content:flex-start;width:100%;background:transparent;min-height:44px;border-radius:10px}
+.act-menu .btn:active,.act-menu .btn:hover{background:var(--fill,rgba(120,120,128,.12))}
 
 /* Biểu mẫu đơn */
 .li-head,.li{display:grid;grid-template-columns:minmax(0,2.2fr) 84px 130px 130px 36px;gap:8px;align-items:center}

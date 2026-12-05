@@ -174,7 +174,7 @@
         return `<div class="kc ${late ? 'late' : ''}">
           <div class="kc-h"><b>${esc(o.code)}</b><span class="kc-amt">${money(o.total)}</span></div>
           <div class="kc-p">${esc(o.partner_name)}</div>
-          <div class="kc-f"><span class="avatar xs" title="${esc(salesName(o))}">${esc(D.initials(salesName(o)))}</span>
+          <div class="kc-f"><span class="avatar xs" title="${esc(salesName(o))}">${esc(D.initials(salesName(o)))}</span><span class="small">${esc(String(salesName(o) || 'Chưa giao').split(' ').slice(-2).join(' '))}</span>
             ${['thu_du', 'huy'].includes(k) ? `<span class="small">${fmtDate(o.order_date)}</span>` : `<span class="kc-days ${late ? 'bad' : ''}" title="Vào giai đoạn ${D.fmtDT(D.stageSince(o))}">${daysTxt(d)}${late ? ' · quá hạn' : ''}</span>`}
             ${o.help_reason ? `<span class="kc-flag" title="${esc(D.HELP[o.help_reason] || '')}">Cần hỗ trợ</span>` : ''}
             ${o.approval_state === 'tu_choi' && o.status === 'moi' ? '<span class="kc-flag warn">Giá bị từ chối</span>' : ''}

@@ -33,7 +33,7 @@
         { key: 'gp', label: 'Lãi gộp', get: o => (o.status === 'huy' ? 0 : Math.round(o.total - D.calc.orderCost(o))), align: 'r', sum: true, optional: 'hide' },
         { key: 'comm', label: 'Hoa hồng', get: o => sum(D.commOf(o.id), l => D.commAmount(l, o)), align: 'r', sum: true, optional: 'hide' }
       ] : []),
-      ...(thu ? [{ key: 'sp', label: 'Nhân viên bán hàng', get: o => D.nameOf(D.salesOf(o)) }] : []),
+      ...(thu ? [{ key: 'sp', label: 'Nhân viên bán hàng', get: o => D.nameOf(D.salesOf(o)), phoneAlways: true }] : []),
       { key: 'by', label: 'Người tạo', get: o => D.nameOf(o.created_by), cls: 'muted', optional: thu ? 'hide' : undefined },
       { key: 'note', label: 'Ghi chú', get: o => o.note, optional: 'hide', cls: 'clip' }
     ];
@@ -78,7 +78,7 @@
         { key: 'partner', label: cfg.partnerLabel, get: o => o.partner_name },
         { key: 'phone', label: 'Điện thoại', get: o => o.phone },
         { key: 'product', label: 'Sản phẩm', get: o => o.items.map(i => i.product_name) },
-        ...(thu ? [{ key: 'sp', label: 'Nhân viên bán hàng', get: o => D.nameOf(D.salesOf(o)) }] : []),
+        ...(thu ? [{ key: 'sp', label: 'Nhân viên bán hàng', get: o => D.nameOf(D.salesOf(o)), phoneAlways: true }] : []),
         { key: 'by', label: 'Người tạo', get: o => D.nameOf(o.created_by) },
         { key: 'note', label: 'Ghi chú', get: o => o.note }
       ],
@@ -93,7 +93,7 @@
       groupBys: [
         { key: 'status', label: 'Trạng thái', get: o => cfg.STATUS[o.status]?.label, sortKey: o => cfg.flow.indexOf(o.status) + (o.status === 'huy' ? 10 : 0) },
         { key: 'partner', label: cfg.partnerLabel, get: o => o.partner_name },
-        ...(thu ? [{ key: 'sp', label: 'Nhân viên bán hàng', get: o => D.nameOf(D.salesOf(o)) }] : []),
+        ...(thu ? [{ key: 'sp', label: 'Nhân viên bán hàng', get: o => D.nameOf(D.salesOf(o)), phoneAlways: true }] : []),
         { key: 'by', label: 'Người tạo', get: o => D.nameOf(o.created_by) },
         { key: 'pay', label: 'Thanh toán', get: payKey },
         ...(thu ? [{ key: 'stage', label: 'Giai đoạn', get: o => D.STAGES[D.stageOf(o)].label, sortKey: o => D.STAGE_ORDER.indexOf(D.stageOf(o)) + (D.stageOf(o) === 'huy' ? 20 : 0) }, { key: 'lost', label: 'Lý do mất đơn', get: o => (o.status === 'huy' ? D.LOST[o.lost_reason] || 'Chưa ghi' : 'Không huỷ') }] : []),
@@ -727,7 +727,7 @@
           { key: 'margin', label: 'Biên', get: r => (amt(r) ? (amt(r) - cost(r)) / amt(r) * 100 : 0), align: 'r', fmt: x => D.num(Math.round(x * 10) / 10) + '%', optional: 'hide' }
         ] : []),
         { key: 'status', label: 'Trạng thái', get: r => cfg.STATUS[r.o.status]?.label, render: r => D.statusPill(cfg, r.o.status) },
-        ...(thu ? [{ key: 'sp', label: 'Nhân viên bán hàng', get: r => D.nameOf(D.salesOf(r.o)) }] : []),
+        ...(thu ? [{ key: 'sp', label: 'Nhân viên bán hàng', get: r => D.nameOf(D.salesOf(r.o)), phoneAlways: true }] : []),
         { key: 'by', label: 'Người tạo', get: r => D.nameOf(r.o.created_by), cls: 'muted', optional: thu ? 'hide' : undefined }
       ].filter(c => !opt.price || !['price', 'disc', 'list', 'cost', 'gp', 'margin', 'status'].includes(c.key)),
       searchFields: [
@@ -751,7 +751,7 @@
         { key: 'categ', label: 'Danh mục', get: r => D.categName(prod(r)) || 'Chưa có danh mục' },
         { key: 'partner', label: cfg.partnerLabel, get: r => r.o.partner_name },
         { key: 'status', label: 'Trạng thái', get: r => cfg.STATUS[r.o.status]?.label },
-        ...(thu ? [{ key: 'sp', label: 'Nhân viên bán hàng', get: r => D.nameOf(D.salesOf(r.o)) }] : []),
+        ...(thu ? [{ key: 'sp', label: 'Nhân viên bán hàng', get: r => D.nameOf(D.salesOf(r.o)), phoneAlways: true }] : []),
         { key: 'by', label: 'Người tạo', get: r => D.nameOf(r.o.created_by) },
         { key: 'code', label: 'Đơn', get: r => r.o.code, desc: true },
         ...D.dateGroups('date', thu ? 'Ngày đơn' : 'Ngày đặt', r => r.o.order_date)
