@@ -94,7 +94,8 @@ body.nomain .fallbtn{display:block}
   function api(action, extra) {
     var body = Object.assign({ action: action, initData: tg ? tg.initData : "" }, extra || {});
     return fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
-      .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || ("Lỗi " + r.status)); return d; }); });
+      .catch(function () { throw new Error("Không kết nối được máy chủ LeanDMS. Kiểm tra mạng rồi mở lại từ bot Telegram."); })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || ("Máy chủ báo lỗi " + r.status + ", thử lại sau ít phút.")); return d; }); });
   }
 
   // ---------- Số tiền bằng chữ ----------
@@ -251,6 +252,12 @@ body.nomain .fallbtn{display:block}
   };
 
   if (tg) { tg.ready(); tg.expand(); }
+  // Mở ngoài Telegram (trình duyệt thường): không có initData để xác định người dùng, báo cách mở đúng thay vì gọi máy chủ
+  if (!(tg && tg.initData) && !new URLSearchParams(location.search).get("api")) {
+    $("who").textContent = "";
+    $("err").textContent = "Trang này chỉ mở được từ bot Telegram LeanDMS: vào bot, bấm nút \"Tạo đơn\". Mở bằng trình duyệt thường thì app không biết bạn là ai nên không tải được khách và hàng.";
+    return;
+  }
   api("boot").then(function (d) {
     S.boot = d; $("who").textContent = d.who.name + " · " + d.customers.length + " khách · " + d.products.length + " mã hàng";
     renderCust(); update();

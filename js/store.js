@@ -219,7 +219,12 @@
       async setLostReason(id, reason) { chk(await sb.rpc('set_lost_reason', { p_id: id, p_reason: reason })); },
       async setLifecycle(cid, state, manual, note) { if (manual) throw new Error('Vòng đời khách do app tự tính, không đổi tay được'); chk(await sb.rpc('set_customer_lifecycle', { p_id: cid, p_state: state, p_manual: false, p_note: note || '' })); },
       async uploadImage(folder, dataUrl) {
-        const blob = await (await fetch(dataUrl)).blob();
+        // Tự giải mã ảnh data: thành tệp. Không dùng fetch(dataUrl): CSP connect-src không cho data:, Safari báo "Load failed", Chrome "Failed to fetch"
+        const m = /^data:([^;,]+)(;base64)?,(.*)$/s.exec(String(dataUrl || ''));
+        if (!m) throw new Error('Ảnh không hợp lệ, chụp hoặc chọn lại ảnh');
+        const raw = m[2] ? atob(m[3]) : decodeURIComponent(m[3]);
+        const bytes = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+        const blob = new Blob([bytes], { type: m[1] });
         const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : 'jpg'}`;
         const { error } = await sb.storage.from('media').upload(path, blob, { contentType: blob.type, upsert: false });
         if (error) throw new Error(/not found|bucket/i.test(error.message) ? 'Chưa tạo kho ảnh "media" trên Supabase (xem HUONG-DAN.md mục 4d)' : viErr(error));
