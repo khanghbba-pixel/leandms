@@ -144,6 +144,9 @@
       async updateMyName(name) { chk(await sb.rpc('update_my_profile', { p_full_name: name })); },
       async clearMustChange() { chk(await sb.rpc('clear_must_change_password')); },
       async memberLogins() { try { return (await callFn({ action: 'dang_nhap' }))?.users || []; } catch (_) { return []; } },
+      // Telegram đã liên kết (Quản lý đọc được của mọi người qua RLS). Chưa chạy 03-telegram.sql thì coi như chưa ai liên kết.
+      async tgLinks() { const { data, error } = await sb.from('tg_links').select('profile_id, tg_username, linked_at'); return error ? null : data || []; },
+      async tgUnlink(profileId) { return chk(await sb.rpc('tg_unlink', { p_profile: profileId })); },
       async me() {
         const u = await this.user(); if (!u) return null;
         const p = chk(await sb.from('profiles').select('*').eq('id', u.id).maybeSingle());
@@ -942,6 +945,8 @@
       async updateMyName(name) { need(true); const n = String(name || '').trim(); if (!n || n.length > 120) throw new Error('Họ tên từ 1 đến 120 ký tự'); me().full_name = n; save(); },
       async clearMustChange() { need(true); me().must_change_password = false; save(); },
       async memberLogins() { need(isMgr()); return db.profiles.map(p => ({ id: p.id, last_sign_in_at: p.last_sign_in_at || null })); },
+      async tgLinks() { need(isMgr()); return clone(db.tg_links || []); },
+      async tgUnlink(profileId) { need(isMgr() || profileId === me().id); const n = (db.tg_links || []).length; db.tg_links = (db.tg_links || []).filter(l => l.profile_id !== profileId); save(); return db.tg_links.length < n; },
       async me() { return me() ? clone(me()) : null; },
 
       async loadAll() {

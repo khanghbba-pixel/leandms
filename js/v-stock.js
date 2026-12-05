@@ -199,7 +199,7 @@
     const showTab = t => {
       if (!$(`[data-panel="${t}"]`, v)) t = 'lines';
       ft.t = t;
-      $$('.ftabs button', v).forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
+      $$('.ftabs button', v).forEach(b => { b.setAttribute('aria-selected', String(b.dataset.tab === t)); if (b.dataset.tab === t) D.tabIntoView(b); });
       $$('.fpanel', v).forEach(x => { x.hidden = x.dataset.panel !== t; });
       if (t === 'ops' && !opsDrawn) { opsDrawn = true; drawOps($('[data-panel="ops"]', v), p, pending && (canValidate || (!linked && p.created_by === S.me.id))); }
       if (t === 'chat' && !chatDrawn) { chatDrawn = true; D.chatter($('#chat', v), 'picking', p.id, p.code); }
@@ -496,7 +496,7 @@
     };
     const pn = r => S.products.find(p => p.id === r.product_id)?.name || '';
     D.listView($('#lv', v), {
-      key: 'xnt', title: 'Xuất nhập tồn',
+      key: 'xnt', title: 'Xuất nhập tồn', phoneAmt: 'close', phoneMeta: ['open', 'in', 'out'],
       rowKey: r => `${r.product_id}|${r.location_id}|${r.lot || ''}`,
       rows,
       defaultOrder: (a, b) => pn(a).localeCompare(pn(b), 'vi') || a.location_id - b.location_id,
@@ -506,7 +506,7 @@
         { key: 'sku', label: 'Mã', get: r => S.products.find(p => p.id === r.product_id)?.sku || '', optional: 'hide' },
         { key: 'categ', label: 'Danh mục', get: r => D.categLabel(r.product_id, false), optional: 'hide', cls: 'clip' },
         { key: 'loc', label: 'Vị trí', get: r => D.locName(r.location_id) },
-        { key: 'lot', label: 'Lô', get: r => r.lot || '-' },
+        { key: 'lot', label: 'Lô', get: r => r.lot || '', render: r => (r.lot ? esc(r.lot) : '<span class="muted">-</span>') },
         { key: 'open', label: 'Tồn đầu', get: r => r.open, align: 'r', sum: true, fmt: num },
         { key: 'in', label: 'Nhập', get: r => r.inQ, align: 'r', sum: true, fmt: num },
         { key: 'out', label: 'Xuất', get: r => r.outQ, align: 'r', sum: true, fmt: num },

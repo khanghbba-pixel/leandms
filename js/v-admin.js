@@ -10,12 +10,26 @@
   const fetchLogins = () => (loginsP ||= D.Store.memberLogins()
     .then(rs => { const nx = Object.fromEntries((rs || []).map(x => [x.id, x.last_sign_in_at])); const ch = !loginsAt || JSON.stringify(nx) !== JSON.stringify(logins); logins = nx; loginsAt = Date.now(); return ch; })
     .catch(() => false).finally(() => { loginsP = null; }));
+  // Telegram đã liên kết: profile_id -> { tg_username, linked_at }. null = chưa có bảng (chưa chạy 03-telegram.sql)
+  let tgl = {}, tglOk = false, tglAt = 0;
+  const fetchTg = () => D.Store.tgLinks().then(rs => {
+    const nx = rs ? Object.fromEntries(rs.map(x => [x.profile_id, x])) : {};
+    const ch = !tglAt || JSON.stringify(nx) !== JSON.stringify(tgl) || tglOk !== !!rs; tgl = nx; tglOk = !!rs; tglAt = Date.now(); return ch;
+  }).catch(() => false);
+  const tgName = l => (l.tg_username ? '@' + l.tg_username : 'Đã liên kết');
+  async function unlinkTg(p, v) {
+    if (!(await D.confirm(`Huỷ liên kết Telegram của ${p.full_name}?`, 'Bot sẽ không trả lời Telegram này nữa. Người đó tạo mã mới trong trang Tài khoản để liên kết lại. Dùng khi mất điện thoại, đổi máy, nghỉ việc.', 'Huỷ liên kết'))) return false;
+    const ok = await D.attempt(() => D.Store.tgUnlink(p.id), 'Đã huỷ liên kết Telegram của ' + p.full_name);
+    if (ok) { tglAt = 0; await fetchTg(); members(v); }
+    return ok;
+  }
   const idleUi = v => v.isConnected && location.hash.replace(/^#\/?/, '').split('?')[0] === 'thanh-vien' && !$('#modal').innerHTML.trim()
     && !(document.activeElement && v.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) && !v.querySelector('tr.sel');
   async function members(v) {
     if (!D.isMgr()) return D.go('ban-hang');
     const cnt = id => S.orders.filter(o => D.salesOf(o) === id).length;
     if (Date.now() - loginsAt > 60000) fetchLogins().then(ch => { if (ch && idleUi(v)) members(v); });
+    if (Date.now() - tglAt > 60000) fetchTg().then(ch => { if (ch && idleUi(v)) members(v); });
     const idleNow = Number(S.settings?.idle_logout_minutes ?? 30);
     v.innerHTML = `
       <div class="page-head"><div><h1>Thành viên</h1><p class="sub">Chỉ Quản lý thấy trang này. Người ngoài không tự đăng ký được. Khoá tài khoản thay vì xoá để giữ lịch sử chứng từ.</p></div></div>
@@ -42,6 +56,9 @@
         { label: 'Mở khoá', only: p => !p.active, none: 'Các tài khoản chọn đang hoạt động', run: rs => D.bulkRun(rs, p => D.Store.saveProfile({ ...p, active: true }), 'Đã mở khoá') },
         { label: 'Đổi vai trò: Quản lý', only: p => p.role !== 'quan_ly' && p.id !== S.me.id, none: 'Không có tài khoản phù hợp (không đổi vai trò của chính mình)',
           confirm: rs => [`Cho ${rs.length} người làm Quản lý?`, 'Quản lý xem lời lỗ, chi phí, sửa mọi chứng từ, quản lý thành viên.', 'Đổi vai trò'], run: rs => D.bulkRun(rs, p => D.Store.saveProfile({ ...p, role: 'quan_ly' }), 'Đã đổi vai trò') },
+        { label: 'Huỷ liên kết Telegram', danger: true, only: p => !!tgl[p.id], none: 'Các tài khoản chọn chưa liên kết Telegram',
+          confirm: rs => [`Huỷ liên kết Telegram của ${rs.length} người?`, 'Bot sẽ không trả lời các Telegram này nữa. Muốn dùng lại thì người đó tạo mã mới trong trang Tài khoản.', 'Huỷ liên kết'],
+          run: async rs => { await D.bulkRun(rs, p => D.Store.tgUnlink(p.id), 'Đã huỷ liên kết'); tglAt = 0; await fetchTg(); members(v); } },
         { label: 'Đổi vai trò: Nhân viên', only: p => p.role !== 'nhan_vien' && p.id !== S.me.id, none: 'Không có tài khoản phù hợp (không đổi vai trò của chính mình)', run: rs => D.bulkRun(rs, p => D.Store.saveProfile({ ...p, role: 'nhan_vien' }), 'Đã đổi vai trò') }
       ],
       actions: '<button type="button" class="btn primary" id="add">Thêm thành viên</button>',
@@ -56,6 +73,9 @@
         { key: 'active', label: 'Trạng thái', get: p => (p.active ? 'Đang dùng' : 'Đã khoá'), render: p => D.pill(p.active ? 'Đang dùng' : 'Đã khoá', p.active ? 'var(--good)' : 'var(--bad)') },
         { key: 'orders', label: 'Đơn đã bán', get: p => cnt(p.id), align: 'r', fmt: D.num },
         { key: 'login', label: 'Đăng nhập gần nhất', get: p => logins[p.id] || '', render: p => (logins[p.id] ? D.fmtDT(logins[p.id]) : `<span class="muted">${loginsAt ? 'Chưa đăng nhập' : 'Đang lấy...'}</span>`) },
+        { key: 'tg', label: 'Telegram', phone: true, get: p => (tgl[p.id] ? tgName(tgl[p.id]) : ''),
+          render: p => (tgl[p.id] ? `<b>${esc(tgName(tgl[p.id]))}</b>` : `<span class="muted">${!tglAt ? 'Đang lấy...' : tglOk ? 'Chưa liên kết' : 'Chưa bật bot'}</span>`) },
+        { key: 'tgAt', label: 'Ngày liên kết Telegram', get: p => tgl[p.id]?.linked_at || '', render: p => (tgl[p.id] ? D.fmtDT(tgl[p.id].linked_at) : '') },
         { key: 'pw', label: 'Mật khẩu', get: p => (p.must_change_password ? 'Đang dùng mật khẩu tạm' : 'Đã tự đặt'), render: p => (p.must_change_password ? D.pill('Mật khẩu tạm', 'var(--warn)') : '<span class="muted">Đã tự đặt</span>'), optional: 'hide' },
         { key: 'acts', label: 'Hoạt động đang mở', get: p => openAct(p.id), align: 'r', fmt: D.num },
         { key: 'created', label: 'Ngày tạo', get: p => (p.created_at || '').slice(0, 10), fmt: D.fmtDate, optional: 'hide' }
@@ -63,6 +83,7 @@
       searchFields: [{ key: 'name', label: 'Họ tên', get: p => p.full_name }, { key: 'email', label: 'Email', get: p => p.email }],
       filters: [
         { key: 'on', group: 'Trạng thái', label: 'Đang dùng', fn: p => p.active }, { key: 'off', group: 'Trạng thái', label: 'Đã khoá', fn: p => !p.active },
+        { key: 'tgy', group: 'Telegram', label: 'Đã liên kết Telegram', fn: p => !!tgl[p.id] }, { key: 'tgn', group: 'Telegram', label: 'Chưa liên kết Telegram', fn: p => !tgl[p.id] },
         { key: 'mgr', group: 'Vai trò', label: 'Quản lý', fn: p => p.role === 'quan_ly' }, { key: 'staff', group: 'Vai trò', label: 'Nhân viên', fn: p => p.role === 'nhan_vien' }
       ],
       groupBys: [{ key: 'role', label: 'Vai trò', get: p => D.ROLE[p.role] }, { key: 'active', label: 'Trạng thái', get: p => (p.active ? 'Đang dùng' : 'Đã khoá') }],
@@ -95,9 +116,12 @@
         <label class="field wide"><span>Họ tên</span><input name="full_name" value="${esc(p.full_name)}" required></label>
         <label class="field"><span>Vai trò</span><select name="role" ${self ? 'disabled' : ''}><option value="nhan_vien">Nhân viên</option><option value="quan_ly">Quản lý</option></select></label>
         <label class="check" style="align-self:end;padding-bottom:10px"><input type="checkbox" name="active" ${p.active ? 'checked' : ''} ${self ? 'disabled' : ''}> Đang hoạt động</label>
+        <div class="wide tg-row"><span class="small">Telegram</span> ${tgl[p.id] ? `<b>${esc(tgName(tgl[p.id]))}</b> <span class="small">liên kết ${esc(D.fmtDT(tgl[p.id].linked_at))}</span> <button type="button" class="btn danger sm" id="tgun">Huỷ liên kết</button>` : `<span class="muted">${tglOk ? 'Chưa liên kết' : 'Chưa bật bot'}</span>`}</div>
         ${self ? '<p class="small wide" style="margin:0">Không tự đổi vai trò hay khoá chính mình, để luôn còn ít nhất 1 Quản lý. Đổi mật khẩu của bạn ở Tài khoản.</p>' : `<div class="wide"><button type="button" class="btn tint sm" id="resetpw">Cấp mật khẩu tạm mới</button><p class="small" style="margin:6px 0 0">Dùng khi người này quên mật khẩu. Mật khẩu cũ hết hiệu lực ngay, họ phải đổi mật khẩu khi đăng nhập lại.</p></div>`}</div>`,
       onOpen: form => {
         form.role.value = p.role;
+        const tb = form.querySelector('#tgun');
+        if (tb) tb.onclick = () => unlinkTg(p, v);   // hộp xác nhận thay chỗ bảng này, xong thì trang tự vẽ lại
         const rb = form.querySelector('#resetpw');
         if (rb) rb.onclick = async () => {
           if (!(await D.confirm(`Cấp mật khẩu tạm mới cho ${p.full_name}?`, 'Mật khẩu hiện tại của họ sẽ không dùng được nữa.', 'Cấp mật khẩu tạm'))) return;

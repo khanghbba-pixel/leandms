@@ -689,3 +689,28 @@
   D.empty = (title, text = '') => `<div class="empty"><b>${esc(title)}</b>${esc(text)}</div>`;
   D.routes = {};
 })();
+
+// Đưa tab đang chọn vào giữa thanh tab cuộn ngang (điện thoại), không cuộn cả trang
+window.DMS.tabIntoView = b => { const bar = b.parentElement; if (!bar || bar.scrollWidth <= bar.clientWidth) return; bar.scrollLeft = b.offsetLeft - (bar.clientWidth - b.offsetWidth) / 2; };
+
+// Điện thoại (dưới 640px): bảng chỉ xem 4-9 cột (dòng hàng phiếu kho, lịch sử giá, bảng phân tích...) tự thành thẻ:
+// mỗi ô mang nhãn cột (data-l), CSS table.tcard xếp ô đầu làm tiêu đề, các ô còn lại 2 cột "nhãn / giá trị". Không đụng bảng có ô nhập liệu.
+(() => {
+  const mq = matchMedia('(max-width:640px)');
+  let queued = false;
+  const cardify = () => {
+    queued = false;
+    if (!mq.matches) return;
+    document.querySelectorAll('#view .tbl-scroll > table:not(.tcard):not(.ledger):not(.cf-tbl), #view .tbl-wrap > table:not(.tcard), #view .sp-wrap > table:not(.tcard)').forEach(t => {
+      if (t.querySelector('input,select,textarea')) return;
+      const ths = [...t.querySelectorAll('thead tr:last-child th')].map(th => th.innerText.trim());
+      const wrap = t.parentElement, over = wrap.scrollWidth > wrap.clientWidth + 4;
+      if (ths.length < 3 || ths.length > 9 || (ths.length === 3 && !over) || (t.classList.contains('pl-tbl') && !t.classList.contains('months'))) return;
+      t.classList.add('tcard');
+      t.querySelectorAll('tbody tr, tfoot tr').forEach(tr => { let i = 0; [...tr.children].forEach(td => { if (!td.dataset.l && ths[i]) td.dataset.l = ths[i]; i += Number(td.colSpan) || 1; }); });
+    });
+  };
+  const kick = () => { if (!queued) { queued = true; requestAnimationFrame(cardify); } };
+  new MutationObserver(kick).observe(document.documentElement, { childList: true, subtree: true });
+  mq.addEventListener?.('change', kick);
+})();

@@ -201,7 +201,7 @@
       const hit = t.h === '' ? path === '' : (path === t.h || (rest !== null && /^(\d+|moi)(\/|$)/.test(rest))); if (hit && t.h.length > len) { on = i; len = t.h.length; } });
     const al = D.myAlerts(), n = al.due + al.unread;
     dock.style.gridTemplateColumns = `repeat(${tabs.length + 1},1fr)`;
-    dock.innerHTML = tabs.map((t, i) => `<a href="#/${t.h}" class="${i === on ? 'on' : ''}" ${i === on ? 'aria-current="page"' : ''}>${D.tic(t.i)}${i === 0 && n ? `<i class="dock-n">${n > 99 ? '99+' : n}</i>` : ''}<span>${esc(t.t)}</span></a>`).join('')
+    dock.innerHTML = tabs.map((t, i) => `<a href="#/${t.h}" class="${i === on ? 'on' : ''}" ${i === on ? 'aria-current="page"' : ''}>${D.tic(t.i)}${i === 0 && n && on !== 0 ? `<i class="dock-n">${n > 99 ? '99+' : n}</i>` : ''}<span>${esc(t.t)}</span></a>`).join('')
       + `<button type="button" data-tab="more" class="${on < 0 ? 'on' : ''}" aria-label="Thêm: menu ${mod ? esc(mod.t) : ''} và ứng dụng khác">${D.tic('more')}<span>Thêm</span></button>`;
     $('[data-tab="more"]', dock).onclick = () => D.moreSheet(mod);
     // Đang ở form sửa / tạo bản ghi thì ẩn nút + để không che nút Lưu

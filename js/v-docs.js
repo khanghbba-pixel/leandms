@@ -357,7 +357,7 @@
       </form>`;
     // Tab bên phải
     const ft = D.filter('ftab-' + cfg.type, { t: 'lines' });
-    const showTab = t => { if (!$(`[data-panel="${t}"]`, v)) t = 'lines'; ft.t = t; $$('.ftabs button', v).forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t))); $$('.fpanel', v).forEach(p => { p.hidden = p.dataset.panel !== t; }); };
+    const showTab = t => { if (!$(`[data-panel="${t}"]`, v)) t = 'lines'; ft.t = t; $$('.ftabs button', v).forEach(b => { b.setAttribute('aria-selected', String(b.dataset.tab === t)); if (b.dataset.tab === t) D.tabIntoView(b); }); $$('.fpanel', v).forEach(p => { p.hidden = p.dataset.panel !== t; }); };
     $$('.ftabs button', v).forEach(b => { b.onclick = () => showTab(b.dataset.tab); });
     showTab(ft.t);
     const pay2 = $('#pay2', v); if (pay2) pay2.onclick = () => $('#pay', v)?.click();

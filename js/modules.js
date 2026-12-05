@@ -160,7 +160,11 @@
     const { n, tip } = badges();
     const h = new Date().getHours();
     const al = D.myAlerts();
-    const todo = Object.entries(n).filter(([k, x]) => x && mods.some(m => m.k === k));
+    const todo = Object.entries(n).filter(([k, x]) => x && mods.some(m => m.k === k)).flatMap(([k, x]) => {
+      if (k !== 'kt') return [[k, x]];
+      const over = Object.values(D.calc.ledger('customer')).filter(r => r.aging[1] + r.aging[2] + r.aging[3] > 0).length;
+      return [over ? ['kt', over, 'khách nợ quá hạn trên 30 ngày', 'cong-no'] : null, x - over > 0 ? ['kt', 'Tháng trước', 'chưa chốt sổ', 'chot-so'] : null].filter(Boolean);
+    });
     // Đơn gần đây của tôi (nhân viên) hoặc của cả nhóm (quản lý)
     const mine = S.orders.filter(o => D.isMgr() || o.created_by === S.me.id || D.salesOf?.(o) === S.me.id)
       .slice().sort((a, b) => String(b.order_date).localeCompare(String(a.order_date)) || b.id - a.id).slice(0, 5);
@@ -174,7 +178,7 @@
       <div class="quick">${D.QUICK().map((q, i) => `<button type="button" class="qa" data-q="${i}">${D.tic(q.i)}<span>${esc(q.t)}</span></button>`).join('')}</div>
       <div class="home-cols">
         <section class="card home-card"><div class="card-head"><h2>Cần làm</h2></div>
-          ${todo.length ? `<div class="todo-list">${todo.map(([k, x]) => { const m = mods.find(y => y.k === k); return `<a href="#/${m.home}" class="todo-row">${D.appIcon(m.g, m.c, 32)}<span class="t"><b class="num">${x}</b> ${esc(tip[k])}</span>${D.tic('chev', 'chev')}</a>`; }).join('')}</div>` : '<p class="muted home-empty">Không có việc gì đang chờ. Tạo đơn mới hoặc check-in khách để bắt đầu ngày làm việc.</p>'}
+          ${todo.length ? `<div class="todo-list">${todo.map(([k, x, t, h]) => { const m = mods.find(y => y.k === k); return `<a href="#/${h || m.home}" class="todo-row">${D.appIcon(m.g, m.c, 32)}<span class="t"><b class="num">${x}</b> ${esc(t || tip[k])}</span>${D.tic('chev', 'chev')}</a>`; }).join('')}</div>` : '<p class="muted home-empty">Không có việc gì đang chờ. Tạo đơn mới hoặc check-in khách để bắt đầu ngày làm việc.</p>'}
         </section>
         <section class="card home-card"><div class="card-head"><h2>${D.isMgr() ? 'Đơn mới nhất' : 'Đơn của tôi'}</h2><a href="#/ban-hang" class="small">Xem tất cả</a></div>
           ${mine.length ? `<div class="todo-list">${mine.map(o => `<a href="#/ban-hang/${o.id}" class="todo-row ord"><span class="t"><b>${esc(o.partner_name || 'Khách lẻ')}</b><span class="small">${esc(o.code || '')} · ${esc(D.fmtDate(o.order_date))}</span></span><span class="r"><b class="num">${esc(D.money(o.total))}</b>${D.statusPill(D.DOCS.order, o.status)}</span></a>`).join('')}</div>` : '<p class="muted home-empty">Chưa có đơn nào. Bấm "Tạo đơn bán" để lập đơn đầu tiên.</p>'}

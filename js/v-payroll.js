@@ -563,7 +563,7 @@
         <div class="card"><h2>2. KPI tháng (tổng ${money(P.kpi_total)})</h2>
           <div class="form-grid"><label class="field"><span>Tổng tiền KPI (đ/tháng)</span>${inp('kpi_total', P.kpi_total)}</label>
           <label class="field"><span>Cách tính từng tiêu chí</span><select name="kpi_mode" ${dis}><option value="ty_le" ${P.kpi_mode !== 'dat' ? 'selected' : ''}>Theo tỷ lệ hoàn thành (tối đa 100%)</option><option value="dat" ${P.kpi_mode === 'dat' ? 'selected' : ''}>Phải đạt đủ mới được tính</option></select></label></div>
-          <div class="sp-wrap"><table class="lines pol-tbl"><thead><tr><th>KPI</th><th class="r">Tỷ trọng %</th><th>Mục tiêu</th></tr></thead><tbody>
+          <div class="sp-wrap"><table class="lines pol-tbl pol-kpi"><thead><tr><th>KPI</th><th class="r">Tỷ trọng %</th><th>Mục tiêu</th></tr></thead><tbody>
             <tr><td><b>Đại lý tiếp cận</b></td><td>${pct('w_tiep_can', W.tiep_can)}</td><td>Viếng thăm ≥ ${pct('visit_per_day', P.visit_per_day)} đại lý/ngày, check-in có GPS, hình ảnh</td></tr>
             <tr><td><b>Đại lý mở mới</b></td><td>${pct('w_mo_moi', W.mo_moi)}</td><td>≥ ${pct('new_dealers', P.new_dealers)} đại lý/tháng có đơn hàng thứ 2 ≥ ${inp('new_min_order', P.new_min_order)} đ/lần</td></tr>
             <tr><td><b>Đại lý tái mua</b></td><td>${pct('w_tai_mua', W.tai_mua)}</td><td>≥ ${pct('rebuy_share', P.rebuy_share)}% khách đã mở bán các tháng trước tái mua ≥ ${inp('rebuy_min_order', P.rebuy_min_order)} đ/lần, hoặc đạt doanh số được giao</td></tr>

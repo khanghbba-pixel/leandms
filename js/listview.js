@@ -101,7 +101,7 @@
       if (!cfg.tabs) return;
       if (!cfg.tabs.some(t => t[0] === k)) k = cfg.tabs[0][0];
       const st = D.filter('rtab-' + cfg.tabKey, { t: k }); st.t = k;
-      $$('.ftabs button', host).forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === k)));
+      $$('.ftabs button', host).forEach(b => { b.setAttribute('aria-selected', String(b.dataset.tab === k)); if (b.dataset.tab === k) D.tabIntoView(b); });
       $$('.fpanel', host).forEach(p => { p.hidden = p.dataset.panel !== k; });
       cfg.renderTab?.(k, panel(k));
     };
@@ -447,18 +447,18 @@
       // Cột đầu là mã (chứng từ, sản phẩm): lấy tên đối tác / tên sản phẩm làm tiêu đề thẻ, mã chuyển xuống dòng phụ
       const pc = vc[0] && /code|sku/.test(vc[0].key) ? vc.find(c => /^(partner|cust|customer|supplier|name)$/.test(c.key)) : null;
       const c0 = pc || vc[0];
-      const amt = vc.find(c => c.sum) || vc.find(c => c.align === 'r' && c !== c0);
-      const rest = vc.filter(c => c !== c0 && c !== amt);
+      const amt = (cfg.phoneAmt && vc.find(c => c.key === cfg.phoneAmt)) || vc.find(c => c.sum) || vc.find(c => c.align === 'r' && c !== c0);
+      const rest = vc.filter(c => c !== c0 && c !== amt).sort((x, y) => (y.phone ? 1 : 0) - (x.phone ? 1 : 0)); // cột có phone: true lên thẻ điện thoại trước
       const lim = Math.max(st.phoneLim || 40, 40);
       $('.pager', host).innerHTML = '';
       const card = r => {
         const parts = rest.map(c => cellHtml(c, r)).filter(h => h && String(h).replace(/<[^>]*>/g, '').trim());
         const pills = [...new Map(parts.filter(h => /class="pill/.test(h)).map(h => [h.replace(/<[^>]*>/g, '').trim(), h])).values()].slice(0, 2);
-        const meta = parts.filter(h => !/class="pill/.test(h)).slice(0, 2);
+        const meta = cfg.phoneMeta ? cfg.phoneMeta.map(k => vc.find(c => c.key === k) || cfg.columns.find(c => c.key === k)).filter(Boolean).map(c => `${esc(c.label)} ${cellHtml(c, r)}`) : parts.filter(h => !/class="pill/.test(h)).slice(0, 2);
         const href = cfg.rowHref && cfg.rowHref(r);
         return `<div class="ml-row ${cfg.rowClass ? cfg.rowClass(r) : ''}" ${href ? `data-href="${esc(href)}"` : cfg.onRow ? `data-ri="${lastRows.indexOf(r)}"` : ''} tabindex="0" role="${href || cfg.onRow ? 'link' : 'listitem'}">
           <div class="ml-main"><div class="ml-t">${cellHtml(c0, r)}</div>${meta.length ? `<div class="ml-m">${meta.join('<i>·</i>')}</div>` : ''}</div>
-          <div class="ml-side">${amt ? `<b class="num">${cellHtml(amt, r)}</b>` : ''}${pills.join('')}</div></div>`;
+          <div class="ml-side">${amt ? `${cfg.phoneAmt ? `<small class="ml-al">${esc(amt.label)}</small>` : ''}<b class="num">${cellHtml(amt, r)}</b>` : ''}${pills.join('')}</div></div>`;
       };
       const body = $('.lv-body', host);
       body.innerHTML = rows.length ? `<div class="ml">${rows.slice(0, lim).map(card).join('')}</div>${rows.length > lim ? `<button type="button" class="btn ml-more" data-more>Xem thêm ${num(Math.min(40, rows.length - lim))} / còn ${num(rows.length - lim)}</button>` : ''}`
