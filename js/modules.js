@@ -111,21 +111,15 @@
     target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.500"/>'
   };
   D.tic = (k, cls = '') => `<svg class="tic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${TI[k]}</svg>`;
-  // Thanh dưới (bản 8.2): đổi theo module đang mở. Luôn có Trang chủ ở đầu và Thêm ở cuối; giữa là tối đa 3 mục hay dùng của module.
-  const DOCK = {
-    '': [{ t: 'Đơn hàng', h: 'ban-hang', i: 'order' }, { t: 'Kho', h: 'kho', i: 'box' }, { t: 'Công việc', h: 'viec', i: 'check' }],
-    dash: [{ t: 'Tổng hợp', h: 'tong-quan', i: 'chart' }, { t: 'Bán hàng', h: 'tong-quan/ban-hang', i: 'order' }, { t: 'Công nợ', h: 'tong-quan/cong-no', i: 'wallet' }],
-    cv: [{ t: 'Việc', h: 'viec', i: 'check' }, { t: 'Hoạt động', h: 'hoat-dong', i: 'clock' }, { t: 'Hộp thư', h: 'hop-thu', i: 'mail' }],
-    lh: [{ t: 'Liên hệ', h: 'lien-he', i: 'people' }, { t: 'Khách', h: 'lien-he/khach-hang', i: 'user' }, { t: 'NCC', h: 'lien-he/nha-cung-cap', i: 'cart' }],
-    ban: [{ t: 'Đơn hàng', h: 'ban-hang', i: 'order' }, { t: 'Khách', h: 'khach-hang', i: 'people' }, { t: 'Sản phẩm', h: 'san-pham', i: 'tag' }],
-    mua: [{ t: 'Đơn mua', h: 'mua-hang', i: 'cart' }, { t: 'NCC', h: 'nha-cung-cap', i: 'people' }],
-    kho: [{ t: 'Kho', h: 'kho', i: 'box' }, { t: 'Phiếu xuất', h: 'kho/phieu-xuat', i: 'out' }, { t: 'Phiếu nhập', h: 'kho/phieu-nhap', i: 'in' }],
-    kt: [{ t: 'Kế toán', h: 'ke-toan', i: 'wallet' }, { t: 'Phải thu', h: 'cong-no', i: 'people' }, { t: 'Thu chi', h: 'cong-no/phieu', i: 'cash' }],
-    lt: [{ t: 'Check-in', h: 'vieng-tham/chon', i: 'pin' }, { t: 'Viếng thăm', h: 'vieng-tham', i: 'list' }, { t: 'KPI', h: 'luong-thuong/kpi', i: 'target' }],
-    bh: [{ t: 'Bảo hành', h: 'bao-hanh', i: 'shield' }, { t: 'Tra cứu', h: 'bao-hanh/tra-cuu', i: 'search' }],
-    cd: [{ t: 'Tài khoản', h: 'tai-khoan', i: 'user' }, { t: 'Thành viên', h: 'thanh-vien', i: 'people', mgr: true }]
-  };
-  D.TABS = mod => [{ t: 'Trang chủ', h: '', i: 'today' }, ...(DOCK[mod ? mod.k : ''] || []).filter(x => !x.mgr || D.isMgr())];
+  // Thanh dưới (bản 8.6, theo app CRM anh Hai gửi): 5 mục cố định, không đổi theo module, để luôn biết mình đang ở đâu.
+  // m = trang (phần đầu đường dẫn) làm sáng mục đó; trang không thuộc 4 mục đầu thì sáng "Khác".
+  D.TABS = () => [
+    { t: 'Trang chủ', h: '', i: 'today', m: [''] },
+    { t: 'Khách hàng', h: 'khach-hang', i: 'people', m: ['khach-hang', 'lien-he/khach-hang'] },
+    { t: 'Đơn hàng', h: 'ban-hang', i: 'order', m: ['ban-hang', 'don-hang'] },
+    { t: 'Hàng hóa', h: 'san-pham', i: 'box', m: ['san-pham'] },
+    { t: 'Khác', h: 'khac', i: 'more', m: [] }
+  ];
   // Số việc đến hạn + thông báo chưa đọc của tôi (hiện trên Trang chủ khi điện thoại không còn thanh trên)
   D.myAlerts = () => ({
     due: (S.activities || []).filter(a => a.user_id === S.me.id && D.actState(a) !== 'planned').length,
@@ -172,6 +166,7 @@
           <a class="home-ic" href="#/hop-thu" aria-label="Thông báo${al.unread ? `: ${al.unread} chưa đọc` : ''}">${D.tic('bell')}${al.unread ? `<span class="st-n">${al.unread}</span>` : ''}</a>
           <a class="home-ic av" href="#/tai-khoan" aria-label="Tài khoản"><span class="avatar">${esc(D.initials(S.me.full_name))}</span></a></div></div>
       <div class="quick">${D.QUICK().map((q, i) => `<button type="button" class="qa" data-q="${i}">${D.tic(q.i)}<span>${esc(q.t)}</span></button>`).join('')}</div>
+      ${monthTiles()}
       <div class="home-cols">
         <section class="card home-card"><div class="card-head"><h2>Cần làm</h2></div>
           ${todo.length ? `<div class="todo-list">${todo.map(([k, x, t, h]) => { const m = mods.find(y => y.k === k); return `<a href="#/${h || m.home}" class="todo-row">${D.appIcon(m.g, m.c, 32)}<span class="t"><b class="num">${x}</b> ${esc(t || tip[k])}</span>${D.tic('chev', 'chev')}</a>`; }).join('')}</div>` : '<p class="muted home-empty">Không có việc gì đang chờ. Tạo đơn mới hoặc check-in khách để bắt đầu ngày làm việc.</p>'}
@@ -180,11 +175,90 @@
           ${mine.length ? `<div class="todo-list">${mine.map(o => `<a href="#/ban-hang/${o.id}" class="todo-row ord"><span class="t"><b>${esc(o.partner_name || 'Khách lẻ')}</b><span class="small">${esc(o.code || '')} · ${esc(D.fmtDate(o.order_date))}</span></span><span class="r"><b class="num">${esc(D.money(o.total))}</b>${D.statusPill(D.DOCS.order, o.status)}</span></a>`).join('')}</div>` : '<p class="muted home-empty">Chưa có đơn nào. Bấm "Tạo đơn bán" để lập đơn đầu tiên.</p>'}
         </section>
       </div>
-      <h2 class="home-h">Ứng dụng</h2>
+      <h2 class="home-h apps-h">Ứng dụng</h2>
       <div class="apps">${mods.map(m => `<a class="app" href="#/${m.home}" title="${n[m.k] ? `${n[m.k]} ${tip[m.k]}` : m.t}">
         <span class="app-ic">${D.appIcon(m.g, m.c, 52)}${n[m.k] ? `<span class="badge-n">${n[m.k]}</span>` : ''}</span><span class="app-t">${esc(m.t)}</span></a>`).join('')}</div>
     </div>`;
     $$('.quick [data-q]', v).forEach(b => { b.onclick = () => quickRun(D.QUICK()[+b.dataset.q]); });
   }
   D.routes[''] = v => home(v);
+
+  // ---------- Bản 8.6: 4 ô "Tháng này" trên Trang chủ (chỉ đọc số liệu có sẵn, so với cùng kỳ tháng trước) ----------
+  function monthTiles() {
+    const t = D.today(), day = +t.slice(8, 10);
+    const cur0 = t.slice(0, 8) + '01';
+    const pd = new Date(+t.slice(0, 4), +t.slice(5, 7) - 2, 1);
+    const pdays = new Date(pd.getFullYear(), pd.getMonth() + 1, 0).getDate();
+    const pm = `${pd.getFullYear()}-${String(pd.getMonth() + 1).padStart(2, '0')}-`;
+    const prev0 = pm + '01', prev1 = pm + String(Math.min(day, pdays)).padStart(2, '0');
+    const inCur = d => d && d >= cur0 && d <= t, inPrev = d => d && d >= prev0 && d <= prev1;
+    const mine = o => D.isMgr() || o.created_by === S.me.id || D.salesOf?.(o) === S.me.id;
+    const counted = D.DOCS.order.counted;
+    const ords = S.orders.filter(o => counted.includes(o.status) && mine(o));
+    const pick = f => ords.filter(o => f(String(o.order_date || '').slice(0, 10)));
+    const oc = pick(inCur), op = pick(inPrev);
+    const buyers = l => new Set(l.map(o => o.partner_id || o.customer_id || o.partner_name)).size;
+    const custs = S.customers || [];
+    const newC = f => custs.filter(c => f(String(c.created_at || '').slice(0, 10)) && (D.isMgr() || c.created_by === S.me.id)).length;
+    const sum = l => D.sum(l, o => Number(o.total) || 0);
+    const tiles = [
+      { t: 'Đơn hàng', v: oc.length, p: op.length, f: D.num, h: 'ban-hang' },
+      { t: 'Doanh số', v: sum(oc), p: sum(op), f: D.short, h: 'ban-hang' },
+      { t: 'Khách mua hàng', v: buyers(oc), p: buyers(op), f: D.num, h: 'khach-hang' },
+      { t: 'Khách mới', v: newC(inCur), p: newC(inPrev), f: D.num, h: 'khach-hang' }
+    ];
+    // Cả hai kỳ bằng 0 thì không hiện %, tránh kiểu "▲ 0%" gây hiểu nhầm
+    const delta = (v, p) => !v && !p ? '' : !p ? '<span class="mt-d up">Mới</span>'
+      : (() => { const x = Math.round((v - p) / p * 100); return x === 0 ? '<span class="mt-d">Bằng kỳ trước</span>' : `<span class="mt-d ${x > 0 ? 'up' : 'down'}">${x > 0 ? '▲' : '▼'} ${Math.abs(x)}%</span>`; })();
+    return `<section class="mtiles-w"><div class="mtiles-h"><h2>Tháng này</h2><span class="small muted">so với cùng kỳ tháng trước</span></div>
+      <div class="mtiles">${tiles.map(x => `<a class="mt" href="#/${x.h}"><span class="mt-t">${esc(x.t)}</span><b class="mt-v num">${esc(x.f(x.v))}</b>${delta(x.v, x.p)}</a>`).join('')}</div></section>`;
+  }
+  D.monthTiles = monthTiles;
+
+  // ---------- Bản 8.6: trang "Khác" (mục cuối thanh dưới) như app CRM anh Hai gửi ----------
+  // Mọi mục menu lá mà người dùng được xem, kèm module để lấy icon
+  const leaves = () => {
+    const out = [], seen = new Set();
+    D.MODULES().forEach(m => m.menu.forEach(i => (i.ch || [i]).forEach(c => { if (!seen.has(c.h)) { seen.add(c.h); out.push({ ...c, m, grp: i.ch ? i.t : '' }); } })));
+    return out;
+  };
+  const PIN_DEF = ['viec', 'vieng-tham/chon', 'cong-no', 'kho', 'mua-hang', 'bao-hanh', 'luong-thuong/kpi', 'tong-quan'];
+  const pinKey = () => 'leandms-pins-' + (S.me && S.me.id);
+  const getPins = () => { try { const x = JSON.parse(localStorage.getItem(pinKey())); if (Array.isArray(x)) return x; } catch (e) { /* dùng mặc định */ } return PIN_DEF; };
+  // Mục "Tổng quan" / "Tổng hợp" của module nào cũng trùng tên: ghim thì hiện tên module cho dễ phân biệt
+  const tile = (h, t, m) => `<a class="kh-it" href="#/${esc(h)}">${D.appIcon(m.g, m.c, 40)}<span>${esc(/^Tổng (quan|hợp)$/.test(t) ? m.t : t)}</span></a>`;
+  function khac(v) {
+    D.nav = null;
+    const all = leaves(), mods = D.MODULES();
+    const pins = getPins().map(h => all.find(x => x.h === h)).filter(Boolean);
+    const reps = all.filter(x => x.grp === 'Báo cáo');
+    const al = D.myAlerts();
+    v.innerHTML = `<div class="khac">
+      <a class="kh-me" href="#/tai-khoan"><span class="avatar">${esc(D.initials(S.me.full_name))}</span><span class="kh-me-t"><b>${esc(S.me.full_name)}</b><small>${esc(D.ROLE[S.me.role] || '')}</small></span>${D.tic('chev', 'chev')}</a>
+      <section class="kh-sec"><div class="kh-h"><h2>Đã ghim</h2></div>
+        <div class="kh-grid">${pins.map(x => tile(x.h, x.t, x.m)).join('') || '<p class="muted small">Chưa ghim mục nào.</p>'}</div>
+        <button type="button" class="btn kh-edit" data-pin-edit>Tùy chỉnh</button></section>
+      <section class="kh-sec"><div class="kh-h"><h2>Ứng dụng</h2></div>
+        <div class="kh-grid">${mods.map(m => `<button type="button" class="kh-it" data-mod="${esc(m.k)}">${D.appIcon(m.g, m.c, 40)}<span>${esc(m.t)}</span></button>`).join('')}</div></section>
+      ${reps.length ? `<section class="kh-sec"><div class="kh-h"><h2>Báo cáo</h2></div>
+        <div class="kh-list">${reps.map(x => `<a href="#/${esc(x.h)}"><span>${esc(x.t)}</span><small>${esc(x.m.t)}</small>${D.tic('chev', 'chev')}</a>`).join('')}</div></section>` : ''}
+      <section class="kh-sec"><div class="kh-h"><h2>Tiện ích</h2></div>
+        <div class="kh-list"><a href="#/hoat-dong"><span>Hoạt động của tôi</span>${al.due ? `<small>${al.due} cần làm</small>` : ''}${D.tic('chev', 'chev')}</a>
+          <a href="#/hop-thu"><span>Thông báo, hộp thư</span>${al.unread ? `<small>${al.unread} chưa đọc</small>` : ''}${D.tic('chev', 'chev')}</a>
+          <a href="landing/" target="_blank" rel="noopener"><span>Trang tuyển Sales và sản phẩm ↗</span></a></div></section>
+    </div>`;
+    $$('[data-mod]', v).forEach(b => { b.onclick = () => D.moreSheet(mods.find(m => m.k === b.dataset.mod)); });
+    $('[data-pin-edit]', v).onclick = () => pinSheet(v);
+  }
+  function pinSheet(v) {
+    const all = leaves(), on = new Set(getPins());
+    const byMod = D.MODULES().map(m => ({ m, l: all.filter(x => x.m.k === m.k) })).filter(g => g.l.length);
+    D.sheet({
+      title: 'Chọn mục ghim', sub: 'Mục đã ghim hiện ở đầu trang Khác.',
+      body: `<div class="pin-f">${byMod.map(g => `<h3>${esc(g.m.t)}</h3>${g.l.map(x => `<label class="pin-r"><input type="checkbox" name="p" value="${esc(x.h)}" ${on.has(x.h) ? 'checked' : ''}><span>${esc(x.t)}</span></label>`).join('')}`).join('')}</div>`,
+      danger: { label: 'Về mặc định', run: () => { localStorage.removeItem(pinKey()); setTimeout(() => khac(v)); return true; } },
+      onSubmit: f => { localStorage.setItem(pinKey(), JSON.stringify($$('input[name="p"]:checked', f).map(i => i.value))); setTimeout(() => khac(v)); return true; }
+    });
+  }
+  D.routes.khac = v => khac(v);
 })();

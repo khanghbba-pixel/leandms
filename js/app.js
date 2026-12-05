@@ -191,19 +191,16 @@
     bg.hidden = !mod;
     bg.onclick = () => D.moreSheet(mod);
   }
-  // Thanh dưới (điện thoại, bản 8.2): vẽ theo module đang mở; sáng mục có đường dẫn khớp dài nhất, không khớp thì sáng "Thêm"
-  function markTab(page, mod) {
+  // Thanh dưới (điện thoại, bản 8.6): 5 mục cố định; sáng mục khớp phần đầu đường dẫn, không khớp mục nào thì sáng "Khác"
+  function markTab() {
     const dock = $('.dock'); if (!dock) return;
     const path = location.hash.replace(/^#\/?/, '').split('?')[0];
-    const tabs = D.TABS(mod);
-    let on = -1, len = -1;
-    tabs.forEach((t, i) => { const rest = path.startsWith(t.h + '/') ? path.slice(t.h.length + 1) : null; // trang con chỉ tính khi là bản ghi (số) hoặc tạo mới
-      const hit = t.h === '' ? path === '' : (path === t.h || (rest !== null && /^(\d+|moi)(\/|$)/.test(rest))); if (hit && t.h.length > len) { on = i; len = t.h.length; } });
+    const tabs = D.TABS();
+    const hit = t => t.m.some(m => m === '' ? path === '' : path === m || path.startsWith(m + '/'));
+    let on = tabs.findIndex(hit); if (on < 0) on = tabs.length - 1;
     const al = D.myAlerts(), n = al.due + al.unread;
-    dock.style.gridTemplateColumns = `repeat(${tabs.length + 1},1fr)`;
-    dock.innerHTML = tabs.map((t, i) => `<a href="#/${t.h}" class="${i === on ? 'on' : ''}" ${i === on ? 'aria-current="page"' : ''}>${D.tic(t.i)}${i === 0 && n && on !== 0 ? `<i class="dock-n">${n > 99 ? '99+' : n}</i>` : ''}<span>${esc(t.t)}</span></a>`).join('')
-      + `<button type="button" data-tab="more" class="${on < 0 ? 'on' : ''}" aria-label="Thêm: menu ${mod ? esc(mod.t) : ''} và ứng dụng khác">${D.tic('more')}<span>Thêm</span></button>`;
-    $('[data-tab="more"]', dock).onclick = () => D.moreSheet(mod);
+    dock.style.gridTemplateColumns = `repeat(${tabs.length},1fr)`;
+    dock.innerHTML = tabs.map((t, i) => `<a href="#/${t.h}" class="${i === on ? 'on' : ''}" ${i === on ? 'aria-current="page"' : ''}>${D.tic(t.i)}${i === 0 && n && on !== 0 ? `<i class="dock-n">${n > 99 ? '99+' : n}</i>` : ''}<span>${esc(t.t)}</span></a>`).join('');
     // Đang ở form sửa / tạo bản ghi thì ẩn nút + để không che nút Lưu
     document.body.classList.toggle('in-form', /\/(moi|\d+)(\/|$|\?)/.test(location.hash));
   }
@@ -230,8 +227,9 @@
     const page = parts[0] || '';
     const mod = D.moduleOf(page);
     moduleBar(mod);
-    markTab(page, mod);
+    markTab();
     document.body.classList.toggle('at-home', !page);
+    document.body.classList.toggle('at-khac', page === 'khac');
     const two = parts.slice(0, 2).join('/');
     markNav(qs && params.get('status') ? raw : ['kho', 'cong-no', 'hoa-hong', 'tong-quan', 'lien-he', 'ke-toan', 'hoat-dong'].includes(page) ? two : page);
     $$('.dd.open').forEach(x => x.classList.remove('open'));

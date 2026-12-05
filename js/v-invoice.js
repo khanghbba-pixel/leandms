@@ -123,7 +123,7 @@
       </div>
       <div class="filters">
         <div class="seg" id="st">${[['cho_xuat', 'Chờ xuất'], ['da_xuat', 'Đã xuất'], ['huy', 'Đã huỷ'], ['all', 'Tất cả']].map(([k, t]) => `<button type="button" data-s="${k}" aria-pressed="${st.s === k}">${t}</button>`).join('')}</div>
-        <input type="search" id="q" placeholder="Tìm mã, khách, MST, số HĐ" value="${esc(st.q)}" aria-label="Tìm">
+        <input type="search" id="q" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Tìm mã, khách, MST, số HĐ" value="${esc(st.q)}" aria-label="Tìm">
         ${D.isMgr() ? `<label class="check small"><input type="checkbox" id="incl" ${S.settings.price_incl_vat === true ? 'checked' : ''}> Giá trên đơn bán đã gồm thuế GTGT</label>` : ''}
       </div>
       <section class="card flush">${rows.length ? `<div class="tbl-scroll" style="margin:0"><table class="lines inv-tbl"><thead><tr><th>Mã</th><th>Ngày</th><th>Đơn · lần giao</th><th>Khách</th><th>MST</th><th class="r">Tổng</th><th>Trạng thái</th><th>Số HĐ</th></tr></thead><tbody>

@@ -194,7 +194,7 @@
             <div class="cp-gmenu" hidden><button type="button" data-xls>Xuất Excel</button><button type="button" data-colq>${st.colqOn ? 'Ẩn ô tìm theo cột' : 'Tìm theo từng cột'}</button><button type="button" data-colreset>Đặt lại cột mặc định</button></div></span>
         </div>
         <div class="sbox">
-          <div class="sfield">${D.icon('search', 'sic')}<div class="facets"></div><input class="sq" type="search" placeholder="Tìm..." aria-label="Tìm kiếm" autocomplete="off"><button type="button" class="sdrop" aria-label="Bộ lọc, nhóm và yêu thích" aria-expanded="false">${D.icon('down')}</button></div>
+          <div class="sfield">${D.icon('search', 'sic')}<div class="facets"></div><input class="sq" type="search" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Tìm..." aria-label="Tìm kiếm" autocomplete="off"><button type="button" class="sdrop" aria-label="Bộ lọc, nhóm và yêu thích" aria-expanded="false">${D.icon('down')}</button></div>
           <div class="sugg" hidden></div>
           <div class="spanel" hidden></div>
         </div>
@@ -757,7 +757,7 @@
       const rows = apply();
       lastRows = rows;
       const sumCols = cols.filter(c => c.sum && c.metaSum);
-      $('.cp-meta', host).innerHTML = `${num(rows.length)} dòng${sumCols.map(c => ` · ${esc(c.label)} ${esc((c.fmt || D.money)(D.sum(rows, r => Number(c.get(r)) || 0)))}`).join('')}`;
+      $('.cp-meta', host).innerHTML = `Tổng số: ${num(rows.length)}${sumCols.map(c => ` · ${esc(c.label)} ${esc((c.fmt || D.money)(D.sum(rows, r => Number(c.get(r)) || 0)))}`).join('')}`;
       renderGrpBtns(rows);
       $('.colmenu', host).hidden = true;
       const ph = mq.matches;

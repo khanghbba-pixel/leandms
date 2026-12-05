@@ -87,7 +87,10 @@
 
     const place = () => {
       const r = input.getBoundingClientRect();
-      const below = window.innerHeight - r.bottom;
+      // iPhone: bàn phím không làm innerHeight nhỏ lại, phải lấy vùng nhìn thấy (visualViewport) để danh sách không chui dưới bàn phím
+      const vv = window.visualViewport, vh = vv ? vv.height + vv.offsetTop : window.innerHeight;
+      const below = vh - r.bottom;
+      menu.style.maxHeight = Math.min(320, Math.max(160, (below < 260 && r.top > below ? r.top : below) - 12)) + 'px';
       menu.style.minWidth = Math.max(r.width, 240) + 'px';
       menu.style.left = Math.min(r.left, window.innerWidth - Math.max(r.width, 240) - 8) + 'px';
       if (below < 260 && r.top > below) { menu.style.top = ''; menu.style.bottom = (window.innerHeight - r.top + 4) + 'px'; }
@@ -243,6 +246,7 @@
     caret.addEventListener('mousedown', e => e.preventDefault());
     caret.addEventListener('click', () => { if (menu.isConnected) close(); else { input.focus(); render(true); } });
     window.addEventListener('resize', () => { if (menu.isConnected) place(); });
+    window.visualViewport?.addEventListener('resize', () => { if (menu.isConnected) place(); });
     document.addEventListener('scroll', e => { if (menu.isConnected && !menu.contains(e.target)) place(); }, true);
 
     const api = {

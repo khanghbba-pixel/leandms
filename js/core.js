@@ -686,7 +686,7 @@
     no: [['cong-no', 'Phải thu khách hàng'], ['cong-no/phai-tra', 'Phải trả NCC'], ['cong-no/phieu', 'Phiếu thu chi']],
     tc: [['lai-lo', 'Lời lỗ theo kỳ'], ['chi-phi', 'Chi phí']]
   };
-  D.searchBox = (id, ph, val) => `<label class="search">${D.icon('search')}<input id="${id}" type="search" placeholder="${esc(ph)}" value="${esc(val || '')}" aria-label="${esc(ph)}"></label>`;
+  D.searchBox = (id, ph, val) => `<label class="search">${D.icon('search')}<input id="${id}" type="search" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="${esc(ph)}" value="${esc(val || '')}" aria-label="${esc(ph)}"></label>`;
   D.debounce = (fn, ms = 140) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
   D.empty = (title, text = '') => `<div class="empty"><b>${esc(title)}</b>${esc(text)}</div>`;
   D.routes = {};
@@ -715,4 +715,49 @@ window.DMS.tabIntoView = b => { const bar = b.parentElement; if (!bar || bar.scr
   const kick = () => { if (!queued) { queued = true; requestAnimationFrame(cardify); } };
   new MutationObserver(kick).observe(document.documentElement, { childList: true, subtree: true });
   mq.addEventListener?.('change', kick);
+})();
+
+// Bản 8.6.1 (góp ý anh Hai 05/12/2026: "tại tab kho nhảy loạn xạ, gõ tìm tên sp bất tiện"):
+// điện thoại / máy tính bảng, ô tìm lọc danh sách ngay tại chỗ. Trước đây gõ 1 chữ là danh sách co lại, trang ngắn đi,
+// iPhone kéo trang lên xuống để giữ ô đang gõ trong tầm nhìn nên màn hình giật. Giờ:
+// 1) chạm ô tìm: cuộn ô lên đầu màn hình, giữ nguyên chiều cao trang tới khi rời ô (kết quả ít đi cũng không giật);
+// 2) bàn phím đang mở (bất kỳ ô nhập chữ nào): ẩn thanh dưới + nút tạo nhanh để không che kết quả;
+// 3) ô tìm: tắt tự viết hoa, tự sửa; bàn phím có nút "Tìm", bấm thì đóng bàn phím để xem kết quả.
+(() => {
+  const touch = matchMedia('(pointer:coarse) and (max-width:899px)');
+  const TEXT = /^(text|search|email|tel|url|number|password)$/;
+  const isText = el => el && ((el.tagName === 'INPUT' && TEXT.test(el.type || 'text')) || el.tagName === 'TEXTAREA' || el.isContentEditable);
+  const isSearch = el => el && el.tagName === 'INPUT' && (el.type === 'search' || /^Tìm/.test(el.placeholder || ''));
+  let lockEl = null;
+  const release = () => { const v = document.getElementById('view'); if (v) v.style.minHeight = ''; lockEl = null; };
+  document.addEventListener('focusin', e => {
+    const el = e.target;
+    if (!touch.matches || !isText(el)) return;
+    document.body.classList.add('kb-open');
+    const combo = el.getAttribute('role') === 'combobox'; // ô chọn khách / sản phẩm (m2o): danh sách gợi ý cần chỗ phía trên bàn phím
+    if (!isSearch(el) && !combo) return;
+    el.setAttribute('autocapitalize', 'off'); el.setAttribute('autocorrect', 'off'); el.spellcheck = false;
+    if (!combo) el.setAttribute('enterkeyhint', 'search');
+    const v = document.getElementById('view');
+    // Ô tìm trong bảng chọn (sheet) hoặc trong đầu danh sách đã dính trên cùng thì không cần cuộn
+    if (!v || !v.contains(el) || el.closest('.cp, .sheet, .scrim')) return;
+    const top = () => el.getBoundingClientRect().top + window.scrollY - 12;
+    v.style.minHeight = Math.max(v.offsetHeight, top() - v.getBoundingClientRect().top - window.scrollY + window.innerHeight + 40) + 'px';
+    lockEl = el;
+    const go = () => { if (document.activeElement === el) window.scrollTo({ top: top(), behavior: 'auto' }); };
+    setTimeout(go, 60); setTimeout(go, 380); // lần 2: sau khi bàn phím iPhone trượt lên xong
+  });
+  document.addEventListener('focusout', e => {
+    setTimeout(() => {
+      if (isText(document.activeElement)) return;
+      document.body.classList.remove('kb-open');
+      if (lockEl === e.target) release();
+    }, 120);
+  });
+  // Bấm "Tìm" trên bàn phím: đóng bàn phím (ô tìm của danh sách dùng Enter để thêm bộ lọc nên chừa ra)
+  document.addEventListener('keydown', e => {
+    const el = e.target;
+    if (e.key === 'Enter' && touch.matches && isSearch(el) && !el.classList.contains('sq') && !el.closest('form')) el.blur();
+  });
+  window.addEventListener('hashchange', release);
 })();
