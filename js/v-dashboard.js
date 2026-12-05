@@ -136,13 +136,14 @@
     // Dữ liệu thật: chỉ 1 người bán, chưa có phiếu thu chi... thì thay biểu đồ trống bằng góc nhìn có số liệu
     const people = D.salesByPerson(c.inP).filter(x => x.quotes);
     const hasCash = pays.length > 0;
-    const top = {}, byBrand = {}, byProv = {}, byCateg = {};
+    const top = {}, byBrand = {}, byProv = {}, byProvOld = {}, byCateg = {};
     sales.forEach(o => {
       const cu = S.customers.find(x => x.id === o.partner_id);
       const tk = o.partner_id || o.partner_name;
       (top[tk] ||= { name: o.partner_name, v: 0, n: 0, href: o.partner_id ? '#/khach-hang/' + o.partner_id : '' }).v += Number(o.total);
       top[tk].n++;
       const pv = cu?.province || 'Chưa rõ tỉnh'; byProv[pv] = (byProv[pv] || 0) + Number(o.total);
+      const po = cu?.province_old || cu?.province || 'Chưa rõ tỉnh'; byProvOld[po] = (byProvOld[po] || 0) + Number(o.total);
       (o.items || []).forEach(i => { const b = D.brandOf(S.products.find(x => x.id === i.product_id))?.name || 'Khác'; byBrand[b] = (byBrand[b] || 0) + D.lineAmt(i); const cg = D.categLabel(i.product_id); byCateg[cg] = (byCateg[cg] || 0) + D.lineAmt(i); });
     });
     const life = Object.entries(D.LIFE).map(([k, x]) => ({ name: x.label, value: S.customers.filter(cu => D.lifecycleOf(cu) === k).length, color: x.c, href: '#/khach-hang/vong-doi' })).filter(x => x.value);
@@ -164,7 +165,11 @@
       </div>
       <div class="grid g2" style="margin-top:16px">
         ${card('Khách theo vòng đời', D.chart.hbars(life, { fmt: x => num(x) + ' khách', empty: 'Chưa có khách' }), { link: '#/khach-hang/vong-doi', linkText: 'Bảng vòng đời' })}
-        ${card('Doanh số theo tỉnh / thành', D.chart.hbars(hb(byProv, 8).map(x => ({ ...x, color: 'var(--series-3)' })), { empty: 'Chưa có đơn trong kỳ' }))}
+        ${(() => { /* Bản 9.1: chọn xem theo tỉnh mới (sau sáp nhập 01/07/2025) hoặc tỉnh cũ; nhớ lựa chọn */
+          const pk = D.filter('dash-prov', { k: 'moi' });
+          const ch = m => D.chart.hbars(hb(m, 8).map(x => ({ ...x, color: 'var(--series-3)' })), { empty: 'Chưa có đơn trong kỳ' });
+          return card('Doanh số theo tỉnh / thành', `<select class="mt-sel dprov-sel" data-dprov aria-label="Chạy theo tỉnh mới hoặc tỉnh cũ"><option value="moi" ${pk.k !== 'cu' ? 'selected' : ''}>Theo tỉnh mới</option><option value="cu" ${pk.k === 'cu' ? 'selected' : ''}>Theo tỉnh cũ</option></select><div data-dprovp="moi" ${pk.k === 'cu' ? 'hidden' : ''}>${ch(byProv)}</div><div data-dprovp="cu" ${pk.k !== 'cu' ? 'hidden' : ''}>${ch(byProvOld)}</div>`);
+        })()}
       </div>
       <div class="grid g2" style="margin-top:16px">
         ${card('Phễu bán hàng', '<div id="fn1"></div>', { link: '#/ban-hang/pheu', linkText: 'Báo cáo phễu' })}
@@ -180,6 +185,7 @@
           <tr><td>Hao hụt, xuất khác, thu khác</td><td class="r">${money(p.countDiff + p.otherIncome - p.outCost)}</td></tr>
           <tr class="total"><td>${p.net >= 0 ? 'Lợi nhuận ròng' : 'Lỗ ròng'}</td><td class="r">${money(p.net)}</td></tr></tbody></table>`, { link: '#/lai-lo', linkText: 'Báo cáo lời lỗ' })}
       </div>` + charts(() => {
+        document.querySelectorAll('[data-dprov]').forEach(sel => { sel.onchange = () => { D.filter('dash-prov', { k: 'moi' }).k = sel.value; document.querySelectorAll('[data-dprovp]').forEach(x => { x.hidden = x.dataset.dprovp !== sel.value; }); }; });
         document.querySelectorAll('[data-dsw]').forEach(b => { b.onclick = () => { document.querySelectorAll('[data-dsw]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); document.querySelectorAll('[data-dsp]').forEach(x => { x.hidden = x.dataset.dsp !== b.dataset.dsw; }); }; });
         D.chart.bars($('#ch1'), { data: ss, stacked: true, series: [{ key: 'cost', label: 'Giá vốn', color: 'var(--series-2)' }, { key: 'gp', label: 'Lãi gộp', color: 'var(--series-1)' }] });
         if (hasCash) D.chart.bars($('#ch2'), { data: cash, series: [{ key: 'thu', label: 'Thu', color: 'var(--series-1)' }, { key: 'chi', label: 'Chi', color: 'var(--series-2)' }], height: 180 });

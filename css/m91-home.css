@@ -39,3 +39,6 @@
 @media (max-width:360px){
   .home .quick .qa{padding:10px;gap:8px;font-size:14px}
 }
+
+/* Bản 9.1: ô chọn tỉnh mới / tỉnh cũ trong thẻ Doanh số theo tỉnh */
+.dprov-sel{display:block;width:100%;margin:0 0 10px;font-size:16px}
