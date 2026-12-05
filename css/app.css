@@ -851,6 +851,13 @@ tr.late td:nth-child(2){color:var(--warn);font-weight:600}
   .split{grid-template-columns:1fr}
   .split-l{position:static;max-height:none}
   .ftabs{top:66px}
+  /* Bản 9.0: tab lên đầu, "Thông tin" là 1 tab */
+  .split.ph{gap:0}
+  .split.ph>.ftabs{margin:0 0 12px}
+  .split.ph:not(.ph-info)>.split-l{display:none}
+  .split.ph.ph-info>.split-r{display:none}
+  .ftabs .ph-info-btn{border:0;background:none;font:600 15px/1 var(--font);color:var(--muted);padding:14px 16px;border-bottom:2px solid transparent;margin-bottom:-.5px;cursor:pointer;white-space:nowrap;min-height:44px}
+  .ftabs .ph-info-btn[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
 }
 
 .lines.ops td{vertical-align:middle}
@@ -915,6 +922,7 @@ tr.late td:nth-child(2){color:var(--warn);font-weight:600}
 .cp-gear-w{position:relative;flex:none}
 .cp-gmenu{position:absolute;top:calc(100% + 4px);left:0;z-index:25;min-width:200px;background:var(--surface);border-radius:10px;box-shadow:0 14px 40px rgba(0,0,0,.16),0 0 0 .5px var(--line);padding:4px}
 .cp-gmenu[hidden]{display:none}
+.cp-gmenu.flip{left:auto;right:0}
 .cp-gmenu button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 10px;border-radius:7px;cursor:pointer;font:inherit;font-size:13.5px;color:var(--ink)}
 .cp-gmenu button:hover{background:var(--fill)}
 .cp .sbox{max-width:none;min-width:0;margin:0}
@@ -1373,6 +1381,15 @@ table.lines.ops{display:table;width:100%;margin-bottom:0}
 .lg-doc .lg-p td:nth-child(2){padding-left:22px}
 .lg-doc .lg-d td{border-top:1px solid var(--line)}
 .lg-note{margin-top:10px}
+.ledger .lg-mb{display:none}
+.ledger.lg-time{table-layout:fixed}
+.ledger.lg-time th:nth-child(1){width:96px}.ledger.lg-time th:nth-child(2){width:98px}.ledger.lg-time th:nth-child(3){width:86px}
+.ledger.lg-time th:nth-child(5),.ledger.lg-time th:nth-child(6){width:112px}.ledger.lg-time th:nth-child(7){width:124px}
+.ledger.lg-time td:nth-child(7){white-space:normal}
+.lines.ledger.lg-time td,.lines.ledger.lg-time th{padding-left:8px;padding-right:8px}
+.ledger.lg-time th.r{white-space:nowrap}
+.ledger.lg-time .lg-c{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ledger td.r{white-space:nowrap}
 
 /* Nhân viên: ẩn giá vốn, giá trị theo giá vốn */
 body.nocost .cc{display:none!important}
@@ -2121,16 +2138,27 @@ nav.dock a{position:relative}
   table.ledger.lg-time tr:not(.lg-open):not(.lg-sum) td:nth-child(3){grid-column:2;grid-row:1;font-weight:600}
   table.ledger.lg-time tr:not(.lg-open):not(.lg-sum) td:nth-child(4),
   table.ledger.lg-doc tr td:nth-child(3){grid-column:1/-1;color:var(--muted);font-size:13.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  /* Bản 9.1: hàng cuối thẻ = số tiền bên trái, số dư bên phải; nhãn nhỏ nằm trên số */
   table.ledger.lg-time tr:not(.lg-open):not(.lg-sum) td:nth-child(5),
-  table.ledger.lg-time tr:not(.lg-open):not(.lg-sum) td:nth-child(6){grid-column:1/3;text-align:left}
-  table.ledger.lg-time tr:not(.lg-open):not(.lg-sum) td:nth-child(5)::before{content:'Tăng nợ ';color:var(--muted);font-size:12px;font-weight:400}
-  table.ledger.lg-time tr:not(.lg-open):not(.lg-sum) td:nth-child(6)::before{content:'Giảm nợ ';color:var(--muted);font-size:12px;font-weight:400}
-  table.ledger.lg-time tr:not(.lg-open):not(.lg-sum) td:nth-child(7){grid-column:3;text-align:right;align-self:end}
-  table.ledger.lg-time tr:not(.lg-open):not(.lg-sum) td:nth-child(7)::before{content:'Còn nợ';display:block;color:var(--muted);font-size:12px;font-weight:400}
-  table.ledger tr.lg-open,table.ledger tr.lg-sum{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:12px 10px}
-  table.ledger tr.lg-sum td:nth-child(2)::before{content:'Tăng ';color:var(--muted);font-size:12px}
-  table.ledger tr.lg-sum td:nth-child(3)::before{content:'Giảm ';color:var(--muted);font-size:12px}
-  table.ledger tr.lg-sum td:nth-child(4)::before{content:'Còn ';color:var(--muted);font-size:12px}
+  table.ledger.lg-time tr:not(.lg-open):not(.lg-sum) td:nth-child(6){grid-column:1/3;grid-row:3;text-align:left;font-variant-numeric:tabular-nums}
+  table.ledger.lg-time tr:not(.lg-open):not(.lg-sum) td:nth-child(5)::before{content:'Tăng nợ';display:block;color:var(--muted);font-size:12px;font-weight:400}
+  table.ledger.lg-time tr:not(.lg-open):not(.lg-sum) td:nth-child(6)::before{content:'Giảm nợ';display:block;color:var(--muted);font-size:12px;font-weight:400}
+  table.ledger.lg-time tr:not(.lg-open):not(.lg-sum) td:nth-child(6){color:var(--good)}
+  table.ledger.lg-time tr:not(.lg-open):not(.lg-sum) td:nth-child(7){grid-column:3;grid-row:3;text-align:right;align-self:end;font-variant-numeric:tabular-nums}
+  table.ledger tr:not(.lg-open) .lg-dk{display:none}
+  table.ledger tr:not(.lg-open) .lg-mb{display:block}
+  table.ledger .lg-mb::before{content:attr(data-l);display:block;color:var(--muted);font-size:12px;font-weight:400}
+  table.ledger tr.lg-open{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:12px 10px}
+  /* Dòng cộng: tiêu đề 1 hàng, 3 số mỗi số 1 hàng, nhãn trái số phải */
+  table.ledger tr.lg-sum{display:grid;grid-template-columns:1fr;gap:6px;padding:14px 12px;border-radius:12px;margin-top:8px;border:0;background:var(--surface-2)}
+  table.ledger tr.lg-sum td{background:none!important}
+  table.ledger tr.lg-sum td:nth-child(n+2){display:flex;justify-content:space-between;align-items:baseline;gap:12px;text-align:right;font-variant-numeric:tabular-nums}
+  table.ledger tr.lg-sum td:nth-child(n+2)>b{display:contents}
+  table.ledger tr.lg-sum td:nth-child(2)::before{content:'Tăng nợ';color:var(--muted);font-size:13px;font-weight:400}
+  table.ledger tr.lg-sum td:nth-child(3)::before{content:'Giảm nợ';color:var(--muted);font-size:13px;font-weight:400}
+  table.ledger tr.lg-sum td:nth-child(4){border-top:1px solid var(--line)!important;padding-top:8px!important}
+  table.ledger tr.lg-sum .lg-mb{display:flex;justify-content:space-between;width:100%;font-size:16px}
+  table.ledger tr.lg-sum .lg-mb::before{font-size:13px;color:var(--text)}
   table.ledger.lg-doc tr td:nth-child(1){grid-column:1;grid-row:1;color:var(--muted);font-size:13px}
   table.ledger.lg-doc tr td:nth-child(2){grid-column:2;grid-row:1;font-weight:600}
   table.ledger.lg-doc tr td:nth-child(n+4){text-align:right}
@@ -2259,3 +2287,45 @@ fieldset{min-width:0;max-width:100%}
 .kgd-kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:0 0 14px}
 .kgd-kpi a{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--c);color:inherit;text-decoration:none}
 .kgd-kpi b{font-size:20px}
+
+/* ===== Bản 9.0: ô nhập luôn có khung, ô bắt buộc có sao đỏ (web + điện thoại) ===== */
+.fval input:not([type=hidden]):not([type=checkbox]):not([type=radio]),.fval select,.fval textarea,
+.split-l .fval input:not([type=hidden]):not([type=checkbox]):not([type=radio]),.split-l .fval select,.split-l .fval textarea{
+  background:var(--surface);border:1px solid var(--line-2,var(--line));border-radius:8px;padding:8px 10px;min-height:40px;width:100%;color:var(--ink)}
+.fval input:hover:not(:disabled),.fval select:hover:not(:disabled),.fval textarea:hover:not(:disabled){background:var(--surface);border-color:var(--muted)}
+.fval input:focus,.fval select:focus,.fval textarea:focus,.split-l .fval input:focus,.split-l .fval textarea:focus{border-color:var(--accent);outline:2px solid color-mix(in srgb,var(--accent) 22%,transparent);outline-offset:0;padding:8px 10px}
+.split-l .frow{padding:8px 0}
+.frow>span:first-child .req,.field .req,label .req{color:var(--bad,#d43c3c);font-style:normal;font-weight:700;margin-left:3px}
+.frow.invalid .fval input:not([type=hidden]),.frow.invalid .fval select,.frow.invalid .fval textarea,.frow.invalid .m2m,input.invalid{border-color:var(--bad,#d43c3c)!important}
+.doc-sheet.ro .fval input:disabled,.doc-sheet.ro .fval select:disabled,.doc-sheet.ro .fval textarea:disabled{border-color:transparent;background:transparent;padding-left:0}
+.fval input:disabled:not(.doc-sheet.ro *),.fval select:disabled:not(.doc-sheet.ro *){background:var(--surface-2);color:var(--muted)}
+.title-in{border:1px solid var(--line)!important;background:var(--surface)!important}
+.doc-sheet.ro .title-in:disabled{border-color:transparent!important;background:transparent!important}
+/* Ô trong bảng trượt (sheet) */
+.sheet .field input:not([type=checkbox]):not([type=radio]):not([type=hidden]),.sheet .field select,.sheet .field textarea{background:var(--surface);border:1px solid var(--line-2,var(--line));border-radius:8px;min-height:42px}
+.sheet .field input:focus,.sheet .field select:focus,.sheet .field textarea:focus{border-color:var(--accent)}
+/* many2many: thẻ + ô gõ */
+.m2m{display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%;min-height:40px;padding:5px 8px;border:1px solid var(--line-2,var(--line));border-radius:8px;background:var(--surface)}
+.m2m:focus-within{border-color:var(--accent)}
+.m2m-tags{display:contents}
+.m2m-tag{display:inline-flex;align-items:center;gap:4px;padding:3px 4px 3px 10px;border-radius:999px;background:var(--surface-2);font-size:13px;line-height:1.3}
+.m2m-tag button{border:0;background:none;color:var(--muted);font-size:16px;line-height:1;width:24px;height:24px;border-radius:50%;cursor:pointer}
+.m2m-tag button:hover{background:var(--line);color:var(--ink)}
+.fval .m2m .m2m-in{flex:1 1 120px;min-width:100px;border:0!important;outline:0!important;min-height:30px!important;padding:4px!important;background:transparent!important}
+.doc-sheet.ro .m2m{border-color:transparent;background:transparent;padding-left:0}
+@media (max-width:640px){
+  .fval input:not([type=hidden]):not([type=checkbox]):not([type=radio]),.fval select,.fval textarea{min-height:44px;font-size:16px}
+}
+.field:has([required])>span::after{content:" *";color:var(--bad);font-weight:700}
+
+/* ===== Bản 9.1: màu dẫn mắt ===== */
+/* Vòng đời mua hàng: khách cần chăm sóc có viền trái màu trạng thái, số ngày tô màu */
+.kb-item:has(>.kc-nguy_co){--lc:var(--orange)}.kb-item:has(>.kc-ngu_dong){--lc:var(--indigo)}.kb-item:has(>.kc-mat){--lc:var(--bad)}
+.kb-item:has(>.kc-hot){box-shadow:inset 4px 0 0 var(--lc),0 1px 2px rgba(0,0,0,.06);background:color-mix(in srgb,var(--lc) 5%,var(--surface))}
+.kc.kc-hot .kc-since{color:var(--lc);font-weight:600}
+/* Sổ công nợ: còn nợ tô cam, giảm nợ xanh, khách trả trước xanh */
+.ledger.lg-time tbody tr:not(.lg-sum):not(.lg-open) td:nth-child(6){color:var(--good)}
+.ledger tr.lg-sum .lg-mb[data-l="Còn lại"]{color:var(--warn)}
+.ledger tr.lg-sum .lg-dk{color:var(--warn)}
+.ledger tr.lg-sum .lg-dk .pos{color:var(--good)}
+.lg-kpi>div.is-owe{box-shadow:inset 3px 0 0 var(--warn)}

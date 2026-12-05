@@ -13,6 +13,8 @@
     meeting: '<circle cx="9" cy="9" r="3" /><circle cx="17" cy="10" r="2.4" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14.5 18.5a4 4 0 0 1 6.5-2.5" />',
     remind: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20.5a2 2 0 0 0 4 0" />',
     upload: '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 15v4h14v-4" />',
+    zalo: '<path d="M4 5h16v11H10l-4.5 3.5V16H4z" /><path d="M8 9h8M8 12.5h5" />',
+    visit: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" />',
     clock: '<circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" />',
     bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20.5a2 2 0 0 0 4 0" />',
     people: '<circle cx="9" cy="9" r="3" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0" /><path d="M15.5 6.5a3 3 0 0 1 0 5.5M17.5 14.5a5 5 0 0 1 3 4.5" />',
@@ -21,7 +23,8 @@
   const svg = (k, cls = '') => `<svg class="mi ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SV[k] || ''}</svg>`;
   D.mailIcon = svg;
   D.ACT = {
-    todo: { label: 'Việc cần làm', days: 5 }, call: { label: 'Gọi điện', days: 2 }, email: { label: 'Gửi email', days: 2 },
+    todo: { label: 'Việc cần làm', days: 5 }, call: { label: 'Gọi điện', days: 2 }, zalo: { label: 'Gửi Zalo', days: 1 }, email: { label: 'Gửi email', days: 2 },
+    visit: { label: 'Đi thăm khách', days: 3 },
     meeting: { label: 'Gặp mặt', days: 3 }, remind: { label: 'Nhắc nhở', days: 1 }, upload: { label: 'Tải chứng từ', days: 5 }
   };
   D.MODELS = {
@@ -72,11 +75,11 @@
   D.NOTIF_KIND = KIND;
 
   // ---------- Bảng lên lịch / sửa hoạt động ----------
-  D.activitySheet = ({ model = null, res_id = null, res_name = '', activity = null, summary = '', onDone, targets = null } = {}) => {
+  D.activitySheet = ({ model = null, res_id = null, res_name = '', activity = null, summary = '', onDone, targets = null, type = null } = {}) => {
     const a = activity;
     const users = (S.profiles || []).filter(p => p.active);
     const plus = n => { const d = new Date(); d.setDate(d.getDate() + n); return D.ymd(d); };
-    const type0 = a?.type || 'todo';
+    const type0 = a?.type || type || 'todo';
     const m = a ? a.model : model, rid = a ? a.res_id : res_id;
     const nm = a ? a.res_name : res_name;
     const canEdit = !a || D.isMgr() || a.user_id === S.me.id || a.created_by === S.me.id;
@@ -143,10 +146,33 @@
     $$('[data-aedit]', root).forEach(b => { b.onclick = e => { e.preventDefault(); e.stopPropagation(); const a = S.activities.find(x => x.id === +b.dataset.aedit); if (a) D.activitySheet({ activity: a, onDone }); }; });
   };
 
+  // ---------- Bản 9.0: tab Hoạt động riêng: lên lịch nhanh theo loại, việc đang mở, timeline việc đã làm ----------
+  D.activityTab = (host, model, res_id, res_name = '') => {
+    const draw = () => {
+      const open = (S.activities || []).filter(a => a.model === model && a.res_id === res_id).sort((a, b) => a.due_date.localeCompare(b.due_date));
+      const done = (S.messages || []).filter(m => m.model === model && m.res_id === res_id && m.kind === 'activity_done').sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+      const cnt = st => open.filter(a => D.actState(a) === st).length;
+      let last = '';
+      const dayLabel = d => (d === D.today() ? 'Hôm nay' : d === D.ymd(new Date(Date.now() - 864e5)) ? 'Hôm qua' : fmtDate(d));
+      host.innerHTML = `<div class="act-tab">
+        <div class="act-quick" role="group" aria-label="Lên lịch hoạt động">${Object.entries(D.ACT).map(([k, t]) => `<button type="button" class="btn sm" data-qt="${k}">${svg(k)} ${esc(t.label)}</button>`).join('')}</div>
+        <h3>Đang mở <span class="c">${open.length}</span>${open.length ? ` <span class="small">${cnt('overdue') ? `<b style="color:var(--bad)">${cnt('overdue')} quá hạn</b> · ` : ''}${cnt('today')} hôm nay · ${cnt('planned')} sắp tới</span>` : ''}</h3>
+        ${open.length ? `<div class="chat-acts">${open.map(a => actRow(a)).join('')}</div>` : '<p class="muted">Không có hoạt động đang mở. Bấm 1 loại ở trên để lên lịch.</p>'}
+        <h3>Đã làm <span class="c">${done.length}</span></h3>
+        <div class="chat-tl">${done.map(m => { const day = String(m.created_at).slice(0, 10), sep = day !== last ? `<div class="tl-day"><span>${dayLabel(day)}</span></div>` : ''; last = day; const v = m.values?.[0] || {};
+          return `${sep}<div class="tl-it">${avatar(m.author_id)}<div class="tl-c"><div class="tl-h"><b>${esc(D.nameOf(m.author_id) || 'Hệ thống')}</b><span class="small">${fmtDT(m.created_at)}</span><span class="tag">${esc(D.ACT[v.label]?.label || 'Hoạt động')}</span></div><div class="trk">${svg('check', 'ok')} ${esc(v.new || '')}</div>${m.body ? `<div class="msg-b">${bodyHtml(m.body)}</div>` : ''}</div></div>`; }).join('') || '<p class="muted">Chưa có hoạt động nào xong.</p>'}</div></div>`;
+      $$('[data-qt]', host).forEach(b => { b.onclick = () => D.activitySheet({ model, res_id, res_name, type: b.dataset.qt, onDone: draw }); });
+      bindActs(host, draw);
+    };
+    draw();
+    return draw;
+  };
+
   // ---------- Trao đổi (chatter) ----------
   const HIST = { tao: 'Tạo chứng từ', sua: 'Cập nhật chứng từ' };
-  D.chatter = (host, model, res_id, res_name = '') => {
-    let mode = null, hist = null;
+  D.chatter = (host, model, res_id, res_name = '', opts = {}) => {
+    // Bản 9.0: ô ghi chú nội bộ mở sẵn; ghi chú chỉ lưu lại, không gửi tin cho ai
+    let mode = 'note', hist = null;
     const isDoc = model === 'order' || model === 'purchase';
     const load = async () => { if (isDoc && hist === null) { try { hist = await D.Store.history(model, res_id); } catch (_) { hist = []; } } };
     const draw = async () => {
@@ -184,9 +210,8 @@
       const users = (S.profiles || []).filter(p => p.active);
       host.innerHTML = `<div class="chat">
         <div class="chat-bar">
-          <button type="button" class="btn sm ${mode === 'comment' ? 'primary' : ''}" data-mode="comment">Gửi tin nhắn</button>
-          <button type="button" class="btn sm ${mode === 'note' ? 'primary' : ''}" data-mode="note">Ghi chú</button>
-          <button type="button" class="btn sm" data-newact>${svg('clock')} Hoạt động</button>
+          <b class="chat-t">Ghi chú nội bộ</b>
+          ${opts.noActs ? '' : `<button type="button" class="btn sm" data-newact>${svg('clock')} Lên lịch hoạt động</button>`}
           <span class="chat-fol">
             <button type="button" class="btn sm ${mine ? 'tint' : ''}" data-fol title="${mine ? 'Bỏ theo dõi: không nhận thông báo thay đổi của chứng từ này' : 'Theo dõi: nhận thông báo khi chứng từ thay đổi'}">${mine ? 'Đang theo dõi' : 'Theo dõi'}</button>
             <button type="button" class="btn sm" data-fols aria-expanded="false" title="Người theo dõi">${svg('people')} ${fol.length}</button>
@@ -197,15 +222,14 @@
             </div>
           </span>
         </div>
-        ${mode ? `<div class="composer ${mode}">
-          <div class="cmp-wrap"><textarea rows="3" placeholder="${mode === 'note' ? 'Ghi chú nội bộ: chỉ báo cho người được nhắc @tên' : 'Tin nhắn gửi tới tất cả người theo dõi'}" aria-label="Nội dung"></textarea><div class="ment" hidden></div></div>
-          <div class="cmp-foot"><span class="small">Gõ @ để nhắc tên. ${mode === 'note' ? 'Ghi chú chỉ báo cho người được nhắc.' : `Sẽ báo cho ${Math.max(fol.filter(x => x !== S.me.id).length, 0)} người theo dõi.`}</span><button type="button" class="btn sm primary" data-send>${mode === 'note' ? 'Lưu ghi chú' : 'Gửi'}</button></div></div>` : ''}
-        ${acts.length ? `<div class="chat-acts"><h4>Hoạt động đã lên lịch <span class="c">${acts.length}</span></h4>${acts.map(a => actRow(a)).join('')}</div>` : ''}
+        <div class="composer note">
+          <div class="cmp-wrap"><textarea rows="3" placeholder="Ghi lại thông tin nội bộ, vd khách hẹn tuần sau lấy thêm hàng" aria-label="Ghi chú nội bộ"></textarea><div class="ment" hidden></div></div>
+          <div class="cmp-foot"><span class="small">Chỉ lưu nội bộ, không gửi tin cho ai.</span><button type="button" class="btn sm primary" data-send>Lưu ghi chú</button></div></div>
+        ${acts.length && !opts.noActs ? `<div class="chat-acts"><h4>Hoạt động đã lên lịch <span class="c">${acts.length}</span></h4>${acts.map(a => actRow(a)).join('')}</div>` : ''}
         <div class="chat-tl">${items.map(line).join('') || '<p class="muted">Chưa có trao đổi nào.</p>'}</div>
       </div>`;
       // Sự kiện
-      $$('[data-mode]', host).forEach(b => { b.onclick = () => { mode = mode === b.dataset.mode ? null : b.dataset.mode; draw().then(() => $('.composer textarea', host)?.focus()); }; });
-      $('[data-newact]', host).onclick = () => D.activitySheet({ model, res_id, res_name: res_name || resNameOf(model, res_id), onDone: draw });
+      const na = $('[data-newact]', host); if (na) na.onclick = () => D.activitySheet({ model, res_id, res_name: res_name || resNameOf(model, res_id), onDone: draw });
       $('[data-fol]', host).onclick = async () => { if (await D.attempt(() => D.Store.follow(model, res_id, !mine), mine ? 'Đã bỏ theo dõi' : 'Đã theo dõi')) after(draw); };
       const pop = $('.fol-pop', host), fb = $('[data-fols]', host);
       fb.onclick = e => { e.stopPropagation(); pop.hidden = !pop.hidden; fb.setAttribute('aria-expanded', String(!pop.hidden)); };
@@ -232,7 +256,7 @@
           e.target.disabled = true;
           const ok = await D.attempt(() => D.Store.postMessage({ model, res_id, kind: mode, body }), mode === 'note' ? 'Đã lưu ghi chú' : 'Đã gửi');
           e.target.disabled = false;
-          if (ok) { mode = null; after(draw); }
+          if (ok) after(draw);
         };
       }
     };

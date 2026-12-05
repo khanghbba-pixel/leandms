@@ -28,7 +28,19 @@
     customers: ['name', 'phone', 'email', 'address', 'note', 'province', 'pricelist_id', 'tax_code', 'salesperson_id', 'lat', 'lng',
       // Bản 8.8: hồ sơ khách kiểu AMIS (supabase/09-ho-so-khach.sql)
       'code', 'party_type', 'cust_group', 'source', 'contact_name', 'contact_phone', 'website', 'ward', 'province_old', 'bill_name', 'bill_address', 'bill_email',
-      'ship_address', 'ship_contact', 'ship_phone', 'chanh_name', 'chanh_phone', 'chanh_address', 'debt_limit', 'debt_days', 'bank_account', 'bank_name'],
+      'ship_address', 'ship_contact', 'ship_phone', 'chanh_name', 'chanh_phone', 'chanh_address', 'debt_limit', 'debt_days', 'bank_account', 'bank_name',
+      'birth_date'], // bản 9.0
+    // Bản 9.0 (supabase/11-ke-hoach-ban-hang.sql)
+    master_items: ['kind', 'name', 'seq', 'active', 'data', 'note'],
+    customer_markets: ['customer_id', 'supplier_name', 'brand_name', 'product_name', 'price', 'qty', 'unit', 'period', 'share_pct', 'seen_date', 'note'],
+    customer_photos: ['customer_id', 'photo', 'kind', 'taken_at', 'note'],
+    sales_programs: ['code', 'name', 'kind', 'state', 'from_date', 'to_date', 'apply', 'brand_id', 'categ_id', 'product_id', 'min_qty', 'min_amount', 'reward_percent', 'reward_amount',
+      'gift_product_id', 'gift_qty', 'cust_groups', 'provinces', 'customer_ids', 'budget', 'target_revenue', 'description', 'note'],
+    program_joins: ['program_id', 'customer_id', 'order_id', 'profile_id', 'join_date', 'sales_amount', 'reward_value', 'note'],
+    sales_teams: ['name', 'leader_id', 'active', 'note'],
+    sales_team_members: ['team_id', 'profile_id'],
+    sales_goals: ['period_type', 'date_from', 'date_to', 'parent_id', 'scope', 'team_id', 'profile_id', 'dim', 'brand_id', 'categ_id', 'product_id', 'province', 'customer_id',
+      'revenue_target', 'qty_target', 'orders_target', 'new_customers', 'note'],
     suppliers: ['name', 'phone', 'email', 'address', 'tax_code', 'note'],
     products: ['sku', 'name', 'unit', 'price', 'cost', 'min_qty', 'active', 'tracking', 'brand_id', 'categ_id', 'image', 'invoice_name', 'category', 'warranty_months', 'kind'],
     product_categories: ['name', 'parent_id', 'note'],
@@ -47,7 +59,8 @@
     agents: ['name', 'phone', 'email', 'bank_info', 'note', 'active', 'pricelist_id'],
     commission_plans: ['name', 'applies_to', 'base', 'rate', 'is_default', 'active', 'note']
   };
-  const MGR_TABLES = ['products', 'discount_rules', 'agents', 'commission_plans', 'locations', 'brands', 'pricelists', 'pricelist_items', 'product_categories', 'sales_targets', 'payroll_runs'];
+  const MGR_TABLES = ['products', 'discount_rules', 'agents', 'commission_plans', 'locations', 'brands', 'pricelists', 'pricelist_items', 'product_categories', 'sales_targets', 'payroll_runs', 'sales_programs', 'sales_teams', 'sales_team_members', 'sales_goals'];
+  const T90L = ['master_items', 'customer_markets', 'customer_photos', 'sales_programs', 'program_joins', 'sales_teams', 'sales_team_members', 'sales_goals'];
   // Giai đoạn bán hàng của đơn: tính từ trạng thái + giai đoạn trước chốt (Báo giá / Đàm phán) + duyệt giá
   const stageKey = d => (d.status === 'moi' ? (d.approval_state === 'can_duyet' ? 'cho_duyet' : d.stage || 'bao_gia')
     : d.status === 'da_xac_nhan' ? 'don_ban' : d.status === 'dang_giao' ? 'xuat_kho' : d.status === 'hoan_tat' ? 'da_giao' : 'huy');
@@ -82,6 +95,13 @@
     if (/customers_code_uq/i.test(m)) return 'Mã khách đã có, chọn mã khác';
     if (/customers_party_type_chk/i.test(m)) return 'Loại hình khách không hợp lệ';
     if (/debt_days_check/i.test(m)) return 'Số ngày được nợ từ 0 đến 365';
+    if (/master_items_uq/i.test(m)) return 'Tên này đã có trong danh mục';
+    if (/sales_programs_code_uq/i.test(m)) return 'Mã chương trình đã có, chọn mã khác';
+    if (/sales_team_members_profile_id_key/i.test(m)) return 'Nhân viên này đã thuộc 1 đội khác';
+    if (/sales_teams_name_uq/i.test(m)) return 'Tên đội đã có';
+    if (/program_joins_(order|cust)_uq/i.test(m)) return 'Đã gắn vào chương trình này rồi';
+    if (/customer_markets_check/i.test(m)) return 'Ghi ít nhất NCC, brand hoặc sản phẩm';
+    if (/sales_goals_check/i.test(m)) return 'Chỉ tiêu thiếu thông tin: chọn đúng đội / nhân viên và nhóm sản phẩm / tỉnh / khách theo loại chỉ tiêu';
     return m;
   }
   const attachItems = (heads, items) => {
@@ -128,6 +148,7 @@
       if (data?.error) throw new Error(data.error);
       return data;
     }
+    const T90 = ['master_items', 'customer_markets', 'customer_photos', 'sales_programs', 'program_joins', 'sales_teams', 'sales_team_members', 'sales_goals'];
     const TABLES = ['profiles', 'customers', 'suppliers', 'products', 'orders', 'order_items', 'purchases', 'purchase_items', 'pickings', 'picking_items', 'stock_counts', 'count_items', 'stock_moves', 'payments', 'period_closings', 'doc_history', 'discount_rules', 'agents', 'commission_plans', 'order_commissions', 'app_settings', 'locations', 'picking_ops'];
     return {
       mode: 'supabase', pendingAuthType,
@@ -178,6 +199,7 @@
               order_stages: g('order_stages'), customer_stages: g('customer_stages'), warranty_claims: g('warranty_claims'), feedback: g('feedback'), product_categories: g('product_categories'),
               sales_visits: g('sales_visits'), sales_targets: g('sales_targets'), payroll_runs: g('payroll_runs'), inventory_counts: g('inventory_counts'),
               activities: g('activities'), messages: g('messages'), followers: g('followers'), notifications: g('notifications').filter(n => n.profile_id === uidNow), invoices: g('invoice_requests'),
+              ...Object.fromEntries(T90.map(k => [k, g(k)])),
               settings: Object.fromEntries(g('app_settings').map(x => [x.key, x.value])),
               orders: attachItems(g('orders'), g('order_items')), purchases: attachItems(g('purchases'), g('purchase_items')),
               pickings: attachItems(g('pickings'), g('picking_items')), counts: attachItems(g('stock_counts'), g('count_items'))
@@ -203,7 +225,9 @@
           sb.auth.getSession()
         ]);
         const uidNow = session.data.session?.user?.id;
+        const ext = Object.fromEntries(await Promise.all(T90.map(async k => [k, await opt(k)])));
         return {
+          ...ext,
           profiles, customers, suppliers, products, payments, moves, closings, discount_rules, agents, commission_plans, commissions, locations, picking_ops,
           brands, pricelists, pricelist_items, order_stages, customer_stages, warranty_claims, feedback, product_categories, sales_visits, sales_targets, payroll_runs, inventory_counts,
           activities, messages, followers, notifications: notifications.filter(n => n.profile_id === uidNow), invoices,
@@ -310,6 +334,7 @@
     const save = () => ls.set(KEY, JSON.stringify(db));
     const clone = x => JSON.parse(JSON.stringify(x));
     const nowIso = () => new Date().toISOString();
+    const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
     const nextId = t => (db.seq[t] = (db.seq[t] || 0) + 1);
     const me = () => db.profiles.find(p => p.id === uid && p.active);
     const isMgr = () => me()?.role === 'quan_ly';
@@ -340,7 +365,31 @@
       supplier: { name: 'Tên', phone: 'Điện thoại', email: 'Email', address: 'Địa chỉ', tax_code: 'Mã số thuế', note: 'Ghi chú' },
       product: { name: 'Tên', sku: 'Mã', unit: 'Đơn vị', price: 'Giá bán', min_qty: 'Tồn tối thiểu', active: 'Đang bán', tracking: 'Theo dõi', categ_id: 'Danh mục', brand_id: 'Brand' }
     };
-    const TABLE_MODEL = { customers: 'customer', suppliers: 'supplier', products: 'product' };
+    const TABLE_MODEL = { customers: 'customer', suppliers: 'supplier', products: 'product', sales_programs: 'program' };
+    // Mã khách tự sinh KH00001 (như trigger customers_auto_code, supabase/11)
+    function nextCustCode() {
+      let n = Math.max(0, ...db.customers.map(c => Number((/^KH(\d+)$/.exec(c.code || '') || [])[1] || 0))) + 1, v;
+      do { v = 'KH' + String(n++).padStart(5, '0'); } while (db.customers.some(c => String(c.code || '').toLowerCase() === v.toLowerCase()));
+      return v;
+    }
+    // Công nợ khách và tuổi đơn nợ cũ nhất (như customer_debt_state, supabase/11)
+    function debtState(cid, skip) {
+      const paid = db.payments.filter(p => p.customer_id === cid && ['ban_hang', 'hoan_khach'].includes(p.category)).reduce((s, p) => s + (p.direction === 'thu' ? 1 : -1) * Number(p.amount), 0);
+      let run = 0, total = 0, oldest = null;
+      db.orders.filter(o => o.partner_id === cid && o.id !== skip && DOC.order.counted.includes(o.status)).sort((a, b) => a.order_date.localeCompare(b.order_date) || a.id - b.id)
+        .forEach(o => { total += Number(o.total); run += Number(o.total); if (!oldest && run > paid + 0.5) oldest = o.order_date; });
+      return { balance: total - paid, oldest, oldest_days: oldest ? Math.round((new Date(today()) - new Date(oldest)) / 864e5) : 0 };
+    }
+    function debtTerms(cid) {
+      const pol = db.settings.debt_policy || {}, c = db.customers.find(x => x.id === cid) || {};
+      const g = db.master_items.find(m => m.kind === 'nhom_khach' && m.name === c.cust_group)?.data || {};
+      const pick = (...a) => a.find(x => x !== null && x !== undefined && x !== '');
+      return { mode: pol.mode || 'canh_bao', limit: pick(c.debt_limit, g.debt_limit, pol.limit) ?? null, days: pick(c.debt_days, g.debt_days, pol.days) ?? null };
+    }
+    function programFits(p, c) {
+      return (!(p.customer_ids || []).length || p.customer_ids.includes(c.id)) && (!(p.cust_groups || []).length || p.cust_groups.includes(c.cust_group))
+        && (!(p.provinces || []).length || p.provinces.includes(c.province));
+    }
     const resName = (model, id) => {
       if (!model) return '';
       const t = { order: 'orders', purchase: 'purchases', customer: 'customers', supplier: 'suppliers', product: 'products', picking: 'pickings', count: 'stock_counts', warranty: 'warranty_claims' }[model];
@@ -822,6 +871,18 @@
     if (db && !db.product_categories) { db.product_categories = []; autoCateg(); save(); }
     // Bản 6.8: lương thưởng Sales (viếng thăm, chỉ tiêu tháng, bảng lương)
     if (db) ['sales_visits', 'sales_targets', 'payroll_runs', 'inventory_counts'].forEach(k => { db[k] ||= []; });
+    // Bản 9.0: như supabase/11 (loại hình 3 giá trị, mã khách tự sinh, danh mục cấu hình được, chính sách công nợ)
+    if (db && !db.v90) {
+      T90L.forEach(k => { db[k] ||= []; });
+      db.customers.forEach(c => { if (!c.party_type || c.party_type === 'to_chuc') c.party_type = c.tax_code ? 'cong_ty' : 'ho_kinh_doanh'; });
+      db.customers.slice().sort((a, b) => a.id - b.id).forEach(c => { if (!String(c.code || '').trim()) c.code = nextCustCode(); });
+      const addM = (kind, name, seq, data = {}) => { name = String(name || '').trim(); if (name && !db.master_items.some(m => m.kind === kind && m.name.toLowerCase() === name.toLowerCase())) db.master_items.push({ id: nextId('master_items'), kind, name, seq, active: true, data, note: '', created_at: nowIso() }); };
+      ['Đại lý cấp 1', 'Đại lý cấp 2', 'Cửa hàng', 'Thợ / đội thi công', 'Công trình', 'Khách lẻ'].forEach((n, i) => addM('nhom_khach', n, (i + 1) * 10));
+      ['Sales tự tìm', 'Khách cũ giới thiệu', 'Hãng giới thiệu', 'Facebook', 'Zalo', 'Website', 'Hội chợ', 'Khác'].forEach((n, i) => addM('nguon_khach', n, (i + 1) * 10));
+      db.customers.forEach(c => { addM('nhom_khach', c.cust_group, 90); addM('nguon_khach', c.source, 90); addM('chanh_xe', c.chanh_name, 90, { phone: c.chanh_phone || '', address: c.chanh_address || '' }); });
+      db.settings.debt_policy ||= { mode: 'canh_bao', limit: null, days: 30 };
+      db.v90 = 1; save();
+    }
     ['dolthai-demo-v1', 'dolthai-demo-v2', 'dolthai-demo-v3', 'dolthai-demo-v4'].forEach(k => ls.del(k));
 
     function upsert(t, row) {
@@ -871,6 +932,73 @@
       if (t === 'sales_targets' && db.sales_targets.some(x => x.id !== row.id && x.profile_id === (r.profile_id ?? db.sales_targets.find(y => y.id === row.id)?.profile_id) && x.month === (r.month ?? db.sales_targets.find(y => y.id === row.id)?.month))) throw new Error('Sales này đã có chỉ tiêu trong tháng');
       if (t === 'sales_targets' && db.payroll_runs.some(x => x.month === (r.month ?? db.sales_targets.find(y => y.id === row.id)?.month))) throw new Error('Bảng lương tháng này đã chốt, mở lại bảng lương rồi mới sửa chỉ tiêu');
       if (t === 'payroll_runs' && !row.id && db.payroll_runs.some(x => x.month === r.month)) throw new Error('Tháng này đã có bảng lương chốt');
+      // ----- Bản 9.0: như ràng buộc, trigger của supabase/11 -----
+      if (t === 'customers') {
+        if ('party_type' in r && r.party_type && !['ca_nhan', 'ho_kinh_doanh', 'cong_ty'].includes(r.party_type)) throw new Error('Loại hình khách không hợp lệ');
+        if (!row.id) { r.party_type ||= 'ho_kinh_doanh'; r.code = String(r.code || '').trim() || nextCustCode(); }
+      }
+      if (t === 'master_items') {
+        const cur = row.id ? db.master_items.find(x => x.id === row.id) : null;
+        if (!isMgr() && (cur || (r.kind !== 'chanh_xe'))) throw new Error(DENY);
+        const kind = r.kind ?? cur?.kind, name = String(r.name ?? cur?.name ?? '').trim();
+        if (!name) throw new Error('Nhập tên');
+        if (db.master_items.some(x => x.id !== row.id && x.kind === kind && x.name.toLowerCase() === name.toLowerCase())) throw new Error('Tên này đã có trong danh mục');
+        if (cur && name !== cur.name) {
+          const f = { nhom_khach: 'cust_group', nguon_khach: 'source', chanh_xe: 'chanh_name' }[kind];
+          db.customers.forEach(c => { if (c[f] === cur.name) c[f] = name; });
+          if (kind === 'nhom_khach') db.sales_programs.forEach(p => { p.cust_groups = (p.cust_groups || []).map(g => (g === cur.name ? name : g)); });
+        }
+        r.name = name; if (!cur) { r.data ||= {}; r.seq ??= 10; r.active ??= true; }
+      }
+      if (t === 'customer_markets' || t === 'customer_photos' || t === 'program_joins') {
+        const cur = row.id ? db[t].find(x => x.id === row.id) : null;
+        if (cur && !isMgr() && cur.created_by !== uid) throw new Error(DENY);
+        if (cur && !isMgr() && 'customer_id' in r && r.customer_id !== cur.customer_id) throw new Error('Không đổi được khách của bản ghi này');
+        if (t === 'customer_markets') { const m = { ...(cur || {}), ...r }; if (!String((m.supplier_name || '') + (m.brand_name || '') + (m.product_name || '')).trim()) throw new Error('Ghi ít nhất NCC, brand hoặc sản phẩm'); if (!cur) { r.period ||= 'thang'; r.seen_date ||= today(); } }
+        if (t === 'customer_photos') { if (cur && !isMgr() && 'photo' in r && r.photo !== cur.photo) throw new Error('Không thay ảnh đã lưu, xoá rồi chụp lại'); if (!cur) { r.kind ||= 'mat_tien'; r.taken_at ||= nowIso(); } }
+        if (t === 'program_joins') {
+          const j = { ...(cur || {}), ...r }, p = db.sales_programs.find(x => x.id === Number(j.program_id)), c = db.customers.find(x => x.id === Number(j.customer_id));
+          if (!p || !c) throw new Error('Thiếu chương trình hoặc khách');
+          j.join_date ||= today();
+          if (j.order_id) {
+            const o = db.orders.find(x => x.id === Number(j.order_id));
+            if (!o || o.partner_id !== c.id) throw new Error('Đơn không phải của khách này');
+            if (!isMgr() && (o.salesperson_id || o.created_by) !== uid) throw new Error('Chỉ gắn chương trình cho đơn của mình');
+          }
+          if (db.program_joins.some(x => x.id !== row.id && x.program_id === p.id && (j.order_id ? x.order_id === Number(j.order_id) : (!x.order_id && x.customer_id === c.id)))) throw new Error('Đã gắn vào chương trình này rồi');
+          if (!isMgr()) {
+            if (!cur) r.profile_id = uid;
+            if (p.state !== 'dang_chay' || (p.from_date && j.join_date < p.from_date) || (p.to_date && j.join_date > p.to_date)) throw new Error(`Chương trình "${p.name}" không chạy vào ngày này`);
+            if (!programFits(p, c)) throw new Error(`Khách ${c.name} không thuộc đối tượng của chương trình "${p.name}"`);
+          } else if (!cur) r.profile_id ||= uid;
+          if (!cur) { r.join_date = j.join_date; r.sales_amount ??= 0; r.reward_value ??= 0; }
+        }
+      }
+      if (t === 'sales_programs') {
+        const code = String(r.code ?? '').trim();
+        if (code && db.sales_programs.some(x => x.id !== row.id && String(x.code || '').toLowerCase() === code.toLowerCase())) throw new Error('Mã chương trình đã có, chọn mã khác');
+        if (r.from_date && r.to_date && r.to_date < r.from_date) throw new Error('Ngày kết thúc phải sau ngày bắt đầu');
+        if (!row.id) { r.state ||= 'nhap'; r.kind ||= 'chiet_khau'; r.apply ||= 'all'; r.cust_groups ||= []; r.provinces ||= []; r.customer_ids ||= []; r.min_qty ??= 0; r.min_amount ??= 0; }
+      }
+      if (t === 'sales_teams') { const nm = String(r.name ?? '').trim(); if ('name' in r && !nm) throw new Error('Nhập tên đội'); if (nm && db.sales_teams.some(x => x.id !== row.id && x.name.toLowerCase() === nm.toLowerCase())) throw new Error('Tên đội đã có'); if (!row.id) r.active ??= true; }
+      if (t === 'sales_team_members' && db.sales_team_members.some(x => x.id !== row.id && x.profile_id === r.profile_id)) throw new Error('Nhân viên này đã thuộc 1 đội khác');
+      if (t === 'sales_goals') {
+        const cur = row.id ? db.sales_goals.find(x => x.id === row.id) : null, g = { scope: 'cong_ty', dim: 'tong', ...(cur || {}), ...r };
+        const okScope = (g.scope === 'cong_ty' && !g.team_id && !g.profile_id) || (g.scope === 'nhom' && g.team_id && !g.profile_id) || (g.scope === 'nhan_vien' && g.profile_id);
+        const okDim = g.dim === 'tong' || (g.dim === 'brand' && g.brand_id) || (g.dim === 'categ' && g.categ_id) || (g.dim === 'product' && g.product_id) || (g.dim === 'tinh' && g.province) || (g.dim === 'khach' && g.customer_id);
+        if (!okScope || !okDim || !g.date_from || !g.date_to || g.date_to < g.date_from || !['nam', 'quy', 'thang', 'tuan'].includes(g.period_type)) throw new Error('Chỉ tiêu thiếu thông tin: chọn đúng đội / nhân viên và nhóm sản phẩm / tỉnh / khách theo loại chỉ tiêu');
+        if (Number(g.revenue_target || 0) < 0) throw new Error('Doanh số không âm');
+        if (!cur) { r.scope ||= 'cong_ty'; r.dim ||= 'tong'; r.province ||= ''; r.revenue_target ??= 0; }
+        // Như goal_to_payroll: chỉ tiêu tháng tổng của nhân viên sang trang KPI lương (tháng chưa chốt, không đè số Quản lý nhập tay)
+        if (g.period_type === 'thang' && g.scope === 'nhan_vien' && g.dim === 'tong') {
+          const m = String(g.date_from).slice(0, 7);
+          if (!db.payroll_runs.some(x => x.month === m)) {
+            const st = db.sales_targets.find(x => x.profile_id === g.profile_id && x.month === m), v = Number(g.revenue_target || 0);
+            if (!st) db.sales_targets.push({ id: nextId('sales_targets'), profile_id: g.profile_id, month: m, revenue_target: v, base_salary: null, allowance: true, work_days: null, update_score: null, adjust: 0, note: '', created_by: uid, created_at: nowIso() });
+            else if (!Number(st.revenue_target) || (cur && Number(st.revenue_target) === Number(cur.revenue_target))) st.revenue_target = v;
+          }
+        }
+      }
       if (t === 'product_categories') {
         if ('name' in r) { r.name = String(r.name || '').trim(); if (!r.name) throw new Error('Nhập tên danh mục'); }
         const pid = 'parent_id' in r ? r.parent_id || null : (row.id ? db.product_categories.find(x => x.id === row.id)?.parent_id || null : null);
@@ -1028,7 +1156,8 @@
           brands: s(db.brands), pricelists: s(db.pricelists), pricelist_items: db.pricelist_items, order_stages: db.order_stages, customer_stages: db.customer_stages,
           warranty_claims: db.warranty_claims || [], feedback: db.feedback || [], invoices: db.invoice_requests || [],
           product_categories: s(db.product_categories || []),
-          sales_visits: db.sales_visits || [], sales_targets: db.sales_targets || [], payroll_runs: db.payroll_runs || [], inventory_counts: db.inventory_counts || []
+          sales_visits: db.sales_visits || [], sales_targets: db.sales_targets || [], payroll_runs: db.payroll_runs || [], inventory_counts: db.inventory_counts || [],
+          ...Object.fromEntries(T90L.map(k => [k, db[k] || []]))
         });
       },
       async saveRow(t, row) {
@@ -1050,7 +1179,12 @@
         save(); return delay(r);
       },
       async deleteRow(t, id) {
-        need(isMgr());
+        // Bản 9.0: thị trường, ảnh, khách tham gia chương trình: người ghi tự xoá được
+        if (['customer_markets', 'customer_photos', 'program_joins'].includes(t)) need(isMgr() || db[t].find(x => x.id === id)?.created_by === uid); else need(isMgr());
+        if (t === 'sales_programs') db.program_joins = db.program_joins.filter(j => j.program_id !== id);
+        if (t === 'sales_teams') { db.sales_team_members = db.sales_team_members.filter(m => m.team_id !== id); db.sales_goals = db.sales_goals.filter(g => g.team_id !== id); }
+        if (t === 'sales_goals') { const kill = new Set([id]); let more = true; while (more) { more = false; db.sales_goals.forEach(g => { if (g.parent_id && kill.has(g.parent_id) && !kill.has(g.id)) { kill.add(g.id); more = true; } }); } db.sales_goals = db.sales_goals.filter(g => g.id === id || !kill.has(g.id)); }
+        if (t === 'customers') ['customer_markets', 'customer_photos', 'program_joins'].forEach(k => { db[k] = db[k].filter(x => x.customer_id !== id); });
         if (t === 'payments' && locked(db.payments.find(x => x.id === id)?.pay_date)) throw lockErr();
         if (t === 'payments') db.order_commissions.forEach(l => { if (l.payment_id === id) Object.assign(l, { payment_id: null, paid_amount: null, paid_at: null }); });
         if (t === 'agents' && db.order_commissions.some(l => l.agent_id === id)) throw new Error('Cộng tác viên đã có hoa hồng trên đơn, không xoá được. Bỏ chọn "Đang hợp tác" thay vì xoá.');
@@ -1225,6 +1359,15 @@
         const fl = DOC[type].flow, a = fl.indexOf(d.status), b = fl.indexOf(status);
         if (!(status === 'huy' || (a >= 0 && b > a) || isMgr())) throw new Error('Chỉ Quản lý được đưa chứng từ về trạng thái trước');
         if (d.status === 'huy' && status !== 'huy' && !isMgr()) throw new Error('Chỉ Quản lý được mở lại chứng từ đã huỷ');
+        // Bản 9.0: như orders_debt_guard (supabase/11), chế độ "chặn"
+        if (type === 'order' && d.status === 'moi' && status === 'da_xac_nhan' && !isMgr() && d.partner_id) {
+          const tm = debtTerms(d.partner_id);
+          if (tm.mode === 'chan') {
+            const s = debtState(d.partner_id, d.id), f = x => Number(x).toLocaleString('vi-VN');
+            if (tm.limit != null && s.balance + Number(d.total) > Number(tm.limit)) throw new Error(`Khách vượt hạn mức nợ ${f(tm.limit)} ₫ (đang nợ ${f(s.balance)} ₫, đơn này ${f(d.total)} ₫). Thu bớt nợ hoặc nhờ Quản lý chốt đơn.`);
+            if (tm.days != null && s.balance > 0.5 && s.oldest_days > Number(tm.days)) throw new Error(`Khách có nợ quá hạn (đơn nợ cũ nhất ${s.oldest_days} ngày, được nợ ${tm.days} ngày). Thu nợ trước hoặc nhờ Quản lý chốt đơn.`);
+          }
+        }
         setStatusRaw(type, d, status);
         save(); return delay(d);
       },

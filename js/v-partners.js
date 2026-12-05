@@ -175,18 +175,20 @@
     const open = sum(before, 'debit') - sum(before, 'credit');
     const rows = entries.filter(inP);
     const inc = sum(rows, 'debit'), dec = sum(rows, 'credit'), close = open + inc - dec;
-    const balTxt = b => (b > 0 ? money(b) : b < 0 ? `<span class="pos">trả trước ${money(-b)}</span>` : '<span class="muted">0 ₫ · hết nợ</span>');
+    const balTxt = b => (b > 0 ? money(b) : b < 0 ? `<span class="pos">${L.pre.toLowerCase()} ${money(-b)}</span>` : '<span class="muted">0 ₫ · hết nợ</span>');
+    // Điện thoại: nhãn nằm trên số (Còn nợ / Khách trả trước / Hết nợ), số không lặp chữ
+    const balCell = (b, pos = 'Còn nợ') => `<span class="lg-dk">${balTxt(b)}</span><span class="lg-mb" data-l="${b > 0 ? pos : b < 0 ? L.pre : 'Hết nợ'}">${b > 0 ? money(b) : b < 0 ? `<span class="pos">${money(-b)}</span>` : '0 ₫'}</span>`;
     const items = d => { const t = d.items.map(i => `${i.product_name} ×${num(i.qty)}`); return t.slice(0, 3).join(', ') + (t.length > 3 ? ` và ${t.length - 3} sản phẩm khác` : ''); };
-    const payText = e => `${cus ? 'Thu' : 'Trả'} ${e.doc ? 'cho ' + esc(e.doc.code) : `trước, chưa gắn đơn`} · ${esc(D.METHOD[e.x.method] || '')}${e.x.note ? ' · ' + esc(e.x.note) : ''}`;
+    const payText = e => `${e.doc ? `${cus ? 'Thu' : 'Trả'} cho ${esc(e.doc.code)}` : 'Chưa gắn đơn, tự trừ vào đơn cũ nhất'} · ${esc(D.METHOD[e.x.method] || '')}${e.x.note ? ' · ' + esc(e.x.note) : ''}`;
     const ctl = `<div class="lg-ctl">
         <div class="seg" role="group" aria-label="Cách xem">${[['time', 'Theo thời gian'], ['doc', 'Theo từng đơn']].map(([k, t]) => `<button type="button" data-lv="${k}" aria-pressed="${f.view === k}">${t}</button>`).join('')}</div>
         <select data-lp aria-label="Kỳ">${Object.entries(PER).map(([k, [t]]) => `<option value="${k}" ${f.per === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
       </div>
       <div class="lg-kpi">
         <div><span class="k">Đầu kỳ</span><b>${from ? balTxt(open) : '<span class="muted">-</span>'}</b></div>
-        <div><span class="k">${L.inc} (tăng nợ)</span><b>${money(inc)}</b></div>
-        <div><span class="k">${L.dec} (giảm nợ)</span><b>${money(dec)}</b></div>
-        <div class="${close > 0 ? 'is-owe' : ''}"><span class="k">Cuối kỳ</span><b>${close > 0 ? money(close) : close < 0 ? money(-close) : '0 ₫'}</b><small class="muted">${close > 0 ? L.owe : close < 0 ? L.pre : 'Hết nợ'}</small></div>
+        <div><span class="k">Tăng nợ</span><b>${money(inc)}</b></div>
+        <div><span class="k">Giảm nợ</span><b>${money(dec)}</b></div>
+        <div class="${close > 0 ? 'is-owe' : ''}"><span class="k">Còn lại</span><b>${close > 0 ? money(close) : close < 0 ? money(-close) : '0 ₫'}</b><small class="muted">${close > 0 ? L.owe : close < 0 ? L.pre : 'Hết nợ'}</small></div>
       </div>`;
     let body = '';
     if (f.view === 'doc') {
@@ -211,15 +213,15 @@
       const lines = rows.map(e => { run += e.debit - e.credit; return `<tr class="${e.kind === 'pay' ? 'lg-pay' : ''}"><td class="num">${fmtDate(e.date)}</td>
         <td>${D.pill(e.kind === 'doc' ? L.doc : e.refund ? 'Hoàn tiền' : L.pay, e.kind === 'doc' ? 'var(--indigo)' : e.refund ? 'var(--orange)' : 'var(--good)')}</td>
         <td>${e.kind === 'doc' ? `<a href="${e.href}">${esc(e.code)}</a>` : e.href ? `${esc(e.code)}` : esc(e.code)}</td>
-        <td>${e.kind === 'doc' ? esc(items(e.d)) : e.refund ? `${cus ? 'Hoàn tiền cho khách' : 'NCC hoàn tiền'}${e.doc ? ` của <a href="${e.href}">${esc(e.doc.code)}</a>` : ''} · ${esc(D.METHOD[e.x.method] || '')}${e.x.note ? ' · ' + esc(e.x.note) : ''}` : e.doc ? `${cus ? 'Thu' : 'Trả'} cho <a href="${e.href}">${esc(e.doc.code)}</a>${e.doc.status === 'huy' ? ' <span class="owe">(đơn đã huỷ, chưa hoàn tiền)</span>' : !cfg.counted.includes(e.doc.status) ? ` <span class="muted">(${esc(cfg.STATUS[e.doc.status]?.label || '')}, chưa ghi nợ)</span>` : ''} · ${esc(D.METHOD[e.x.method] || '')}${e.x.note ? ' · ' + esc(e.x.note) : ''}` : payText(e)}</td>
-        <td class="r">${e.debit ? money(e.debit) : ''}</td><td class="r">${e.credit ? money(e.credit) : ''}</td><td class="r"><b>${balTxt(run)}</b></td></tr>`; }).join('');
-      body = rows.length || from ? `<div class="tbl-scroll"><table class="lines ledger lg-time"><thead><tr><th>Ngày</th><th>Loại</th><th>Chứng từ</th><th>Nội dung</th><th class="r">Tăng nợ</th><th class="r">Giảm nợ</th><th class="r">Còn nợ sau đó</th></tr></thead><tbody>
+        <td><span class="lg-c">${e.kind === 'doc' ? esc(items(e.d)) : e.refund ? `${cus ? 'Hoàn tiền cho khách' : 'NCC hoàn tiền'}${e.doc ? ` của <a href="${e.href}">${esc(e.doc.code)}</a>` : ''} · ${esc(D.METHOD[e.x.method] || '')}${e.x.note ? ' · ' + esc(e.x.note) : ''}` : e.doc ? `${cus ? 'Thu' : 'Trả'} cho <a href="${e.href}">${esc(e.doc.code)}</a>${e.doc.status === 'huy' ? ' <span class="owe">(đơn đã huỷ, chưa hoàn tiền)</span>' : !cfg.counted.includes(e.doc.status) ? ` <span class="muted">(${esc(cfg.STATUS[e.doc.status]?.label || '')}, chưa ghi nợ)</span>` : ''} · ${esc(D.METHOD[e.x.method] || '')}${e.x.note ? ' · ' + esc(e.x.note) : ''}` : payText(e)}</span></td>
+        <td class="r">${e.debit ? money(e.debit) : ''}</td><td class="r">${e.credit ? money(e.credit) : ''}</td><td class="r"><b>${balCell(run)}</b></td></tr>`; }).join('');
+      body = rows.length || from ? `<div class="tbl-scroll"><table class="lines ledger lg-time"><thead><tr><th>Ngày</th><th>Loại</th><th>Chứng từ</th><th>Nội dung</th><th class="r">Tăng nợ</th><th class="r">Giảm nợ</th><th class="r">Còn nợ</th></tr></thead><tbody>
           ${from ? `<tr class="lg-open"><td class="num">${fmtDate(from)}</td><td colspan="5"><b>Số dư đầu kỳ</b></td><td class="r"><b>${balTxt(open)}</b></td></tr>` : ''}
           ${lines || '<tr><td colspan="7" class="muted">Không có phát sinh trong kỳ.</td></tr>'}
-          <tr class="lg-sum"><td colspan="4"><b>Cộng ${from ? 'kỳ này' : 'tất cả'}</b></td><td class="r"><b>${money(inc)}</b></td><td class="r"><b>${money(dec)}</b></td><td class="r"><b>${balTxt(close)}</b></td></tr>
+          <tr class="lg-sum"><td colspan="4"><b>Cộng ${from ? 'kỳ này' : 'tất cả'}</b></td><td class="r"><b>${money(inc)}</b></td><td class="r"><b>${money(dec)}</b></td><td class="r"><b>${balCell(close, 'Còn lại')}</b></td></tr>
         </tbody></table></div>` : D.empty('Chưa phát sinh công nợ');
     }
-    el.innerHTML = ctl + body + `<p class="small lg-note">Tăng nợ: ${cus ? 'đơn bán đã xác nhận (báo giá chưa tính, đơn huỷ không tính)' : 'đơn mua đã nhận hàng (đơn huỷ không tính)'}. Giảm nợ: ${L.pay.toLowerCase()}. "Còn nợ sau đó" là số ${cus ? 'khách' : 'mình'} còn nợ ngay sau dòng đó, cộng dồn từ trên xuống.</p>`;
+    el.innerHTML = ctl + body + `<p class="small lg-note">Tăng nợ khi ${cus ? 'đơn bán được xác nhận' : 'đơn mua đã nhận hàng'}, không tính báo giá và đơn huỷ. Giảm nợ khi có ${L.pay.toLowerCase()}. Cột Còn nợ là số ${cus ? 'khách' : 'mình'} còn nợ ngay sau dòng đó.</p>`;
     $$('[data-lv]', el).forEach(b => { b.onclick = () => { f.view = b.dataset.lv; ledgerTab(el, pc, cfg, entries); }; });
     $('[data-lp]', el).onchange = e => { f.per = e.target.value; ledgerTab(el, pc, cfg, entries); };
   }

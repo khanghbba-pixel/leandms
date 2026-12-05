@@ -65,44 +65,56 @@
     const input = f => {
       const v = val(f);
       // f.ro: trường chỉ xem (vd nhân viên xem người phụ trách khách nhưng không đổi được)
-      if (f.type === 'select') return `<select name="${f.key}" ${dis || (f.ro ? 'disabled' : '')}>${f.options.map(([k, t]) => `<option value="${esc(k)}" ${String(v) === String(k) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+      const req = f.req ? 'required aria-required="true"' : '';
+      // Bản 9.0: many2one / many2many dùng chung D.REL (m2o.js)
+      if (f.type === 'm2o') return `<input type="hidden" name="${f.key}" value="${esc(v ?? '')}" ${dis || (f.ro ? 'disabled' : '')}><input class="m2o-txt" data-m2o="${f.key}" ${req} ${dis || (f.ro ? 'disabled' : '')} aria-label="${esc(f.label)}">`;
+      if (f.type === 'm2m') return `<input type="hidden" name="${f.key}" value="${esc(JSON.stringify(Array.isArray(v) ? v : v ? [v] : []))}" ${dis || (f.ro ? 'disabled' : '')}><span class="m2m" data-m2m="${f.key}"></span>`;
+      if (f.type === 'select') return `<select name="${f.key}" ${req} ${dis || (f.ro ? 'disabled' : '')}>${f.options.map(([k, t]) => `<option value="${esc(k)}" ${String(v) === String(k) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
       if (f.type === 'check') return `<label class="check"><input type="checkbox" name="${f.key}" ${v ? 'checked' : ''} ${dis}> ${esc(f.checkLabel || '')}</label>`;
-      if (f.type === 'textarea') return `<textarea name="${f.key}" rows="2" ${dis} placeholder="${esc(f.placeholder || '')}">${esc(v)}</textarea>`;
+      if (f.type === 'textarea') return `<textarea name="${f.key}" rows="2" ${req} ${dis} placeholder="${esc(f.placeholder || '')}">${esc(v)}</textarea>`;
       if (f.type === 'money') return `<input name="${f.key}" class="money" inputmode="numeric" value="${D.fmtMoneyInput(v)}" placeholder="0" ${dis || (f.ro ? 'disabled' : '')}>`;
       if (f.type === 'qty') return `<input name="${f.key}" class="money qty" inputmode="decimal" value="${esc(String(v ?? '').replace('.', ','))}" ${dis}>`;
       // f.list: gợi ý chọn nhanh nhưng vẫn gõ tự do được (datalist)
-      return `<input name="${f.key}" type="${f.type === 'date' ? 'date' : f.type === 'tel' ? 'tel' : f.type === 'email' ? 'email' : 'text'}" ${f.type === 'int' ? 'inputmode="numeric"' : ''} value="${esc(v)}" placeholder="${esc(f.placeholder || '')}" ${f.list ? `list="dl-${f.key}"` : ''} ${dis}>${f.list ? `<datalist id="dl-${f.key}">${(typeof f.list === 'function' ? f.list() : f.list).map(x => `<option value="${esc(x)}">`).join('')}</datalist>` : ''}`;
+      return `<input name="${f.key}" type="${f.type === 'date' ? 'date' : f.type === 'tel' ? 'tel' : f.type === 'email' ? 'email' : 'text'}" ${f.type === 'int' ? 'inputmode="numeric"' : ''} value="${esc(v)}" placeholder="${esc(f.placeholder || '')}" ${f.list ? `list="dl-${f.key}"` : ''} ${req} ${dis || (f.ro ? 'disabled' : '')}>${f.list ? `<datalist id="dl-${f.key}">${(typeof f.list === 'function' ? f.list() : f.list).map(x => `<option value="${esc(x)}">`).join('')}</datalist>` : ''}`;
     };
     host.innerHTML = `<div class="bc">${cfg.crumbs.map(([h, t]) => `<a href="${h}">${esc(t)}</a><span>/</span>`).join('')}<b>${cfg.isNew ? 'Mới' : esc(r[cfg.titleKey])}</b>
         <span class="savebar" ${cfg.isNew ? '' : 'hidden'}><button type="button" class="btn sm primary" data-save>Lưu</button><button type="button" class="btn sm" data-discard>${cfg.isNew ? 'Huỷ bỏ' : 'Bỏ thay đổi'}</button><span class="small muted">${cfg.isNew ? 'Chưa lưu' : 'Có thay đổi chưa lưu'}</span></span></div>
       ${cfg.actions ? `<div class="actbar" style="margin-bottom:12px">${cfg.actions}</div>` : ''}
       ${cfg.tabs && !cfg.isNew ? '<div class="split">' : ''}
       <form class="card doc-sheet rec ${cfg.tabs && !cfg.isNew ? 'split-l' : ''} ${cfg.editable ? '' : 'ro'}" novalidate>
-        <div class="rec-title">${cfg.avatar || ''}<input class="title-in" name="${cfg.titleKey}" value="${esc(r[cfg.titleKey] || '')}" placeholder="${esc(cfg.titleLabel)}" aria-label="${esc(cfg.titleLabel)}" ${dis}></div>
+        <div class="rec-title">${cfg.avatar || ''}<input class="title-in" name="${cfg.titleKey}" value="${esc(r[cfg.titleKey] || '')}" placeholder="${esc(cfg.titleLabel)} *" aria-label="${esc(cfg.titleLabel)} (bắt buộc)" required aria-required="true" ${dis}></div>
         ${cfg.summary || ''}
-        <div class="fgrid">${cfg.fields.map(f => f.type === 'sec' ? `<div class="fsec">${esc(f.label)}${f.hint ? `<small>${esc(f.hint)}</small>` : ''}</div>` : `<label class="frow ${f.wide ? 'wide' : ''}" data-fk="${f.key}" ${f.hideIf && f.hideIf(r) ? 'hidden' : ''}><span>${esc(f.label)}</span><span class="fval">${input(f)}</span></label>`).join('')}</div>
+        <div class="fgrid">${cfg.fields.map(f => f.type === 'sec' ? `<div class="fsec">${esc(f.label)}${f.hint ? `<small>${esc(f.hint)}</small>` : ''}</div>` : `<label class="frow ${f.wide ? 'wide' : ''}" data-fk="${f.key}" ${f.hideIf && f.hideIf(r) ? 'hidden' : ''}><span>${esc(f.label)}${f.req ? '<i class="req" aria-hidden="true">*</i>' : ''}</span><span class="fval">${input(f)}</span></label>`).join('')}</div>
       </form>
       ${cfg.tabs && !cfg.isNew ? `<div class="split-r"><nav class="ftabs" role="tablist">${cfg.tabs.map(([k, t]) => `<button type="button" data-tab="${k}">${t}</button>`).join('')}</nav>${cfg.tabs.map(([k]) => `<div class="card fpanel" data-panel="${k}" hidden></div>`).join('')}</div></div>` : ''}`;
     const form = $('form', host), bar = $('.savebar', host);
     let dirty = !!cfg.isNew;
     const mark = () => { if (!cfg.editable || dirty) return; dirty = true; bar.hidden = false; };
     form.addEventListener('input', mark); form.addEventListener('change', mark);
+    form.addEventListener('input', e => { e.target.classList?.remove('invalid'); e.target.closest?.('.frow')?.classList.remove('invalid'); });
     // Ô ẩn / hiện theo giá trị ô khác (vd sản phẩm dịch vụ thì ẩn tồn tối thiểu, theo lô)
     if (cfg.fields.some(f => f.hideIf)) form.addEventListener('change', () => { const o = read(); cfg.fields.filter(f => f.hideIf).forEach(f => { const el = $(`[data-fk="${f.key}"]`, form); if (el) el.hidden = !!f.hideIf(o); }); });
     D.moneyBlur(form);
+    cfg.fields.filter(f => f.type === 'm2o').forEach(f => { const t = $(`[data-m2o="${f.key}"]`, form); if (t) D.m2oField(t, form[f.key], f); });
+    cfg.fields.filter(f => f.type === 'm2m').forEach(f => { const b = $(`[data-m2m="${f.key}"]`, form); if (b) D.m2m(b, form[f.key], f); });
     cfg.bind?.(form);
     const read = () => {
       const o = { [cfg.titleKey]: form[cfg.titleKey].value.trim() };
       cfg.fields.forEach(f => {
         if (f.type === 'sec') return;
         const el = form[f.key];
+        if (f.type === 'm2m') { try { o[f.key] = JSON.parse(el.value || '[]'); } catch (_) { o[f.key] = []; } return; }
+        if (f.type === 'm2o') { const rel = D.relOf(f); o[f.key] = el.value === '' ? null : rel.byName ? el.value : Number(el.value) || el.value; return; }
         o[f.key] = f.type === 'check' ? el.checked : f.type === 'money' ? D.parseMoney(el.value) : f.type === 'qty' ? D.parseQty(el.value) : f.num || f.type === 'int' ? (el.value ? Number(el.value) : null) : el.value.trim();
       });
       return o;
     };
     const save = async () => {
       const vals = read();
-      if (!vals[cfg.titleKey]) { D.toast(`Nhập ${cfg.titleLabel.toLowerCase()}`, 'bad'); form[cfg.titleKey].focus(); return false; }
+      if (!vals[cfg.titleKey]) { D.toast(`Nhập ${cfg.titleLabel.toLowerCase()}`, 'bad'); form[cfg.titleKey].classList.add('invalid'); form[cfg.titleKey].focus(); return false; }
+      // Ô bắt buộc (f.req) còn trống: báo, tô đỏ, đưa con trỏ tới
+      const miss = cfg.fields.find(f => f.req && f.type !== 'sec' && !(f.hideIf && f.hideIf(vals)) && (vals[f.key] == null || vals[f.key] === '' || (Array.isArray(vals[f.key]) && !vals[f.key].length)));
+      if (miss) { D.toast(`Nhập ${miss.label.toLowerCase()}`, 'bad'); const el = $(`[data-fk="${miss.key}"]`, form); el?.classList.add('invalid'); ($('[data-m2o],input:not([type=hidden]),select,textarea', el) || el)?.focus(); return false; }
       const saved = await cfg.onSave(vals);
       if (saved) { dirty = false; D.formGuard = null; }
       return saved;
@@ -168,7 +180,23 @@
   };
   document.addEventListener('click', e => { if (actOpen && !e.target.closest('.act-more')) closeActs(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeActs(); });
-  const watchActs = () => { const v = document.getElementById('view'); if (!v || v._actObs) return; v._actObs = new MutationObserver(D.debounce(() => D.compactActs(v), 30)); v._actObs.observe(v, { childList: true, subtree: true }); D.compactActs(v); };
+  // Bản 9.0: màn hẹp (trang chi tiết xếp 1 cột): thanh tab lên đầu trang, tab đầu "Thông tin" là phần form, để đổi tab không phải cuộn qua hết form
+  D.phoneTabs = root => {
+    if (!matchMedia('(max-width:1000px)').matches) return;
+    $$('.split', root).forEach(sp => {
+      if (sp._ph) return;
+      const l = $(':scope > .split-l', sp), r = $(':scope > .split-r', sp), nav = r && $('.ftabs', r);
+      if (!l || !nav || !$('button', nav)) return;
+      sp._ph = true; sp.classList.add('ph', 'ph-info');
+      const info = document.createElement('button');
+      info.type = 'button'; info.className = 'ph-info-btn'; info.textContent = 'Thông tin'; info.setAttribute('aria-selected', 'true');
+      nav.prepend(info); sp.insertBefore(nav, l);
+      $$('button:not(.ph-info-btn)', nav).forEach(b => b.setAttribute('aria-selected', 'false'));
+      info.onclick = () => { sp.classList.add('ph-info'); $$('button', nav).forEach(b => b.setAttribute('aria-selected', String(b === info))); D.tabIntoView?.(info); window.scrollTo({ top: 0 }); };
+      nav.addEventListener('click', e => { const b = e.target.closest('button:not(.ph-info-btn)'); if (!b) return; sp.classList.remove('ph-info'); info.setAttribute('aria-selected', 'false'); b.setAttribute('aria-selected', 'true'); }, true);
+    });
+  };
+  const watchActs = () => { const v = document.getElementById('view'); if (!v || v._actObs) return; v._actObs = new MutationObserver(D.debounce(() => { D.compactActs(v); D.phoneTabs(v); }, 30)); v._actObs.observe(v, { childList: true, subtree: true }); D.compactActs(v); D.phoneTabs(v); };
   // #view có thể chưa có lúc nạp file: thử lại khi nạp xong trang và mỗi lần đổi màn
   watchActs(); window.addEventListener('load', watchActs); window.addEventListener('hashchange', watchActs);
   document.addEventListener('keydown', e => {
@@ -254,7 +282,8 @@
     const info = $('.cp-info', host);
     if (info) info.onclick = () => { const h = $('.cp-hint', host); h.hidden = !h.hidden; info.setAttribute('aria-expanded', String(!h.hidden)); };
     const gm = $('.cp-gmenu', host);
-    $('.cp-gear', host).onclick = e => { e.stopPropagation(); gm.hidden = !gm.hidden; };
+    // menu bánh răng: sát mép phải màn thì mở sang trái để không bị cắt
+    $('.cp-gear', host).onclick = e => { e.stopPropagation(); gm.hidden = !gm.hidden; if (!gm.hidden) { gm.classList.remove('flip'); if (gm.getBoundingClientRect().right > innerWidth - 8) gm.classList.add('flip'); } };
     gm.addEventListener('click', () => { gm.hidden = true; });
     $('[data-colreset]', host).onclick = () => { prefs = defPrefs(); savePrefs(); render(); };
     // Hàng ô tìm theo từng cột: bật sẵn trên máy tính, tắt / bật trong menu ⚙ (đang có điều kiện lọc theo cột thì luôn hiện)

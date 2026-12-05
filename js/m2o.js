@@ -368,4 +368,65 @@
     });
   };
   const S = () => D.S;
+
+  // ===== Bản 9.0: nguồn chung cho mọi ô chọn bản ghi (many2one / many2many), để mọi form chọn giống nhau =====
+  // Mỗi nguồn: items(), label(r), sub(r), href(r), create(name) nếu được tạo nhanh. byName: giá trị lưu là tên (danh mục cũ lưu chữ)
+  const MK = { nhom_khach: 'Nhóm khách', nguon_khach: 'Nguồn khách', chanh_xe: 'Chành xe' };
+  const master = kind => ({
+    items: () => (S().master_items || []).filter(m => m.kind === kind && m.active !== false).sort((a, b) => (a.seq || 0) - (b.seq || 0) || a.name.localeCompare(b.name, 'vi')),
+    label: m => m.name, sub: m => (kind === 'chanh_xe' ? [m.data?.phone, m.data?.address].filter(Boolean).join(' · ') : kind === 'nhom_khach' && (m.data?.debt_limit || m.data?.debt_days) ? `Hạn mức ${m.data.debt_limit ? D.money(m.data.debt_limit) : '-'} · ${m.data.debt_days ?? '-'} ngày` : ''),
+    byName: true, href: () => '#/cau-hinh/danh-muc?k=' + kind,
+    create: (D.isMgr() || kind === 'chanh_xe') ? async name => { const r = await D.Store.saveRow('master_items', { kind, name, seq: 90, data: {} }); await relReload(); return r; } : null,
+    title: MK[kind]
+  });
+  const relReload = async () => { if (D.loadAll) await D.loadAll(); };
+  const sim = list => list.map(n => ({ id: n, name: n }));
+  D.REL = {
+    profiles: { items: () => (S().profiles || []).filter(p => p.active !== false), label: p => p.full_name, sub: p => (p.role === 'quan_ly' ? 'Quản lý' : 'Nhân viên'), title: 'Nhân viên' },
+    customers: { items: () => S().customers, label: c => c.name, sub: c => [c.code, D.tinhText?.(c), D.ownerName?.(c)].filter(Boolean).join(' · '), href: c => '#/khach-hang/' + c.id, title: 'Khách hàng' },
+    suppliers: { items: () => S().suppliers, label: c => c.name, sub: c => c.phone || '', href: c => '#/nha-cung-cap/' + c.id, title: 'Nhà cung cấp' },
+    products: { items: () => S().products.filter(p => p.active !== false), label: p => `[${p.sku}] ${p.name}`, sub: p => D.money(p.price), href: p => '#/san-pham/' + p.id, title: 'Sản phẩm' },
+    brands: { items: () => (S().brands || []).filter(b => b.active !== false), label: b => b.name, href: b => '#/san-pham/brand/' + b.id, title: 'Brand' },
+    product_categories: { items: () => S().product_categories || [], label: c => (D.categFull ? D.categFull(c.id) : c.name), title: 'Danh mục sản phẩm' },
+    pricelists: { items: () => (S().pricelists || []).filter(p => p.active !== false), label: p => p.name, sub: p => (p.is_default ? 'Mặc định' : ''), href: p => '#/ban-hang/bang-gia/' + p.id, title: 'Bảng giá' },
+    locations: { items: () => (S().locations || []).filter(l => l.active !== false), label: l => `${l.code} · ${l.name}`, title: 'Vị trí kho' },
+    sales_teams: { items: () => (S().sales_teams || []).filter(t => t.active !== false), label: t => t.name, sub: t => D.nameOf(t.leader_id) || '', href: t => '#/doi-ban-hang/' + t.id, title: 'Đội bán hàng' },
+    sales_programs: { items: () => S().sales_programs || [], label: p => (p.code ? p.code + ' · ' : '') + p.name, href: p => '#/chuong-trinh/' + p.id, title: 'Chương trình' },
+    provinces: { items: () => sim(D.TINH_MOI || []), label: x => x.name, byName: true, title: 'Tỉnh / thành (mới)' },
+    provinces_old: { items: () => sim(D.TINH_CU || []), label: x => x.name, sub: x => (D.tinhMoiCua?.(x.name) && D.tinhMoiCua(x.name) !== x.name ? 'nay là ' + D.tinhMoiCua(x.name) : ''), byName: true, title: 'Tỉnh cũ' },
+    nhom_khach: master('nhom_khach'), nguon_khach: master('nguon_khach'), chanh_xe: master('chanh_xe')
+  };
+  D.relOf = f => (typeof f.rel === 'string' ? D.REL[f.rel] : f.rel) || f;
+  D.relKey = (rel, r) => (rel.byName ? rel.label(r) : r.id);
+  D.relFind = (rel, v) => (v == null || v === '' ? null : rel.items().find(r => String(D.relKey(rel, r)) === String(v)) || null);
+  D.relText = (relName, v) => { const rel = D.REL[relName]; const r = rel && D.relFind(rel, v); return r ? rel.label(r) : (v ?? ''); };
+
+  // Ô many2one gắn với 1 ô ẩn (giá trị id hoặc tên): dùng trong recordForm và các bảng trượt
+  D.m2oField = (text, hidden, f, opts = {}) => {
+    const rel = D.relOf(f);
+    return D.m2o(text, {
+      items: rel.items, label: rel.label, sub: rel.sub, href: rel.href, value: rel.byName ? D.relFind(rel, hidden.value)?.id ?? hidden.value : hidden.value,
+      create: f.noCreate ? null : rel.create, placeholder: f.placeholder || 'Gõ để tìm...',
+      onPick: r => { hidden.value = r ? D.relKey(rel, r) : ''; hidden.dispatchEvent(new Event('change', { bubbles: true })); opts.onPick?.(r); f.onPick?.(r, hidden.form); },
+      ...(f.m2oOpts || {})
+    });
+  };
+
+  // Ô many2many: các thẻ đã chọn + ô gõ để thêm (cùng kiểu tìm với many2one). Giá trị: mảng id hoặc tên, lưu JSON trong ô ẩn
+  D.m2m = (box, hidden, f) => {
+    const rel = D.relOf(f);
+    const get = () => { try { return JSON.parse(hidden.value || '[]'); } catch (_) { return []; } };
+    const set = v => { hidden.value = JSON.stringify(v); hidden.dispatchEvent(new Event('change', { bubbles: true })); draw(); };
+    const ro = hidden.disabled;
+    const draw = () => {
+      const v = get();
+      box.innerHTML = `<span class="m2m-tags">${v.map(x => { const r = D.relFind(rel, x); return `<span class="m2m-tag">${esc(r ? rel.label(r) : String(x))}${ro ? '' : `<button type="button" data-rm="${esc(String(x))}" aria-label="Bỏ ${esc(r ? rel.label(r) : String(x))}">×</button>`}</span>`; }).join('')}</span>${ro ? (v.length ? '' : '<span class="muted small">Chưa chọn</span>') : `<input class="m2m-in" placeholder="${esc(f.placeholder || (v.length ? 'Thêm...' : 'Gõ để chọn...'))}" aria-label="${esc(f.label || rel.title || 'Thêm')}">`}`;
+      $$('[data-rm]', box).forEach(b => { b.onclick = () => set(get().filter(x => String(x) !== b.dataset.rm)); });
+      const inp = $('.m2m-in', box);
+      if (inp) D.m2o(inp, { items: () => rel.items().filter(r => !get().some(x => String(x) === String(D.relKey(rel, r)))), label: rel.label, sub: rel.sub, create: f.noCreate ? null : rel.create,
+        onPick: r => { if (r) set([...get(), D.relKey(rel, r)]); setTimeout(() => $('.m2m-in', box)?.focus(), 0); } });
+    };
+    draw();
+    return { get, set };
+  };
 })();

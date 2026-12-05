@@ -221,7 +221,7 @@
   // ================= Vòng đời khách (thay module CRM) =================
   D.LIFE = {
     tiem_nang: { label: 'Tiềm năng', c: 'var(--gray)', d: 'Chưa có đơn chốt' }, moi: { label: 'Khách mới', c: 'var(--s-moi)', d: 'Đơn đầu tiên trong 30 ngày' },
-    dang_mua: { label: 'Đang mua', c: 'var(--good)', d: 'Mua đều theo chu kỳ' }, nguy_co: { label: 'Có nguy cơ', c: 'var(--orange)', d: 'Quá 1,5 lần chu kỳ mua chưa mua lại' },
+    dang_mua: { label: 'Đang mua', c: 'var(--good)', d: 'Mua đều theo chu kỳ' }, nguy_co: { label: 'Có nguy cơ', c: 'var(--orange)', d: 'Trên 45 ngày không mua' },
     ngu_dong: { label: 'Ngủ đông', c: 'var(--indigo)', d: 'Trên 60 ngày không mua' }, mat: { label: 'Mất giao dịch', c: 'var(--bad)', d: 'Trên 90 ngày không mua' }
   };
   D.custStats = c => {
@@ -238,7 +238,7 @@
     if (s.since > 90) return 'mat';
     if (s.since > 60) return 'ngu_dong';
     if (s.sinceFirst <= 30) return 'moi';
-    if (s.since > Math.max((s.cycle || 30) * 1.5, 30)) return 'nguy_co';
+    if (s.since > 45) return 'nguy_co';
     return 'dang_mua';
   };
   D.SUP_LIFE = {
@@ -384,7 +384,7 @@
 
   // ---------- Trạng thái ứng dụng ----------
   const S = (D.S = {
-    me: null, warranty_claims: [], feedback: [], product_categories: [], sales_visits: [], sales_targets: [], payroll_runs: [], inventory_counts: [], brands: [], pricelists: [], pricelist_items: [], order_stages: [], customer_stages: [], profiles: [], customers: [], suppliers: [], products: [], orders: [], purchases: [], pickings: [], counts: [], payments: [], moves: [], closings: [],
+    me: null, master_items: [], customer_markets: [], customer_photos: [], sales_programs: [], program_joins: [], sales_teams: [], sales_team_members: [], sales_goals: [], warranty_claims: [], feedback: [], product_categories: [], sales_visits: [], sales_targets: [], payroll_runs: [], inventory_counts: [], brands: [], pricelists: [], pricelist_items: [], order_stages: [], customer_stages: [], profiles: [], customers: [], suppliers: [], products: [], orders: [], purchases: [], pickings: [], counts: [], payments: [], moves: [], closings: [],
     locations: [], picking_ops: [],
     discount_rules: [], agents: [], commission_plans: [], commissions: [], settings: {}, loadedAt: 0,
     f: {}, period: '30'

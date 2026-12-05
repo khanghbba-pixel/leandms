@@ -256,7 +256,7 @@
       mat: 'Lần mua gần nhất cách đây trên 90 ngày',
       ngu_dong: 'Lần mua gần nhất cách đây trên 60 ngày',
       moi: 'Đơn đầu tiên trong 30 ngày gần đây',
-      nguy_co: 'Đã quá 1,5 lần chu kỳ mua (tối thiểu 30 ngày) mà chưa mua lại',
+      nguy_co: 'Lần mua gần nhất cách đây trên 45 ngày',
       dang_mua: 'Các trường hợp còn lại: đang mua đều theo chu kỳ'
     };
     const order = ['tiem_nang', 'mat', 'ngu_dong', 'moi', 'nguy_co', 'dang_mua'];
@@ -273,7 +273,7 @@
     const mgr = D.isMgr();
     const mine = c => mgr || S.orders.some(o => o.partner_id === c.id && D.salesOf(o) === S.me.id);
     const cs = S.customers.filter(mine);
-    v.innerHTML = `<div class="page-head"><div><h1>Vòng đời khách hàng</h1><p class="sub">App tự xếp khách theo lần mua gần nhất và chu kỳ mua, không kéo đổi tay được. Khách chuyển sang "Có nguy cơ" hoặc "Ngủ đông" thì app tự giao việc gọi chăm sóc.</p></div>
+    v.innerHTML = `<div class="page-head"><div><h1>Vòng đời mua hàng</h1><p class="sub">App tự xếp khách theo số ngày từ lần mua gần nhất, không kéo đổi tay được. Khách chuyển sang "Có nguy cơ" hoặc "Ngủ đông" thì app tự giao việc gọi chăm sóc.</p></div>
       <div class="acts"><a class="btn" href="#/khach-hang">Danh sách khách</a></div></div><div id="board"></div>`;
     D.board($('#board', v), {
       cols: Object.entries(D.LIFE).map(([k, x]) => ({ k, label: x.label, c: x.c, sub: l => x.d })),
@@ -281,10 +281,12 @@
       canDrag: () => false, onMove: null,
       open: c => D.go('khach-hang/' + c.id),
       card: c => {
-        const s = D.custStats(c), b = D.calc.ledger('customer')[c.id]?.balance || 0;
-        return `<div class="kc"><div class="kc-h"><b>${esc(c.name)}</b></div>
+        const s = D.custStats(c), b = D.calc.ledger('customer')[c.id]?.balance || 0, st = D.lifecycleOf(c);
+        // Bản 9.1: khách cần chăm sóc (nguy cơ, ngủ đông, mất) có viền màu trạng thái và số ngày tô màu để thấy ngay
+        const hot = ['nguy_co', 'ngu_dong', 'mat'].includes(st);
+        return `<div class="kc${hot ? ' kc-hot kc-' + st : ''}" style="--lc:${D.LIFE[st].c}"><div class="kc-h"><b>${esc(c.name)}</b></div>
           <div class="kc-p">${esc(c.province || c.phone || '')}</div>
-          <div class="kc-f"><span class="small">${s.n ? `${num(s.n)} đơn · ${D.short(s.revenue)}` : 'Chưa mua'}</span>${s.last ? `<span class="small">mua ${num(s.since)} ngày trước</span>` : ''}${b > 0 ? `<span class="kc-flag">nợ ${D.short(b)}</span>` : ''}</div></div>`;
+          <div class="kc-f"><span class="small">${s.n ? `${num(s.n)} đơn · ${D.short(s.revenue)}` : 'Chưa mua'}</span>${s.last ? `<span class="small kc-since">mua ${num(s.since)} ngày trước</span>` : ''}${b > 0 ? `<span class="kc-flag">nợ ${D.short(b)}</span>` : ''}</div></div>`;
       }
     });
   }
