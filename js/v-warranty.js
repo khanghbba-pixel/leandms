@@ -37,7 +37,7 @@
     v.innerHTML = '<div class="page-head"><div><h1>Phiếu bảo hành</h1><p class="sub">Tiếp nhận máy khách mang tới, app tự kiểm còn hạn hay hết hạn theo ngày bán. Quá hạn xử lý (theo cài đặt) thì phiếu đỏ và app nhắc người phụ trách.</p></div></div><div id="lv"></div>';
     D.listView($('#lv', v), {
       key: 'claims', title: 'Phiếu bảo hành',
-      actions: '<a class="btn primary" href="#/bao-hanh/moi">Mới</a>',
+      actions: '<a class="btn primary" href="#/bao-hanh/moi">+ Tạo mới</a>',
       rows: () => S.warranty_claims, rowHref: c => '#/bao-hanh/' + c.id,
       defaultOrder: (a, b) => (b.received_date || '').localeCompare(a.received_date || '') || b.id - a.id,
       defaultFilters: ['open'],

@@ -20,12 +20,11 @@
     v.innerHTML = `<div class="page-head"><div><h1>${pc.title}</h1><p class="sub">${pc.kind === 'customer' ? 'Khách mới cũng tự được thêm khi tạo báo giá.' : 'NCC mới cũng tự được thêm khi tạo đơn mua.'}</p></div></div><div id="lv"></div>`;
     D.listView($('#lv', v), {
       key: pc.kind, title: pc.title,
-      actions: `<a class="btn primary" href="#/${pc.route}/moi">Mới</a>`,
+      actions: `<a class="btn primary" href="#/${pc.route}/moi">+ Tạo mới</a>`,
       rows: () => S[pc.table],
       defaultOrder: (a, b) => a.name.localeCompare(b.name, 'vi'),
       rowHref: p => `#/${pc.route}/${p.id}`,
       model: pc.kind,
-      defaultGroups: ['life'],
       massEdit: [
         { key: 'address', label: 'Địa chỉ', type: 'text', apply: (r, x) => D.Store.saveRow(pc.table, { id: r.id, address: x }) },
         { key: 'email', label: 'Email', type: 'text', apply: (r, x) => D.Store.saveRow(pc.table, { id: r.id, email: x }) },

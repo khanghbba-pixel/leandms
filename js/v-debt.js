@@ -157,7 +157,7 @@
         <label class="field"><span>Ngày</span><input name="pay_date" type="date" required value="${esc(e ? e.pay_date : D.today())}"></label>
         <label class="field"><span>Hình thức</span><select name="method">${Object.entries(D.METHOD).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
         <label class="field"><span>Ghi chú</span><input name="note" value="${esc(e ? e.note : '')}"></label>
-        <div class="wide small" id="bal"></div></div>`,
+        <div class="wide small" id="bal"></div>${e ? '<div class="wide"><button type="button" class="btn sm" id="prn">In phiếu</button></div>' : ''}</div>`,
       submit: e ? 'Lưu' : thu ? 'Lập phiếu thu' : 'Lập phiếu chi',
       danger: e && D.isMgr() ? { label: 'Xoá phiếu', run: async () => {
         if (!(await D.confirm(`Xoá ${e.code}?`, kindOf(e.category || (thu ? 'ban_hang' : 'mua_hang')) ? 'Công nợ sẽ thay đổi lại đúng số tiền này. Không khôi phục được.' : 'Lời lỗ của kỳ sẽ thay đổi tương ứng. Không khôi phục được.', 'Xoá phiếu'))) return false;
@@ -167,6 +167,7 @@
       } } : null,
       onOpen: form => {
         D.moneyBlur(form);
+        form.querySelector('#prn')?.addEventListener('click', () => D.printPayment(e));
         form.category.value = catInit;
         if (e) form.method.value = e.method;
         const pidEl = () => form['p_' + (kindOf(form.category.value) || 'customer')];

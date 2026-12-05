@@ -76,7 +76,7 @@
         { label: 'Xoá', mgr: true, danger: true, only: p => !p.src_type && p.status !== 'hoan_tat', none: 'Chỉ xoá được phiếu khác chưa ghi sổ',
           confirm: rs => [`Xoá ${rs.length} phiếu?`, 'Xoá hẳn phiếu và dòng hàng, không khôi phục được.', 'Xoá'], run: rs => D.bulkRun(rs, p => D.Store.pickingAction(p.id, 'delete'), 'Đã xoá') }
       ],
-      actions: `<a class="btn primary" href="#/kho/phieu/moi?type=${type}">Mới</a>`,
+      actions: `<a class="btn primary" href="#/kho/phieu/moi?type=${type}">+ Tạo mới</a>`,
       rows: () => S.pickings.filter(p => p.type === type),
       defaultFilters: S.pickings.some(p => p.type === type && stOf(p) === 'cho') ? ['st:cho'] : [],
       defaultGroups: ['date:thang'],
@@ -148,6 +148,7 @@
           ${canValidate ? `<button class="btn primary" id="ok">${p.type === 'nhap' ? 'Xác nhận nhập kho' : noi ? 'Xác nhận chuyển kho' : 'Xác nhận xuất kho'}</button>` : ''}
           ${src ? `<a class="btn tint" href="${srcHref(p)}">Mở ${esc(p.src_code)}</a>` : ''}
           ${!linked && pending && (mgr || p.created_by === S.me.id) ? '<button class="btn danger" id="cancel">Huỷ phiếu</button>' : ''}
+          <button type="button" class="btn" id="print">In</button>
           ${!linked && p.status !== 'hoan_tat' && mgr ? '<button class="btn" id="del">Xoá</button>' : ''}
         </div>
         <div class="statusbar">${p.status === 'huy' ? '<span class="cur cancel">Đã huỷ</span>' : steps.map((s2, k) => `<span class="${steps.indexOf(p.status) > k ? 'done' : s2 === p.status ? 'cur' : ''}">${D.PICK[s2].label}</span>`).join('')}</div></div>` : ''}
@@ -275,6 +276,7 @@
     };
     const cn = $('#cancel', v);
     if (cn) cn.onclick = async () => { if (await D.confirm(`Huỷ ${p.code}?`, 'Phiếu chưa ghi sổ nên tồn kho không đổi.', 'Huỷ phiếu')) { dirty = false; D.formGuard = null; if (await D.attempt(() => D.Store.pickingAction(p.id, 'cancel'), 'Đã huỷ phiếu')) await D.refresh(true); D.route(); } };
+    $('#print', v)?.addEventListener('click', () => D.printPicking(p));
     const dl = $('#del', v);
     if (dl) dl.onclick = async () => { if (await D.confirm(`Xoá ${p.code}?`, 'Không khôi phục được.', 'Xoá')) { dirty = false; D.formGuard = null; if (await D.attempt(() => D.Store.pickingAction(p.id, 'delete'), 'Đã xoá')) { await D.refresh(true); D.go(navOf(p.type)); } } };
   }
@@ -549,7 +551,7 @@
         { key: 'qty', label: 'Số lượng', get: r => r.qty, align: 'r', sum: true, fmt: num, render: r => `<b class="${r.qty < 0 ? 'owe' : ''}">${num(r.qty)}</b>` },
         { key: 'unit', label: 'Đơn vị', get: r => pn(r)?.unit || '' },
         ...(D.isMgr() ? [{ key: 'cost', label: 'Giá vốn', get: r => Number(pn(r)?.cost || 0), align: 'r', fmt: money, cls: 'muted' },
-          { key: 'value', label: 'Giá trị', get: r => Math.round(r.qty * (pn(r)?.cost || 0)), align: 'r', sum: true, metaSum: true }] : [])
+          { key: 'value', label: 'Giá trị', get: r => D.calc.value(pn(r), r.qty), align: 'r', sum: true, metaSum: true }] : [])
       ],
       searchFields: [{ key: 'product', label: 'Sản phẩm', get: r => pn(r)?.name }, { key: 'loc', label: 'Vị trí', get: r => D.locFull(r.location_id) }, { key: 'lot', label: 'Lô', get: r => r.lot }],
       filters: [
@@ -601,7 +603,7 @@
         { label: 'Dùng lại', mgr: true, only: r => !r.active, none: 'Các dòng chọn đã ở trạng thái này', run: rs => D.bulkRun(rs, r => D.Store.saveRow('locations', { id: r.id, active: true }), 'Đã dùng lại') },
         { label: 'Xoá', mgr: true, danger: true, confirm: rs => [`Xoá ${rs.length} vị trí?`, 'Vị trí đã có hàng nhập xuất sẽ không xoá được (bỏ qua và báo lỗi).', 'Xoá'], run: rs => D.bulkRun(rs, l => D.Store.deleteRow('locations', l.id), 'Đã xoá') }
       ],
-      actions: mgr ? '<button type="button" class="btn primary" id="addloc">Mới</button>' : '',
+      actions: mgr ? '<button type="button" class="btn primary" id="addloc">+ Tạo mới</button>' : '',
       rows: () => S.locations,
       defaultOrder: (a, b) => a.code.localeCompare(b.code),
       onRow: mgr ? edit : null,
@@ -610,7 +612,7 @@
         { key: 'name', label: 'Tên', get: l => l.name },
         { key: 'skus', label: 'Số mặt hàng', get: l => new Set(D.quants().filter(q => q.location_id === l.id && q.qty > 0).map(q => q.product_id)).size, align: 'r', fmt: num },
         { key: 'qty', label: 'Số lượng tồn', get: l => D.sum(D.quants().filter(q => q.location_id === l.id), 'qty'), align: 'r', sum: true, fmt: num },
-        ...(D.isMgr() ? [{ key: 'value', label: 'Giá trị tồn', get: l => Math.round(D.sum(D.quants().filter(q => q.location_id === l.id), q => q.qty * (S.products.find(p => p.id === q.product_id)?.cost || 0))), align: 'r', sum: true }] : []),
+        ...(D.isMgr() ? [{ key: 'value', label: 'Giá trị tồn', get: l => D.sum(D.quants().filter(q => q.location_id === l.id), q => D.calc.value(q.product_id, q.qty)), align: 'r', sum: true }] : []),
         { key: 'def', label: 'Mặc định', get: l => (Number(S.settings.default_location_id) === l.id ? 'Mặc định' : ''), render: l => (Number(S.settings.default_location_id) === l.id ? D.pill('Mặc định', 'var(--accent)') : '') },
         { key: 'active', label: 'Trạng thái', get: l => (l.active ? 'Đang dùng' : 'Ngừng dùng') },
         { key: 'note', label: 'Ghi chú', get: l => l.note, cls: 'clip' }
@@ -684,7 +686,7 @@
           confirm: rs => [`Xoá ${rs.length} sản phẩm?`, `${rs.filter(p => S.moves.some(m => m.product_id === p.id)).length} sản phẩm đã có nhập xuất: xoá sẽ mất luôn sổ kho của chúng. Nên chọn "Ngừng bán" thay vì xoá. Chứng từ cũ vẫn giữ tên đã ghi.`, 'Xoá'],
           run: rs => D.bulkRun(rs, p => D.Store.deleteRow('products', p.id), 'Đã xoá') }
       ],
-      actions: mgr ? '<a class="btn primary" href="#/san-pham/moi">Mới</a>' : '',
+      actions: mgr ? '<a class="btn primary" href="#/san-pham/moi">+ Tạo mới</a>' : '',
       rows: () => S.products,
       defaultFilters: ['act:1'],
       defaultOrder: (a, b) => a.name.localeCompare(b.name, 'vi'),
@@ -703,7 +705,7 @@
         ...(mgr ? [{ key: 'cost', label: 'Giá vốn', get: p => Number(p.cost), align: 'r', fmt: money, cls: 'muted' }, { key: 'margin', label: 'Biên lãi', get: p => (p.price ? Math.round((p.price - p.cost) / p.price * 1000) / 10 : 0), align: 'r', fmt: n => String(n).replace('.', ',') + '%', optional: 'hide' }] : []),
         { key: 'qty', label: 'Tồn', get: p => (D.isService(p) ? 0 : D.calc.qty(p.id)), align: 'r', sum: true, fmt: num, render: p => (D.isService(p) ? '<span class="muted">-</span>' : `<b class="${D.calc.qty(p.id) < 0 ? 'owe' : ''}">${num(D.calc.qty(p.id))}</b>`) },
         { key: 'min', label: 'Tối thiểu', get: p => Number(p.min_qty), align: 'r', fmt: num, cls: 'muted', render: p => (D.isService(p) ? '' : num(p.min_qty)) },
-        ...(D.isMgr() ? [{ key: 'value', label: 'Giá trị tồn', get: p => (D.isService(p) ? 0 : Math.round(Math.max(D.calc.qty(p.id), 0) * p.cost)), align: 'r', sum: true, metaSum: true }] : []),
+        ...(D.isMgr() ? [{ key: 'value', label: 'Giá trị tồn', get: p => D.calc.value(p, D.calc.qty(p.id)), align: 'r', sum: true, metaSum: true }] : []),
         { key: 'sold', label: 'Bán 30 ngày', get: p => sold30[p.id] || 0, align: 'r', fmt: num },
         { key: 'state', label: 'Tình trạng', get: p => stockState(p).label, render: p => D.pill(stockState(p).label, stockState(p).c) },
         { key: 'active', label: 'Đang bán', get: p => (p.active ? 'Có' : 'Ngừng bán'), optional: 'hide' }
@@ -784,7 +786,7 @@
       summary = svc ? `<div class="smart col"><div><span class="k">Loại</span><b>Dịch vụ</b><small class="muted">không có tồn kho, không vào phiếu kho</small></div>${mgr ? `<div><span class="k">Doanh số</span><b>${money(rev)}</b><small class="muted">${num(sales.length)} lần bán</small></div>` : ''}</div>` : `<div class="smart col">
         <div><span class="k">Tồn hiện tại · ${esc(st.label)}</span><b>${num(q)} ${esc(p.unit)}</b></div>
         <div><span class="k">Dự báo</span><b>${num(q - pendOut + pendIn)}</b><small class="muted">chờ xuất ${num(pendOut)} · chờ nhập ${num(pendIn)}</small></div>
-        <div class="cc"><span class="k">Giá trị tồn</span><b>${money(Math.max(q, 0) * p.cost)}</b></div>
+        <div class="cc"><span class="k">Giá trị tồn</span><b>${money(D.calc.value(p, q))}</b></div>
         ${mgr ? `<div><span class="k">Doanh số</span><b>${money(rev)}</b><small class="muted">lãi gộp ${money(rev - cogs)}</small></div>` : ''}
       </div>`;
       renderTab = (k, el) => {

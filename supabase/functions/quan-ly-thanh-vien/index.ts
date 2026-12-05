@@ -2,13 +2,15 @@
 // Chạy trên máy chủ Supabase nên được dùng khoá quản trị (SUPABASE_SERVICE_ROLE_KEY, Supabase tự cấp),
 // khoá này không bao giờ lộ ra giao diện.
 // Bảo mật:
-// - Chỉ nhận lời gọi từ địa chỉ app (biến môi trường ALLOWED_ORIGINS, cách nhau dấu phẩy; để trống thì nhận mọi nơi).
+// - Chỉ nhận lời gọi từ địa chỉ app (biến môi trường ALLOWED_ORIGINS, cách nhau dấu phẩy; để trống thì dùng DEFAULT_ORIGINS bên dưới).
 // - Người gọi phải đăng nhập và là Quản lý đang hoạt động.
 // - Mật khẩu kiểm lại theo cùng quy tắc với giao diện; mật khẩu do Quản lý cấp luôn là mật khẩu tạm (bắt đổi lần đầu).
 // Cách cài: xem HUONG-DAN.md mục 4.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const allowed = (Deno.env.get("ALLOWED_ORIGINS") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+// Bản 7.0: để trống thì mặc định chỉ nhận trang GitHub Pages của app và máy cục bộ (trước đây nhận mọi nơi)
+const DEFAULT_ORIGINS = "https://khanghbba-pixel.github.io,http://localhost:8000,http://127.0.0.1:8000";
+const allowed = (Deno.env.get("ALLOWED_ORIGINS") || DEFAULT_ORIGINS).split(",").map((s) => s.trim()).filter(Boolean);
 const corsFor = (origin: string | null) => ({
   "Access-Control-Allow-Origin": !allowed.length ? "*" : origin && allowed.includes(origin) ? origin : allowed[0],
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",

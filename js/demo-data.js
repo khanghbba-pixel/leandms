@@ -1,11 +1,11 @@
 // Dữ liệu mẫu cho chế độ chạy thử (không phải dữ liệu thật).
-// Người dùng của nhóm (03/12/2026). Email @demo.vn chỉ để chạy thử; tài khoản thật tạo trong app bằng email thật của từng người.
+// Người dùng mẫu (tên giả, bản 7.0 bỏ tên thật vì repo công khai). Email @demo.vn chỉ để chạy thử; tài khoản thật tạo trong app bằng email thật của từng người.
 window.DMS_DEMO_USERS = [
-  { id: 'u1', email: 'quanly@demo.vn', full_name: 'Hồ Bảo Khang', role: 'quan_ly' },
-  { id: 'u2', email: 'nhanvien1@demo.vn', full_name: 'Huỳnh Quốc Thái', role: 'nhan_vien' },
-  { id: 'u3', email: 'nhanvien2@demo.vn', full_name: 'Huỳnh Yến Nhi', role: 'nhan_vien' },
-  { id: 'u4', email: 'nhanvien3@demo.vn', full_name: 'Trần Thái', role: 'nhan_vien' },
-  { id: 'u5', email: 'nhanvien4@demo.vn', full_name: 'Hà Thuận An', role: 'nhan_vien' }
+  { id: 'u1', email: 'quanly@demo.vn', full_name: 'Nguyễn Minh Quân', role: 'quan_ly' },
+  { id: 'u2', email: 'nhanvien1@demo.vn', full_name: 'Trần Thu Hà', role: 'nhan_vien' },
+  { id: 'u3', email: 'nhanvien2@demo.vn', full_name: 'Lê Hoàng Nam', role: 'nhan_vien' },
+  { id: 'u4', email: 'nhanvien3@demo.vn', full_name: 'Phạm Gia Bảo', role: 'nhan_vien' },
+  { id: 'u5', email: 'nhanvien4@demo.vn', full_name: 'Võ Ngọc Lan', role: 'nhan_vien' }
 ];
 // Mô phỏng 90 ngày theo đúng thứ tự thời gian: nhập hàng, bán, giao, thu tiền, trả NCC, kiểm kê,
 // dùng chính bộ máy (engine) của chế độ chạy thử nên tồn kho, giá vốn, công nợ khớp nhau.
@@ -361,4 +361,15 @@ window.DMS_SEED_NTK = function (db, E, X) {
   }
   // Ghi chú đối soát trên file tồn kho: đưa vào trao đổi của sản phẩm
   (X.stock_notes || []).forEach(([sku, note]) => { if (pid[sku]) E.note('product', pid[sku], 'Ghi chú đối soát trên file tồn kho: ' + note, at(X.last_date, 18), 'u1'); });
+  // Dòng tiền (Báo cáo dòng tiền NTK, sheet THU-CHI; tạo bằng du-lieu-ntk/gen_dong_tien.py).
+  // Thanh toán cuốn chiếu: phiếu gắn khách / NCC, KHÔNG gắn đơn; app tự trừ vào đơn cũ nhất còn nợ.
+  // Khoản chưa rõ khách nằm ở X.cash_pending, không nạp cho tới khi Khang xác nhận.
+  (X.payments || []).forEach(p => {
+    if (p.direction === 'thu') {
+      if (!cid[p.customer]) return;
+      E.addPayment({ pay_date: p.date, direction: 'thu', category: 'ban_hang', customer_id: cid[p.customer], partner_name: p.customer, amount: p.amount, method: p.method, note: p.note }, at(p.date, 15), 'u1');
+    } else {
+      E.addPayment({ pay_date: p.date, direction: 'chi', category: 'mua_hang', supplier_id: sup.id, partner_name: sup.name, amount: p.amount, method: p.method, note: p.note }, at(p.date, 15), 'u1');
+    }
+  });
 };

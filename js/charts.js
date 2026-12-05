@@ -26,7 +26,10 @@
     const y = v => ((v - min) / range) * 100;            // % tính từ đáy khung
     // Bỏ vạch quá sát nhau để nhãn trục không đè lên nhau
     const ticks = [max, max / 2, 0, min / 2, min].filter((t, i, a) => a.indexOf(t) === i && (t === 0 || Math.abs(t) >= range * 0.12) && (t !== min / 2 || -min >= range * 0.3) && (t !== max / 2 || max >= range * 0.3));
-    const step = Math.ceil(data.length / 10);
+    // Số nhãn trục ngang: thưa đủ để nhãn không đè nhau theo bề rộng thật của khung (điện thoại hẹp thì bỏ bớt nhãn)
+    const plotW = Math.max(120, (el.clientWidth || 600) - 44);
+    const labW = Math.max(...data.map(d => String(d.label).length)) * 6.4 + 10;
+    const step = Math.max(Math.ceil(data.length / 10), Math.ceil(data.length * labW / plotW));
     const z = y(0);
     const bar = (v, color) => {
       if (!v) return `<span class="sb"><i class="z"></i></span>`;

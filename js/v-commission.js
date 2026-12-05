@@ -51,7 +51,7 @@
         { label: 'Dùng lại', mgr: true, only: r => !r.active, none: 'Các dòng chọn đã ở trạng thái này', run: rs => D.bulkRun(rs, r => D.Store.saveRow('discount_rules', { id: r.id, active: true }), 'Đã dùng lại') },
         { label: 'Xoá', mgr: true, danger: true, confirm: rs => [`Xoá ${rs.length} chính sách?`, 'Đơn đã lập giữ nguyên chiết khấu đã áp. Muốn tạm ngưng thì chọn "Ngừng dùng".', 'Xoá'], run: rs => D.bulkRun(rs, r => D.Store.deleteRow('discount_rules', r.id), 'Đã xoá') }
       ],
-      actions: mgr ? '<button type="button" class="btn primary" data-new>Mới</button>' : '',
+      actions: mgr ? '<button type="button" class="btn primary" data-new>+ Tạo mới</button>' : '',
       rows: () => S.discount_rules,
       defaultOrder: (a, b) => b.percent - a.percent,
       defaultFilters: ['st:on'],
@@ -313,7 +313,7 @@
         { label: 'Dùng lại', mgr: true, only: r => !r.active, none: 'Các dòng chọn đã ở trạng thái này', run: rs => D.bulkRun(rs, r => D.Store.saveRow('commission_plans', { id: r.id, active: true }), 'Đã dùng lại') },
         { label: 'Xoá', mgr: true, danger: true, confirm: rs => [`Xoá ${rs.length} chính sách hoa hồng?`, 'Dòng hoa hồng đã tính trên đơn giữ nguyên tỷ lệ, chỉ bỏ liên kết tới chính sách.', 'Xoá'], run: rs => D.bulkRun(rs, p => D.Store.deleteRow('commission_plans', p.id), 'Đã xoá') }
       ],
-      actions: '<button type="button" class="btn primary" data-new>Mới</button>',
+      actions: '<button type="button" class="btn primary" data-new>+ Tạo mới</button>',
       rows: () => S.commission_plans,
       defaultOrder: (a, b) => Number(b.is_default) - Number(a.is_default) || a.name.localeCompare(b.name, 'vi'),
       onRow: p => editPlan(p),
@@ -387,7 +387,7 @@
         { label: 'Hợp tác lại', mgr: true, only: r => !r.active, none: 'Các dòng chọn đã ở trạng thái này', run: rs => D.bulkRun(rs, r => D.Store.saveRow('agents', { id: r.id, active: true }), 'Đã hợp tác lại') },
         { label: 'Xoá', mgr: true, danger: true, confirm: rs => [`Xoá ${rs.length} cộng tác viên?`, 'Cộng tác viên đã có hoa hồng trên đơn sẽ không xoá được (bỏ qua và báo lỗi). Nên chọn "Ngừng hợp tác".', 'Xoá'], run: rs => D.bulkRun(rs, a => D.Store.deleteRow('agents', a.id), 'Đã xoá') }
       ],
-      actions: '<button type="button" class="btn primary" data-new>Mới</button>',
+      actions: '<button type="button" class="btn primary" data-new>+ Tạo mới</button>',
       rows: () => S.agents,
       defaultOrder: (a, b) => a.name.localeCompare(b.name, 'vi'),
       onRow: a => editAgent(a),

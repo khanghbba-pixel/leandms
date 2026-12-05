@@ -225,7 +225,8 @@
       resetMemberPassword: (id, password) => callFn({ action: 'dat_mat_khau', id, password }),
 
       async saveDoc(type, head, items) { return chk(await sb.rpc('save_doc', { p_type: type, p_head: head, p_items: items })); },
-      async setDocStatus(type, id, status) { return chk(await sb.from(DOC[type].table).update({ status }).eq('id', id).select().single()); },
+      // Bản 7.0: đổi trạng thái qua hàm máy chủ (kiểm quyền, thứ tự trạng thái, khoá kỳ, hoa hồng đã chi); nhân viên không ghi thẳng bảng đơn
+      async setDocStatus(type, id, status) { return chk(await sb.rpc('set_doc_status', { p_type: type, p_id: id, p_status: status })); },
       async deleteDoc(type, id) { chk(await sb.from(DOC[type].table).delete().eq('id', id).select().single()); },
       async history(type, id) { return chk(await sb.from('doc_history').select('*').eq('doc_type', type).eq('doc_id', id).order('changed_at')); },
 
@@ -563,10 +564,15 @@
       if (head.id) {
         d = db[cfg.table].find(x => x.id === head.id);
         if (!d) throw new Error('Không tìm thấy chứng từ');
+        // Hai người cùng sửa: người lưu sau phải tải lại (giống save_doc bản 7.0)
+        if (head.expected_updated_at && d.updated_at && head.expected_updated_at !== d.updated_at) throw new Error('Chứng từ vừa được người khác sửa. Tải lại trang để xem bản mới rồi sửa tiếp.');
         if (d.status !== cfg.first && (locked(d.order_date) || locked(h.order_date))) throw lockErr();
         // Đổi khách / NCC khi đơn đã có phiếu thu chi: công nợ 2 bên sẽ lệch, phải xử lý phiếu trước
         const fkPay = type === 'order' ? 'order_id' : 'purchase_id';
         if ((d.partner_id || null) !== (h.partner_id || null) && db.payments.some(x => x[fkPay] === d.id)) throw new Error(`Đơn đã có phiếu ${type === 'order' ? 'thu' : 'chi'}, không đổi ${type === 'order' ? 'khách hàng' : 'nhà cung cấp'} được. Xoá hoặc chuyển phiếu trước.`);
+        // Đơn bán đã chốt: giá, chiết khấu chỉ Quản lý sửa (giống save_doc bản 7.0)
+        if (type === 'order' && by === undefined && !isMgr() && d.status !== cfg.first && priceSig(db.order_items.filter(i => i.doc_id === d.id), d.discount) !== priceSig(items, disc))
+          throw new Error('Đơn đã chốt: giá, chiết khấu chỉ Quản lý sửa được. Cần đổi thì nhờ Quản lý hoặc huỷ đơn rồi lập lại.');
         if (type === 'purchase' && by === undefined && !isMgr() && d.status !== cfg.first) {
           const old = db[cfg.items].filter(i => i.doc_id === d.id);
           const sig = arr => JSON.stringify(arr.map(i => [i.product_id || i.product_name, Number(i.price), Number(i.discount || 0)]).sort());
@@ -615,7 +621,7 @@
       if (locked(d.order_date) && cfg.counted.includes(d.status) !== cfg.counted.includes(status)) throw lockErr();
       if (type === 'order' && cfg.counted.includes(d.status) && !cfg.counted.includes(status) && db.order_commissions.some(l => l.doc_id === d.id && l.payment_id))
         throw new Error('Đơn đã chi hoa hồng, không huỷ hay mở lại được. Thu hồi hoa hồng trước (xoá phiếu chi hoa hồng ở Phiếu thu chi) rồi làm lại.');
-      if (type === 'order' && d.status === 'moi' && status === 'da_xac_nhan' && d.approval_state === 'can_duyet') {
+      if (type === 'order' && d.status === 'moi' && !['moi', 'huy'].includes(status) && d.approval_state === 'can_duyet') {
         if (by === undefined && !isMgr()) throw new Error('Đơn có giá ngoài chính sách đang chờ Quản lý duyệt, chưa chốt được.');
         Object.assign(d, { approval_state: 'duyet', approval_by: by || uid, approval_at: at || nowIso() });
       }
@@ -714,7 +720,7 @@
       act(null, null, 'meeting', 'Họp đầu tuần với nhóm bán hàng', day(3), 'u2', 'u1');
       if (o1) {
         followRaw('order', o1.id, 'u1');
-        postRaw({ model: 'order', res_id: o1.id, kind: 'note', body: '@Hồ Bảo Khang khách xin giảm thêm 5% nếu lấy thêm 2 cái, anh duyệt giúp em.', at: ago(5), by: o1.created_by === 'u1' ? 'u2' : o1.created_by });
+        postRaw({ model: 'order', res_id: o1.id, kind: 'note', body: '@Nguyễn Minh Quân khách xin giảm thêm 5% nếu lấy thêm 2 cái, anh duyệt giúp em.', at: ago(5), by: o1.created_by === 'u1' ? 'u2' : o1.created_by });
         postRaw({ model: 'order', res_id: o1.id, kind: 'comment', body: 'Đã gọi khách, hẹn giao chiều mai.', at: ago(2), by: o1.created_by === 'u1' ? 'u3' : o1.created_by });
       }
       if (pu) postRaw({ model: 'purchase', res_id: pu.id, kind: 'comment', body: 'NCC báo hàng về trễ 2 ngày do kẹt xe ở cảng.', at: ago(20), by: 'u1' });
@@ -957,7 +963,11 @@
       },
       async saveRow(t, row) {
         if (MGR_TABLES.includes(t)) need(isMgr());
-        else if (t === 'payments') need(row.id ? isMgr() : ((row.direction === 'thu' && (row.category || 'ban_hang') === 'ban_hang') || isMgr()));
+        else if (t === 'payments') {
+          need(row.id ? isMgr() : ((row.direction === 'thu' && (row.category || 'ban_hang') === 'ban_hang') || isMgr()));
+          // Nhân viên chỉ lập phiếu thu trên đơn của mình (giống policy payments_insert bản 7.0)
+          if (!row.id && !isMgr() && row.order_id) { const o = db.orders.find(x => x.id === Number(row.order_id)); need(o && (o.created_by === uid || o.salesperson_id === uid)); }
+        }
         else need(true);
         if (t === 'payments' && row.id) {
           const cur = db.payments.find(x => x.id === row.id);
@@ -1049,7 +1059,8 @@
       async requestHelp(id, h) {
         const d = db.orders.find(x => x.id === id);
         if (!d) throw new Error('Không tìm thấy đơn');
-        need(true);
+        // Chỉ người lập, nhân viên bán hàng của đơn, Quản lý (giống request_order_help bản 7.0)
+        need(isMgr() || d.created_by === uid || d.salesperson_id === uid);
         if (!h.reason) throw new Error('Chọn vướng mắc');
         const to = h.to || db.profiles.find(p => p.role === 'quan_ly' && p.active)?.id;
         Object.assign(d, { help_reason: h.reason, help_note: h.note || '', help_to: to, help_at: nowIso(), help_by: uid });

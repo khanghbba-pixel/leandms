@@ -295,7 +295,7 @@
       </div>
       ${card(`Nhập và xuất theo ${c.unitLabel} (số lượng)`, '<div id="ch1"></div>', { link: '#/kho/nhap-xuat', linkText: 'Sổ nhập xuất' })}
       <div class="grid g2" style="margin-top:16px">
-        ${card('Giá trị tồn theo sản phẩm', D.chart.hbars(prods.map(p => ({ name: p.name, value: Math.max(D.calc.qty(p.id), 0) * p.cost, sub: `${num(D.calc.qty(p.id))} ${p.unit}`, href: `#/san-pham/${p.id}` })).sort((a, b) => b.value - a.value).slice(0, 8)))}
+        ${card('Giá trị tồn theo sản phẩm', D.chart.hbars(prods.map(p => ({ name: p.name, value: D.calc.value(p, D.calc.qty(p.id)), sub: `${num(D.calc.qty(p.id))} ${p.unit}`, href: `#/san-pham/${p.id}` })).sort((a, b) => b.value - a.value).slice(0, 8)))}
         ${card('Xuất bán nhiều (số lượng)', D.chart.hbars(turnover.slice(0, 8).map(x => ({ name: x.p.name, value: x.q, sub: `tồn ${num(D.calc.qty(x.p.id))}`, href: `#/san-pham/${x.p.id}`, color: 'var(--series-3)' })), { fmt: n => num(n), empty: 'Chưa xuất bán trong kỳ' }))}
         ${card('Hàng bán chậm', slow.length ? `<div class="list">${slow.map(x => `<a class="item" href="#/san-pham/${x.p.id}"><span class="main"><b>${esc(x.p.name)}</b><span>tồn ${num(D.calc.qty(x.p.id))} ${esc(x.p.unit)} · giá trị ${money(D.calc.qty(x.p.id) * x.p.cost)}</span></span><span class="side"><small>${x.d == null ? 'chưa bán lần nào' : `${x.d} ngày chưa bán`}</small></span></a>`).join('')}</div>` : '<p class="muted">Không có hàng tồn đọng.</p>')}
         ${card('Hao hụt và xuất khác', D.chart.hbars(Object.entries(loss).map(([k, v]) => ({ name: D.MOVE[k], value: -v, color: 'var(--age-4)' })), { empty: 'Không có trong kỳ' }), { link: '#/kho/kiem-ke', linkText: 'Kiểm kê' })}

@@ -288,6 +288,10 @@
     ? `<img class="thumb ${cls}" src="${esc(src)}" alt="" width="${size}" height="${size}" loading="lazy" decoding="async">`
     : `<span class="thumb ph ${cls}" style="width:${size}px;height:${size}px" aria-hidden="true">${esc(D.initials(name || '?'))}</span>`;
   // Chọn ảnh từ máy, thu nhỏ còn tối đa max px (giữ tỉ lệ), nén WebP/JPEG; trả về data URL
+  // Lỗi đọc ảnh: ảnh HEIC của iPhone thì Chrome / Edge trên máy tính chưa đọc được, nói rõ cách xử lý
+  D.imgErr = file => (/heic|heif/i.test((file && (file.type + ' ' + file.name)) || '')
+    ? 'Ảnh HEIC (ảnh iPhone) trình duyệt này chưa đọc được. Mở bằng Safari, hoặc đổi ảnh sang JPG / PNG rồi chọn lại (trên iPhone: Cài đặt > Camera > Định dạng > Tương thích nhất).'
+    : 'Không đọc được ảnh. Chọn ảnh JPG, PNG hoặc WebP.');
   D.pickImage = (max = 640) => new Promise((ok, fail) => {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
     inp.onchange = () => {
@@ -302,7 +306,7 @@
         if (!out.startsWith('data:image/webp')) out = cv.toDataURL('image/jpeg', 0.84);
         ok(out);
       };
-      img.onerror = () => { URL.revokeObjectURL(url); fail(new Error('Không đọc được ảnh')); };
+      img.onerror = () => { URL.revokeObjectURL(url); fail(new Error(D.imgErr(file))); };
       img.src = url;
     };
     inp.click();
@@ -441,7 +445,10 @@
     reset() { memo = {}; },
     onHand: () => once('onHand', () => { const m = {}; S.moves.forEach(x => { m[x.product_id] = (m[x.product_id] || 0) + Number(x.qty); }); return m; }),
     qty: pid => Math.round((D.calc.onHand()[pid] || 0) * 100) / 100,
-    stockValue: () => once('stockValue', () => sum(S.products.filter(D.isGoods), p => Math.max(D.calc.qty(p.id), 0) * p.cost)),
+    // Giá trị tồn hiện tại (bản 7.0, mọi màn dùng chung): số lượng × giá vốn bình quân hiện tại, như định giá AVCO của Odoo.
+    // Không cắt tồn âm về 0 (tồn âm hiện giá trị âm để dễ phát hiện); dịch vụ không có giá trị tồn
+    value: (pid, qty) => { const p = typeof pid === 'object' ? pid : S.products.find(x => x.id === pid); return !p || D.isService(p) ? 0 : Math.round(Number(qty) * Number(p.cost || 0)); },
+    stockValue: () => once('stockValue', () => sum(S.products.filter(D.isGoods), p => D.calc.value(p, D.calc.qty(p.id)))),
     paid: () => once('paid', () => ({
       order: D.allocPaid('customer', S.orders, S.payments, D.DOCS.order.counted),
       purchase: D.allocPaid('supplier', S.purchases, S.payments, D.DOCS.purchase.counted)
@@ -597,9 +604,9 @@
   let xlsxP = null;
   D.loadXLSX = () => window.XLSX ? Promise.resolve() : (xlsxP ||= new Promise((ok, fail) => {
     const s = document.createElement('script');
-    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
-    s.integrity = 'sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw';
-    s.crossOrigin = 'anonymous'; s.referrerPolicy = 'no-referrer';
+    // Bản 7.0: SheetJS 0.20.3 tự lưu trong repo (0.18.5 trên cdnjs có lỗi khi đọc file Excel độc: CVE-2023-30533, CVE-2024-22363; cdnjs không có bản mới)
+    s.src = 'js/vendor/xlsx-0.20.3.full.min.js';
+    s.integrity = 'sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT';
     s.onload = () => ok(); s.onerror = () => { xlsxP = null; fail(new Error('Không tải được thư viện Excel')); };
     document.head.append(s);
   }));

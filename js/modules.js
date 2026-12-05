@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const D = window.DMS;
-  const { $, esc, S } = D;
+  const { $, $$, esc, S } = D;
 
   // Icon ứng dụng: ô vuông bo góc màu đặc, hình vẽ trắng 2 lớp (nét + mảng mờ), không gradient tím, không phát sáng
   const GLYPH = {
@@ -47,12 +47,12 @@
           { t: 'Sản phẩm', ch: [{ t: 'Sản phẩm', h: 'san-pham' }, { t: 'Danh mục sản phẩm', h: 'san-pham/danh-muc' }, { t: 'Brand', h: 'san-pham/brand' }] }, { t: 'Báo cáo', ch: [{ t: 'Phân tích nhập xuất', h: 'kho/phan-tich' }, { t: 'Xuất nhập tồn', h: 'kho/xuat-nhap-ton' }, { t: 'Tồn kho chi tiết', h: 'kho/ton-kho' }, { t: 'Sổ nhập xuất', h: 'kho/nhap-xuat' }, { t: 'Lịch sử kiểm kê', h: 'kho/kiem-ke/lich-su' }] },
           { t: 'Cấu hình', ch: [{ t: 'Vị trí kho', h: 'kho/vi-tri' }] }] },
       // Kế toán: gom Công nợ + Tài chính như module Kế toán của Odoo
-      { k: 'kt', t: 'Kế toán', g: 'finance', c: '#5b4fc9', home: 'ke-toan', pages: ['ke-toan', 'cong-no', 'so-quy', 'lai-lo', 'chi-phi', 'chot-so'],
+      { k: 'kt', t: 'Kế toán', g: 'finance', c: '#5b4fc9', home: 'ke-toan', pages: ['ke-toan', 'cong-no', 'so-quy', 'dong-tien', 'lai-lo', 'chi-phi', 'chot-so'],
         menu: [{ t: 'Tổng quan', h: 'ke-toan' }, 
           { t: 'Khách hàng', ch: [{ t: 'Phải thu khách hàng', h: 'cong-no' }, { t: 'Phiếu thu', h: 'cong-no/phieu?loai=thu' }] },
           { t: 'Nhà cung cấp', ch: [{ t: 'Phải trả nhà cung cấp', h: 'cong-no/phai-tra' }, { t: 'Phiếu chi', h: 'cong-no/phieu?loai=chi', mgr: true }] },
           { t: 'Kế toán', ch: [{ t: 'Tất cả phiếu thu chi', h: 'cong-no/phieu' }, { t: 'Chi phí', h: 'chi-phi', mgr: true }, { t: 'Khoá sổ (chốt sổ kỳ)', h: 'chot-so', mgr: true }] },
-          { t: 'Báo cáo', mgr: true, ch: [{ t: 'Phân tích thu chi', h: 'ke-toan/phan-tich' }, { t: 'Lời lỗ theo kỳ', h: 'lai-lo' }, { t: 'Sổ quỹ tiền mặt, ngân hàng', h: 'so-quy' }, { t: 'Tuổi nợ phải thu', h: 'cong-no' }, { t: 'Tuổi nợ phải trả', h: 'cong-no/phai-tra' }] }] },
+          { t: 'Báo cáo', mgr: true, ch: [{ t: 'Báo cáo dòng tiền', h: 'dong-tien' }, { t: 'Phân tích thu chi', h: 'ke-toan/phan-tich' }, { t: 'Lời lỗ theo kỳ', h: 'lai-lo' }, { t: 'Sổ quỹ tiền mặt, ngân hàng', h: 'so-quy' }, { t: 'Tuổi nợ phải thu', h: 'cong-no' }, { t: 'Tuổi nợ phải trả', h: 'cong-no/phai-tra' }] }] },
       { k: 'lt', t: 'Lương thưởng Sales', g: 'payroll', c: '#0b6e4f', home: 'vieng-tham', pages: ['vieng-tham', 'luong-thuong'],
         menu: [{ t: 'Check-in khách hàng', h: 'vieng-tham/chon' },
           { t: 'Viếng thăm', ch: [{ t: 'Danh sách viếng thăm', h: 'vieng-tham' }, { t: 'Báo cáo viếng thăm', h: 'vieng-tham/bao-cao' }] },
@@ -81,17 +81,110 @@
     return { n, tip };
   };
 
+  // ---------- Bản 8.0: điều hướng gọn cho điện thoại ----------
+  // Icon nét 24px cho thanh dưới và thao tác nhanh
+  const TI = {
+    today: '<path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/>',
+    order: '<path d="M6 7h12l-1.2 12.2a1 1 0 0 1-1 .8H8.2a1 1 0 0 1-1-.8z"/><path d="M9 7V6a3 3 0 0 1 6 0v1"/>',
+    people: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M15.5 5.6a3 3 0 0 1 0 5.8M17.5 14.2A5.5 5.5 0 0 1 20.5 19"/>',
+    box: '<path d="M12 3.5 19.5 7.5v9L12 20.5 4.5 16.5v-9z"/><path d="M4.5 7.5 12 11.5l7.5-4M12 11.5v9"/>',
+    more: '<circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    pin: '<path d="M12 21s-6.5-5.6-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>',
+    cash: '<rect x="3" y="6.5" width="18" height="11" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 9.5v5M17.5 9.5v5"/>',
+    userplus: '<circle cx="10" cy="8.5" r="3.2"/><path d="M4.5 19a5.5 5.5 0 0 1 11 0M18 8v6M15 11h6"/>',
+    chart: '<path d="M4 20h16"/><rect x="6" y="11" width="3" height="6" rx="1"/><rect x="11" y="6" width="3" height="11" rx="1"/><rect x="16" y="13" width="3" height="4" rx="1"/>',
+    chev: '<path d="m10 7 5 5-5 5"/>',
+    check: '<rect x="4.5" y="4.5" width="15" height="15" rx="3"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+    clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
+    bell: '<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2h-14z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+    mail: '<rect x="3.5" y="6" width="17" height="12" rx="2"/><path d="m4 7.5 8 6 8-6"/>',
+    cart: '<path d="M3.5 5h2.5l2 10h9.5l1.8-7H7"/><circle cx="9.5" cy="18.5" r="1.3"/><circle cx="16.5" cy="18.5" r="1.3"/>',
+    tag: '<path d="M4 12.5V5a1 1 0 0 1 1-1h7.5l7.5 7.5-8.5 8.5z"/><circle cx="8.5" cy="8.5" r="1.3"/>',
+    out: '<path d="M12 3.5 19.5 7.5v9L12 20.5 4.5 16.5v-9z"/><path d="M12 15V9M9.5 11.5 12 9l2.5 2.5"/>',
+    in: '<path d="M12 3.5 19.5 7.5v9L12 20.5 4.5 16.5v-9z"/><path d="M12 9v6M9.5 12.5 12 15l2.5-2.5"/>',
+    list: '<path d="M8.5 7h11M8.5 12h11M8.5 17h11"/><circle cx="4.8" cy="7" r="1"/><circle cx="4.8" cy="12" r="1"/><circle cx="4.8" cy="17" r="1"/>',
+    wallet: '<rect x="3.5" y="6.5" width="17" height="12" rx="2.5"/><path d="M15 12.5h5.5M6.5 6.5V6a2 2 0 0 1 2-2h8"/>',
+    shield: '<path d="M12 3.5 19 6v6c0 4.5-3 7.3-7 8.5-4-1.200-7-4-7-8.500V6z"/><path d="m9 12 2.200 2.200L15 10.500"/>',
+    user: '<circle cx="12" cy="8.500" r="3.500"/><path d="M5 19.500a7 7 0 0 1 14 0"/>',
+    search: '<circle cx="11" cy="11" r="6"/><path d="m15.500 15.500 4 4"/>',
+    target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.500"/>'
+  };
+  D.tic = (k, cls = '') => `<svg class="tic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${TI[k]}</svg>`;
+  // Thanh dưới (bản 8.2): đổi theo module đang mở. Luôn có Trang chủ ở đầu và Thêm ở cuối; giữa là tối đa 3 mục hay dùng của module.
+  const DOCK = {
+    '': [{ t: 'Đơn hàng', h: 'ban-hang', i: 'order' }, { t: 'Kho', h: 'kho', i: 'box' }, { t: 'Công việc', h: 'viec', i: 'check' }],
+    dash: [{ t: 'Tổng hợp', h: 'tong-quan', i: 'chart' }, { t: 'Bán hàng', h: 'tong-quan/ban-hang', i: 'order' }, { t: 'Công nợ', h: 'tong-quan/cong-no', i: 'wallet' }],
+    cv: [{ t: 'Việc', h: 'viec', i: 'check' }, { t: 'Hoạt động', h: 'hoat-dong', i: 'clock' }, { t: 'Hộp thư', h: 'hop-thu', i: 'mail' }],
+    lh: [{ t: 'Liên hệ', h: 'lien-he', i: 'people' }, { t: 'Khách', h: 'lien-he/khach-hang', i: 'user' }, { t: 'NCC', h: 'lien-he/nha-cung-cap', i: 'cart' }],
+    ban: [{ t: 'Đơn hàng', h: 'ban-hang', i: 'order' }, { t: 'Khách', h: 'khach-hang', i: 'people' }, { t: 'Sản phẩm', h: 'san-pham', i: 'tag' }],
+    mua: [{ t: 'Đơn mua', h: 'mua-hang', i: 'cart' }, { t: 'NCC', h: 'nha-cung-cap', i: 'people' }],
+    kho: [{ t: 'Kho', h: 'kho', i: 'box' }, { t: 'Phiếu xuất', h: 'kho/phieu-xuat', i: 'out' }, { t: 'Phiếu nhập', h: 'kho/phieu-nhap', i: 'in' }],
+    kt: [{ t: 'Kế toán', h: 'ke-toan', i: 'wallet' }, { t: 'Phải thu', h: 'cong-no', i: 'people' }, { t: 'Thu chi', h: 'cong-no/phieu', i: 'cash' }],
+    lt: [{ t: 'Check-in', h: 'vieng-tham/chon', i: 'pin' }, { t: 'Viếng thăm', h: 'vieng-tham', i: 'list' }, { t: 'KPI', h: 'luong-thuong/kpi', i: 'target' }],
+    bh: [{ t: 'Bảo hành', h: 'bao-hanh', i: 'shield' }, { t: 'Tra cứu', h: 'bao-hanh/tra-cuu', i: 'search' }],
+    cd: [{ t: 'Tài khoản', h: 'tai-khoan', i: 'user' }, { t: 'Thành viên', h: 'thanh-vien', i: 'people', mgr: true }]
+  };
+  D.TABS = mod => [{ t: 'Trang chủ', h: '', i: 'today' }, ...(DOCK[mod ? mod.k : ''] || []).filter(x => !x.mgr || D.isMgr())];
+  // Số việc đến hạn + thông báo chưa đọc của tôi (hiện trên Trang chủ khi điện thoại không còn thanh trên)
+  D.myAlerts = () => ({
+    due: (S.activities || []).filter(a => a.user_id === S.me.id && D.actState(a) !== 'planned').length,
+    unread: (S.notifications || []).filter(x => !x.read).length
+  });
+  // Thao tác nhanh: nút + nổi trên điện thoại, hàng nút trên Trang chủ
+  D.QUICK = () => [
+    { t: 'Tạo đơn bán', i: 'order', h: 'ban-hang/moi' },
+    { t: 'Check-in khách', i: 'pin', h: 'vieng-tham/chon' },
+    { t: 'Thu tiền', i: 'cash', run: () => D.paymentSheet?.({ direction: 'thu' }) },
+    { t: 'Thêm khách', i: 'userplus', h: 'khach-hang/moi' }
+  ];
+  const quickRun = q => { if (q.run) q.run(); else location.hash = '#/' + q.h; };
+  D.quickSheet = () => {
+    D.sheet({ title: 'Tạo nhanh', body: `<div class="qs-list">${D.QUICK().map((q, i) => `<button type="button" class="qs-item" data-q="${i}">${D.tic(q.i)}<span>${esc(q.t)}</span>${D.tic('chev', 'chev')}</button>`).join('')}</div>` });
+    $$('#modal [data-q]').forEach(b => { b.onclick = () => { $('#modal').innerHTML = ''; quickRun(D.QUICK()[+b.dataset.q]); }; });
+  };
+  // Bảng "Thêm": menu của module đang mở + mọi ứng dụng + tiện ích ít dùng
+  D.moreSheet = mod => {
+    D.sheet({
+      title: mod ? mod.t : 'Ứng dụng',
+      body: `<div class="msheet">${mod ? mod.menu.map(i => i.ch ? `<h3>${esc(i.t)}</h3>${i.ch.map(c => `<a href="#/${c.h}">${esc(c.t)}</a>`).join('')}` : `<a href="#/${i.h}">${esc(i.t)}</a>`).join('') + '<h3>Ứng dụng khác</h3>' : ''}
+        <div class="msheet-apps">${D.MODULES().filter(m => !mod || m.k !== mod.k).map(m => `<a href="#/${m.home}">${D.appIcon(m.g, m.c, 40)}<span>${esc(m.t)}</span></a>`).join('')}</div>
+        <h3>Khác</h3><a href="#/hoat-dong">Hoạt động của tôi</a><a href="#/hop-thu">Thông báo, hộp thư</a><a href="landing/" target="_blank" rel="noopener">Trang tuyển Sales và sản phẩm</a><a href="#/tai-khoan">Tài khoản của tôi</a></div>`
+    });
+    $$('#modal .msheet a').forEach(a => a.addEventListener('click', () => { $('#modal').innerHTML = ''; }));
+  };
+
   function home(v) {
     D.nav = null;
     const mods = D.MODULES();
     const { n, tip } = badges();
     const h = new Date().getHours();
+    const al = D.myAlerts();
+    const todo = Object.entries(n).filter(([k, x]) => x && mods.some(m => m.k === k));
+    // Đơn gần đây của tôi (nhân viên) hoặc của cả nhóm (quản lý)
+    const mine = S.orders.filter(o => D.isMgr() || o.created_by === S.me.id || D.salesOf?.(o) === S.me.id)
+      .slice().sort((a, b) => String(b.order_date).localeCompare(String(a.order_date)) || b.id - a.id).slice(0, 5);
+    const day = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric' });
     v.innerHTML = `<div class="home">
-      <div class="home-head"><h1>${h < 11 ? 'Chào buổi sáng' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối'}, ${esc(S.me.full_name)}</h1><p class="sub">Chọn ứng dụng để bắt đầu.</p></div>
+      <div class="home-head"><div><p class="small">${esc(day.charAt(0).toUpperCase() + day.slice(1))}</p><h1>${h < 11 ? 'Chào buổi sáng' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối'}, ${esc(String(S.me.full_name).split(' ').slice(-1)[0])}</h1></div>
+        <div class="home-acts"><a class="home-link" href="landing/" target="_blank" rel="noopener" title="Sản phẩm Yamasu và chính sách tuyển Sales (mở tab mới)">Trang tuyển Sales ↗</a>
+          <a class="home-ic" href="#/hoat-dong" aria-label="Hoạt động của tôi${al.due ? `: ${al.due} cần làm` : ''}">${D.tic('clock')}${al.due ? `<span class="st-n">${al.due}</span>` : ''}</a>
+          <a class="home-ic" href="#/hop-thu" aria-label="Thông báo${al.unread ? `: ${al.unread} chưa đọc` : ''}">${D.tic('bell')}${al.unread ? `<span class="st-n">${al.unread}</span>` : ''}</a>
+          <a class="home-ic av" href="#/tai-khoan" aria-label="Tài khoản"><span class="avatar">${esc(D.initials(S.me.full_name))}</span></a></div></div>
+      <div class="quick">${D.QUICK().map((q, i) => `<button type="button" class="qa" data-q="${i}">${D.tic(q.i)}<span>${esc(q.t)}</span></button>`).join('')}</div>
+      <div class="home-cols">
+        <section class="card home-card"><div class="card-head"><h2>Cần làm</h2></div>
+          ${todo.length ? `<div class="todo-list">${todo.map(([k, x]) => { const m = mods.find(y => y.k === k); return `<a href="#/${m.home}" class="todo-row">${D.appIcon(m.g, m.c, 32)}<span class="t"><b class="num">${x}</b> ${esc(tip[k])}</span>${D.tic('chev', 'chev')}</a>`; }).join('')}</div>` : '<p class="muted home-empty">Không có việc gì đang chờ. Tạo đơn mới hoặc check-in khách để bắt đầu ngày làm việc.</p>'}
+        </section>
+        <section class="card home-card"><div class="card-head"><h2>${D.isMgr() ? 'Đơn mới nhất' : 'Đơn của tôi'}</h2><a href="#/ban-hang" class="small">Xem tất cả</a></div>
+          ${mine.length ? `<div class="todo-list">${mine.map(o => `<a href="#/ban-hang/${o.id}" class="todo-row ord"><span class="t"><b>${esc(o.partner_name || 'Khách lẻ')}</b><span class="small">${esc(o.code || '')} · ${esc(D.fmtDate(o.order_date))}</span></span><span class="r"><b class="num">${esc(D.money(o.total))}</b>${D.statusPill(D.DOCS.order, o.status)}</span></a>`).join('')}</div>` : '<p class="muted home-empty">Chưa có đơn nào. Bấm "Tạo đơn bán" để lập đơn đầu tiên.</p>'}
+        </section>
+      </div>
+      <h2 class="home-h">Ứng dụng</h2>
       <div class="apps">${mods.map(m => `<a class="app" href="#/${m.home}" title="${n[m.k] ? `${n[m.k]} ${tip[m.k]}` : m.t}">
-        <span class="app-ic">${D.appIcon(m.g, m.c, 64)}${n[m.k] ? `<span class="badge-n">${n[m.k]}</span>` : ''}</span><span class="app-t">${esc(m.t)}</span></a>`).join('')}</div>
-      <div class="home-todo">${Object.entries(n).filter(([k, x]) => x && mods.some(m => m.k === k)).map(([k, x]) => { const m = mods.find(y => y.k === k); return `<a href="#/${m.home}" class="todo-chip"><span class="dot" style="background:${m.c}"></span><b>${x}</b> ${tip[k]}</a>`; }).join('')}</div>
+        <span class="app-ic">${D.appIcon(m.g, m.c, 52)}${n[m.k] ? `<span class="badge-n">${n[m.k]}</span>` : ''}</span><span class="app-t">${esc(m.t)}</span></a>`).join('')}</div>
     </div>`;
+    $$('.quick [data-q]', v).forEach(b => { b.onclick = () => quickRun(D.QUICK()[+b.dataset.q]); });
   }
   D.routes[''] = v => home(v);
 })();

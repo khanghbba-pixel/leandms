@@ -98,7 +98,7 @@
     v.innerHTML = `<div class="page-head"><div><h1>${title}</h1><p class="sub">${analysis ? 'Số liên hệ, doanh số, công nợ theo loại, khu vực, người tạo. Chọn báo cáo có sẵn trong ô tìm → Yêu thích.' : 'Danh bạ chung: khách hàng, nhà cung cấp' + (mgr ? ', cộng tác viên' : '') + '. Cùng 1 người (trùng số điện thoại) hiện chung 1 dòng. Chọn dòng rồi "Đánh dấu là..." để thêm vai trò.'}</p></div></div><div id="lv"></div>`;
     D.listView($('#lv', v), {
       key: analysis ? 'an-contacts' : 'contacts', title,
-      actions: analysis ? '' : '<button type="button" class="btn primary" data-new>Mới</button>',
+      actions: analysis ? '' : '<button type="button" class="btn primary" data-new>+ Tạo mới</button>',
       rows: () => contacts(kind),
       massEdit: analysis ? [] : (() => {
         const T = { customer: 'customers', supplier: 'suppliers', agent: 'agents' };

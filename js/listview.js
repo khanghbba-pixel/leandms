@@ -191,7 +191,7 @@
           ${title && !cfg.hideTitle ? `<span class="cp-title">${esc(title)}</span>` : ''}
           ${hint ? `<button type="button" class="cp-ic cp-info" aria-label="Giải thích" title="Giải thích" aria-expanded="false">${IC.info}</button>` : ''}
           <span class="cp-gear-w"><button type="button" class="cp-ic cp-gear" aria-label="Thao tác" title="Thao tác">${IC.gear}</button>
-            <div class="cp-gmenu" hidden><button type="button" data-xls>Xuất Excel</button><button type="button" data-colreset>Đặt lại cột mặc định</button></div></span>
+            <div class="cp-gmenu" hidden><button type="button" data-xls>Xuất Excel</button><button type="button" data-colq>${st.colqOn ? 'Ẩn ô tìm theo cột' : 'Tìm theo từng cột'}</button><button type="button" data-colreset>Đặt lại cột mặc định</button></div></span>
         </div>
         <div class="sbox">
           <div class="sfield">${D.icon('search', 'sic')}<div class="facets"></div><input class="sq" type="search" placeholder="Tìm..." aria-label="Tìm kiếm" autocomplete="off"><button type="button" class="sdrop" aria-label="Bộ lọc, nhóm và yêu thích" aria-expanded="false">${D.icon('down')}</button></div>
@@ -213,6 +213,12 @@
     $('.cp-gear', host).onclick = e => { e.stopPropagation(); gm.hidden = !gm.hidden; };
     gm.addEventListener('click', () => { gm.hidden = true; });
     $('[data-colreset]', host).onclick = () => { prefs = defPrefs(); savePrefs(); render(); };
+    // Hàng ô tìm theo từng cột: ẩn mặc định cho gọn, bật trong menu ⚙ (đang có điều kiện lọc theo cột thì luôn hiện)
+    $('[data-colq]', host).onclick = e => { st.colqOn = !st.colqOn; if (!st.colqOn) st.colq = {}; e.currentTarget.textContent = st.colqOn ? 'Ẩn ô tìm theo cột' : 'Tìm theo từng cột'; render(); };
+    // Điện thoại: danh sách dạng thẻ; xoay máy / đổi cỡ cửa sổ qua ngưỡng thì vẽ lại
+    const mq = window.matchMedia('(max-width:640px)');
+    const onMq = () => { if (!host.isConnected) { mq.removeEventListener?.('change', onMq); return; } render(); };
+    mq.addEventListener?.('change', onMq);
     const sq = $('.sq', host), sugg = $('.sugg', host), panel = $('.spanel', host);
 
     const renderFacets = () => {
@@ -435,9 +441,46 @@
     };
     const rowHtml = (r, vc, indent = 0) => `<tr class="dr ${cfg.rowClass ? cfg.rowClass(r) : ''} ${st.sel[keyOf(r)] ? 'sel' : ''}" data-key="${esc(keyOf(r))}" ${cfg.rowHref && cfg.rowHref(r) ? `data-href="${esc(cfg.rowHref(r))}"` : cfg.onRow ? `data-ri="${lastRows.indexOf(r)}"` : ''}><td class="selc"><input type="checkbox" data-sel aria-label="Chọn dòng" ${st.sel[keyOf(r)] ? 'checked' : ''}></td>${vc.map((c, i) => `<td class="${c.align === 'r' ? 'r num' : ''} ${c.cls || ''}" ${i === 0 && indent ? `style="padding-left:${16 + indent * 18}px"` : ''}>${cellHtml(c, r)}</td>`).join('')}<td></td></tr>`;
 
+    // ---------- Điện thoại: mỗi dòng là 1 thẻ (tên, số tiền, trạng thái, 2 thông tin phụ), không nhóm, "Xem thêm" thay phân trang ----------
+    function renderPhone(rows) {
+      const vc = visCols();
+      // Cột đầu là mã (chứng từ, sản phẩm): lấy tên đối tác / tên sản phẩm làm tiêu đề thẻ, mã chuyển xuống dòng phụ
+      const pc = vc[0] && /code|sku/.test(vc[0].key) ? vc.find(c => /^(partner|cust|customer|supplier|name)$/.test(c.key)) : null;
+      const c0 = pc || vc[0];
+      const amt = vc.find(c => c.sum) || vc.find(c => c.align === 'r' && c !== c0);
+      const rest = vc.filter(c => c !== c0 && c !== amt);
+      const lim = Math.max(st.phoneLim || 40, 40);
+      $('.pager', host).innerHTML = '';
+      const card = r => {
+        const parts = rest.map(c => cellHtml(c, r)).filter(h => h && String(h).replace(/<[^>]*>/g, '').trim());
+        const pills = [...new Map(parts.filter(h => /class="pill/.test(h)).map(h => [h.replace(/<[^>]*>/g, '').trim(), h])).values()].slice(0, 2);
+        const meta = parts.filter(h => !/class="pill/.test(h)).slice(0, 2);
+        const href = cfg.rowHref && cfg.rowHref(r);
+        return `<div class="ml-row ${cfg.rowClass ? cfg.rowClass(r) : ''}" ${href ? `data-href="${esc(href)}"` : cfg.onRow ? `data-ri="${lastRows.indexOf(r)}"` : ''} tabindex="0" role="${href || cfg.onRow ? 'link' : 'listitem'}">
+          <div class="ml-main"><div class="ml-t">${cellHtml(c0, r)}</div>${meta.length ? `<div class="ml-m">${meta.join('<i>·</i>')}</div>` : ''}</div>
+          <div class="ml-side">${amt ? `<b class="num">${cellHtml(amt, r)}</b>` : ''}${pills.join('')}</div></div>`;
+      };
+      const body = $('.lv-body', host);
+      body.innerHTML = rows.length ? `<div class="ml">${rows.slice(0, lim).map(card).join('')}</div>${rows.length > lim ? `<button type="button" class="btn ml-more" data-more>Xem thêm ${num(Math.min(40, rows.length - lim))} / còn ${num(rows.length - lim)}</button>` : ''}`
+        : D.empty('Không có dòng nào', st.filters.length || st.facets.length ? 'Thử bỏ bớt bộ lọc.' : '');
+      const more = $('[data-more]', body); if (more) more.onclick = () => { st.phoneLim = lim + 40; render(); };
+      $$('.ml-row[data-href]', body).forEach(c => { c.onclick = e => { if (e.target.closest('a,button,input')) return; savePager(); location.hash = c.dataset.href; }; c.onkeydown = e => { if (e.key === 'Enter') c.click(); }; });
+      $$('.ml-row[data-ri]', body).forEach(c => { c.onclick = e => { if (e.target.closest('a,button,input')) return; cfg.onRow(lastRows[+c.dataset.ri]); }; c.onkeydown = e => { if (e.key === 'Enter') c.click(); }; });
+    }
+    // Mở sẵn nhóm đầu tiên (vd tháng gần nhất) để vào danh sách là thấy dữ liệu ngay, không chỉ thấy các dòng nhóm đóng
+    const openFirstGroup = rows => {
+      if (st._autoOpen === st.groups.join('|') || Object.keys(st.open).length) return;
+      st._autoOpen = st.groups.join('|');
+      const g = groupByKey(st.groups[0]); if (!g || !rows.length) return;
+      const ks = [...new Set(rows.map(r => String(g.get(r) ?? 'Không có')))].map(k => ({ k, sk: g.sortKey ? g.sortKey(rows.find(r => String(g.get(r) ?? 'Không có') === k)) : k }));
+      ks.sort((a, b) => cmp(a.sk, b.sk) * (g.desc ? -1 : 1));
+      if (ks[0]) st.open['/' + ks[0].k] = true;
+    };
+
     function renderList(rows) {
       const vc = visCols();
       const grouped = st.groups.length > 0;
+      if (grouped) openFirstGroup(rows);
       const lim = Math.max(1, st.limit || 80);
       if (st.off >= rows.length) st.off = 0;
       const pageRows = grouped ? rows : rows.slice(st.off, st.off + lim);
@@ -446,7 +489,7 @@
       body.innerHTML = `<div class="lvt-wrap"><table class="lvt">
         <thead><tr><th class="selc"><input type="checkbox" data-selpage aria-label="Chọn cả trang"></th>${vc.map(c => `<th draggable="true" data-k="${c.key}" class="${c.align === 'r' ? 'r' : ''}" title="Bấm để sắp xếp, kéo để đổi chỗ">${esc(c.label)}${st.sort?.key === c.key ? (st.sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>`).join('')}
           <th class="optc"><button type="button" class="icon-btn colbtn" aria-label="Chọn cột" title="Ẩn hiện cột">⋮</button></th></tr>
-          <tr class="colq"><th class="selc"></th>${vc.map(c => `<th><input data-q="${c.key}" value="${esc(st.colq[c.key] || '')}" placeholder="${c.sum || c.agg || c.type === 'num' ? '> 0' : 'Tìm'}" aria-label="Tìm theo ${esc(c.label)}"></th>`).join('')}<th></th></tr>
+          ${st.colqOn || Object.values(st.colq || {}).some(Boolean) ? `<tr class="colq"><th class="selc"></th>${vc.map(c => `<th><input data-q="${c.key}" value="${esc(st.colq[c.key] || '')}" placeholder="${c.sum || c.agg || c.type === 'num' ? '> 0' : 'Tìm'}" aria-label="Tìm theo ${esc(c.label)}"></th>`).join('')}<th></th></tr>` : ''}
           ${(() => { if (!vc.some(c => c.sum || c.agg) || !rows.length) return ''; const sr = selRows(); const base = sr.length ? sr : rows; return `<tr class="sumtop ${sr.length ? 'is-sel' : ''}"><td class="selc"></td><td><b>${sr.length ? 'Đã chọn' : 'Tổng'}</b> <span class="muted">(${num(base.length)})</span></td>${sums(base, vc).slice(1).join('')}<td></td></tr>`; })()}</thead>
         <tbody>${rows.length ? (grouped ? groupRows(rows, 0, '', vc) : pageRows.map(r => rowHtml(r, vc)).join('')) : `<tr><td colspan="${vc.length + 2}">${D.empty('Không có dòng nào', 'Thử bỏ bớt bộ lọc.')}</td></tr>`}</tbody>
       </table></div>`;
@@ -717,7 +760,13 @@
       $('.cp-meta', host).innerHTML = `${num(rows.length)} dòng${sumCols.map(c => ` · ${esc(c.label)} ${esc((c.fmt || D.money)(D.sum(rows, r => Number(c.get(r)) || 0)))}`).join('')}`;
       renderGrpBtns(rows);
       $('.colmenu', host).hidden = true;
-      if (st.view === 'pivot') renderPivot(rows); else if (st.view === 'graph') renderGraph(rows); else if (st.view === 'kanban' && cfg.card) renderKanban(rows); else renderList(rows);
+      const ph = mq.matches;
+      host.classList.toggle('lv-phone', ph);
+      if (st.view === 'graph') renderGraph(rows);
+      else if (st.view === 'pivot' && !ph) renderPivot(rows);
+      else if (st.view === 'kanban' && cfg.card && !(ph && !st.groups.length)) renderKanban(rows); // điện thoại: thẻ không chia cột thì dùng thẻ gọn chung
+      else if (ph) renderPhone(rows);
+      else renderList(rows);
       renderSel();
       cfg.onRender?.(rows, host);
     }

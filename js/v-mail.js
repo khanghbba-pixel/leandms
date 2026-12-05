@@ -377,7 +377,7 @@
     const modelFilters = [...Object.entries(D.MODELS).map(([k, m]) => ({ key: 'm:' + k, group: 'Đối tượng', label: m.label, fn: a => a.model === k })), { key: 'm:_', group: 'Đối tượng', label: 'Việc chung', fn: a => !a.model }];
     D.listView($('#lv', v), {
       key: 'activities', title: 'Hoạt động',
-      actions: '<button type="button" class="btn primary" data-newact>Mới</button>',
+      actions: '<button type="button" class="btn primary" data-newact>+ Tạo mới</button>',
       rows: () => S.activities || [],
       defaultOrder: (a, b) => a.due_date.localeCompare(b.due_date),
       defaultFilters: ['mine'],

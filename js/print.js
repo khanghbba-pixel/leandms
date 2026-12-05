@@ -1,0 +1,135 @@
+// Bản in chứng từ (bố cục theo báo cáo in của Odoo: đầu trang công ty, khối đối tác, dãy thông tin, bảng dòng hàng, khối tổng, ghi chú, chữ ký)
+// và in trang báo cáo đang mở. Không mở cửa sổ mới: dựng vào #print-root rồi gọi hộp thoại in của trình duyệt (in giấy hoặc lưu PDF).
+(() => {
+  'use strict';
+  const D = window.DMS;
+  const { esc, money, num, fmtDate, S } = D;
+
+  // ---- Số tiền bằng chữ ----
+  const DIGIT = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
+  const three = (n, full) => {
+    const h = Math.floor(n / 100), t = Math.floor((n % 100) / 10), u = n % 10; const out = [];
+    if (h || full) out.push(DIGIT[h], 'trăm');
+    if (t > 1) { out.push(DIGIT[t], 'mươi'); if (u === 1) out.push('mốt'); else if (u === 5) out.push('lăm'); else if (u) out.push(DIGIT[u]); }
+    else if (t === 1) { out.push('mười'); if (u === 5) out.push('lăm'); else if (u) out.push(DIGIT[u]); }
+    else if (u) { if (h || full) out.push('lẻ'); out.push(DIGIT[u]); }
+    return out.join(' ');
+  };
+  D.moneyWords = x => {
+    let n = Math.round(Math.abs(Number(x) || 0)); if (!n) return 'Không đồng';
+    const units = ['', 'nghìn', 'triệu', 'tỷ', 'nghìn tỷ', 'triệu tỷ']; const parts = []; let i = 0;
+    while (n > 0) { const g = n % 1000; n = Math.floor(n / 1000); if (g) parts.unshift(`${three(g, n > 0)} ${units[i]}`.trim()); i++; }
+    const s = (Number(x) < 0 ? 'âm ' : '') + parts.join(' ') + ' đồng';
+    return s[0].toUpperCase() + s.slice(1);
+  };
+
+  // ---- Thông tin công ty in trên chứng từ (Cài đặt > Tài khoản > Thông tin công ty) ----
+  D.company = () => ({ name: window.DMS_CONFIG?.appName || 'LeanDMS', address: '', phone: '', tax: '', bank: '', ...(S.settings?.company || {}) });
+  D.companySheet = after => {
+    const c = D.company();
+    D.sheet({
+      title: 'Thông tin công ty',
+      sub: 'In ở đầu mọi chứng từ: báo giá, đơn hàng, phiếu kho, phiếu thu chi.',
+      body: `<div class="form-grid" style="grid-template-columns:1fr">
+        <label class="field"><span>Tên công ty</span><input name="name" required value="${esc(S.settings?.company?.name || '')}" placeholder="vd Công ty TNHH ..."></label>
+        <label class="field"><span>Địa chỉ</span><input name="address" value="${esc(c.address)}"></label>
+        <label class="field"><span>Điện thoại</span><input name="phone" inputmode="tel" value="${esc(c.phone)}"></label>
+        <label class="field"><span>Mã số thuế</span><input name="tax" inputmode="numeric" value="${esc(c.tax)}"></label>
+        <label class="field"><span>Tài khoản ngân hàng (in dưới báo giá, đơn hàng)</span><input name="bank" value="${esc(c.bank)}" placeholder="Số tài khoản, ngân hàng, chủ tài khoản"></label></div>`,
+      submit: 'Lưu',
+      onSubmit: async f => {
+        const v = { name: f.name.value.trim(), address: f.address.value.trim(), phone: f.phone.value.trim(), tax: f.tax.value.trim(), bank: f.bank.value.trim() };
+        const ok = await D.attempt(() => D.Store.saveSetting('company', v), 'Đã lưu thông tin công ty');
+        if (ok) { await D.refresh(true); after ? after() : D.route(); }
+        return ok;
+      }
+    });
+  };
+
+  // ---- Khung in ----
+  const fire = () => {
+    document.body.classList.add('printing');
+    const done = () => { document.body.classList.remove('printing', 'print-page'); document.getElementById('print-root')?.remove(); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    setTimeout(() => window.print(), 60);
+  };
+  D.printHtml = html => {
+    document.getElementById('print-root')?.remove();
+    const root = document.createElement('div'); root.id = 'print-root'; root.innerHTML = `<div class="pr">${html}</div>`;
+    document.body.appendChild(root); fire();
+  };
+  // In nguyên trang báo cáo đang mở (ẩn menu, nút bấm; thêm đầu trang công ty)
+  D.printPage = title => {
+    document.getElementById('print-root')?.remove();
+    const root = document.createElement('div'); root.id = 'print-root'; root.innerHTML = `<div class="pr">${head()}<h1 class="pr-title">${esc(title)}</h1><p class="pr-sub">In lúc ${D.fmtDT(new Date().toISOString())} bởi ${esc(S.me?.full_name || '')}</p></div>`;
+    document.body.insertBefore(root, document.body.firstChild);
+    document.body.classList.add('print-page'); fire();
+  };
+
+  const head = () => { const c = D.company(); return `<header class="pr-co"><div><b>${esc(c.name)}</b>${c.address ? `<span>${esc(c.address)}</span>` : ''}<span>${[c.phone && 'Điện thoại: ' + esc(c.phone), c.tax && 'Mã số thuế: ' + esc(c.tax)].filter(Boolean).join(' · ')}</span></div></header>`; };
+  const info = pairs => `<dl class="pr-info">${pairs.filter(p => p && p[1]).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
+  const party = (label, name, lines) => `<div class="pr-party"><span>${esc(label)}</span><b>${esc(name || '')}</b>${lines.filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('')}</div>`;
+  const signs = names => `<div class="pr-sign">${names.map(n => `<div><b>${esc(n)}</b><span>(Ký, ghi rõ họ tên)</span></div>`).join('')}</div>`;
+  const foot = () => `<footer class="pr-foot">In từ LeanDMS lúc ${D.fmtDT(new Date().toISOString())}</footer>`;
+  const skuOf = id => S.products.find(p => p.id === id)?.sku || '';
+
+  // ---- Báo giá / Đơn bán / Đơn mua ----
+  D.printDoc = (cfg, o) => {
+    const thu = cfg.type === 'order';
+    const quote = thu && o.status === 'moi';
+    const partner = (thu ? S.customers : S.suppliers).find(x => x.id === o.partner_id) || {};
+    const title = quote ? 'BÁO GIÁ' : thu ? 'ĐƠN BÁN HÀNG' : 'ĐƠN MUA HÀNG';
+    const items = (o.items || []).slice().sort((a, b) => (a.line_no || 0) - (b.line_no || 0));
+    const hasDisc = items.some(i => Number(i.discount) > 0);
+    const list = items.reduce((s, i) => s + Math.round(Number(i.qty) * Number(i.price)), 0);
+    const ps = cfg.counted.includes(o.status) ? D.calc.payState(cfg, o) : null;
+    const c = D.company();
+    const tot = (k, v, cls = '') => `<div class="${cls}"><span>${esc(k)}</span><b>${money(v)}</b></div>`;
+    D.printHtml(`${head()}
+      <div class="pr-top">${party(thu ? 'Khách hàng' : 'Nhà cung cấp', o.partner_name, [o.address || partner.address, (o.phone || partner.phone) && 'Điện thoại: ' + (o.phone || partner.phone), partner.tax_code && 'Mã số thuế: ' + partner.tax_code])}
+        <div class="pr-doc"><h1>${title}</h1><b>${esc(o.code)}</b></div></div>
+      ${info([[quote ? 'Ngày báo giá' : thu ? 'Ngày đơn' : 'Ngày đặt', fmtDate(o.order_date)], [thu ? 'Ngày giao dự kiến' : 'Ngày nhận dự kiến', o.expected_date && fmtDate(o.expected_date)],
+        [thu ? 'Nhân viên bán hàng' : 'Người mua', D.nameOf(thu ? D.salesOf(o) : o.created_by)], ['Trạng thái', cfg.STATUS[o.status]?.label]])}
+      <table class="pr-tbl"><thead><tr><th class="c">STT</th><th>Mã hàng</th><th>Tên hàng</th><th class="c">ĐVT</th><th class="r">Số lượng</th><th class="r">Đơn giá</th>${hasDisc ? '<th class="r">CK %</th>' : ''}<th class="r">Thành tiền</th></tr></thead>
+        <tbody>${items.map((i, k) => `<tr><td class="c">${k + 1}</td><td>${esc(skuOf(i.product_id))}</td><td>${esc(i.product_name)}</td><td class="c">${esc(i.unit || '')}</td><td class="r">${num(i.qty)}</td><td class="r">${money(i.price)}</td>${hasDisc ? `<td class="r">${Number(i.discount) ? num(Math.round(i.discount * 100) / 100) : ''}</td>` : ''}<td class="r">${money(D.lineAmt(i))}</td></tr>`).join('')}</tbody></table>
+      <div class="pr-bot"><div class="pr-note">${o.note ? `<b>Ghi chú</b><p>${esc(o.note)}</p>` : ''}${thu && c.bank ? `<b>Thông tin chuyển khoản</b><p>${esc(c.bank)}</p>` : ''}</div>
+        <div class="pr-tot">${hasDisc ? tot('Tiền hàng theo giá niêm yết', list) + tot('Chiết khấu dòng hàng', -(list - Number(o.subtotal))) : ''}${tot('Tiền hàng', o.subtotal)}
+          ${Number(o.discount) ? tot('Chiết khấu đơn', -Number(o.discount)) : ''}${Number(o.shipping_fee) ? tot('Phí vận chuyển', o.shipping_fee) : ''}
+          ${Number(o.vat_amount) ? tot(`Thuế GTGT${Number(o.vat_rate) ? ' ' + num(o.vat_rate) + '%' : ''}`, o.vat_amount) : ''}${tot('Tổng cộng', o.total, 'sum')}
+          ${ps && ps.paid ? tot(thu ? 'Đã thu' : 'Đã trả', ps.paid) + tot(thu ? 'Còn phải thu' : 'Còn phải trả', ps.left) : ''}</div></div>
+      <p class="pr-words">Bằng chữ: <i>${esc(D.moneyWords(o.total))}</i></p>
+      ${quote ? '<p class="pr-words">Báo giá có hiệu lực 7 ngày kể từ ngày báo giá, trừ khi có thoả thuận khác.</p>' : ''}
+      ${signs(thu ? ['Khách hàng', 'Người giao hàng', 'Người lập'] : ['Nhà cung cấp', 'Người nhận hàng', 'Người lập'])}${foot()}`);
+  };
+
+  // ---- Phiếu nhập / xuất / chuyển kho ----
+  D.printPicking = p => {
+    const title = p.type === 'nhap' ? 'PHIẾU NHẬP KHO' : p.type === 'xuat' ? 'PHIẾU XUẤT KHO' : 'PHIẾU CHUYỂN KHO';
+    const items = p.items || [];
+    const loc = id => (S.locations || []).find(l => l.id === id)?.name || '';
+    D.printHtml(`${head()}
+      <div class="pr-top">${party(p.type === 'nhap' ? 'Giao bởi' : 'Giao cho', p.partner_name || '', [p.address])}
+        <div class="pr-doc"><h1>${title}</h1><b>${esc(p.code)}</b></div></div>
+      ${info([['Ngày', fmtDate(p.pick_date)], ['Chứng từ gốc', p.src_code], ['Lý do', D.REASON[p.reason]?.label], ['Kho', loc(p.location_id)], ['Kho đến', loc(p.dest_location_id)], ['Trạng thái', D.PICK[p.status]?.label]])}
+      <table class="pr-tbl"><thead><tr><th class="c">STT</th><th>Mã hàng</th><th>Tên hàng</th><th class="c">ĐVT</th><th class="r">Số lượng</th><th class="r">Thực ${p.type === 'nhap' ? 'nhập' : 'xuất'}</th><th>Ghi chú</th></tr></thead>
+        <tbody>${items.map((i, k) => `<tr><td class="c">${k + 1}</td><td>${esc(skuOf(i.product_id))}</td><td>${esc(i.product_name)}</td><td class="c">${esc(i.unit || S.products.find(x => x.id === i.product_id)?.unit || '')}</td><td class="r">${num(i.qty)}</td><td></td><td>${esc(i.lot || '')}</td></tr>`).join('')}
+        <tr class="sum"><td colspan="4" class="r">Tổng số lượng</td><td class="r">${num(items.reduce((s, i) => s + Number(i.qty), 0))}</td><td></td><td></td></tr></tbody></table>
+      ${p.note ? `<div class="pr-note"><b>Ghi chú</b><p>${esc(p.note)}</p></div>` : ''}
+      ${signs(['Người lập phiếu', p.type === 'nhap' ? 'Người giao hàng' : 'Người nhận hàng', 'Thủ kho'])}${foot()}`);
+  };
+
+  // ---- Phiếu thu / phiếu chi ----
+  D.printPayment = p => {
+    const thu = p.direction === 'thu';
+    const doc = p.order_id ? S.orders.find(o => o.id === p.order_id) : p.purchase_id ? S.purchases.find(o => o.id === p.purchase_id) : null;
+    const partner = p.customer_id ? S.customers.find(x => x.id === p.customer_id) : p.supplier_id ? S.suppliers.find(x => x.id === p.supplier_id) : null;
+    D.printHtml(`${head()}
+      <div class="pr-top">${party(thu ? 'Người nộp tiền' : 'Người nhận tiền', p.partner_name || '', [partner?.address, partner?.phone && 'Điện thoại: ' + partner.phone])}
+        <div class="pr-doc"><h1>${thu ? 'PHIẾU THU' : 'PHIẾU CHI'}</h1><b>${esc(p.code)}</b></div></div>
+      ${info([['Ngày', fmtDate(p.pay_date)], ['Hình thức', D.METHOD[p.method]], ['Lý do', D.CAT[p.direction]?.[p.category]], ['Chứng từ', doc?.code]])}
+      <div class="pr-amount"><span>Số tiền</span><b>${money(p.amount)}</b></div>
+      <p class="pr-words">Bằng chữ: <i>${esc(D.moneyWords(p.amount))}</i></p>
+      ${p.note ? `<div class="pr-note"><b>Diễn giải</b><p>${esc(p.note)}</p></div>` : ''}
+      ${signs(thu ? ['Người nộp tiền', 'Người lập phiếu', 'Thủ quỹ'] : ['Người nhận tiền', 'Người lập phiếu', 'Thủ quỹ'])}${foot()}`);
+  };
+})();

@@ -1,7 +1,7 @@
 // Service worker của LeanDMS: lưu sẵn giao diện (HTML, CSS, JS, biểu tượng) để mở nhanh và cài như app.
 // KHÔNG lưu dữ liệu nghiệp vụ: mọi yêu cầu tới Supabase đi thẳng ra mạng (dữ liệu cá nhân của khách không nằm trong bộ nhớ đệm).
 // Đổi VERSION mỗi lần phát hành để máy người dùng tải bản mới.
-const VERSION = 'leandms-6.9.6';
+const VERSION = 'leandms-8.3.0';
 // Giao diện cố định; file CSS / JS lấy từ index.html lúc cài (đúng số ?v=, không phải ghi tay)
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 const shellFromIndex = async () => {
@@ -45,9 +45,15 @@ self.addEventListener('fetch', e => {
     })());
     return;
   }
-  // File tĩnh có số phiên bản: dùng bản đã lưu, chưa có thì tải rồi lưu
-  e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => {
-    if (r.ok && (same || r.type === 'cors')) { const cp = r.clone(); caches.open(VERSION).then(c => c.put(req, cp)); }
-    return r;
-  })));
+  // File tĩnh: trả bản đã lưu ngay, đồng thời tải bản mới ở nền (bản 7.0). Lỡ sửa file mà quên đổi ?v= hoặc VERSION
+  // thì lần mở sau vẫn có bản mới, không kẹt bản cũ mãi. File trên CDN đã ghim đúng phiên bản nên không cần tải lại
+  e.respondWith((async () => {
+    const hit = await caches.match(req);
+    const net = fetch(req).then(r => {
+      if (r.ok && (same || r.type === 'cors')) { const cp = r.clone(); caches.open(VERSION).then(c => c.put(req, cp)); }
+      return r;
+    });
+    if (hit) { if (same) e.waitUntil(net.catch(() => null)); return hit; }
+    return net;
+  })());
 });

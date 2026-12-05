@@ -1,0 +1,13 @@
+{
+  "name": "leandms-sql-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node kich-ban-7.0.mjs",
+    "test:telegram": "node kich-ban-telegram.mjs",
+    "test:bot": "node kich-ban-bot.mjs"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.5.17"
+  }
+}

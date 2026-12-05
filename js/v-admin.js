@@ -124,23 +124,21 @@
       <div class="grid g2">
         <div class="card"><div style="display:flex;gap:14px;align-items:center;margin-bottom:16px"><span class="avatar lg">${esc(D.initials(S.me.full_name))}</span>
           <div><h2 style="margin:0">${esc(S.me.full_name)}</h2><span class="muted">${esc(D.loginName(S.me.email))} · ${D.ROLE[S.me.role]}</span></div></div>
-          <div class="actbar"><button class="btn" id="name">Sửa họ tên</button>${D.isMgr() ? '<a class="btn" href="#/thanh-vien">Thành viên</a>' : ''}<button class="btn danger" id="out">Đăng xuất</button></div></div>
+          <div class="actbar"><button class="btn" id="name">Sửa họ tên</button>${D.isMgr() ? '<a class="btn" href="#/thanh-vien">Thành viên</a><button class="btn" id="co">Thông tin công ty</button>' : ''}<button class="btn danger" id="out">Đăng xuất</button></div></div>
         <div class="card"><h2>Bảo mật</h2>
           <dl class="kv"><dt>Lần đăng nhập</dt><dd>${S.me.last_sign_in_at ? D.fmtDT(S.me.last_sign_in_at) : 'Không rõ'}</dd>
             <dt>Ghi nhớ</dt><dd>${(() => { try { return localStorage.getItem('leandms-remember') !== '0'; } catch (_) { return true; } })() ? 'Có, trên máy này' : 'Không, đóng trình duyệt là đăng xuất'}</dd>
             <dt>Tự đăng xuất</dt><dd>${Number(S.settings?.idle_logout_minutes ?? 30) ? `Sau ${D.num(Number(S.settings?.idle_logout_minutes ?? 30))} phút không dùng` : 'Không'}</dd></dl>
-          <div class="actbar" style="margin-top:14px"><button class="btn" id="pw">Đổi mật khẩu</button><button class="btn" id="others">Đăng xuất khỏi máy khác</button></div>
+          <div class="actbar" style="margin-top:14px"><button class="btn" id="pw">Đổi mật khẩu</button><button class="btn" id="others">Đăng xuất khỏi máy khác</button>${window.DMS_CONFIG?.telegramBot ? '<a class="btn" href="telegram.html">Liên kết Telegram</a>' : ''}</div>
           <p class="small" style="margin:10px 0 0">Nghi lộ mật khẩu: đổi mật khẩu rồi bấm "Đăng xuất khỏi máy khác".</p></div>
         <div class="card"><h2>Cài app lên máy</h2>
           <p class="muted" style="margin-top:0">${D.installState().standalone ? 'Bạn đang dùng LeanDMS dạng app đã cài.' : 'Cài LeanDMS như một ứng dụng: có biểu tượng trên màn hình chính, mở toàn màn hình, mở nhanh hơn. Dữ liệu vẫn lấy trực tiếp từ máy chủ, không lưu dữ liệu khách trên máy.'}</p>
           ${D.installState().standalone ? '' : '<div class="actbar"><button class="btn tint" id="install">Cài ứng dụng</button></div>'}</div>
-        <div class="card"><h2>Giao diện</h2><div class="seg" role="group" aria-label="Chế độ màu">${[['auto', 'Theo máy'], ['light', 'Sáng'], ['dark', 'Tối']].map(([k, t]) => `<button type="button" data-t="${k}" aria-pressed="${D.curTheme() === k}">${t}</button>`).join('')}</div></div>
         ${D.isMgr() ? `<div class="card"><h2>Sao lưu dữ liệu</h2><p class="muted" style="margin-top:0">Gói Free của Supabase không tự sao lưu. Nên tải bản sao lưu mỗi tuần và cất vào Google Drive.</p>
           <div class="actbar"><button class="btn tint" id="bk-xlsx">Tải Excel toàn bộ</button><button class="btn" id="bk-json">Tải bản sao lưu (JSON)</button></div></div>` : ''}
         <div class="card"><h2>Kết nối</h2><dl class="kv"><dt>Chế độ</dt><dd>${demo ? 'Chạy thử, dữ liệu mẫu trên trình duyệt này' : 'Dữ liệu thật trên Supabase'}</dd><dt>Phiên bản</dt><dd>6.9.5 (03/12/2026)</dd></dl>
           ${demo ? `<div class="actbar" style="margin-top:14px"><button class="btn" id="switch">Đổi vai trò chạy thử</button><button class="btn danger" id="reset">Tạo lại dữ liệu mẫu</button></div>` : ''}</div>
       </div>`;
-    $$('[data-t]', v).forEach(b => { b.onclick = () => { D.setTheme(b.dataset.t); account(v); }; });
     $('#out', v).onclick = async () => { await D.Store.signOut(); };
     const ib = $('#install', v); if (ib) ib.onclick = () => D.installApp();
     $('#others', v).onclick = async () => {
@@ -165,6 +163,7 @@
         D.Store.resetDemo(); await D.loadAll(); D.toast('Đã tạo lại dữ liệu mẫu', 'good'); D.go(D.isMgr() ? 'tong-quan' : 'ban-hang');
       };
     }
+    $('#co', v)?.addEventListener('click', () => D.companySheet());
     $('#pw', v).onclick = () => D.sheet({
       title: 'Đổi mật khẩu',
       sub: 'Nhập mật khẩu đang dùng để xác minh là chính bạn.',

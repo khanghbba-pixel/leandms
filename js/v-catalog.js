@@ -14,7 +14,7 @@
     v.innerHTML = '<div class="page-head"><div><h1>Brand</h1><p class="sub">Thương hiệu hàng hoá, có logo. Gắn brand cho sản phẩm để lọc thư viện, đặt bảng giá theo brand và xem doanh số theo brand.</p></div></div><div id="lv"></div>';
     D.listView($('#lv', v), {
       key: 'brands', title: 'Brand',
-      actions: mgr ? '<button type="button" class="btn primary" id="newb">Mới</button>' : '',
+      actions: mgr ? '<button type="button" class="btn primary" id="newb">+ Tạo mới</button>' : '',
       rows: () => S.brands, defaultOrder: (a, b) => a.name.localeCompare(b.name, 'vi'),
       onRow: b => brandSheet(b), card: b => `<div class="ct-card">${D.thumb(b.logo, b.name, 56, 'logo')}<div class="ct-b"><b class="ct-n">${esc(b.name)}</b><span class="small">${num(nProd(b))} sản phẩm${b.code_prefix ? ' · mã ' + esc(b.code_prefix) : ''}</span>${b.active === false ? D.pill('Ngừng', 'var(--gray)') : ''}</div></div>`,
       columns: [
@@ -78,7 +78,7 @@
     v.innerHTML = `<div class="page-head"><div><h1>Danh mục sản phẩm</h1><p class="sub">Phân nhóm sản phẩm theo cây cha / con như Odoo, ví dụ "Dụng cụ cầm tay / Máy khoan". Dùng để lọc, nhóm báo cáo và đặt bảng giá theo danh mục (áp cho cả danh mục con).${noCat ? ` Còn <b>${num(noCat)}</b> sản phẩm chưa có danh mục.` : ''}</p></div></div><div id="lv"></div>`;
     D.listView($('#lv', v), {
       key: 'categs', title: 'Danh mục sản phẩm',
-      actions: mgr ? '<button type="button" class="btn" id="autoc">Tự động phân nhóm</button><button type="button" class="btn primary" id="newc">Mới</button>' : '',
+      actions: mgr ? '<button type="button" class="btn" id="autoc">Tự động phân nhóm</button><button type="button" class="btn primary" id="newc">+ Tạo mới</button>' : '',
       rows: cats, defaultOrder: (a, b) => D.categFull(a.id).localeCompare(D.categFull(b.id), 'vi'),
       onRow: c => categSheet(c),
       card: c => `<div class="ct-card"><div class="ct-b"><b class="ct-n">${esc(D.categFull(c.id))}</b><span class="small">${num(inTree(c).length)} sản phẩm</span></div></div>`,
@@ -165,7 +165,7 @@
     v.innerHTML = '<div class="page-head"><div><h1>Bảng giá</h1><p class="sub">Như Pricelist của Odoo: mỗi khách gắn 1 bảng giá; khi lập báo giá, đơn giá và chiết khấu tự lấy theo quy tắc. Giá thấp hơn bảng giá (vượt hạn mức nhân viên) phải được Quản lý duyệt.</p></div></div><div id="lv"></div>';
     D.listView($('#lv', v), {
       key: 'pricelists', title: 'Bảng giá',
-      actions: mgr ? '<a class="btn primary" href="#/ban-hang/bang-gia/moi">Mới</a>' : '',
+      actions: mgr ? '<a class="btn primary" href="#/ban-hang/bang-gia/moi">+ Tạo mới</a>' : '',
       rows: () => S.pricelists, defaultOrder: (a, b) => (b.is_default - a.is_default) || a.name.localeCompare(b.name, 'vi'),
       rowHref: pl => `#/ban-hang/bang-gia/${pl.id}`,
       columns: [

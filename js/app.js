@@ -161,7 +161,10 @@
       <div class="app-main">
         ${D.Store.mode === 'demo' ? `<div class="demo-band"><div><b>${D.Store.dataset === 'ntk' ? 'Dữ liệu thật NTK (trên máy)' : 'Bản chạy thử'}</b> <span class="long">${D.Store.dataset === 'ntk' ? 'Nạp từ file Nhập - Bán - Tồn, chỉ lưu trên trình duyệt này, chưa lên Supabase.' : D.Store.dataset === 'empty' ? 'Chưa có dữ liệu: vào Cài đặt > Nhập dữ liệu từ Excel.' : 'Dữ liệu mẫu chỉ lưu trên trình duyệt này.'}</span> Đang đăng nhập: ${esc(S.me.full_name)} (${D.ROLE[S.me.role]}). <a href="#/tai-khoan">Đổi vai trò</a></div></div>` : ''}
         <main id="view"></main>
-      </div>`;
+      </div>
+      <nav class="dock glass" aria-label="Điều hướng chính"></nav>
+      <button type="button" class="fab" aria-label="Tạo nhanh: đơn bán, check-in, thu tiền, thêm khách">${D.tic('plus')}</button>`;
+    $('.fab').onclick = () => D.quickSheet();
     if (!S.ddBound) { document.addEventListener('click', () => $$('.dd.open').forEach(x => x.classList.remove('open'))); S.ddBound = true; }
   }
   // Vẽ menu của module đang mở
@@ -186,11 +189,23 @@
     });
     const bg = $('.mburger');
     bg.hidden = !mod;
-    bg.onclick = () => D.sheet({
-      title: mod.t,
-      body: `<div class="msheet">${mod.menu.map(i => i.ch ? `<h3>${esc(i.t)}</h3>${i.ch.map(c => `<a href="#/${c.h}">${esc(c.t)}</a>`).join('')}` : `<a href="#/${i.h}">${esc(i.t)}</a>`).join('')}
-        <h3>Ứng dụng khác</h3><div class="msheet-apps">${D.MODULES().filter(m => m.k !== mod.k).map(m => `<a href="#/${m.home}">${D.appIcon(m.g, m.c, 36)}<span>${esc(m.t)}</span></a>`).join('')}</div></div>`
-    });
+    bg.onclick = () => D.moreSheet(mod);
+  }
+  // Thanh dưới (điện thoại, bản 8.2): vẽ theo module đang mở; sáng mục có đường dẫn khớp dài nhất, không khớp thì sáng "Thêm"
+  function markTab(page, mod) {
+    const dock = $('.dock'); if (!dock) return;
+    const path = location.hash.replace(/^#\/?/, '').split('?')[0];
+    const tabs = D.TABS(mod);
+    let on = -1, len = -1;
+    tabs.forEach((t, i) => { const rest = path.startsWith(t.h + '/') ? path.slice(t.h.length + 1) : null; // trang con chỉ tính khi là bản ghi (số) hoặc tạo mới
+      const hit = t.h === '' ? path === '' : (path === t.h || (rest !== null && /^(\d+|moi)(\/|$)/.test(rest))); if (hit && t.h.length > len) { on = i; len = t.h.length; } });
+    const al = D.myAlerts(), n = al.due + al.unread;
+    dock.style.gridTemplateColumns = `repeat(${tabs.length + 1},1fr)`;
+    dock.innerHTML = tabs.map((t, i) => `<a href="#/${t.h}" class="${i === on ? 'on' : ''}" ${i === on ? 'aria-current="page"' : ''}>${D.tic(t.i)}${i === 0 && n ? `<i class="dock-n">${n > 99 ? '99+' : n}</i>` : ''}<span>${esc(t.t)}</span></a>`).join('')
+      + `<button type="button" data-tab="more" class="${on < 0 ? 'on' : ''}" aria-label="Thêm: menu ${mod ? esc(mod.t) : ''} và ứng dụng khác">${D.tic('more')}<span>Thêm</span></button>`;
+    $('[data-tab="more"]', dock).onclick = () => D.moreSheet(mod);
+    // Đang ở form sửa / tạo bản ghi thì ẩn nút + để không che nút Lưu
+    document.body.classList.toggle('in-form', /\/(moi|\d+)(\/|$|\?)/.test(location.hash));
   }
   function markNav(key) {
     $$('.mmenu [data-nav]').forEach(x => x.classList.toggle('on', x.dataset.nav === key));
@@ -215,6 +230,7 @@
     const page = parts[0] || '';
     const mod = D.moduleOf(page);
     moduleBar(mod);
+    markTab(page, mod);
     document.body.classList.toggle('at-home', !page);
     const two = parts.slice(0, 2).join('/');
     markNav(qs && params.get('status') ? raw : ['kho', 'cong-no', 'hoa-hong', 'tong-quan', 'lien-he', 'ke-toan', 'hoat-dong'].includes(page) ? two : page);

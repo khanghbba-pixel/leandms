@@ -53,7 +53,7 @@
     const canClose = st.mode === 'thang' && !closing && cur.to < D.today() && !D.isLocked(cur.from);
     v.innerHTML = `${D.subnav(D.SUB.tc, 'lai-lo')}
       <div class="page-head"><div><h1>Lời lỗ theo kỳ</h1><p class="sub">Doanh thu tính theo ngày đơn đã xác nhận, giá vốn theo giá vốn bình quân lúc bán, chi phí theo ngày phiếu chi, hao hụt theo ngày ghi sổ kho.</p></div>
-        <div class="acts"><button class="btn" id="xls">Xuất Excel</button>${canClose ? `<button class="btn primary" id="close">${D.icon('lock')} Chốt sổ ${esc(cur.label.toLowerCase())}</button>` : ''}</div></div>
+        <div class="acts"><button class="btn" id="xls">Xuất Excel</button><button class="btn" id="prn">In</button>${canClose ? `<button class="btn primary" id="close">${D.icon('lock')} Chốt sổ ${esc(cur.label.toLowerCase())}</button>` : ''}</div></div>
       <div class="filters">
         <div class="seg" id="mode">${[['thang', 'Tháng'], ['quy', 'Quý'], ['nam', 'Năm']].map(([k, t]) => `<button type="button" data-m="${k}" aria-pressed="${st.mode === k}">${t}</button>`).join('')}</div>
         <select id="per" aria-label="Kỳ">${list.map(p => `<option value="${p.key}">${p.label}${closingOf(p) ? ' · đã chốt' : ''}</option>`).join('')}</select>
@@ -93,6 +93,7 @@
     $$('#mode button', v).forEach(x => { x.onclick = () => { st.mode = x.dataset.m; st.key = ''; profitLoss(v); }; });
     $$('[data-k]', v).forEach(x => { x.onclick = () => { st.mode = 'thang'; st.key = x.dataset.k; profitLoss(v); window.scrollTo({ top: 0, behavior: 'smooth' }); }; });
     D.chart.bars($('#c12', v), { data: monthly.map(({ m, r }) => ({ label: `T${+m.key.slice(5)}/${m.key.slice(2, 4)}`, values: { gp: r.gross, net: r.net }, extra: `Doanh thu ${D.money(r.revenue)}` })), series: [{ key: 'gp', label: 'Lãi gộp', color: 'var(--series-1)' }, { key: 'net', label: 'Lợi nhuận ròng', color: 'var(--series-3)' }], height: 200 });
+    $('#prn', v).onclick = () => D.printPage(`Lời lỗ ${cur.label.toLowerCase()}`);
     $('#xls', v).onclick = () => D.writeBook(`loi-lo-${cur.key}`, [
       ['Lời lỗ ' + cur.label, [
         ['Tiền hàng theo giá bán', a.listGoods, b.listGoods], ['Chiết khấu dòng hàng', -a.lineDisc, -b.lineDisc], ['Chiết khấu đơn hàng', -a.disc, -b.disc], ['Phí ship thu khách', a.ship, b.ship], ['Doanh thu thuần', a.revenue, b.revenue],

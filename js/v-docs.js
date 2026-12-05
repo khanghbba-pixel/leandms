@@ -44,14 +44,13 @@
       <div id="lv"></div>`;
     D.listView($('#lv', v), {
       key: cfg.type, title: cfg.name,
-      actions: `<a class="btn primary" href="#/${cfg.route}/moi">Mới</a>`,
+      actions: `<a class="btn primary" href="#/${cfg.route}/moi">+ Tạo mới</a>`,
       rows: () => S[cfg.listKey],
-      defaultGroups: ['date:thang'],
       defaultOrder: (a, b) => b.order_date.localeCompare(a.order_date) || b.id - a.id,
       rowHref: o => `#/${cfg.route}/${o.id}`,
       model: cfg.type, resName: o => `${o.code} · ${o.partner_name}`,
       massEdit: (() => {
-        const head = o => ({ id: o.id, order_date: o.order_date, partner_id: o.partner_id, partner_name: o.partner_name, phone: o.phone, address: o.address, shipping_fee: o.shipping_fee, discount: o.discount, note: o.note, ...(thu ? { salesperson_id: D.salesOf(o) } : { expected_date: o.expected_date }) });
+        const head = o => ({ id: o.id, expected_updated_at: o.updated_at || null, order_date: o.order_date, partner_id: o.partner_id, partner_name: o.partner_name, phone: o.phone, address: o.address, shipping_fee: o.shipping_fee, discount: o.discount, note: o.note, ...(thu ? { salesperson_id: D.salesOf(o) } : { expected_date: o.expected_date }) });
         const save = (o, patchH) => D.Store.saveDoc(cfg.type, { ...head(o), ...patchH }, o.items);
         const can = o => D.canEditDoc(cfg, o);
         return [
@@ -263,7 +262,7 @@
 
     v.innerHTML = `${D.subnav(subOf(cfg), cfg.route)}
       <div class="bc">${thu && (isNew || o.status === 'moi') ? `<a href="#/${cfg.route}?status=moi">Báo giá</a>` : `<a href="#/${cfg.route}">${cfg.name}</a>`}<span>/</span><b>${isNew ? 'Mới' : esc(o.code)}</b>
-        <span class="savebar" ${isNew ? '' : 'hidden'}><button type="button" class="btn sm primary" id="save">Lưu</button><button type="button" class="btn sm" id="discard">${isNew ? 'Huỷ bỏ' : 'Bỏ thay đổi'}</button><span class="small muted">${isNew ? 'Chưa lưu' : 'Có thay đổi chưa lưu'}</span></span></div>
+        <span class="savebar" ${isNew ? '' : 'hidden'}><span class="sb-tot"><span class="small">Tổng tiền</span><b class="num"></b></span><button type="button" class="btn sm primary" id="save">Lưu</button><button type="button" class="btn sm" id="discard">${isNew ? 'Huỷ bỏ' : 'Bỏ thay đổi'}</button><span class="small muted">${isNew ? 'Chưa lưu' : 'Có thay đổi chưa lưu'}</span></span></div>
       ${!isNew ? `<div class="doc-top">
         <div class="actbar">
           ${canEdit && next && !(thu && o.approval_state === 'can_duyet') ? `<button class="btn primary" data-to="${next[0]}">${next[1]}</button>` : ''}
@@ -277,6 +276,7 @@
           ${thu && o.help_reason && (mgr || o.help_to === S.me.id || o.help_by === S.me.id) ? '<button class="btn tint" id="helpok">Đã hỗ trợ xong</button>' : ''}
           ${canEdit && !isFinal ? '<button class="btn danger" data-to="huy">Huỷ</button>' : ''}
           ${mgr && isFinal ? `<button class="btn" data-to="${cfg.flow[0]}">Mở lại</button>` : ''}
+          <button type="button" class="btn" id="print">In</button>
           ${mgr ? '<button class="btn" id="del">Xoá</button>' : ''}
         </div>
         <div class="statusbar">${o.status === 'huy' ? `<span class="cur cancel">Đã huỷ${live.lost_reason ? ' · ' + esc(D.LOST[live.lost_reason] || '') : ''}</span>` : thu
@@ -303,6 +303,7 @@
           <fieldset class="fs"><legend>${thu ? 'Khách hàng và đơn hàng' : 'Nhà cung cấp và đơn mua'}</legend>
             <label class="frow"><span>${cfg.partnerLabel}</span><span class="fval"><input name="partner_name" value="${esc(o.partner_name)}" placeholder="Gõ tên hoặc số điện thoại" ${dis}></span></label>
             <label class="frow"><span>Điện thoại</span><span class="fval"><input name="phone" type="tel" inputmode="tel" value="${esc(o.phone)}" ${dis}></span></label>
+            <details class="fs-more"><summary>Thông tin thêm <span class="small">${thu ? 'Giao đến, ngày đơn, kho, người bán' : 'Địa chỉ, ngày đặt, kho, dự kiến nhận'}</span></summary>
             <label class="frow"><span>${thu ? 'Giao đến' : 'Địa chỉ'}</span><span class="fval"><input name="address" value="${esc(o.address)}" ${dis}></span></label>
             <label class="frow"><span>Ngày ${thu ? 'đơn' : 'đặt'}</span><span class="fval"><input name="order_date" type="date" value="${esc(o.order_date)}" ${dis}></span></label>
             ${(S.locations || []).filter(l => l.active !== false).length > 1 ? `<label class="frow"><span>${thu ? 'Xuất từ kho' : 'Nhập vào kho'}</span><span class="fval"><select name="location_id" ${dis}><option value="">Kho mặc định (${esc(D.locFull ? D.locFull(Number(S.settings?.default_location_id) || 1) : '')})</option>${S.locations.filter(l => l.active !== false || l.id === o.location_id).map(l => `<option value="${l.id}" ${o.location_id === l.id ? 'selected' : ''}>${esc(l.code)} · ${esc(l.name)}</option>`).join('')}</select></span></label>` : ''}
@@ -312,6 +313,7 @@
               : `<div class="frow"><span>Nhân viên bán hàng</span><span class="fval ro-val">${esc(isNew ? S.me.full_name : D.nameOf(D.salesOf(o)))}</span></div>`) : ''}
             <div class="frow"><span>Người tạo</span><span class="fval ro-val">${isNew ? esc(S.me.full_name) : esc(D.nameOf(o.created_by))}</span></div>
             ${!isNew ? `<div class="frow"><span>Sửa lần cuối</span><span class="fval ro-val">${fmtDT(o.updated_at)}</span></div>` : ''}
+            </details>
             <label class="frow"><span>Ghi chú</span><span class="fval"><textarea name="note" rows="2" ${dis} placeholder="${thu ? 'Giờ giao, yêu cầu riêng...' : 'Điều kiện giao, quy cách...'}">${esc(o.note)}</textarea></span></label>
             ${isNew && thu ? `<label class="frow"><span>Đặt cọc (tạo phiếu thu)</span><span class="fval"><input name="deposit" class="money" inputmode="numeric" placeholder="0"></span></label><label class="frow"><span>Hình thức cọc</span><span class="fval"><select name="dep_method">${Object.entries(D.METHOD).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></span></label>` : ''}
           </fieldset>
@@ -408,6 +410,8 @@
       if (it.discount) row.dataset.ckx = String(it.discount);
       row.innerHTML = `<input class="nm" placeholder="Tên sản phẩm" aria-label="Sản phẩm" value="${esc(it.product_name || '')}" ${dis}>
         <input class="qty money" inputmode="decimal" aria-label="Số lượng" value="${esc(it.qty != null ? String(it.qty).replace('.', ',') : '1')}" ${dis}>
+        ${editable ? '<button type="button" class="qbtn qm" aria-label="Bớt 1">−</button><button type="button" class="qbtn qp" aria-label="Thêm 1">+</button>' : ''}
+        <span class="cap cap-q">Số lượng</span><span class="cap cap-p">${thu ? 'Đơn giá' : 'Giá nhập'}</span><span class="cap cap-c">CK %</span>
         <input class="pr money" inputmode="numeric" aria-label="Đơn giá" value="${fmtMoneyInput(it.price)}" placeholder="0" ${priceDis}>
         <input class="ck money qty" inputmode="decimal" aria-label="Chiết khấu phần trăm" value="${it.discount ? esc(D.pctTxt(it.discount)) : ''}" placeholder="CK %" ${priceDis}>
         <div class="amt">0 ₫</div>
@@ -425,6 +429,8 @@
         }
       });
       $('.qty', row).addEventListener('input', () => applyRule(row));
+      // Nút −/+ số lượng (hiện trên điện thoại): bước 1, không xuống dưới 1
+      $$('.qbtn', row).forEach(b => { b.onclick = () => { const q = $('.qty', row); const n = Math.max(1, (parseQty(q.value) || 0) + (b.classList.contains('qp') ? 1 : -1)); q.value = String(n); q.dispatchEvent(new Event('input', { bubbles: true })); }; });
       $('.ck', row).addEventListener('input', () => { row.dataset.manual = '1'; row.dataset.rule = ''; row.dataset.ckx = ''; });
       pr.addEventListener('blur', () => { pr.value = fmtMoneyInput(parseMoney(pr.value)); });
       const del = $('.icon-btn', row); if (del) del.onclick = () => { row.remove(); if (!lines.children.length) addLine(); markDirty(); calc(); };
@@ -456,7 +462,7 @@
       const s = sum(items, i => D.lineAmt({ ...i, amount: null }));
       const ship = parseMoney(f.shipping_fee.value), disc = orderDiscount(s);
       const vat = !thu && f.vat_amount ? parseMoney(f.vat_amount.value) : 0;
-      return { items: items.map(i => ({ ...i, amount: D.lineAmt({ ...i, amount: null }), unit_cost: S.products.find(p => p.id === i.product_id)?.cost || 0 })), subtotal: s, shipping_fee: ship, discount: disc, vat_amount: vat, total: Math.max(s + ship - disc + vat, 0) };
+      return { items: items.map(i => ({ ...i, amount: D.lineAmt({ ...i, amount: null }), unit_cost: (thu && ['dang_giao', 'hoan_tat'].includes(o.status) ? o.items.find(x => x.product_id === i.product_id)?.unit_cost : null) ?? (S.products.find(p => p.id === i.product_id)?.cost || 0) })), subtotal: s, shipping_fee: ship, discount: disc, vat_amount: vat, total: Math.max(s + ship - disc + vat, 0) };
     };
     let comm = null;
     // Lần gần nhất bán (mua) sản phẩm này cho đúng khách (NCC) đang chọn, không tính chính đơn này
@@ -493,6 +499,7 @@
         ${d.shipping_fee ? `<div><span class="muted">Phí ship</span><span>${money(d.shipping_fee)}</span></div>` : ''}
         ${d.vat_amount ? `<div><span class="muted">Thuế GTGT</span><span>${money(d.vat_amount)}</span></div>` : ''}
         <div class="big"><span>Tổng tiền</span><span>${money(d.total)}</span></div>`;
+      const sbt = $('.sb-tot b', v); if (sbt) sbt.textContent = money(d.total);
       // Hạn mức: cùng công thức với lúc lưu (chiết khấu theo bảng giá / chính sách không tính), nói rõ cái gì vượt
       const chk = D.discountCheck(partnerId, d.items, f.order_date.value || today(), d.discount, maxDisc);
       const ol = chk.overLines;
@@ -555,12 +562,15 @@
           partnerId = dup ? dup.id : (await D.Store.saveRow(cfg.partnersKey, { name, phone, address: f.address.value.trim(), email: '', note: '', tax_code: '' })).id;
         }
         const head = { id: id || null, order_date: f.order_date.value, partner_id: partnerId || null, partner_name: name, phone: f.phone.value.trim(), address: f.address.value.trim(), shipping_fee: d.shipping_fee, discount: d.discount, note: f.note.value.trim() };
+        // Bản 7.0: mốc lúc mở form, máy chủ báo nếu người khác đã lưu chen vào giữa
+        if (id && o.updated_at) head.expected_updated_at = o.updated_at;
         if (!thu) head.expected_date = f.expected_date.value || null;
         if (f.salesperson_id) head.salesperson_id = f.salesperson_id.value;
         head.location_id = f.location_id ? (Number(f.location_id.value) || null) : (o.location_id || null);
         if (!thu) { head.vat_rate = Number(f.vat_rate.value) || 0; head.vat_amount = d.vat_amount; }
         if (comm && mgr) head.commissions = comm.read().map(({ _who, ...l }) => l);
         const saved = await D.Store.saveDoc(cfg.type, head, items);
+        if (saved?.updated_at) o.updated_at = saved.updated_at;
         // Đơn đã lưu; phiếu cọc lỗi thì báo riêng, không để form ở trạng thái "Mới" (bấm Lưu lần nữa sẽ tạo đơn trùng)
         if (dep > 0) {
           try { await D.Store.saveRow('payments', { pay_date: today(), direction: 'thu', category: 'ban_hang', customer_id: partnerId || null, order_id: saved.id, partner_name: name, amount: dep, method: f.dep_method?.value || 'tien_mat', note: 'Đặt cọc' }); }
@@ -612,6 +622,7 @@
     if (rfb) rfb.onclick = () => D.paymentSheet({ direction: thu ? 'chi' : 'thu', category: thu ? 'hoan_khach' : 'ncc_hoan', partnerId: o.partner_id, partnerName: o.partner_name, docId: id, amount: overPaid });
     const pb = $('#pay', v);
     if (pb) pb.onclick = async () => { if (!(await saveFirst())) return; const L = S[cfg.listKey].find(x => x.id === id); D.paymentSheet({ direction: cfg.payDir, partnerId: L.partner_id, partnerName: L.partner_name, docId: id, amount: D.calc.payState(cfg, L).left }); };
+    $('#print', v)?.addEventListener('click', () => D.printDoc(cfg, live || o));
     const del = $('#del', v);
     if (del) del.onclick = async () => {
       if (!(await D.confirm(`Xoá ${o.code}?`, 'Xoá hẳn chứng từ và dòng hàng, không khôi phục được. Chứng từ đã xuất/nhập kho phải Huỷ trước. Nếu chỉ muốn dừng, dùng Huỷ.', 'Xoá vĩnh viễn'))) return;

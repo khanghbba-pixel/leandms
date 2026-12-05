@@ -1,6 +1,8 @@
 // Chạy trước khi vẽ trang: áp chế độ sáng / tối đã chọn, chặn bị nhúng vào trang lạ (chống clickjacking)
 (function () {
-  try { var t = localStorage.getItem('dolthai-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+  // Bản 8.0: luôn dùng giao diện sáng (Khang chốt 05/12/2026), bỏ chế độ tối và lựa chọn cũ đã lưu
+  document.documentElement.dataset.theme = 'light';
+  try { localStorage.removeItem('dolthai-theme'); } catch (e) {}
   if (window.top !== window.self) {
     var same = false;
     try { same = window.top.location.origin === window.location.origin; } catch (e) { same = false; }

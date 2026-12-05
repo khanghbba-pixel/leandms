@@ -12,3 +12,13 @@ NHU-CAU-NTK.md
 *.md
 !README.md
 catalog/
+
+# Tài liệu brainstorm nội bộ
+brainstorm/
+node_modules/
+
+# Script và bảng ghép dữ liệu thật NTK (tên khách): chỉ trên máy
+du-lieu-ntk/
+
+# Cấu hình MCP theo máy (đường dẫn node riêng từng máy)
+.mcp.json

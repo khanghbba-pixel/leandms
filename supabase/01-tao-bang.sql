@@ -1853,8 +1853,8 @@ do $$ declare t text; begin
                            'orders','purchases','pickings','stock_counts','payments','period_closings','app_settings','agents','commission_plans','locations','warranty_claims',
                            'sales_visits','sales_targets','payroll_runs'] loop
     if to_regclass('public.' || t) is not null then
-      execute format('drop trigger if exists %I on public.%I', t || '_audit', t);
-      execute format('create trigger %I after insert or update or delete on public.%I for each row execute function public.audit_row()', t || '_audit', t);
+      execute format('drop trigger if exists %I on public.%I', t || '_nhatky', t);
+      execute format('create trigger %I after insert or update or delete on public.%I for each row execute function public.audit_row()', t || '_nhatky', t);
     end if;
   end loop;
 end $$;
@@ -2071,8 +2071,8 @@ do $$ declare t text; begin
   if to_regprocedure('public.audit_row()') is null then return; end if;
   foreach t in array array['sales_visits','sales_targets','payroll_runs'] loop
     if to_regclass('public.' || t) is not null then
-      execute format('drop trigger if exists %I on public.%I', t || '_audit', t);
-      execute format('create trigger %I after insert or update or delete on public.%I for each row execute function public.audit_row()', t || '_audit', t);
+      execute format('drop trigger if exists %I on public.%I', t || '_nhatky', t);
+      execute format('create trigger %I after insert or update or delete on public.%I for each row execute function public.audit_row()', t || '_nhatky', t);
     end if;
   end loop;
 end $$;

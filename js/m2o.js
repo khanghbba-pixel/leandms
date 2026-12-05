@@ -202,7 +202,7 @@
             defaultOrder: lc.defaultOrder, pivotRow: lc.pivotRow, pivotMeasure: lc.pivotMeasure,
             // Mở hộp: chỉ giữ điều kiện tìm theo chữ vừa gõ, bỏ bộ lọc / nhóm của lần trước
             init: st => { st.view = 'list'; st.page = 0; st.colq = {}; st.filters = []; st.groups = []; st.sel = {}; st.facets = q && first ? [{ field: first, values: [q] }] : []; },
-            actions: o.createEdit ? '<button type="button" class="btn primary" data-m2o-new>Mới</button>' : '',
+            actions: o.createEdit ? '<button type="button" class="btn primary" data-m2o-new>+ Tạo mới</button>' : '',
             onRow: r => { closeD(); pick(r); input.focus(); },
             onRender: () => syncOk()
           });
