@@ -92,10 +92,13 @@ async function onInvoiceFile(m: Msg, kind: "xml" | "pdf") {
   const hit = await rpc<{ ok: boolean; reason?: string; id?: number; code?: string; order_code?: string; partner?: string; warn?: string[] }>(
     "einvoice_match", { p: { code, ...meta } });
   if (!hit.ok || !hit.id) { await reply(L.esc(hit.reason ?? "Không tìm thấy đề nghị khớp.")); return; }
+  const who = await rpc<{ role: string } | null>("tg_whoami", { p_chat: m.from?.id ?? chat });
+  if (!who) { await reply("Bạn chưa liên kết tài khoản LeanDMS nên bot không gắn hoá đơn. Mở LeanDMS › Liên kết Telegram."); return; }
   const key = `${hit.id}/${Date.now()}-${kind}.${kind}`;
   const up = await db.storage.from("hddt").upload(key, buf, { contentType: kind === "xml" ? "text/xml" : "application/pdf", upsert: false });
   if (up.error) throw new Error("hddt upload: " + up.error.message);
-  await rpc("invoice_attach", { p_id: hit.id, p: { ...meta, [kind + "_path"]: key, via: "bot", note: (hit.warn ?? []).join(". ") } });
+  // actor_chat: người gửi (Telegram ký), máy chủ xét quyền theo tài khoản đã liên kết của người này
+  await rpc("invoice_attach", { p_id: hit.id, p: { ...meta, [kind + "_path"]: key, via: "bot", note: (hit.warn ?? []).join(". "), actor_chat: m.from?.id ?? chat } });
   const warn = (hit.warn ?? []).length ? "\nLưu ý: " + L.esc((hit.warn ?? []).join(". ")) : "";
   await reply(`Đã gắn ${kind.toUpperCase()} hoá đơn${meta.inv_no ? " số " + L.esc(meta.inv_no) : ""} vào <b>${L.esc(hit.code)}</b> · đơn ${L.esc(hit.order_code)} · ${L.esc(hit.partner)}.${warn}`);
 }

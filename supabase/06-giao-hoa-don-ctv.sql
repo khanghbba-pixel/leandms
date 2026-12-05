@@ -369,18 +369,34 @@ begin
 end $$;
 
 -- Gắn số hoá đơn, file XML / PDF vào đề nghị (bot gọi bằng service_role, hoặc người trong app tải file lên).
--- p = {inv_no, inv_series, inv_date, tax_code, untaxed, vat, total, xml_path, pdf_path, note, via}. File phải nằm trong thư mục "<id>/" của kho hddt.
+-- p = {inv_no, inv_series, inv_date, tax_code, untaxed, vat, total, xml_path, pdf_path, note, via, actor_chat}. File phải nằm trong thư mục "<id>/" của kho hddt.
+-- Bot gọi bằng service_role: actor_chat = id Telegram người gửi file, phải đã liên kết tài khoản; quyền xét theo vai trò tài khoản đó như trong app.
+-- Đề nghị đã có hoá đơn: chỉ Quản lý sửa số / thay file; người khác chỉ bổ sung file còn thiếu.
 create or replace function public.invoice_attach(p_id bigint, p jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare r invoice_requests; v_was text; v_x text := coalesce(p->>'xml_path', ''); v_p text := coalesce(p->>'pdf_path', '');
+  v_uid uuid := auth.uid(); v_mgr boolean; v_role text;
 begin
-  if auth.uid() is not null and not public.is_member() then raise exception 'Bạn không có quyền thực hiện thao tác này'; end if;
+  if v_uid is null then
+    if to_regclass('public.tg_links') is null or nullif(p->>'actor_chat', '') is null then raise exception 'Không xác định được người gửi file'; end if;
+    select pr.id, pr.role into v_uid, v_role from tg_links l join profiles pr on pr.id = l.profile_id
+     where l.chat_id = (p->>'actor_chat')::bigint and pr.active;
+    if v_uid is null then raise exception 'Người gửi chưa liên kết tài khoản LeanDMS, không gắn hoá đơn được'; end if;
+    v_mgr := v_role = 'quan_ly';
+  else
+    if not public.is_member() then raise exception 'Bạn không có quyền thực hiện thao tác này'; end if;
+    v_mgr := public.is_manager();
+  end if;
   select * into r from invoice_requests where id = p_id for update;
   if r.id is null then raise exception 'Không tìm thấy đề nghị'; end if;
   if r.status = 'huy' then raise exception 'Đề nghị đã huỷ'; end if;
   if (v_x <> '' and v_x not like p_id || '/%') or (v_p <> '' and v_p not like p_id || '/%') then raise exception 'Đường dẫn file không hợp lệ'; end if;
-  if auth.uid() is not null and r.status = 'da_xuat' and not public.is_manager() and coalesce(p->>'inv_no', '') <> '' and p->>'inv_no' <> r.inv_no then
-    raise exception 'Đề nghị đã có hoá đơn số %, chỉ Quản lý sửa được', r.inv_no;
+  if r.status = 'da_xuat' and not v_mgr then
+    if (coalesce(btrim(p->>'inv_no'), '') not in ('', r.inv_no)) or (coalesce(btrim(p->>'inv_series'), '') not in ('', r.inv_series))
+       or (v_x <> '' and r.xml_path <> '') or (v_p <> '' and r.pdf_path <> '') then
+      raise exception 'Đề nghị đã có hoá đơn số %, chỉ Quản lý sửa được', coalesce(nullif(r.inv_no, ''), '(chưa rõ)');
+    end if;
+    p := p - 'untaxed' - 'vat' - 'total' - 'tax_code' - 'inv_date' - 'note';   -- chỉ bổ sung file, không đổi số liệu
   end if;
   v_was := r.status;
   update invoice_requests set
@@ -398,7 +414,7 @@ begin
     updated_at   = now()
   where id = p_id returning * into r;
   if r.status = 'cho_xuat' and (r.inv_no <> '' or r.xml_path <> '' or r.pdf_path <> '') then
-    update invoice_requests set status = 'da_xuat', done_at = now(), done_by = auth.uid() where id = p_id returning * into r;
+    update invoice_requests set status = 'da_xuat', done_at = now(), done_by = v_uid where id = p_id returning * into r;
   end if;
   if v_was = 'cho_xuat' and r.status = 'da_xuat' then
     insert into messages (model, res_id, kind, body)

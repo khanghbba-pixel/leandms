@@ -127,7 +127,12 @@ ok(!m.ok && /Không tìm thấy/.test(m.reason), 'sai MST thì không tự khớ
 m = await match({ code: 'dn0001', tax_code: '0999999999', untaxed: 371000 });
 ok(m.ok && m.code === 'DN0001' && m.warn.length === 2, 'ghi chú mã đề nghị thì khớp, kèm cảnh báo lệch MST và tiền', m.warn);
 ok(!!(await err(rpc(S1, 'einvoice_match($1::jsonb)', [J({ code: 'DN0001' })]))), 'người dùng app không gọi hàm khớp của bot');
-const att = (who, id, p) => who === 'svc' ? srpc('invoice_attach($1, $2::jsonb)', [id, J(p)]) : rpc(who, 'invoice_attach($1, $2::jsonb)', [id, J(p)]);
+// Bot: người gửi file là Quản lý đã liên kết (chat 999); An liên kết chat 333
+await db.query(`insert into public.tg_links (profile_id, chat_id) values ($1, 999), ($2, 333)`, [M, S2]);
+const att = (who, id, p) => who === 'svc' ? srpc('invoice_attach($1, $2::jsonb)', [id, J({ actor_chat: 999, ...p })]) : rpc(who, 'invoice_attach($1, $2::jsonb)', [id, J(p)]);
+const bot = (chatId, id, p) => srpc('invoice_attach($1, $2::jsonb)', [id, J({ actor_chat: chatId, ...p })]);
+ok(/chưa liên kết/.test(await err(bot(555, d1.id, { inv_no: '1' })) || ''), 'bot: người gửi chưa liên kết thì không gắn được');
+ok(/người gửi/.test(await err(srpc('invoice_attach($1, $2::jsonb)', [d1.id, J({ inv_no: '1' })])) || ''), 'bot: thiếu người gửi thì từ chối');
 ok(/không hợp lệ/.test(await err(att('svc', d1.id, { xml_path: '999/x.xml' })) || ''), 'file ngoài thư mục đề nghị bị chặn');
 const a1 = await att('svc', d1.id, { inv_no: '123', inv_series: '1C26TNT', inv_date: '2026-12-05', tax_code: '0312345678', untaxed: 370000, vat: 29600, total: 399600, xml_path: d1.id + '/hd-123.xml', via: 'bot' });
 ok(a1.status === 'da_xuat' && a1.inv_no === '123' && a1.xml_path === d1.id + '/hd-123.xml', 'bot gắn HĐĐT: đề nghị sang Đã xuất', a1.status);
@@ -137,6 +142,10 @@ const a2 = await att('svc', d1.id, { pdf_path: d1.id + '/hd-123.pdf', via: 'bot'
 ok(a2.pdf_path === d1.id + '/hd-123.pdf' && a2.xml_path === d1.id + '/hd-123.xml', 'gắn thêm PDF giữ nguyên XML');
 ok(!!(await q1(`select 1 x from public.tg_outbox where dedupe_key = 'inv:' || $1 || ':done'`, [d1.id])), 'báo group Việc đã có hoá đơn');
 ok(/chỉ Quản lý/.test(await err(att(S1, d1.id, { inv_no: '999' })) || ''), 'nhân viên không sửa số HĐ đã gắn');
+ok(/chỉ Quản lý/.test(await err(bot(333, d1.id, { xml_path: d1.id + '/gia.xml' })) || ''), 'bot: nhân viên không thay file XML của hoá đơn đã xuất');
+ok(/chỉ Quản lý/.test(await err(bot(333, d1.id, { inv_no: '777' })) || ''), 'bot: nhân viên không đổi số hoá đơn đã xuất');
+const a4 = await bot(999, d1.id, { inv_no: '123', total: 399600 });
+ok(a4.inv_no === '123', 'bot: Quản lý cập nhật được');
 const a3 = await att(S1, d3.id, { inv_no: '124', pdf_path: d3.id + '/hd-124.pdf', via: 'app' });
 ok(a3.status === 'da_xuat' && a3.attached_via === 'app', 'tải HĐĐT lên trong app');
 ok(Number((await q1(`select count(*) n from public.messages where model = 'order' and res_id = $1 and body like 'Đã nhận hoá đơn%'`, [so.id])).n) === 2, 'đơn ghi trao đổi khi nhận hoá đơn');

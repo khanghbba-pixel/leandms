@@ -1333,7 +1333,7 @@
         const r = (db.invoice_requests || []).find(x => x.id === id);
         if (!r) throw new Error('Không tìm thấy đề nghị');
         if (r.status === 'huy') throw new Error('Đề nghị đã huỷ');
-        if (r.status === 'da_xuat' && !isMgr() && meta?.inv_no && meta.inv_no !== r.inv_no) throw new Error(`Đề nghị đã có hoá đơn số ${r.inv_no}, chỉ Quản lý sửa được`);
+        if (r.status === 'da_xuat' && !isMgr() && ((meta?.inv_no && meta.inv_no !== r.inv_no) || (files?.xml && r.xml_path) || (files?.pdf && r.pdf_path))) throw new Error(`Đề nghị đã có hoá đơn số ${r.inv_no}, chỉ Quản lý sửa được`);
         db.invoice_files = db.invoice_files || {};
         const read = f => new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => no(new Error('Không đọc được file')); fr.readAsDataURL(f); });
         for (const k of ['xml', 'pdf']) { const f = files?.[k]; if (!f) continue; const path = `${id}/${Date.now()}-${k}.${k}`; db.invoice_files[path] = await read(f); r[k + '_path'] = path; }
