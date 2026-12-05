@@ -80,7 +80,7 @@ console.log('3. Nhãn trạng thái Telegram');
 ok((await q1(`select public.tg_status_label('da_xac_nhan') l`)).l === 'Đã chốt', 'da_xac_nhan = Đã chốt');
 ok((await q1(`select public.tg_status_label('moi') l`)).l === 'Báo giá', 'moi vẫn là Báo giá');
 
-console.log('4. Vòng đời 60 / 90 ngày');
+console.log('4. Vòng đời 45 / 60 / 90 ngày');
 {
   const KC = (await one(M, `insert into public.customers (name) values ('Cường Thịnh') returning id`)).id;
   const mk = async (k, n) => { const o = await saveDoc(M, { partner_id: k, partner_name: 'x', order_date: daysAgo(n) }, line); await setSt(M, o.id, 'da_xac_nhan'); };
@@ -88,7 +88,10 @@ console.log('4. Vòng đời 60 / 90 ngày');
   const life = async k => (await q1(`select public.customer_lifecycle_calc($1) s`, [k])).s;
   ok(await life(KA) === 'ngu_dong', 'Lần mua gần nhất 70 ngày: Ngủ đông', await life(KA));
   ok(await life(KB) === 'mat', 'Lần mua gần nhất 100 ngày: Mất giao dịch', await life(KB));
-  ok(await life(KC) !== 'ngu_dong' && await life(KC) !== 'mat', 'Lần mua gần nhất 45 ngày: chưa ngủ đông', await life(KC));
+  ok(await life(KC) === 'dang_mua', 'Lần mua gần nhất 45 ngày: vẫn Đang mua', await life(KC));
+  const KD = (await one(M, `insert into public.customers (name) values ('Đông Hưng') returning id`)).id;
+  await mk(KD, 120); await mk(KD, 50);
+  ok(await life(KD) === 'nguy_co', 'Lần mua gần nhất 50 ngày: Có nguy cơ', await life(KD));
 }
 
 console.log(`\nKết quả: ${pass} đạt, ${fail} hỏng`);

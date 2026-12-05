@@ -68,7 +68,7 @@ begin
   if v_since > 90 then return 'mat'; end if;
   if v_since > 60 then return 'ngu_dong'; end if;
   if v_since_first <= 30 then return 'moi'; end if;
-  if v_since > greatest(coalesce(nullif(v_cycle, 0), 30) * 1.5, 30) then return 'nguy_co'; end if;
+  if v_since > 45 then return 'nguy_co'; end if;
   return 'dang_mua';
 end $$;
 revoke execute on function public.customer_lifecycle_calc(bigint) from public, anon;
