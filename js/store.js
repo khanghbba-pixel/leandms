@@ -25,11 +25,11 @@
     }
   };
   const FIELDS = {
-    customers: ['name', 'phone', 'email', 'address', 'note', 'province', 'pricelist_id', 'tax_code'],
+    customers: ['name', 'phone', 'email', 'address', 'note', 'province', 'pricelist_id', 'tax_code', 'salesperson_id', 'lat', 'lng'],
     suppliers: ['name', 'phone', 'email', 'address', 'tax_code', 'note'],
     products: ['sku', 'name', 'unit', 'price', 'cost', 'min_qty', 'active', 'tracking', 'brand_id', 'categ_id', 'image', 'invoice_name', 'category', 'warranty_months', 'kind'],
     product_categories: ['name', 'parent_id', 'note'],
-    sales_visits: ['profile_id', 'customer_id', 'partner_name', 'visit_date', 'check_in_at', 'in_lat', 'in_lng', 'in_acc', 'photo', 'check_out_at', 'out_lat', 'out_lng', 'result', 'note'],
+    sales_visits: ['profile_id', 'customer_id', 'partner_name', 'visit_date', 'check_in_at', 'in_lat', 'in_lng', 'in_acc', 'photo', 'check_out_at', 'out_lat', 'out_lng', 'result', 'note', 'dist_m'],
     sales_targets: ['profile_id', 'month', 'revenue_target', 'base_salary', 'allowance', 'work_days', 'update_score', 'adjust', 'note'],
     payroll_runs: ['month', 'status', 'lines', 'note'],
     inventory_counts: ['product_id', 'location_id', 'lot', 'counted_qty', 'assigned_to', 'scheduled_date', 'note'],
@@ -61,6 +61,8 @@
   };
   const commAmt = (l, o, items) => (l.payment_id ? Number(l.paid_amount) : Math.max(0, Math.round(commBase(o, items, l.base) * Number(l.rate) / 100)));
   const pickFields = (t, row) => Object.fromEntries(FIELDS[t].filter(f => f in row).map(f => [f, row[f]]));
+  // Khoảng cách 2 điểm GPS (mét), cùng công thức với geo_dist_m (supabase/08)
+  const geoDistM = (lat1, lng1, lat2, lng2) => { const r = x => Number(x) * Math.PI / 180, h = Math.sin((r(lat2) - r(lat1)) / 2) ** 2 + Math.cos(r(lat1)) * Math.cos(r(lat2)) * Math.sin((r(lng2) - r(lng1)) / 2) ** 2; return 2 * 6371000 * Math.asin(Math.sqrt(h)); };
   const fmtD = s => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '');
 
   function viErr(e) {
@@ -828,6 +830,28 @@
         const cur = row.id ? db.sales_visits.find(x => x.id === row.id) : null;
         const owner = cur ? cur.profile_id : r.profile_id;
         if (owner !== uid && !isMgr()) throw new Error('Chỉ sửa được lượt viếng thăm của mình');
+        // Bản 8.7: như trigger visit_check_distance / visit_pin_customer (supabase/08)
+        if (!cur && r.customer_id && r.in_lat != null) {
+          const c = db.customers.find(x => x.id === Number(r.customer_id));
+          if (c && c.lat != null) {
+            r.dist_m = Math.round(geoDistM(c.lat, c.lng, r.in_lat, r.in_lng) * 10) / 10;
+            const allowed = Number(db.settings.sales_policy?.visit_radius_m ?? 10) + Math.min(Math.max(Number(r.in_acc) || 0, 0), 50);
+            if (r.dist_m > allowed) throw new Error(`Bạn đang cách cửa hàng ${c.name} khoảng ${Math.round(r.dist_m)} m (cho phép ${Math.round(allowed)} m). Tới đúng cửa hàng rồi lấy lại vị trí.`);
+          } else if (c) { r.dist_m = null; Object.assign(c, { lat: r.in_lat, lng: r.in_lng, loc_by: uid, loc_at: nowIso() }); }
+        }
+      }
+      // Bản 8.7: như trigger guard_customer_owner (supabase/08)
+      if (t === 'customers') {
+        const cur = row.id ? db.customers.find(x => x.id === row.id) : null;
+        if ((('lat' in r) || ('lng' in r)) && ((r.lat ?? cur?.lat ?? null) == null) !== ((r.lng ?? cur?.lng ?? null) == null)) throw new Error('Vị trí cửa hàng cần đủ vĩ độ và kinh độ');
+        if (!isMgr()) {
+          if (!cur) r.salesperson_id = uid;
+          else {
+            if ('salesperson_id' in r && (r.salesperson_id || null) !== (cur.salesperson_id || null)) throw new Error('Chỉ Quản lý giao khách cho nhân viên');
+            if (cur.lat != null && (('lat' in r && r.lat !== cur.lat) || ('lng' in r && r.lng !== cur.lng))) throw new Error('Vị trí cửa hàng đã ghim, chỉ Quản lý sửa được');
+          }
+        }
+        if (('lat' in r && r.lat !== (cur?.lat ?? null)) || ('lng' in r && r.lng !== (cur?.lng ?? null))) Object.assign(r, { loc_by: uid, loc_at: nowIso() });
       }
       if (t === 'sales_targets' && db.sales_targets.some(x => x.id !== row.id && x.profile_id === (r.profile_id ?? db.sales_targets.find(y => y.id === row.id)?.profile_id) && x.month === (r.month ?? db.sales_targets.find(y => y.id === row.id)?.month))) throw new Error('Sales này đã có chỉ tiêu trong tháng');
       if (t === 'sales_targets' && db.payroll_runs.some(x => x.month === (r.month ?? db.sales_targets.find(y => y.id === row.id)?.month))) throw new Error('Bảng lương tháng này đã chốt, mở lại bảng lương rồi mới sửa chỉ tiêu');

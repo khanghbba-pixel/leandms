@@ -17,7 +17,8 @@
     weights: { tiep_can: 15, mo_moi: 15, tai_mua: 20, doanh_so: 40, cap_nhat: 10 },
     day_bands: [15, 25, 29],
     tiers: [{ max_ck: 15, rates: [3, 2, 1, 0] }, { max_ck: 18, rates: [2, 1.5, 1, 0] }, { max_ck: 23, rates: [1, 1, 1, 0] }],
-    vat_pct: 0, hold_pct: 50, overdue_days: 30
+    vat_pct: 0, hold_pct: 50, overdue_days: 30,
+    visit_radius_m: 10 // bản 8.7: check-in phải cách vị trí cửa hàng tối đa chừng này (cộng sai số GPS, tối đa 50 m)
   };
   const policy = () => {
     const p = S.settings?.sales_policy || {};
@@ -53,8 +54,8 @@
   const RESULT = { co_don: 'Có đơn / báo giá', thu_tien: 'Thu tiền', hen_lai: 'Hẹn quay lại', gioi_thieu: 'Giới thiệu sản phẩm', cham_soc: 'Chăm sóc, bảo hành', khong_nhu_cau: 'Chưa có nhu cầu', dong_cua: 'Đại lý đóng cửa', khac: 'Khác' };
   D.VISIT_RESULT = RESULT;
   const resultLabel = x => (x.result ? RESULT[x.result] || x.result : 'Chưa ghi kết quả');
-  // Toạ độ đã biết của khách: lấy từ lần check-in có GPS gần nhất
-  const custPos = cid => { const x = visits().filter(v => v.customer_id === cid && v.in_lat != null).sort((a, b) => String(b.check_in_at).localeCompare(String(a.check_in_at)))[0]; return x ? { lat: Number(x.in_lat), lng: Number(x.in_lng) } : null; };
+  // Toạ độ của khách: vị trí cửa hàng đã ghim (bản 8.7), chưa ghim thì lấy lần check-in có GPS gần nhất
+  const custPos = cid => { const c = S.customers.find(y => y.id === cid); if (c && c.lat != null) return { lat: Number(c.lat), lng: Number(c.lng) }; const x = visits().filter(v => v.customer_id === cid && v.in_lat != null).sort((a, b) => String(b.check_in_at).localeCompare(String(a.check_in_at)))[0]; return x ? { lat: Number(x.in_lat), lng: Number(x.in_lng) } : null; };
   const custAddr = c => [c.address, c.province].filter(Boolean).join(', ');
   // Mở Google Maps: có toạ độ thì ghim đúng chỗ, không thì tìm theo địa chỉ (hoặc tên khách)
   const mapOf = c => { const p = custPos(c.id); return p ? mapUrl(p.lat, p.lng) : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(custAddr(c) || c.name); };
@@ -62,6 +63,16 @@
   D.custMapUrl = mapOf;
   const distKm = (a, b) => { const R = 6371, r = x => x * Math.PI / 180, dLat = r(b.lat - a.lat), dLng = r(b.lng - a.lng); const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLng / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
   const kmTxt = d => (d < 1 ? `${num(Math.round(d * 1000))} m` : `${String(Math.round(d * 10) / 10).replace('.', ',')} km`);
+  // Bản 8.7: bán kính check-in cho phép = chính sách + sai số GPS máy báo (tối đa 50 m), cùng luật với máy chủ (supabase/08)
+  const allowedM = acc => Number(policy().visit_radius_m ?? 10) + Math.min(Math.max(Number(acc) || 0, 0), 50);
+  const storeOf = c => (c && c.lat != null ? { lat: Number(c.lat), lng: Number(c.lng) } : null);
+  const distCheck = (c, pos) => {
+    const st = storeOf(c);
+    if (!c || !pos) return null;
+    if (!st) return { ok: true, txt: 'Cửa hàng chưa ghim vị trí: lần check-in này sẽ ghim vị trí cửa hàng.' };
+    const m = distKm(st, pos) * 1000, lim = allowedM(pos.acc);
+    return { ok: m <= lim, m, lim, txt: m <= lim ? `Cách cửa hàng ${num(Math.round(m))} m, đúng chỗ.` : `Cách cửa hàng ${num(Math.round(m))} m, xa hơn mức cho phép ${num(Math.round(lim))} m. Tới đúng cửa hàng rồi bấm Lấy vị trí.` };
+  };
 
   const getPos = () => new Promise((ok, fail) => {
     if (!navigator.geolocation) return fail(new Error('Máy không hỗ trợ định vị GPS'));
@@ -95,12 +106,13 @@
       body: `<div class="form-grid">
         <label class="field wide"><span>Đại lý / khách hàng</span><input name="cust" placeholder="Gõ tên hoặc số điện thoại" value="${esc(cust?.name || '')}"></label>
         <div class="field wide"><span>Ảnh tại đại lý (bắt buộc)</span><div class="img-row"><span id="vph">${D.thumb('', '?', 72)}</span><button type="button" class="btn sm" id="vshot">Chụp ảnh</button></div></div>
-        <div class="field wide"><span>Vị trí GPS (bắt buộc)</span><div class="img-row"><span id="vgps" class="small muted">Chưa lấy vị trí</span><button type="button" class="btn sm" id="vloc">Lấy vị trí</button></div></div>
+        <div class="field wide"><span>Vị trí GPS (bắt buộc)</span><div class="img-row"><span id="vgps" class="small muted">Chưa lấy vị trí</span><button type="button" class="btn sm" id="vloc">Lấy vị trí</button></div><p id="vdist" class="small" style="margin:6px 0 0" hidden></p></div>
         <div class="field wide"><span>Kết quả làm việc</span><div class="vr-chips">${Object.entries(RESULT).map(([k, t]) => `<label class="chip"><input type="radio" name="res" value="${k}"><span>${esc(t)}</span></label>`).join('')}</div></div>
         <label class="field wide"><span>Ghi chú</span><textarea name="note" rows="2" placeholder="Nội dung trao đổi, nhu cầu, hẹn ngày..."></textarea></label></div>`,
       onOpen: form => {
-        D.m2o(form.cust, { items: () => S.customers, value: cust?.id, label: c => c.name, sub: c => [c.phone, c.province].filter(Boolean).join(' · '), onPick: c => { cust = c; } });
-        const loc = async () => { const b = $('#vloc', form); b.disabled = true; $('#vgps', form).textContent = 'Đang lấy vị trí...'; try { pos = await getPos(); $('#vgps', form).innerHTML = `<a href="${mapUrl(pos.lat, pos.lng)}" target="_blank" rel="noopener">${pos.lat}, ${pos.lng}</a> · sai số ${num(pos.acc)} m`; } catch (e) { $('#vgps', form).textContent = e.message; } finally { b.disabled = false; } };
+        const showDist = () => { const r = distCheck(cust, pos), el = $('#vdist', form); el.hidden = !r; if (r) { el.textContent = r.txt; el.style.color = r.ok ? 'var(--good)' : 'var(--bad)'; } };
+        D.m2o(form.cust, { items: () => S.customers, value: cust?.id, label: c => c.name, sub: c => [c.phone, c.province].filter(Boolean).join(' · '), onPick: c => { cust = c; showDist(); } });
+        const loc = async () => { const b = $('#vloc', form); b.disabled = true; $('#vgps', form).textContent = 'Đang lấy vị trí...'; try { pos = await getPos(); $('#vgps', form).innerHTML = `<a href="${mapUrl(pos.lat, pos.lng)}" target="_blank" rel="noopener">${pos.lat}, ${pos.lng}</a> · sai số ${num(pos.acc)} m`; } catch (e) { $('#vgps', form).textContent = e.message; } finally { b.disabled = false; showDist(); } };
         $('#vloc', form).onclick = loc;
         $('#vshot', form).onclick = async () => { try { const raw = await takePhoto(); photo = await D.saveImage('visits', raw, 900); $('#vph', form).innerHTML = `<img class="thumb" src="${esc(photo)}" alt="" width="72" height="72">`; } catch (e) { D.toast(e.message, 'bad'); } };
         loc();
@@ -109,6 +121,8 @@
         if (!cust) { D.toast('Chọn đại lý đang viếng thăm', 'bad'); return false; }
         if (!photo) { D.toast('Chụp ảnh tại đại lý trước khi check-in', 'bad'); return false; }
         if (!pos) { D.toast('Chưa có vị trí GPS', 'bad'); return false; }
+        const dc = distCheck(cust, pos);
+        if (dc && !dc.ok) { D.toast(dc.txt, 'bad'); return false; }
         const res = form.res.value;
         if (!res) { D.toast('Chọn kết quả làm việc', 'bad'); return false; }
         const at = new Date().toISOString();
@@ -127,7 +141,7 @@
       title: x.partner_name || 'Viếng thăm', sub: `${esc(nameOf(x.profile_id))} · ${esc(fmtDate(x.visit_date))}`,
       body: `<div class="vs-sheet">${x.photo ? `<img src="${esc(x.photo)}" alt="Ảnh tại đại lý" class="vs-photo">` : '<p class="muted">Không có ảnh</p>'}
         <div class="list">
-          <div class="item static"><span class="main"><b>Check-in ${esc(fmtDT(x.check_in_at))}</b><span>${x.in_lat != null ? `<a href="${mapUrl(x.in_lat, x.in_lng)}" target="_blank" rel="noopener">Xem vị trí trên bản đồ</a> · sai số ${num(x.in_acc || 0)} m` : 'Không có GPS'}</span></span></div>
+          <div class="item static"><span class="main"><b>Check-in ${esc(fmtDT(x.check_in_at))}</b><span>${x.in_lat != null ? `<a href="${mapUrl(x.in_lat, x.in_lng)}" target="_blank" rel="noopener">Xem vị trí trên bản đồ</a> · sai số ${num(x.in_acc || 0)} m${x.dist_m != null ? ` · cách cửa hàng ${num(Math.round(x.dist_m))} m` : ''}` : 'Không có GPS'}</span></span></div>
         </div>
         <p style="margin:10px 0 0">${D.pill(st.label, st.c)} ${x.result ? D.pill(resultLabel(x), x.result === 'co_don' || x.result === 'thu_tien' ? 'var(--good)' : 'var(--gray)') : ''}</p>${x.note ? `<p class="small" style="margin-top:8px">${esc(x.note)}</p>` : ''}
         ${x.customer_id ? `<p class="small" style="margin-top:8px"><a href="#/khach-hang/${x.customer_id}">Mở hồ sơ khách</a></p>` : ''}</div>`,
@@ -158,6 +172,7 @@
         { key: 'cust', label: 'Đại lý', get: x => x.partner_name, render: x => `<b>${esc(x.partner_name)}</b>`, cls: 'clip' },
         { key: 'in', label: 'Giờ check-in', get: x => (x.check_in_at ? new Date(x.check_in_at).toTimeString().slice(0, 5) : '') },
         { key: 'gps', label: 'GPS', get: x => (x.in_lat != null ? 'Có' : 'Không'), render: x => (x.in_lat != null ? `<a href="${mapUrl(x.in_lat, x.in_lng)}" target="_blank" rel="noopener">Bản đồ</a>` : '<span class="muted">Không</span>') },
+        { key: 'dist', label: 'Cách cửa hàng', get: x => (x.dist_m != null ? Number(x.dist_m) : null), align: 'r', render: x => (x.dist_m != null ? `${num(Math.round(x.dist_m))} m` : '<span class="muted">-</span>'), optional: 'hide' },
         { key: 'photo', label: 'Ảnh', get: x => (x.photo ? 'Có' : 'Không'), render: x => (x.photo ? `<img class="thumb" src="${esc(x.photo)}" alt="" width="28" height="28" loading="lazy">` : '<span class="muted">Không</span>') },
         { key: 'state', label: 'Tình trạng', get: x => visitState(x).label, render: x => D.pill(visitState(x).label, visitState(x).c) },
         { key: 'result', label: 'Kết quả', get: resultLabel },
@@ -180,10 +195,11 @@
     D.nav = 'vieng-tham/chon';
     const st = D.filter('vt-pick', { q: '', tab: 'cua_toi' });
     const me = S.me.id;
-    const mine = new Set(S.orders.filter(o => D.salesOf(o) === me && o.partner_id).map(o => o.partner_id));
+    const mine = new Set(S.customers.filter(c => c.salesperson_id === me).map(c => c.id));
+    S.orders.filter(o => D.salesOf(o) === me && o.partner_id).forEach(o => mine.add(o.partner_id));
     visits().filter(x => x.profile_id === me && x.customer_id).forEach(x => mine.add(x.customer_id));
     const lastV = {}; visits().forEach(x => { if (x.customer_id && (!lastV[x.customer_id] || x.check_in_at > lastV[x.customer_id].check_in_at)) lastV[x.customer_id] = x; });
-    v.innerHTML = `<div class="page-head"><div><h1>Check-in khách hàng</h1><p class="sub">Chọn khách để check-in, bấm Bản đồ để mở Google Maps (ghim theo GPS lần check-in trước, chưa có thì tìm theo địa chỉ).</p></div>
+    v.innerHTML = `<div class="page-head"><div><h1>Check-in khách hàng</h1><p class="sub">Chọn khách để check-in. Check-in phải đứng tại cửa hàng (cách vị trí đã ghim tối đa ${num(policy().visit_radius_m ?? 10)} m cộng sai số GPS). Bấm Bản đồ để mở Google Maps.</p></div>
         <div class="acts"><a class="btn" href="#/vieng-tham/bao-cao">Báo cáo viếng thăm</a></div></div>
       <div class="pk-bar">${D.searchBox('pq', 'Tìm tên, số điện thoại, địa chỉ', st.q)}
         <div class="seg" role="group" aria-label="Lọc khách">${[['cua_toi', 'Khách của tôi'], ['gan', 'Gần tôi'], ['tat_ca', 'Tất cả']].map(([k, t]) => `<button type="button" data-t="${k}" aria-pressed="${st.tab === k}">${t}</button>`).join('')}</div></div>
@@ -202,7 +218,7 @@
           <div class="pk-acts"><button type="button" class="btn primary" data-ci="${c.id}">Check-in</button>
             <a class="btn" href="${esc(mapOf(c))}" target="_blank" rel="noopener">Bản đồ</a><a class="btn" href="${esc(dirOf(c))}" target="_blank" rel="noopener">Chỉ đường</a>${c.phone ? `<a class="btn" href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ''))}">Gọi</a>` : ''}</div></div>`; }).join('')
         + (cs.length > 60 ? `<p class="small muted" style="margin:8px 4px">Đang hiện 60 / ${num(cs.length)} khách, gõ tên để tìm.</p>` : '')
-        : `<div class="card">${D.empty(st.tab === 'cua_toi' && !st.q ? 'Chưa có khách của bạn' : 'Không tìm thấy khách', st.tab === 'cua_toi' && !st.q ? 'Khách bạn đã bán hoặc đã ghé sẽ hiện ở đây. Chọn "Tất cả" để tìm mọi khách.' : '')}</div>`;
+        : `<div class="card">${D.empty(st.tab === 'cua_toi' && !st.q ? 'Chưa có khách của bạn' : 'Không tìm thấy khách', st.tab === 'cua_toi' && !st.q ? 'Khách bạn phụ trách, đã bán hoặc đã ghé sẽ hiện ở đây. Chọn "Tất cả" để tìm mọi khách.' : '')}</div>`;
       $$('[data-ci]', v).forEach(b => { b.onclick = () => checkInSheet(S.customers.find(c => c.id === Number(b.dataset.ci))); });
     };
     $('#pq', v).oninput = e => { st.q = e.target.value; draw(); };
@@ -562,6 +578,7 @@
           <p class="small" style="margin:8px 0 0">Ngày công = số ngày có viếng thăm đại lý (Quản lý sửa được ở Chỉ tiêu tháng). Sales ngoài địa bàn: bỏ chọn "Phụ cấp" ở Chỉ tiêu tháng.</p></div>
         <div class="card"><h2>2. KPI tháng (tổng ${money(P.kpi_total)})</h2>
           <div class="form-grid"><label class="field"><span>Tổng tiền KPI (đ/tháng)</span>${inp('kpi_total', P.kpi_total)}</label>
+          <label class="field"><span>Bán kính check-in (m)</span>${pct('visit_radius_m', P.visit_radius_m ?? 10)}</label>
           <label class="field"><span>Cách tính từng tiêu chí</span><select name="kpi_mode" ${dis}><option value="ty_le" ${P.kpi_mode !== 'dat' ? 'selected' : ''}>Theo tỷ lệ hoàn thành (tối đa 100%)</option><option value="dat" ${P.kpi_mode === 'dat' ? 'selected' : ''}>Phải đạt đủ mới được tính</option></select></label></div>
           <div class="sp-wrap"><table class="lines pol-tbl pol-kpi"><thead><tr><th>KPI</th><th class="r">Tỷ trọng %</th><th>Mục tiêu</th></tr></thead><tbody>
             <tr><td><b>Đại lý tiếp cận</b></td><td>${pct('w_tiep_can', W.tiep_can)}</td><td>Viếng thăm ≥ ${pct('visit_per_day', P.visit_per_day)} đại lý/ngày, check-in có GPS, hình ảnh</td></tr>
@@ -605,7 +622,7 @@
       if (tiers.some((t, i) => i && t.max_ck <= tiers[i - 1].max_ck)) return D.toast('Mức chiết khấu phải tăng dần', 'bad');
       const np = { base_salary: m('base_salary'), meal_per_day: m('meal_per_day'), fuel_per_day: m('fuel_per_day'), allowance_note: f.allowance_note.value.trim(), kpi_total: m('kpi_total'), kpi_mode: f.kpi_mode.value, over_rate: q('over_rate'),
         visit_per_day: q('visit_per_day'), new_dealers: q('new_dealers'), new_min_order: m('new_min_order'), rebuy_share: q('rebuy_share'), rebuy_min_order: m('rebuy_min_order'),
-        weights, day_bands: bands, tiers, vat_pct: q('vat_pct'), hold_pct: Math.min(100, q('hold_pct')), overdue_days: q('overdue_days') };
+        weights, day_bands: bands, tiers, vat_pct: q('vat_pct'), hold_pct: Math.min(100, q('hold_pct')), overdue_days: q('overdue_days'), visit_radius_m: Math.max(1, q('visit_radius_m') || 10) };
       const ok = await D.attempt(() => D.Store.saveSetting('sales_policy', np), 'Đã lưu chính sách');
       if (ok) { await D.refresh(true); D.route(); }
     };
@@ -622,6 +639,49 @@
   };
   D.checkInAt = c => checkInSheet(c);
 
+  // Bản 8.7: ghim vị trí cửa hàng (đứng tại cửa hàng lấy GPS, hoặc dán toạ độ / link Google Maps)
+  const parseLatLng = t => { const m = String(t || '').match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/); if (!m) return null; const lat = Number(m[1]), lng = Number(m[2]); return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null; };
+  D.pinStoreSheet = c => {
+    let pos = null;
+    const mgr = D.isMgr();
+    D.sheet({
+      title: c.lat != null ? 'Ghim lại vị trí cửa hàng' : 'Ghim vị trí cửa hàng', sub: esc(c.name), submit: 'Ghim vị trí',
+      body: `<p class="small" style="margin:0 0 10px">Đứng tại cửa hàng rồi bấm Lấy vị trí. Sau khi ghim, check-in khách này phải ở gần vị trí đã ghim.${mgr ? '' : ' Đã ghim thì chỉ Quản lý sửa được.'}</p>
+        <div class="form-grid"><div class="field wide"><span>Vị trí GPS hiện tại</span><div class="img-row"><span id="pgps" class="small muted">Chưa lấy vị trí</span><button type="button" class="btn sm" id="ploc">Lấy vị trí</button></div></div>
+        ${mgr ? '<label class="field wide"><span>Hoặc dán toạ độ / link Google Maps</span><input name="paste" placeholder="10.7769, 106.7009" autocomplete="off"></label>' : ''}</div>`,
+      danger: mgr && c.lat != null ? { label: 'Bỏ ghim', run: async () => { const ok = await D.attempt(() => D.Store.saveRow('customers', { id: c.id, lat: null, lng: null }), 'Đã bỏ ghim vị trí'); if (ok) { await D.refresh(true); D.route(); } return ok; } } : null,
+      onOpen: form => {
+        const loc = async () => { const b = $('#ploc', form); b.disabled = true; $('#pgps', form).textContent = 'Đang lấy vị trí...'; try { pos = await getPos(); $('#pgps', form).innerHTML = `<a href="${mapUrl(pos.lat, pos.lng)}" target="_blank" rel="noopener">${pos.lat}, ${pos.lng}</a> · sai số ${num(pos.acc)} m`; } catch (e) { $('#pgps', form).textContent = e.message; } finally { b.disabled = false; } };
+        $('#ploc', form).onclick = loc;
+      },
+      onSubmit: async form => {
+        const typed = form.paste && form.paste.value.trim();
+        const p = typed ? parseLatLng(typed) : pos;
+        if (typed && !p) { D.toast('Không đọc được toạ độ. Dán dạng "10.7769, 106.7009" hoặc link Google Maps có toạ độ.', 'bad'); return false; }
+        if (!p) { D.toast('Bấm Lấy vị trí khi đang đứng tại cửa hàng', 'bad'); return false; }
+        if (!typed && pos.acc > 100 && !(await D.confirm('GPS đang sai số lớn', `Sai số ${num(pos.acc)} m, vị trí ghim có thể lệch. Ra chỗ thoáng lấy lại sẽ chính xác hơn.`, 'Vẫn ghim', false))) return false;
+        const ok = await D.attempt(() => D.Store.saveRow('customers', { id: c.id, lat: p.lat, lng: p.lng }), 'Đã ghim vị trí cửa hàng');
+        if (!ok) return false;
+        await D.refresh(true); D.route();
+        return true;
+      }
+    });
+  };
+
+  // Bản 8.7: trang Tuyển Sales trong app (anh Hai quên chỗ mở trang tuyển dụng): mở hoặc sao chép link gửi ứng viên
+  function hirePage(v) {
+    D.nav = 'tuyen-dung';
+    const url = new URL('landing/', location.href.split('#')[0]).href, P = policy();
+    v.innerHTML = `<div class="page-head"><div><h1>Tuyển Sales</h1><p class="sub">Trang công khai giới thiệu sản phẩm và chính sách lương thưởng, không cần đăng nhập. Gửi link này cho ứng viên qua Zalo, Facebook.</p></div></div>
+      <div class="card"><div class="kpis">
+          <div class="kpi"><div class="k">Lương cơ bản</div><div class="v">${money(P.base_salary)}</div><div class="d">mỗi tháng</div></div>
+          <div class="kpi"><div class="k">KPI tháng</div><div class="v">${money(P.kpi_total)}</div><div class="d">thêm thưởng vượt, năng suất</div></div>
+          <div class="kpi"><div class="k">Viếng thăm</div><div class="v">${num(P.visit_per_day)} đại lý</div><div class="d">mỗi ngày, check-in GPS + ảnh</div></div></div>
+        <p class="small" style="word-break:break-all;margin:12px 0">${esc(url)}</p>
+        <div class="actbar"><a class="btn primary" href="landing/" target="_blank" rel="noopener">Mở trang tuyển Sales ↗</a><button type="button" class="btn" id="cpy">Sao chép link</button><a class="btn" href="#/luong-thuong/chinh-sach">Chính sách lương thưởng</a></div></div>`;
+    $('#cpy', v).onclick = async () => { try { await navigator.clipboard.writeText(url); D.toast('Đã chép link, dán vào Zalo để gửi', 'good'); } catch (e) { D.toast('Máy không cho chép tự động, nhấn giữ link ở trên để chép', 'bad'); } };
+  }
+  D.routes['tuyen-dung'] = v => hirePage(v);
   D.routes['vieng-tham'] = (v, [b]) => (b === 'chon' ? pickPage(v) : b === 'bao-cao' ? reportPage(v) : visitsPage(v));
   D.routes['luong-thuong'] = (v, [b], params) => (/^\d{4}-\d{2}$/.test(params?.get?.('m') || '') && (D.filter('lt-kpi', { m: curMonth() }).m = params.get('m')), (ctFor = params?.get?.('ct') || null), b === 'kpi' ? kpiPage(v) : b === 'chi-tieu' ? targetsPage(v) : b === 'chinh-sach' ? policyPage(v) : D.isMgr() ? payrollPage(v) : kpiPage(v));
 })();

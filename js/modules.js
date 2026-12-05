@@ -49,14 +49,14 @@
       // Kế toán: gom Công nợ + Tài chính như module Kế toán của Odoo
       { k: 'kt', t: 'Kế toán', g: 'finance', c: '#5b4fc9', home: 'ke-toan', pages: ['ke-toan', 'cong-no', 'so-quy', 'dong-tien', 'lai-lo', 'chi-phi', 'chot-so', 'hoa-don'],
         menu: [{ t: 'Tổng quan', h: 'ke-toan' }, 
-          { t: 'Khách hàng', ch: [{ t: 'Phải thu khách hàng', h: 'cong-no' }, { t: 'Phiếu thu', h: 'cong-no/phieu?loai=thu' }, { t: 'Hoá đơn bán (đề nghị xuất)', h: 'hoa-don' }] },
+          { t: 'Khách hàng', ch: [{ t: 'Phải thu khách hàng', h: 'cong-no' }, { t: 'Công nợ theo nhân viên', h: 'cong-no/nhan-vien' }, { t: 'Phiếu thu', h: 'cong-no/phieu?loai=thu' }, { t: 'Hoá đơn bán (đề nghị xuất)', h: 'hoa-don' }] },
           { t: 'Nhà cung cấp', ch: [{ t: 'Phải trả nhà cung cấp', h: 'cong-no/phai-tra' }, { t: 'Phiếu chi', h: 'cong-no/phieu?loai=chi', mgr: true }] },
           { t: 'Kế toán', ch: [{ t: 'Tất cả phiếu thu chi', h: 'cong-no/phieu' }, { t: 'Chi phí', h: 'chi-phi', mgr: true }] },
-          { t: 'Báo cáo', mgr: true, ch: [{ t: 'Báo cáo dòng tiền', h: 'dong-tien' }, { t: 'Phân tích thu chi', h: 'ke-toan/phan-tich' }, { t: 'Lời lỗ theo kỳ', h: 'lai-lo' }, { t: 'Sổ quỹ tiền mặt, ngân hàng', h: 'so-quy' }, { t: 'Tuổi nợ phải thu', h: 'cong-no' }, { t: 'Tuổi nợ phải trả', h: 'cong-no/phai-tra' }] }] },
-      { k: 'lt', t: 'Lương thưởng Sales', g: 'payroll', c: '#0b6e4f', home: 'vieng-tham', pages: ['vieng-tham', 'luong-thuong'],
+          { t: 'Báo cáo', mgr: true, ch: [{ t: 'Báo cáo dòng tiền', h: 'dong-tien' }, { t: 'Phân tích thu chi', h: 'ke-toan/phan-tich' }, { t: 'Lời lỗ theo kỳ', h: 'lai-lo' }, { t: 'Sổ quỹ tiền mặt, ngân hàng', h: 'so-quy' }, { t: 'Tuổi nợ phải thu', h: 'cong-no' }, { t: 'Công nợ theo nhân viên', h: 'cong-no/nhan-vien' }, { t: 'Tuổi nợ phải trả', h: 'cong-no/phai-tra' }] }] },
+      { k: 'lt', t: 'Lương thưởng Sales', g: 'payroll', c: '#0b6e4f', home: 'vieng-tham', pages: ['vieng-tham', 'luong-thuong', 'tuyen-dung'],
         menu: [{ t: 'Check-in khách hàng', h: 'vieng-tham/chon' },
           { t: 'Viếng thăm', ch: [{ t: 'Danh sách viếng thăm', h: 'vieng-tham' }, { t: 'Báo cáo viếng thăm', h: 'vieng-tham/bao-cao' }] },
-          { t: 'Lương thưởng', ch: [{ t: 'KPI tháng', h: 'luong-thuong/kpi' }, { t: 'Bảng lương', h: 'luong-thuong', mgr: true }, { t: 'Chỉ tiêu tháng', h: 'luong-thuong/chi-tieu', mgr: true }, { t: 'Chính sách lương thưởng', h: 'luong-thuong/chinh-sach' }] }] },
+          { t: 'Lương thưởng', ch: [{ t: 'KPI tháng', h: 'luong-thuong/kpi' }, { t: 'Bảng lương', h: 'luong-thuong', mgr: true }, { t: 'Chỉ tiêu tháng', h: 'luong-thuong/chi-tieu', mgr: true }, { t: 'Chính sách lương thưởng', h: 'luong-thuong/chinh-sach' }] }, { t: 'Tuyển Sales', h: 'tuyen-dung' }] },
       { k: 'bh', t: 'Bảo hành', g: 'shield', c: '#0e7490', home: 'bao-hanh', pages: ['bao-hanh'],
         menu: [{ t: 'Phiếu bảo hành', h: 'bao-hanh' }, { t: 'Theo trạng thái (Kanban)', h: 'bao-hanh/kanban' }, { t: 'Tra cứu bảo hành', h: 'bao-hanh/tra-cuu' }, { t: 'Báo cáo', ch: [{ t: 'Phân tích bảo hành', h: 'bao-hanh/phan-tich' }] }] },
       { k: 'cd', t: 'Cài đặt', g: 'settings', c: '#5f6368', home: 'tai-khoan', pages: ['tai-khoan', 'thanh-vien', 'nhap-du-lieu', 'nhat-ky'],
@@ -222,7 +222,7 @@
     D.MODULES().forEach(m => m.menu.forEach(i => (i.ch || [i]).forEach(c => { if (!seen.has(c.h)) { seen.add(c.h); out.push({ ...c, m, grp: i.ch ? i.t : '' }); } })));
     return out;
   };
-  const PIN_DEF = ['viec', 'vieng-tham/chon', 'cong-no', 'kho', 'mua-hang', 'bao-hanh', 'luong-thuong/kpi', 'tong-quan'];
+  const PIN_DEF = ['viec', 'vieng-tham/chon', 'cong-no', 'cong-no/nhan-vien', 'kho', 'luong-thuong/kpi', 'tuyen-dung', 'tong-quan'];
   const pinKey = () => 'leandms-pins-' + (S.me && S.me.id);
   const getPins = () => { try { const x = JSON.parse(localStorage.getItem(pinKey())); if (Array.isArray(x)) return x; } catch (e) { /* dùng mặc định */ } return PIN_DEF; };
   // Mục "Tổng quan" / "Tổng hợp" của module nào cũng trùng tên: ghim thì hiện tên module cho dễ phân biệt

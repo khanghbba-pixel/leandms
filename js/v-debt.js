@@ -40,6 +40,7 @@
       columns: [
         { key: 'name', label: cust ? 'Khách hàng' : 'Nhà cung cấp', get: p => p.name, render: p => `<b>${esc(p.name)}</b>`, required: true },
         { key: 'phone', label: 'Điện thoại', get: p => p.phone },
+        ...(cust ? [{ key: 'owner', label: 'Phụ trách', get: p => D.ownerName(p), render: p => (p.salesperson_id ? esc(D.ownerName(p)) : '<span class="muted">Chưa giao</span>') }] : []),
         { key: 'debit', label: 'Phát sinh', get: p => R(p).debit, align: 'r', sum: true, optional: 'hide' },
         { key: 'credit', label: cust ? 'Đã thu' : 'Đã trả', get: p => R(p).credit, align: 'r', sum: true, optional: 'hide' },
         ...D.AGING.map((t, i) => ({ key: 'a' + i, label: t, get: p => R(p).aging[i], align: 'r', sum: true, render: p => { const x = R(p).aging[i]; return x ? `<span class="${i ? 'owe' : ''}">${money(x)}</span>` : '<span class="muted">-</span>'; } })),
@@ -51,17 +52,80 @@
         { key: 'owe', group: 'Công nợ', label: 'Còn nợ', fn: p => R(p).balance > 0 },
         { key: 'over', group: 'Công nợ', label: 'Quá 30 ngày', fn: p => R(p).aging[1] + R(p).aging[2] + R(p).aging[3] > 0 },
         { key: 'o90', group: 'Công nợ', label: 'Trên 90 ngày', fn: p => R(p).aging[3] > 0 },
-        { key: 'pre', group: 'Công nợ', label: cust ? 'Trả trước' : 'Đã ứng trước', fn: p => R(p).balance < 0 }
+        { key: 'pre', group: 'Công nợ', label: cust ? 'Trả trước' : 'Đã ứng trước', fn: p => R(p).balance < 0 },
+        ...(cust ? [{ key: 'own:me', group: 'Phụ trách', label: 'Khách tôi phụ trách', fn: p => p.salesperson_id === S.me.id }, { key: 'own:none', group: 'Phụ trách', label: 'Chưa giao nhân viên', fn: p => !p.salesperson_id }] : [])
       ],
-      groupBys: [{ key: 'age', label: 'Tuổi nợ lâu nhất', get: ageOf }, { key: 'by', label: 'Người tạo', get: p => D.nameOf(p.created_by) }],
+      groupBys: [...(cust ? [{ key: 'owner', label: 'Nhân viên phụ trách', get: p => D.ownerName(p) || 'Chưa giao' }] : []), { key: 'age', label: 'Tuổi nợ lâu nhất', get: ageOf }, { key: 'by', label: 'Người tạo', get: p => D.nameOf(p.created_by) }],
       pivotRow: 'age', pivotMeasure: 'balance',
-      extraSheets: rows => [[cust ? 'Phải thu' : 'Phải trả', rows.map(p => ({ [cust ? 'Khách hàng' : 'Nhà cung cấp']: p.name, 'SĐT': p.phone, 'Phát sinh': R(p).debit, [cust ? 'Đã thu' : 'Đã trả']: R(p).credit, '0 - 30 ngày': R(p).aging[0], '31 - 60 ngày': R(p).aging[1], '61 - 90 ngày': R(p).aging[2], 'Trên 90 ngày': R(p).aging[3], 'Còn nợ': R(p).balance }))]]
+      extraSheets: rows => [[cust ? 'Phải thu' : 'Phải trả', rows.map(p => ({ [cust ? 'Khách hàng' : 'Nhà cung cấp']: p.name, 'SĐT': p.phone, 'Phát sinh': R(p).debit, [cust ? 'Đã thu' : 'Đã trả']: R(p).credit, ...(cust ? { 'Phụ trách': D.ownerName(p) || 'Chưa giao' } : {}), '0 - 30 ngày': R(p).aging[0], '31 - 60 ngày': R(p).aging[1], '61 - 90 ngày': R(p).aging[2], 'Trên 90 ngày': R(p).aging[3], 'Còn nợ': R(p).balance }))]]
     });
     $('#lv', v).addEventListener('click', e => {
       const b = e.target.closest('[data-pay]');
       if (b) { e.stopPropagation(); e.preventDefault(); const p = partners.find(x => x.id === +b.dataset.pay); D.paymentSheet({ direction: cfg.payDir, partnerId: p.id, partnerName: p.name, amount: R(p).balance }); return; }
       if (e.target.closest('[data-newpay]')) D.paymentSheet({ direction: cfg.payDir });
     }, true);
+  }
+
+  // ================= Bản 8.7: công nợ phải thu theo nhân viên phụ trách khách =================
+  // Gom theo người phụ trách khách (Quản lý giao ở hồ sơ khách), không theo người lập từng đơn:
+  // khách nào do ai quản lý thì người đó đi thu. Quản lý thấy mọi nhân viên, nhân viên thấy của mình.
+  function byStaff(v) {
+    const mgr = D.isMgr(), me = S.me.id;
+    const led = D.calc.ledger('customer');
+    const R = p => led[p.id] || { balance: 0, aging: [0, 0, 0, 0] };
+    const owing = S.customers.filter(p => R(p).balance > 0.5);
+    const keyOf = p => p.salesperson_id || '';
+    const groups = {};
+    owing.forEach(p => { const k = keyOf(p); const g = (groups[k] ||= { id: k || 'none', pid: k, name: k ? D.nameOf(k) : 'Chưa giao nhân viên', custs: [], bal: 0, a: [0, 0, 0, 0] }); g.custs.push(p); g.bal += R(p).balance; R(p).aging.forEach((x, i) => { g.a[i] += x; }); });
+    // Nhân viên đang làm mà chưa có khách nợ vẫn hiện (0 ₫) để thấy đủ đội
+    S.profiles.filter(x => x.active !== false).forEach(x => { groups[x.id] ||= { id: x.id, pid: x.id, name: x.full_name, custs: [], bal: 0, a: [0, 0, 0, 0] }; });
+    let rows = Object.values(groups);
+    if (!mgr) rows = rows.filter(g => g.pid === me);
+    const total = sum(rows, 'bal'), over = sum(rows, g => g.a[1] + g.a[2] + g.a[3]);
+    const unassigned = S.customers.filter(p => !p.salesperson_id);
+    const lastSales = p => { const o = S.orders.filter(x => x.partner_id === p.id && x.status !== 'huy').sort((a, b) => String(b.order_date).localeCompare(String(a.order_date)) || b.id - a.id)[0]; return o ? D.salesOf(o) : null; };
+    const suggest = unassigned.map(p => ({ p, sp: lastSales(p) })).filter(x => x.sp && S.profiles.some(y => y.id === x.sp && y.active !== false));
+    v.innerHTML = `${D.subnav(D.SUB.no, 'cong-no/nhan-vien')}
+      <div class="page-head"><div><h1>Công nợ theo nhân viên</h1><p class="sub">Gom công nợ phải thu theo nhân viên phụ trách khách. Giao khách cho nhân viên ở hồ sơ khách (ô "Nhân viên phụ trách") hoặc chọn nhiều khách ở danh sách Khách hàng rồi Sửa hàng loạt.</p></div></div>
+      ${mgr && unassigned.length ? `<div class="card warnbox" style="margin-bottom:12px"><b>${num(unassigned.length)} khách chưa giao nhân viên</b>${owing.some(p => !p.salesperson_id) ? `, trong đó ${num(owing.filter(p => !p.salesperson_id).length)} khách còn nợ ${money(sum(owing.filter(p => !p.salesperson_id), p => R(p).balance))}` : ''}.
+        <div class="actbar" style="margin-top:8px"><a class="btn sm" href="#/khach-hang">Mở danh sách khách</a>${suggest.length ? `<button type="button" class="btn sm primary" id="autoown">Giao theo người bán đơn gần nhất (${num(suggest.length)} khách)</button>` : ''}</div></div>` : ''}
+      <div id="lv"></div>`;
+    D.listView($('#lv', v), {
+      key: 'debt-staff', title: 'Công nợ theo nhân viên', phoneAmt: 'bal', phoneMeta: ['n', 'over'],
+      above: `<div class="kpis">
+          <div class="kpi hero"><div class="k">Tổng phải thu</div><div class="v">${money(total)}</div><div class="d">${num(sum(rows, g => g.custs.length))} khách còn nợ</div></div>
+          <div class="kpi ${over > 0 ? 'warnk' : ''}"><div class="k">Quá 30 ngày</div><div class="v">${money(over)}</div><div class="d">${D.pct(over, total)} tổng nợ</div></div></div>`,
+      rows: () => rows,
+      defaultOrder: (a, b) => (a.pid ? 0 : 1) - (b.pid ? 0 : 1) || b.bal - a.bal,
+      onRow: g => staffSheet(g, R),
+      card: g => `<div class="ct-card"><span class="avatar ct-av">${esc(D.initials(g.name))}</span><div class="ct-b"><b class="ct-n">${esc(g.name)}</b><span class="ct-tags">${g.bal > 0 ? D.pill('Còn nợ ' + D.short(g.bal), g.a[1] + g.a[2] + g.a[3] > 0 ? 'var(--bad)' : 'var(--warn)') : D.pill('Không có nợ', 'var(--good)')}</span><span class="small">${num(g.custs.length)} khách còn nợ${g.a[1] + g.a[2] + g.a[3] > 0 ? ' · quá 30 ngày ' + D.short(g.a[1] + g.a[2] + g.a[3]) : ''}</span></div></div>`,
+      columns: [
+        { key: 'name', label: 'Nhân viên', get: g => g.name, render: g => (g.pid ? `<b>${esc(g.name)}</b>` : `<b class="muted">${esc(g.name)}</b>`), required: true },
+        { key: 'n', label: 'Khách còn nợ', get: g => g.custs.length, align: 'r', fmt: num, sum: true },
+        ...D.AGING.map((t, i) => ({ key: 'a' + i, label: t, get: g => g.a[i], align: 'r', sum: true, render: g => (g.a[i] ? `<span class="${i ? 'owe' : ''}">${money(g.a[i])}</span>` : '<span class="muted">-</span>') })),
+        { key: 'over', label: 'Quá 30 ngày', get: g => g.a[1] + g.a[2] + g.a[3], align: 'r', optional: 'hide', render: g => (g.a[1] + g.a[2] + g.a[3] ? `<span class="owe">${money(g.a[1] + g.a[2] + g.a[3])}</span>` : '<span class="muted">0 ₫</span>') },
+        { key: 'bal', label: 'Còn nợ', get: g => g.bal, align: 'r', sum: true, metaSum: true, render: g => (g.bal ? `<b>${money(g.bal)}</b>` : '<span class="muted">0 ₫</span>') }
+      ],
+      searchFields: [{ key: 'name', label: 'Nhân viên', get: g => g.name }],
+      filters: [{ key: 'owe', group: 'Công nợ', label: 'Còn nợ', fn: g => g.bal > 0 }, { key: 'over', group: 'Công nợ', label: 'Có nợ quá 30 ngày', fn: g => g.a[1] + g.a[2] + g.a[3] > 0 }],
+      extraSheets: () => [['Theo nhân viên', rows.map(g => ({ 'Nhân viên': g.name, 'Khách còn nợ': g.custs.length, '0 - 30 ngày': g.a[0], '31 - 60 ngày': g.a[1], '61 - 90 ngày': g.a[2], 'Trên 90 ngày': g.a[3], 'Còn nợ': g.bal }))],
+        ['Chi tiết khách', rows.flatMap(g => g.custs.map(p => ({ 'Nhân viên': g.name, 'Khách hàng': p.name, 'SĐT': p.phone, '0 - 30 ngày': R(p).aging[0], '31 - 60 ngày': R(p).aging[1], '61 - 90 ngày': R(p).aging[2], 'Trên 90 ngày': R(p).aging[3], 'Còn nợ': R(p).balance })))]]
+    });
+    const ao = $('#autoown', v);
+    if (ao) ao.onclick = async () => {
+      const by = {}; suggest.forEach(x => { by[x.sp] = (by[x.sp] || 0) + 1; });
+      if (!(await D.confirm(`Giao ${num(suggest.length)} khách theo người bán đơn gần nhất?`, Object.entries(by).map(([k, n]) => `${D.nameOf(k)}: ${num(n)} khách`).join(' · ') + '. Khách chưa có đơn giữ nguyên "Chưa giao". Sửa lại từng khách được bất cứ lúc nào.', 'Giao khách', false))) return;
+      await D.bulkRun(suggest.map(x => ({ ...x.p, _sp: x.sp })), r => D.Store.saveRow('customers', { id: r.id, salesperson_id: r._sp }), 'Đã giao khách');
+      await D.refresh(true); D.route();
+    };
+  }
+  function staffSheet(g, R) {
+    const cs = g.custs.slice().sort((a, b) => R(b).balance - R(a).balance);
+    D.sheet({
+      title: g.name, sub: `${num(cs.length)} khách còn nợ · ${money(g.bal)}`,
+      body: cs.length ? `<div class="list">${cs.map(p => { const a = R(p).aging, od = a[1] + a[2] + a[3]; return `<a class="item" href="#/khach-hang/${p.id}"><span class="main"><b>${esc(p.name)}</b><span>${esc(p.phone || '')}${od ? ` · <b class="owe">quá 30 ngày ${money(od)}</b>` : ' · trong hạn'}</span></span><span class="side"><b>${money(R(p).balance)}</b></span></a>`; }).join('')}</div>`
+        : '<p class="muted">Không có khách còn nợ.</p>'
+    });
   }
 
   // ================= Phiếu thu chi (danh sách kiểu Odoo) =================
@@ -228,5 +292,5 @@
     });
   };
 
-  D.routes['cong-no'] = (v, [b], params) => (b === 'phai-tra' ? aging(v, 'supplier') : b === 'phieu' ? payments(v, params) : aging(v, 'customer'));
+  D.routes['cong-no'] = (v, [b], params) => (b === 'phai-tra' ? aging(v, 'supplier') : b === 'phieu' ? payments(v, params) : b === 'nhan-vien' ? byStaff(v) : aging(v, 'customer'));
 })();

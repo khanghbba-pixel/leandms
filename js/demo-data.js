@@ -61,7 +61,9 @@ window.DMS_DEMO_SEED = function (db, E, dataset) {
     id: i + 1, name: i >= 12 ? t : `${pick(ho)} ${t}`,
     phone: '09' + String(Math.floor(rnd() * 1e8)).padStart(8, '0'), email: '',
     address: `${10 + Math.floor(rnd() * 300)} ${pick(duong)}, ${pick(quan)}, TP.HCM`,
-    note: i >= 12 ? 'Khách sỉ, mua theo lô, trả chậm' : '', ...stamp
+    note: i >= 12 ? 'Khách sỉ, mua theo lô, trả chậm' : '', ...stamp,
+    salesperson_id: ['u1', 'u2', 'u3', null][i % 4], // bản 8.7: nhân viên phụ trách (1/4 khách chưa giao)
+    ...(i < 3 ? { lat: 10.7769 + i * 0.01, lng: 106.7009, loc_by: 'u1', loc_at: stamp.created_at } : {})
   }));
   seq('customers', db.customers.length);
 

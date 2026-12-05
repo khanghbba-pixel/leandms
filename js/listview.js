@@ -52,7 +52,8 @@
     const val = f => r[f.key] ?? (f.type === 'check' ? false : '');
     const input = f => {
       const v = val(f);
-      if (f.type === 'select') return `<select name="${f.key}" ${dis}>${f.options.map(([k, t]) => `<option value="${esc(k)}" ${String(v) === String(k) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+      // f.ro: trường chỉ xem (vd nhân viên xem người phụ trách khách nhưng không đổi được)
+      if (f.type === 'select') return `<select name="${f.key}" ${dis || (f.ro ? 'disabled' : '')}>${f.options.map(([k, t]) => `<option value="${esc(k)}" ${String(v) === String(k) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
       if (f.type === 'check') return `<label class="check"><input type="checkbox" name="${f.key}" ${v ? 'checked' : ''} ${dis}> ${esc(f.checkLabel || '')}</label>`;
       if (f.type === 'textarea') return `<textarea name="${f.key}" rows="2" ${dis} placeholder="${esc(f.placeholder || '')}">${esc(v)}</textarea>`;
       if (f.type === 'money') return `<input name="${f.key}" class="money" inputmode="numeric" value="${D.fmtMoneyInput(v)}" placeholder="0" ${dis}>`;

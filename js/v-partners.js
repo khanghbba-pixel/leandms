@@ -9,6 +9,10 @@
     supplier: { kind: 'supplier', table: 'suppliers', route: 'nha-cung-cap', title: 'Nhà cung cấp', one: 'nhà cung cấp', doc: D.DOCS.purchase, sub: () => D.SUB.mua, debtLabel: 'Mình còn nợ', buyLabel: 'Tổng nhập' }
   };
 
+  // Bản 8.7: nhân viên phụ trách khách (Quản lý giao), dùng cho công nợ theo nhân viên và tuyến khách của Sales
+  D.ownerName = c => (c && c.salesperson_id ? D.nameOf(c.salesperson_id) : '');
+  D.ownerOptions = keep => S.profiles.filter(x => x.active !== false || x.id === keep).map(x => [x.id, x.full_name]);
+
   function list(v, pc) {
     const led = () => D.calc.ledger(pc.kind);
     const cfg = pc.doc;
@@ -38,6 +42,7 @@
         { key: 'address', label: 'Địa chỉ', get: p => p.address, cls: 'clip', optional: pc.kind === 'customer' ? 'hide' : undefined },
         ...(pc.kind === 'customer' ? [
           { key: 'life', label: 'Vòng đời', get: p => D.LIFE[D.lifecycleOf(p)].label, render: p => D.pill(D.LIFE[D.lifecycleOf(p)].label, D.LIFE[D.lifecycleOf(p)].c) },
+          { key: 'owner', label: 'Phụ trách', get: p => D.ownerName(p), render: p => (p.salesperson_id ? esc(D.ownerName(p)) : '<span class="muted">Chưa giao</span>') },
           { key: 'prov', label: 'Tỉnh / thành', get: p => p.province || '' },
           { key: 'pl', label: 'Bảng giá', get: p => D.pricelistOf(p.id)?.name || '', optional: 'hide' },
           { key: 'tax', label: 'Mã số thuế', get: p => p.tax_code || '', optional: 'hide' }] : []),
@@ -60,17 +65,21 @@
         { key: 'none', group: 'Giao dịch', label: 'Chưa giao dịch', fn: p => !docsOf(p).length },
         { key: 'recent', group: 'Gần đây', label: 'Mua trong 30 ngày', fn: p => lastOf(p) && D.daysSince(lastOf(p)) < 30 },
         { key: 'nomst', group: 'Hồ sơ', label: 'Chưa có mã số thuế', fn: p => !String(p.tax_code || '').trim() },
+        ...(pc.kind === 'customer' ? [{ key: 'own:me', group: 'Phụ trách', label: 'Khách tôi phụ trách', fn: p => p.salesperson_id === S.me.id },
+          { key: 'own:none', group: 'Phụ trách', label: 'Chưa giao nhân viên', fn: p => !p.salesperson_id },
+          { key: 'loc:none', group: 'Phụ trách', label: 'Chưa ghim vị trí cửa hàng', fn: p => p.lat == null }] : []),
         ...(pc.kind === 'customer' ? Object.entries(D.LIFE).map(([k, x]) => ({ key: 'lf:' + k, group: 'Vòng đời', label: x.label, fn: p => D.lifecycleOf(p) === k }))
           : Object.entries(D.SUP_LIFE).map(([k, x]) => ({ key: 'lf:' + k, group: 'Vòng đời', label: x.label, fn: p => D.supLifeOf(p) === k })))
       ],
       ...(pc.kind === 'customer' ? {
-        card: p => { const lf = D.LIFE[D.lifecycleOf(p)], s = D.custStats(p); return `<div class="ct-card"><span class="avatar ct-av" style="background:${lf.c}">${esc(D.initials(p.name))}</span><div class="ct-b"><b class="ct-n">${esc(p.name)}</b><span class="ct-tags">${D.pill(lf.label, lf.c)}${R(p).balance > 0 ? D.pill('Còn nợ ' + D.short(R(p).balance), 'var(--bad)') : ''}</span><span class="small">${esc(p.province || p.phone || '')}</span><span class="small ct-foot">${s.n ? `${num(s.n)} đơn · ${D.short(s.revenue)} · mua ${num(s.since)} ngày trước` : 'Chưa mua'}</span></div></div>`; },
+        card: p => { const lf = D.LIFE[D.lifecycleOf(p)], s = D.custStats(p); return `<div class="ct-card"><span class="avatar ct-av" style="background:${lf.c}">${esc(D.initials(p.name))}</span><div class="ct-b"><b class="ct-n">${esc(p.name)}</b><span class="ct-tags">${D.pill(lf.label, lf.c)}${R(p).balance > 0 ? D.pill('Còn nợ ' + D.short(R(p).balance), 'var(--bad)') : ''}</span><span class="small">${esc([p.province || p.phone || '', D.ownerName(p)].filter(Boolean).join(' · '))}</span><span class="small ct-foot">${s.n ? `${num(s.n)} đơn · ${D.short(s.revenue)} · mua ${num(s.since)} ngày trước` : 'Chưa mua'}</span></div></div>`; },
         massEdit: [
           { key: 'province', label: 'Tỉnh / thành', type: 'text', apply: (r, x) => D.Store.saveRow('customers', { id: r.id, province: x }) },
-          { key: 'pricelist', label: 'Bảng giá', type: 'select', mgr: true, options: () => [['', 'Mặc định'], ...S.pricelists.filter(x => x.active !== false).map(x => [x.id, x.name])], apply: (r, x) => D.Store.saveRow('customers', { id: r.id, pricelist_id: x ? Number(x) : null }) }
+          { key: 'pricelist', label: 'Bảng giá', type: 'select', mgr: true, options: () => [['', 'Mặc định'], ...S.pricelists.filter(x => x.active !== false).map(x => [x.id, x.name])], apply: (r, x) => D.Store.saveRow('customers', { id: r.id, pricelist_id: x ? Number(x) : null }) },
+          { key: 'owner', label: 'Nhân viên phụ trách', type: 'select', mgr: true, options: () => [['', 'Chưa giao'], ...D.ownerOptions()], apply: (r, x) => D.Store.saveRow('customers', { id: r.id, salesperson_id: x || null }) }
         ]
       } : {}),
-      groupBys: [...(pc.kind === 'customer' ? [{ key: 'life', label: 'Vòng đời', get: p => D.LIFE[D.lifecycleOf(p)].label, sortKey: p => Object.keys(D.LIFE).indexOf(D.lifecycleOf(p)) }, { key: 'prov', label: 'Tỉnh / thành', get: p => p.province || 'Chưa rõ' }, { key: 'pl', label: 'Bảng giá', get: p => D.pricelistOf(p.id)?.name || 'Không có' }]
+      groupBys: [...(pc.kind === 'customer' ? [{ key: 'owner', label: 'Nhân viên phụ trách', get: p => D.ownerName(p) || 'Chưa giao' }, { key: 'life', label: 'Vòng đời', get: p => D.LIFE[D.lifecycleOf(p)].label, sortKey: p => Object.keys(D.LIFE).indexOf(D.lifecycleOf(p)) }, { key: 'prov', label: 'Tỉnh / thành', get: p => p.province || 'Chưa rõ' }, { key: 'pl', label: 'Bảng giá', get: p => D.pricelistOf(p.id)?.name || 'Không có' }]
           : [{ key: 'life', label: 'Vòng đời', get: p => D.SUP_LIFE[D.supLifeOf(p)].label, sortKey: p => Object.keys(D.SUP_LIFE).indexOf(D.supLifeOf(p)) }]),
         { key: 'debt', label: 'Tình trạng công nợ', get: debtState }, { key: 'area', label: 'Khu vực', get: area }, { key: 'by', label: 'Người tạo', get: p => D.nameOf(p.created_by) }],
       pivotRow: 'area', pivotMeasure: 'debit'
@@ -225,6 +234,9 @@
         <div><span class="k">Mua gần nhất</span><b>${st.last ? fmtDate(st.last) : 'Chưa mua'}</b><small>${st.last ? num(st.since) + ' ngày trước' : ''}</small></div>
         <div><span class="k">Công nợ</span><b class="${r.balance > 0 ? 'owe' : ''}">${money(Math.max(r.balance, 0))}</b><small>${r.aging[1] + r.aging[2] + r.aging[3] > 0 ? 'có nợ quá 30 ngày' : 'trong hạn'}</small></div>
         <div><span class="k">Bảng giá</span><b>${pl ? `<a href="#/ban-hang/bang-gia/${pl.id}">${esc(pl.name)}</a>` : 'Giá niêm yết'}</b><small>${esc(c.province || '')}</small></div>
+        <div><span class="k">Nhân viên phụ trách</span><b>${c.salesperson_id ? esc(D.ownerName(c)) : '<span class="muted">Chưa giao</span>'}</b><small>${mgr ? 'đổi ở ô "Nhân viên phụ trách" bên trái' : 'Quản lý giao'}</small></div>
+        <div><span class="k">Vị trí cửa hàng</span><b>${c.lat != null ? `<a href="https://www.google.com/maps?q=${c.lat},${c.lng}" target="_blank" rel="noopener">Đã ghim</a>` : '<span class="muted">Chưa ghim</span>'}</b><small>${c.lat != null ? esc(`${D.nameOf(c.loc_by) || ''} ${c.loc_at ? D.fmtDT(c.loc_at) : ''}`.trim() || 'check-in phải ở gần vị trí này') : 'check-in đầu tiên sẽ tự ghim'}</small>
+          ${c.lat == null || mgr ? `<button type="button" class="btn sm" id="pinloc" style="margin-top:6px">${c.lat == null ? 'Ghim vị trí hiện tại' : 'Ghim lại'}</button>` : ''}</div>
         ${D.visitSummary ? (() => { const vs = D.visitSummary(c.id); return `<div><span class="k">Viếng thăm 90 ngày</span><b>${num(vs.n90)} lượt</b><small>${vs.last ? 'gần nhất ' + fmtDate(vs.last.visit_date) + ' · ' + esc(D.nameOf(vs.last.profile_id)) : 'chưa có'}</small></div>`; })() : ''}
       </div>
       <h3>Doanh số 12 tháng</h3><div id="c360ch"></div>
@@ -239,6 +251,7 @@
     D.chart.bars($('#c360ch', el), { data: ser, series: [{ key: 'v', label: 'Doanh số', color: 'var(--series-1)' }], height: 160 });
     const l2 = $('#life2', el); if (l2) l2.onclick = () => D.lifeSheet(c);
     const vc = $('#vchk', el); if (vc) vc.onclick = () => D.checkInAt(c);
+    const pl2 = $('#pinloc', el); if (pl2) pl2.onclick = () => D.pinStoreSheet(c);
   }
 
   // ================= Nhà cung cấp 360 =================
@@ -288,17 +301,21 @@
     const isNew = !p;
     D.recordForm(host, {
       crumbs: [[`#/${pc.route}`, pc.title]], titleKey: 'name', titleLabel: pc.kind === 'customer' ? 'Tên khách hàng' : 'Tên nhà cung cấp',
-      record: p || {}, isNew, editable: true, actions, ...extra,
+      record: p || (pc.kind === 'customer' ? { salesperson_id: S.me.id } : {}), isNew, editable: true, actions, ...extra,
       avatar: `<span class="avatar lg" style="background:${pc.kind === 'customer' ? 'var(--indigo)' : 'var(--series-3)'}">${esc(D.initials(p?.name || '?'))}</span>`,
       fields: [
         { key: 'phone', label: 'Điện thoại', type: 'tel' }, { key: 'email', label: 'Email', type: 'email' },
         { key: 'address', label: 'Địa chỉ', wide: true },
-        ...(pc.kind === 'customer' ? [{ key: 'province', label: 'Tỉnh / thành', placeholder: 'Bến Tre' },
+        ...(pc.kind === 'customer' ? [{ key: 'salesperson_id', label: 'Nhân viên phụ trách', type: 'select', ro: !D.isMgr(), options: [['', 'Chưa giao'], ...D.ownerOptions(p?.salesperson_id)] },
+          { key: 'province', label: 'Tỉnh / thành', placeholder: 'Bến Tre' },
           { key: 'pricelist_id', label: 'Bảng giá', type: 'select', num: true, options: [['', `Mặc định${S.pricelists.find(x => x.is_default) ? ' (' + S.pricelists.find(x => x.is_default).name + ')' : ''}`], ...S.pricelists.filter(x => x.active !== false || x.id === p?.pricelist_id).map(x => [x.id, x.name])] }] : []),
         { key: 'tax_code', label: 'Mã số thuế', placeholder: pc.kind === 'customer' ? 'In trên hoá đơn, bot dùng để khớp HĐĐT' : '' },
         { key: 'note', label: 'Ghi chú', type: 'textarea', wide: true }
       ],
-      onSave: vals => D.attempt(async () => { const sv = await D.Store.saveRow(pc.table, { id: p?.id, tax_code: '', ...vals }); await D.refresh(true); return sv; }),
+      onSave: vals => D.attempt(async () => {
+        if ('salesperson_id' in vals) { vals.salesperson_id = vals.salesperson_id || null; if (!D.isMgr()) delete vals.salesperson_id; }
+        const sv = await D.Store.saveRow(pc.table, { id: p?.id, tax_code: '', ...vals }); await D.refresh(true); return sv;
+      }),
       afterSave: sv => (isNew ? D.go(`${pc.route}/${sv.id}`) : D.route())
     });
   }
