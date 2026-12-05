@@ -22,3 +22,4 @@ du-lieu-ntk/
 
 # Cấu hình MCP theo máy (đường dẫn node riêng từng máy)
 .mcp.json
+hdsd/
