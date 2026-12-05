@@ -30,7 +30,7 @@
     const r0 = mgr ? pnl(m0.from, m0.to) : null;
     const card = (title, color, main, lines, btns) => `<section class="card jr" style="--jc:${color}"><div class="jr-h"><h2>${title}</h2></div>
       <div class="jr-b"><div class="jr-acts">${btns}</div><div class="jr-l">${lines.map(([k, x, cls, href]) => `<div class="${cls || ''}">${href ? `<a href="${href}">${esc(k)}</a>` : `<span>${esc(k)}</span>`}<b>${x}</b></div>`).join('')}</div></div>${main || ''}</section>`;
-    v.innerHTML = `<div class="page-head"><div><h1>Tổng quan kế toán</h1><p class="sub">Theo dõi tiền phải thu, phải trả, tiền mặt và ngân hàng, lời lỗ tháng này và khoá sổ. Bấm vào từng dòng để mở chi tiết.</p></div></div>
+    v.innerHTML = `<div class="page-head"><div><h1>Tổng quan kế toán</h1><p class="sub">Theo dõi tiền phải thu, phải trả, tiền mặt và ngân hàng, lời lỗ tháng này. Bấm vào từng dòng để mở chi tiết.</p></div></div>
       <div class="jr-grid">
         ${card('Bán hàng (phải thu)', 'var(--series-1)', '', [
           ['Phải thu khách hàng', money(recv), '', '#/cong-no'],
