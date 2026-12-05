@@ -253,8 +253,8 @@
     const k = D.lifecycleOf(c), s = D.custStats(c);
     const rule = {
       tiem_nang: 'Chưa có đơn bán nào được chốt',
-      mat: 'Lần mua gần nhất cách đây trên 180 ngày',
-      ngu_dong: 'Lần mua gần nhất cách đây trên 90 ngày',
+      mat: 'Lần mua gần nhất cách đây trên 90 ngày',
+      ngu_dong: 'Lần mua gần nhất cách đây trên 60 ngày',
       moi: 'Đơn đầu tiên trong 30 ngày gần đây',
       nguy_co: 'Đã quá 1,5 lần chu kỳ mua (tối thiểu 30 ngày) mà chưa mua lại',
       dang_mua: 'Các trường hợp còn lại: đang mua đều theo chu kỳ'
@@ -314,7 +314,7 @@
         const calc = D.lifecycleCalc(c);
         if (c.lifecycle === calc && !c.lifecycle_manual) continue;
         const last = S.orders.filter(o => o.partner_id === c.id && o.status !== 'huy').sort((a, b) => b.order_date.localeCompare(a.order_date))[0];
-        const owner = last ? D.salesOf(last) : null;
+        const owner = c.salesperson_id || (last ? D.salesOf(last) : null);
         if (!(mgr || owner === S.me.id)) continue;
         const first = !c.lifecycle;
         await D.Store.setLifecycle(c.id, calc, false, first ? 'Tính lần đầu' : 'Tự cập nhật');

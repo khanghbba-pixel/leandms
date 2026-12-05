@@ -351,7 +351,7 @@ window.DMS_SEED_NTK = function (db, E, X) {
     const c = db.customers.find(x => x.id === cid[dd.customer]);
     const items = dd.lines.map(([sku, name, qty, price, disc]) => { const p = sku && db.products.find(x => x.id === pid[sku]); return { product_id: p ? p.id : null, product_name: p ? p.name : name, unit: p ? p.unit : 'cái', qty, price: Math.round(price), discount: disc || 0 }; });
     const note = [dd.notes, dd.kho.length ? 'Kho: ' + dd.kho.join(', ') : ''].filter(Boolean).join(' · ');
-    const d = E.saveDoc('order', { order_date: dd.date, partner_id: c.id, partner_name: c.name, phone: '', address: '', shipping_fee: 0, discount: 0, note, salesperson_id: 'u1' }, items, at(dd.date, 9), 'u1');
+    const d = E.saveDoc('order', { order_date: dd.date, partner_id: c.id, partner_name: c.name, phone: '', address: '', shipping_fee: 0, discount: 0, note, salesperson_id: c.salesperson_id || 'u1' }, items, at(dd.date, 9), 'u1');
     E.setStatus('order', d, 'da_xac_nhan', at(dd.date, 9), 'u1');
     E.setStatus('order', d, 'dang_giao', at(dd.date, 11), 'u1');
     E.setStatus('order', d, 'hoan_tat', at(dd.date, 16), 'u1');
@@ -363,7 +363,7 @@ window.DMS_SEED_NTK = function (db, E, X) {
     const items = db.order_items.filter(i => i.doc_id === d.id);
     const left = items.map(i => ({ ...i, qty: i.product_id === pid[r.sku] ? Number(i.qty) - Number(r.qty) : Number(i.qty) })).filter(i => i.qty > 0);
     if (!left.length) { E.setStatus('order', d, 'huy', at(r.date, 17), 'u1'); d.lost_reason = 'tra_hang'; }
-    else E.saveDoc('order', { ...d, salesperson_id: 'u1' }, left, at(r.date, 17), 'u1');
+    else E.saveDoc('order', { ...d, salesperson_id: d.salesperson_id || 'u1' }, left, at(r.date, 17), 'u1');
     E.note('order', d.id, `Khách trả ${r.qty} ${r.sku} (cột "Giảm trừ SL hàng trả" trên sổ bán; ngày trả trên file bị lỗi nên ghi theo ngày đơn)`, at(r.date, 17), 'u1');
   });
   // Cột "SL trả/Bảo hành" trên tồn kho: xuất khỏi kho, lý do bảo hành / đổi trả

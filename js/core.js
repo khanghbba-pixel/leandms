@@ -37,7 +37,7 @@
       type: 'order', route: 'ban-hang', name: 'Đơn bán', one: 'đơn bán', partnerRoute: 'khach-hang', partnerLabel: 'Khách hàng',
       partnersKey: 'customers', listKey: 'orders', payDir: 'thu', payFk: 'order_id', partnerFk: 'customer_id', payVerb: 'Thu tiền', paidLabel: 'Đã thu', leftLabel: 'Còn phải thu',
       STATUS: {
-        moi: { label: 'Báo giá', c: 'var(--s-moi)' }, da_xac_nhan: { label: 'Đơn bán', c: 'var(--s-xn)' },
+        moi: { label: 'Báo giá', c: 'var(--s-moi)' }, da_xac_nhan: { label: 'Đã chốt', c: 'var(--s-xn)' },
         dang_giao: { label: 'Đã xuất kho', c: 'var(--s-giao)' }, hoan_tat: { label: 'Đã giao', c: 'var(--s-ht)' }, huy: { label: 'Đã huỷ', c: 'var(--s-huy)' }
       },
       flow: ['moi', 'da_xac_nhan', 'dang_giao', 'hoan_tat'],
@@ -222,7 +222,7 @@
   D.LIFE = {
     tiem_nang: { label: 'Tiềm năng', c: 'var(--gray)', d: 'Chưa có đơn chốt' }, moi: { label: 'Khách mới', c: 'var(--s-moi)', d: 'Đơn đầu tiên trong 30 ngày' },
     dang_mua: { label: 'Đang mua', c: 'var(--good)', d: 'Mua đều theo chu kỳ' }, nguy_co: { label: 'Có nguy cơ', c: 'var(--orange)', d: 'Quá 1,5 lần chu kỳ mua chưa mua lại' },
-    ngu_dong: { label: 'Ngủ đông', c: 'var(--indigo)', d: 'Trên 90 ngày không mua' }, mat: { label: 'Đã mất', c: 'var(--bad)', d: 'Trên 180 ngày không mua' }
+    ngu_dong: { label: 'Ngủ đông', c: 'var(--indigo)', d: 'Trên 60 ngày không mua' }, mat: { label: 'Mất giao dịch', c: 'var(--bad)', d: 'Trên 90 ngày không mua' }
   };
   D.custStats = c => {
     const os = (D.S.orders || []).filter(o => o.partner_id === c.id && D.DOCS.order.counted.includes(o.status)).sort((a, b) => a.order_date.localeCompare(b.order_date));
@@ -235,8 +235,8 @@
   D.lifecycleCalc = c => {
     const s = D.custStats(c);
     if (!s.n) return 'tiem_nang';
-    if (s.since > 180) return 'mat';
-    if (s.since > 90) return 'ngu_dong';
+    if (s.since > 90) return 'mat';
+    if (s.since > 60) return 'ngu_dong';
     if (s.sinceFirst <= 30) return 'moi';
     if (s.since > Math.max((s.cycle || 30) * 1.5, 30)) return 'nguy_co';
     return 'dang_mua';

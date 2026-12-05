@@ -387,12 +387,17 @@
       return Math.min(100, Math.max(0, val || 0));
     }
     const GIFT = 'Hàng tặng · ';
+    // Người phụ trách khách (còn hoạt động), dùng làm nhân viên bán mặc định của đơn
+    const spOfCust = cid => { const sp = cid && S.customers.find(x => x.id === cid)?.salesperson_id; return sp && S.profiles.some(p => p.id === sp && p.active) ? sp : null; };
     // Ô chọn khách / NCC kiểu Odoo: chọn, tạo nhanh, tạo và sửa
     D.m2oPartner(f.partner_name, thu ? 'customer' : 'supplier', {
       value: partnerId, allowFree: true,
       onPick: p => {
         partnerId = p ? p.id : null;
         if (p) { const g = thu ? D.custDeliver(p) : { phone: p.phone, address: p.address }; if (g.phone) f.phone.value = g.phone; if (g.address) f.address.value = g.address; }
+        // Bản 8.9: đơn ghi cho người phụ trách khách
+        const sp = thu && p && spOfCust(p.id);
+        if (sp && f.salesperson_id && f.salesperson_id.value !== sp) { f.salesperson_id.value = sp; f.salesperson_id.dispatchEvent(new Event('change')); }
         markDirty(); $$('.li', lines).forEach(applyRule); calc();
       }
     });
@@ -511,7 +516,7 @@
       if (comm) comm.calc();
     }
     if (f.salesperson_id) {
-      f.salesperson_id.value = isNew ? S.me.id : D.salesOf(o);
+      f.salesperson_id.value = isNew ? (spOfCust(o.partner_id) || S.me.id) : D.salesOf(o);
       // Đơn mới: đổi người bán thì dòng hoa hồng mặc định đổi theo
       let prevSp = f.salesperson_id.value;
       f.salesperson_id.addEventListener('change', () => {

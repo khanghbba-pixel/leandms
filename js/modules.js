@@ -172,7 +172,7 @@
           ${todo.length ? `<div class="todo-list">${todo.map(([k, x, t, h]) => { const m = mods.find(y => y.k === k); return `<a href="#/${h || m.home}" class="todo-row">${D.appIcon(m.g, m.c, 32)}<span class="t"><b class="num">${x}</b> ${esc(t || tip[k])}</span>${D.tic('chev', 'chev')}</a>`; }).join('')}</div>` : '<p class="muted home-empty">Không có việc gì đang chờ. Tạo đơn mới hoặc check-in khách để bắt đầu ngày làm việc.</p>'}
         </section>
         <section class="card home-card"><div class="card-head"><h2>${D.isMgr() ? 'Đơn mới nhất' : 'Đơn của tôi'}</h2><a href="#/ban-hang" class="small">Xem tất cả</a></div>
-          ${mine.length ? `<div class="todo-list">${mine.map(o => `<a href="#/ban-hang/${o.id}" class="todo-row ord"><span class="t"><b>${esc(o.partner_name || 'Khách lẻ')}</b><span class="small">${esc(o.code || '')} · ${esc(D.fmtDate(o.order_date))}</span></span><span class="r"><b class="num">${esc(D.money(o.total))}</b>${D.statusPill(D.DOCS.order, o.status)}</span></a>`).join('')}</div>` : '<p class="muted home-empty">Chưa có đơn nào. Bấm "Tạo đơn bán" để lập đơn đầu tiên.</p>'}
+          ${mine.length ? `<div class="todo-list">${mine.map(o => `<a href="#/ban-hang/${o.id}" class="todo-row ord"><span class="t"><b>${esc(o.partner_name || 'Khách lẻ')}</b><span class="small">${esc(o.code || '')} · ${esc(D.fmtDate(o.order_date))}${D.isMgr() ? ' · ' + esc(D.nameOf(D.salesOf(o)) || 'Chưa giao') : ''}</span></span><span class="r"><b class="num">${esc(D.money(o.total))}</b>${D.statusPill(D.DOCS.order, o.status)}</span></a>`).join('')}</div>` : '<p class="muted home-empty">Chưa có đơn nào. Bấm "Tạo đơn bán" để lập đơn đầu tiên.</p>'}
         </section>
       </div>
       <h2 class="home-h apps-h">Ứng dụng</h2>

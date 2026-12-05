@@ -592,7 +592,9 @@
       if (type === 'order') {
         const cur = head.id ? db.orders.find(x => x.id === head.id) : null;
         const was = cur ? (cur.salesperson_id || cur.created_by) : (by || uid);
-        const sp = head.salesperson_id || was;
+        // Bản 8.9: Quản lý tạo đơn không chọn nhân viên thì ghi cho người phụ trách khách (như guard_salesperson, supabase/10)
+        const cs = !cur && (by !== undefined || isMgr()) ? db.customers.find(c => c.id === Number(head.partner_id))?.salesperson_id : null;
+        const sp = head.salesperson_id || cs || was;
         if (sp !== was && by === undefined && !isMgr()) throw new Error('Chỉ Quản lý đổi được nhân viên bán hàng');
         if (!db.profiles.some(p => p.id === sp && (p.active || sp === was))) throw new Error('Nhân viên bán hàng không hợp lệ hoặc đã bị khoá');
         h.salesperson_id = sp;
@@ -776,7 +778,7 @@
       return n;
     }
     function fresh() {
-      db = { version: 5, dataset: DATASET, seedRev: 3, warranty_claims: [], feedback: [], product_categories: [], brands: [], pricelists: [], pricelist_items: [], order_stages: [], customer_stages: [], activities: [], messages: [], followers: [], notifications: [], seq: {}, profiles: [], customers: [], suppliers: [], products: [], orders: [], order_items: [], purchases: [], purchase_items: [], pickings: [], picking_items: [], stock_counts: [], count_items: [], stock_moves: [], payments: [], period_closings: [], doc_history: [], discount_rules: [], agents: [], commission_plans: [], order_commissions: [], locations: [], picking_ops: [], settings: { staff_max_discount: 10, default_location_id: 1 } };
+      db = { version: 5, dataset: DATASET, seedRev: 4, warranty_claims: [], feedback: [], product_categories: [], brands: [], pricelists: [], pricelist_items: [], order_stages: [], customer_stages: [], activities: [], messages: [], followers: [], notifications: [], seq: {}, profiles: [], customers: [], suppliers: [], products: [], orders: [], order_items: [], purchases: [], purchase_items: [], pickings: [], picking_items: [], stock_counts: [], count_items: [], stock_moves: [], payments: [], period_closings: [], doc_history: [], discount_rules: [], agents: [], commission_plans: [], order_commissions: [], locations: [], picking_ops: [], settings: { staff_max_discount: 10, default_location_id: 1 } };
       window.DMS_DEMO_SEED(db, engine, DATASET);
       // Dữ liệu mẫu (kiểm thử) mới có brand, bảng giá, trao đổi mẫu; dữ liệu thật không thêm gì tự chế
       if (DATASET === 'sample') { window.DMS_DEMO_CATALOG?.(db, { nextId }); seedMail(); }
@@ -787,8 +789,8 @@
     try { db = JSON.parse(ls.get(KEY) || 'null'); } catch (_) { db = null; }
     if (!db || db.version !== 5 || (db.dataset || 'sample') !== DATASET) fresh();
     else if (db.orders.some(o => !o.salesperson_id)) { db.orders.forEach(o => { o.salesperson_id ||= o.created_by; }); save(); }
-    // Dữ liệu NTK nạp lại từ file khi đổi seedRev: 2 = tách mã dịch vụ (bản 6.5); 3 = bản 8.8, chỉ dữ liệu Excel + người phụ trách bản thật, bỏ đơn làm thử trên máy
-    if (db && DATASET === 'ntk' && db.seedRev !== 3) fresh();
+    // Dữ liệu NTK nạp lại từ file khi đổi seedRev: 2 = tách mã dịch vụ (bản 6.5); 3 = bản 8.8, chỉ dữ liệu Excel + người phụ trách bản thật, bỏ đơn làm thử trên máy; 4 = bản 8.9, đơn ghi cho người phụ trách khách
+    if (db && DATASET === 'ntk' && db.seedRev !== 4) fresh();
     // Bản 8.8: tỉnh cũ → tỉnh mới (giữ tên cũ ở province_old), như trigger customers_chuan_tinh (supabase/09)
     if (db && !db.tinh88 && window.DMS?.chuanTinh) { db.customers.forEach(c => Object.assign(c, window.DMS.chuanTinh(c.province, c.province_old || (window.DMS.tinhMoiCua(c.province) ? c.province : '')))); db.tinh88 = 1; save(); }
     if (db) { db.warranty_claims ||= []; db.feedback ||= []; if (db.products.some(p => !p.kind)) { db.products.forEach(p => { p.kind ||= 'hang_hoa'; }); save(); } }
