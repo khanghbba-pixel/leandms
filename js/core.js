@@ -508,6 +508,7 @@
   // ---------- Bảng trượt ----------
   D.sheet = ({ title, sub = '', body, submit = 'Lưu', danger = null, onSubmit, onOpen, wide = false }) => {
     const root = $('#modal');
+    $$('#toasts .toast.bad').forEach(t => t.remove());
     root.innerHTML = `<div class="scrim" role="presentation"><form class="sheet ${wide ? 'wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}" novalidate>
       <h2>${esc(title)}</h2>${sub ? `<p class="sheet-sub">${sub}</p>` : '<div style="height:12px"></div>'}
       ${body}
@@ -517,7 +518,7 @@
     </form></div>`;
     const form = $('form', root);
     const onKey = e => { if (e.key === 'Escape') close(); };
-    const close = () => { root.innerHTML = ''; document.removeEventListener('keydown', onKey); };
+    const close = () => { root.innerHTML = ''; document.removeEventListener('keydown', onKey); $$('#toasts .toast.bad').forEach(t => t.remove()); };
     document.addEventListener('keydown', onKey);
     $('.scrim', root).addEventListener('mousedown', e => { if (e.target.classList.contains('scrim')) close(); });
     $('[data-close]', root).onclick = close;

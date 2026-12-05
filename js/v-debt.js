@@ -200,6 +200,8 @@
     const refund = c => c === 'hoan_khach' || c === 'ncc_hoan';
     const pidInit = e ? (e.customer_id || e.supplier_id) : opts.partnerId;
     const docInit = e ? (e.order_id || e.purchase_id) : opts.docId;
+    // Bản 9.1: phiếu thu tiền khách thông thường (nhân viên, hoặc mở từ nút "Thu tiền") thì ẩn ô Loại, câu dẫn ngắn
+    const quick = !e && catInit === 'ban_hang' && (cats.length === 1 || opts.quick);
     // Chứng từ gắn được: phiếu thường thì đơn còn nợ; phiếu hoàn tiền thì đơn đang thu (trả) thừa hoặc đã huỷ còn tiền
     const docsOf = (c, pid) => {
       const cfg = cfgOf(c), paid = id => D.calc.docPaid(cfg.type, id);
@@ -210,10 +212,10 @@
     };
     D.sheet({
       title: e ? `Sửa ${e.code}` : thu ? 'Phiếu thu' : 'Phiếu chi',
-      sub: thu ? 'Khách trả tiền: gắn vào đơn để theo dõi đơn đã thu đủ chưa. NCC hoàn tiền: giảm khoản đã ứng NCC. Thu khác (thanh lý...) tính vào lời lỗ.'
+      sub: quick ? 'Chọn khách, nhập số tiền. Không gắn đơn thì tiền tự trừ vào đơn cũ nhất còn nợ.' : thu ? 'Khách trả tiền: gắn vào đơn để theo dõi đơn đã thu đủ chưa. NCC hoàn tiền: giảm khoản đã ứng NCC. Thu khác (thanh lý...) tính vào lời lỗ.'
         : 'Trả NCC giảm công nợ phải trả. Hoàn tiền khách: trả lại tiền khách đã trả thừa hoặc của đơn huỷ. Chi phí hoạt động (mặt bằng, lương...) tính vào lời lỗ.',
       body: `<div class="form-grid">
-        <label class="field wide"><span>Loại</span><select name="category">${cats.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
+        <label class="field wide" ${quick ? 'hidden' : ''}><span>Loại</span><select name="category">${cats.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
         <label class="field wide pf pf-customer"><span>Khách hàng</span><input type="hidden" name="p_customer" value=""><input name="p_customer_txt" placeholder="Gõ tên hoặc số điện thoại"></label>
         <label class="field wide pf pf-supplier"><span>Nhà cung cấp</span><input type="hidden" name="p_supplier" value=""><input name="p_supplier_txt" placeholder="Gõ tên hoặc số điện thoại"></label>
         <label class="field wide pf"><span>Gắn vào chứng từ</span><select name="doc"></select></label>

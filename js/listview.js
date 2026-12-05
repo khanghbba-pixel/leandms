@@ -281,7 +281,8 @@
         <div class="sbox">
           <div class="sfield">${D.icon('search', 'sic')}<div class="facets"></div><input class="sq" type="search" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Tìm..." aria-label="Tìm kiếm" autocomplete="off"><button type="button" class="sdrop" aria-label="Bộ lọc, nhóm và yêu thích" aria-expanded="false">${D.icon('down')}</button></div>
           <div class="sugg" hidden></div>
-          <div class="spanel" hidden></div>
+          <div class="spanel" hidden role="group" aria-label="Bộ lọc, nhóm và yêu thích"></div>
+          <div class="sp-dim" aria-hidden="true"></div>
         </div>
         <div class="cp-r"><div class="pager"></div>
           <div class="vsw" role="group" aria-label="Kiểu xem">${[...(cfg.card ? [['kanban', 'Thẻ', IC.kanban]] : []), ['list', 'Danh sách', IC.list], ['pivot', 'Pivot', IC.pivot], ['graph', 'Biểu đồ', IC.graph]].map(([k, t, ic]) => `<button type="button" data-v="${k}" aria-pressed="${st.view === k}" title="${t}" aria-label="${t}">${ic}</button>`).join('')}</div></div>
@@ -326,18 +327,45 @@
     };
     const favKey = 'dolthai-fav-' + (D.S.me?.id || '') + '-' + cfg.key;
     const favs = () => ls.get(favKey) || [];
+    // Bản 9.1: điện thoại (≤ 700px) mở bảng lọc thành khay trượt từ dưới lên, mỗi nhóm thu gọn được
+    const sheetQ = window.matchMedia('(max-width:700px)');
+    let spOpen = null;
     const renderPanel = () => {
       const groups = [...new Set((cfg.filters || []).map(f => f.group || ''))];
       const fv = favs();
-      panel.innerHTML = `<div class="sp-col sp-f"><h4>${IC.filter} Bộ lọc</h4>${groups.map(g => (cfg.filters || []).filter(f => (f.group || '') === g).map(f => `<button type="button" class="sp-item ${st.filters.includes(f.key) ? 'on' : ''}" data-f="${esc(f.key)}">${esc(f.label)}</button>`).join('')).join('<hr>') || '<p class="small sp-empty">Không có bộ lọc</p>'}</div>
-        <div class="sp-col sp-g"><h4>${IC.group} Nhóm theo</h4>${(cfg.groupBys || []).map(g => `<button type="button" class="sp-item ${st.groups.includes(g.key) ? 'on' : ''}" data-g="${esc(g.key)}">${esc(g.label)}${st.groups.includes(g.key) ? ` <small>(${st.groups.indexOf(g.key) + 1})</small>` : ''}</button>`).join('') || '<p class="small sp-empty">Không có</p>'}
-          <p class="small sp-empty">Chọn nhiều mục để nhóm nhiều cấp.</p></div>
-        <div class="sp-col sp-s"><h4>${IC.star} Yêu thích</h4>
-          ${(cfg.presets || []).length ? `<p class="small sp-empty">Báo cáo có sẵn</p>${cfg.presets.map((x, i) => `<button type="button" class="sp-item" data-preset="${i}">${esc(x.label)}</button>`).join('')}<hr>` : ''}
+      const sheet = sheetQ.matches;
+      const fItems = g => (cfg.filters || []).filter(f => (f.group || '') === g).map(f => `<button type="button" class="sp-item ${st.filters.includes(f.key) ? 'on' : ''}" data-f="${esc(f.key)}" aria-pressed="${st.filters.includes(f.key)}">${esc(f.label)}</button>`).join('');
+      const gItems = (cfg.groupBys || []).map(g => `<button type="button" class="sp-item ${st.groups.includes(g.key) ? 'on' : ''}" data-g="${esc(g.key)}" aria-pressed="${st.groups.includes(g.key)}">${esc(g.label)}${st.groups.includes(g.key) ? ` <small>(${st.groups.indexOf(g.key) + 1})</small>` : ''}</button>`).join('') || '<p class="small sp-empty">Không có</p>';
+      const sBody = `${(cfg.presets || []).length ? `<p class="small sp-empty">Báo cáo có sẵn</p>${cfg.presets.map((x, i) => `<button type="button" class="sp-item" data-preset="${i}">${esc(x.label)}</button>`).join('')}<hr>` : ''}
           ${fv.map((x, i) => `<div class="sp-fav"><button type="button" class="sp-item" data-fav="${i}">${esc(x.name)}</button><button type="button" class="sp-x" data-favdel="${i}" aria-label="Xoá ${esc(x.name)}">×</button></div>`).join('')}
           ${fv.length ? '<hr>' : ''}
           <details class="sp-save"><summary class="sp-item">Lưu tìm kiếm hiện tại</summary>
-            <div class="sp-save-b"><input class="sp-name" placeholder="Tên" aria-label="Tên tìm kiếm" value="${esc(title)}"><button type="button" class="btn sm primary" data-favsave>Lưu</button></div></details></div>`;
+            <div class="sp-save-b"><input class="sp-name" placeholder="Tên" aria-label="Tên tìm kiếm" value="${esc(title)}"><button type="button" class="btn sm primary" data-favsave>Lưu</button></div></details>`;
+      const keepTop = ($('.sp-body', panel) || panel).scrollTop;
+      if (sheet) {
+        if (!spOpen) { const first = groups.includes('Trạng thái') ? 'Trạng thái' : groups[0]; spOpen = first == null ? {} : { ['f:' + first]: true }; }
+        const gLabel = g => g || (groups.length > 1 ? 'Khác' : 'Bộ lọc');
+        const nOn = g => (cfg.filters || []).filter(f => (f.group || '') === g && st.filters.includes(f.key)).length;
+        const sec = (id, label, body, n, cls = '') => `<details class="sp-sec ${cls}" data-sec="${esc(id)}" ${spOpen[id] ? 'open' : ''}><summary><span class="sp-sl">${label}</span>${n ? `<b class="sp-n" aria-label="${n} đang chọn">${n}</b>` : ''}<span class="sp-car" aria-hidden="true">›</span></summary><div class="sp-secb">${body}</div></details>`;
+        const nAll = st.filters.length + st.groups.length;
+        panel.innerHTML = `<div class="sp-head"><b class="sp-ttl">Lọc và nhóm</b><button type="button" class="sp-close" data-spclose aria-label="Đóng bảng lọc">Đóng</button></div>
+          <div class="sp-body">
+            ${groups.length && (cfg.filters || []).length ? `<p class="sp-cap sp-f">${IC.filter} Bộ lọc</p>${groups.map(g => sec('f:' + g, esc(gLabel(g)), fItems(g), nOn(g))).join('')}` : ''}
+            ${sec('g', `${IC.group} Nhóm theo`, gItems + '<p class="small sp-empty">Chọn nhiều mục để nhóm nhiều cấp.</p>', st.groups.length, 'sp-g')}
+            ${sec('s', `${IC.star} Yêu thích`, sBody, 0, 'sp-s')}
+          </div>
+          <div class="sp-foot"><button type="button" class="btn" data-spclear ${nAll ? '' : 'disabled'}>Bỏ chọn${nAll ? ` (${nAll})` : ''}</button><button type="button" class="btn primary" data-spclose>Áp dụng</button></div>`;
+        $$('.sp-sec', panel).forEach(d => d.addEventListener('toggle', () => { spOpen[d.dataset.sec] = d.open; }));
+        $$('[data-spclose]', panel).forEach(b => { b.onclick = e => { e.stopPropagation(); togglePanel(false); $('.sdrop', host).focus(); }; });
+        $('[data-spclear]', panel).onclick = () => { st.filters = []; st.groups = []; st.open = {}; st.off = 0; render(); renderPanel(); };
+      } else {
+        panel.innerHTML = `<div class="sp-col sp-f"><h4>${IC.filter} Bộ lọc</h4>${groups.map(fItems).join('<hr>') || '<p class="small sp-empty">Không có bộ lọc</p>'}</div>
+        <div class="sp-col sp-g"><h4>${IC.group} Nhóm theo</h4>${gItems}
+          <p class="small sp-empty">Chọn nhiều mục để nhóm nhiều cấp.</p></div>
+        <div class="sp-col sp-s"><h4>${IC.star} Yêu thích</h4>
+          ${sBody}</div>`;
+      }
+      ($('.sp-body', panel) || panel).scrollTop = keepTop;
       $$('[data-f]', panel).forEach(b => { b.onclick = () => { const k = b.dataset.f; st.filters = st.filters.includes(k) ? st.filters.filter(x => x !== k) : [...st.filters, k]; st.off = 0; render(); renderPanel(); }; });
       $$('[data-g]', panel).forEach(b => { b.onclick = () => { const k = b.dataset.g; st.groups = st.groups.includes(k) ? st.groups.filter(x => x !== k) : [...st.groups, k]; st.open = {}; render(); renderPanel(); }; });
       $$('[data-fav]', panel).forEach(b => { b.onclick = () => { const x = favs()[+b.dataset.fav]; if (!x) return; st.filters = [...x.filters]; st.groups = [...x.groups]; st.facets = JSON.parse(JSON.stringify(x.facets)); if (x.view) st.view = x.view; if (x.pv) st.pv = { ...st.pv, ...x.pv, closed: {} }; if (x.gv) st.gv = { ...st.gv, ...x.gv }; $$('.vsw button', host).forEach(y => y.setAttribute('aria-pressed', String(y.dataset.v === st.view))); st.off = 0; st.open = {}; render(); renderPanel(); }; });
@@ -362,14 +390,24 @@
     };
     const togglePanel = open => {
       panel.hidden = !open; $('.sdrop', host).setAttribute('aria-expanded', String(open));
-      if (open) { sugg.hidden = true; renderPanel(); }
+      // Khay đang mở: body có lớp lv-sheet-open để ẩn nút + nổi, khoá cuộn trang phía sau
+      document.body.classList.toggle('lv-sheet-open', open && sheetQ.matches);
+      if (open) { sugg.hidden = true; renderPanel(); if (sheetQ.matches) $('.sp-close', panel)?.focus({ preventScroll: true }); }
     };
+    $('.sp-dim', host).onclick = e => { e.stopPropagation(); togglePanel(false); };
+    panel.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetQ.matches) { e.preventDefault(); togglePanel(false); $('.sdrop', host).focus(); } });
+    // Qua ngưỡng điện thoại / máy tính khi khay đang mở: đóng lại cho khỏi lệch kiểu hiển thị
+    const onSheetQ = () => { if (!host.isConnected) { sheetQ.removeEventListener?.('change', onSheetQ); return; } if (!panel.hidden) togglePanel(false); };
+    sheetQ.addEventListener?.('change', onSheetQ);
+    // Chuyển trang khi khay còn mở: bỏ lớp trên body để nút + hiện lại
+    const onHash = () => { if (!host.isConnected) window.removeEventListener('hashchange', onHash); document.body.classList.remove('lv-sheet-open'); };
+    window.addEventListener('hashchange', onHash);
     $('.sdrop', host).onclick = e => { e.stopPropagation(); togglePanel(panel.hidden); };
     // Dùng đường đi của sự kiện (tính lúc bấm): mục vừa bấm bị vẽ lại vẫn được coi là ở trong bảng lọc
     const outside = e => {
-      if (!host.isConnected) { document.removeEventListener('click', outside); return; }
+      if (!host.isConnected) { document.removeEventListener('click', outside); document.body.classList.remove('lv-sheet-open'); return; }
       const path = e.composedPath ? e.composedPath() : [e.target];
-      if (!path.includes($('.sbox', host))) { panel.hidden = true; sugg.hidden = true; $('.sdrop', host).setAttribute('aria-expanded', 'false'); }
+      if (!path.includes($('.sbox', host))) { if (!panel.hidden) togglePanel(false); sugg.hidden = true; }
       if (!path.some(x => x.classList?.contains('cp-gear-w'))) gm.hidden = true;
       const cmEl = $('.colmenu', host); if (cmEl && !path.includes(cmEl) && !path.some(x => x.classList?.contains('colbtn'))) cmEl.hidden = true;
     };
@@ -382,7 +420,7 @@
     sq.addEventListener('input', () => {
       const q = sq.value.trim();
       if (!q) { sugg.hidden = true; return; }
-      panel.hidden = true;
+      if (!panel.hidden) togglePanel(false);
       sugg.innerHTML = cfg.searchFields.map((f, i) => `<button type="button" class="${i ? '' : 'act'}" data-sf="${esc(f.key)}">Tìm <b>${esc(f.label)}</b>: ${esc(q)}</button>`).join('');
       sugg.hidden = false;
       $$('[data-sf]', sugg).forEach(b => { b.onclick = () => addFacet(b.dataset.sf, q); });
@@ -393,7 +431,7 @@
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!items.length) return; items[i]?.classList.remove('act'); items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].classList.add('act'); }
       else if (e.key === 'Enter') { e.preventDefault(); const a = items[i] || items[0]; if (a && sq.value.trim()) addFacet(a.dataset.sf, sq.value.trim()); }
       else if (e.key === 'Backspace' && !sq.value) { if (st.facets.length) st.facets.pop(); else if (st.groups.length) st.groups = []; else st.filters.pop(); render(); }
-      else if (e.key === 'Escape') { sugg.hidden = true; panel.hidden = true; }
+      else if (e.key === 'Escape') { sugg.hidden = true; if (!panel.hidden) togglePanel(false); }
     });
     $$('.vsw button', host).forEach(b => { b.onclick = () => { st.view = b.dataset.v; $$('.vsw button', host).forEach(x => x.setAttribute('aria-pressed', x === b)); render(); }; });
     $('[data-xls]', host).onclick = () => exportXls();

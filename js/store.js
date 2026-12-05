@@ -296,6 +296,8 @@
       async savePickingOps(id, ops) { chk(await sb.rpc('save_picking_ops', { p_id: id, p_ops: ops })); },
       async payCommissions(lineIds, head) { return chk(await sb.rpc('pay_commissions', { p_line_ids: lineIds, p_head: head })); },
       async saveSetting(key, value) { chk(await sb.from('app_settings').upsert({ key, value }).select().single()); },
+      // Bản 9.1: xem trước mã khách sẽ tự sinh (không tăng bộ đếm)
+      async custCodeSuggest(name, provOld, prov) { return chk(await sb.rpc('customer_code_suggest', { p_name: name || '', p_prov_old: provOld || '', p_prov: prov || '' })); },
       async deleteCount(id) { chk(await sb.from('stock_counts').delete().eq('id', id).select().single()); },
       // Hoạt động, trao đổi, thông báo: ghi bảng; người nhận thông báo do trigger trong SQL bản 6.0 tạo
       async saveActivity(a) { const { id, ...r } = a; return id ? chk(await sb.from('activities').update(r).eq('id', id).select().single()) : chk(await sb.from('activities').insert(r).select().single()); },
@@ -366,10 +368,14 @@
       product: { name: 'Tên', sku: 'Mã', unit: 'Đơn vị', price: 'Giá bán', min_qty: 'Tồn tối thiểu', active: 'Đang bán', tracking: 'Theo dõi', categ_id: 'Danh mục', brand_id: 'Brand' }
     };
     const TABLE_MODEL = { customers: 'customer', suppliers: 'supplier', products: 'product', sales_programs: 'program' };
-    // Mã khách tự sinh KH00001 (như trigger customers_auto_code, supabase/11)
-    function nextCustCode() {
-      let n = Math.max(0, ...db.customers.map(c => Number((/^KH(\d+)$/.exec(c.code || '') || [])[1] || 0))) + 1, v;
-      do { v = 'KH' + String(n++).padStart(5, '0'); } while (db.customers.some(c => String(c.code || '').toLowerCase() === v.toLowerCase()));
+    // Bản 9.1: mã khách tự sinh <TỈNH>_<TÊN><STT><MM><YY>, STT đếm lại mỗi tháng (như trigger customers_auto_code, supabase/12)
+    const codeTaken = v => db.customers.some(c => String(c.code || '').toLowerCase() === v.toLowerCase());
+    function nextCustCode(c = {}, peek = false) {
+      const [ym, mmyy] = vnYm(), base = custCodeBase(c.name, c.province_old, c.province);
+      db.code_counters ||= {};
+      let n = db.code_counters[ym] || 0, v;
+      do { n++; v = custCodeFmt(base, n, mmyy); } while (codeTaken(v));
+      if (!peek) db.code_counters[ym] = n;
       return v;
     }
     // Công nợ khách và tuổi đơn nợ cũ nhất (như customer_debt_state, supabase/11)
@@ -392,7 +398,7 @@
     }
     const resName = (model, id) => {
       if (!model) return '';
-      const t = { order: 'orders', purchase: 'purchases', customer: 'customers', supplier: 'suppliers', product: 'products', picking: 'pickings', count: 'stock_counts', warranty: 'warranty_claims' }[model];
+      const t = { order: 'orders', purchase: 'purchases', customer: 'customers', supplier: 'suppliers', product: 'products', picking: 'pickings', count: 'stock_counts', warranty: 'warranty_claims', program: 'sales_programs' }[model];
       const r = t && db[t].find(x => x.id === id);
       if (!r) return '';
       if (model === 'order' || model === 'purchase') return `${r.code} · ${r.partner_name}`;
@@ -875,13 +881,24 @@
     if (db && !db.v90) {
       T90L.forEach(k => { db[k] ||= []; });
       db.customers.forEach(c => { if (!c.party_type || c.party_type === 'to_chuc') c.party_type = c.tax_code ? 'cong_ty' : 'ho_kinh_doanh'; });
-      db.customers.slice().sort((a, b) => a.id - b.id).forEach(c => { if (!String(c.code || '').trim()) c.code = nextCustCode(); });
+      // Như supabase/11: khách cũ chưa có mã nhận mã KH00001... (bản 9.1 chỉ đổi cách sinh mã cho khách mới)
+      let kn = Math.max(0, ...db.customers.map(c => Number((/^KH(\d+)$/.exec(c.code || '') || [])[1] || 0)));
+      db.customers.slice().sort((a, b) => a.id - b.id).forEach(c => { if (!String(c.code || '').trim()) { let v; do { v = 'KH' + String(++kn).padStart(5, '0'); } while (codeTaken(v)); c.code = v; } });
       const addM = (kind, name, seq, data = {}) => { name = String(name || '').trim(); if (name && !db.master_items.some(m => m.kind === kind && m.name.toLowerCase() === name.toLowerCase())) db.master_items.push({ id: nextId('master_items'), kind, name, seq, active: true, data, note: '', created_at: nowIso() }); };
       ['Đại lý cấp 1', 'Đại lý cấp 2', 'Cửa hàng', 'Thợ / đội thi công', 'Công trình', 'Khách lẻ'].forEach((n, i) => addM('nhom_khach', n, (i + 1) * 10));
       ['Sales tự tìm', 'Khách cũ giới thiệu', 'Hãng giới thiệu', 'Facebook', 'Zalo', 'Website', 'Hội chợ', 'Khác'].forEach((n, i) => addM('nguon_khach', n, (i + 1) * 10));
       db.customers.forEach(c => { addM('nhom_khach', c.cust_group, 90); addM('nguon_khach', c.source, 90); addM('chanh_xe', c.chanh_name, 90, { phone: c.chanh_phone || '', address: c.chanh_address || '' }); });
       db.settings.debt_policy ||= { mode: 'canh_bao', limit: null, days: 30 };
       db.v90 = 1; save();
+    }
+    // Bản 9.1: như supabase/12 (loại hình 4 giá trị, mã khách theo tỉnh + tên + tháng, nhóm khách DLA ... LE)
+    if (db && !db.v91) {
+      db.code_counters ||= {};
+      const addG = (name, seq) => { if (!db.master_items.some(m => m.kind === 'nhom_khach' && m.name.toLowerCase() === name.toLowerCase())) db.master_items.push({ id: nextId('master_items'), kind: 'nhom_khach', name, seq, active: true, data: {}, note: '', created_at: nowIso() }); };
+      ['DLA', 'DLB', 'DLC', 'DA1', 'DA2', 'DA3', 'LE'].forEach((n, i) => addG(n, (i + 1) * 10));
+      const OLD = ['Đại lý cấp 1', 'Đại lý cấp 2', 'Cửa hàng', 'Thợ / đội thi công', 'Công trình', 'Khách lẻ'];
+      db.master_items.forEach(m => { if (m.kind === 'nhom_khach' && m.active !== false && OLD.includes(m.name) && !db.customers.some(c => c.cust_group === m.name)) m.active = false; });
+      db.v91 = 1; save();
     }
     ['dolthai-demo-v1', 'dolthai-demo-v2', 'dolthai-demo-v3', 'dolthai-demo-v4'].forEach(k => ls.del(k));
 
@@ -934,8 +951,8 @@
       if (t === 'payroll_runs' && !row.id && db.payroll_runs.some(x => x.month === r.month)) throw new Error('Tháng này đã có bảng lương chốt');
       // ----- Bản 9.0: như ràng buộc, trigger của supabase/11 -----
       if (t === 'customers') {
-        if ('party_type' in r && r.party_type && !['ca_nhan', 'ho_kinh_doanh', 'cong_ty'].includes(r.party_type)) throw new Error('Loại hình khách không hợp lệ');
-        if (!row.id) { r.party_type ||= 'ho_kinh_doanh'; r.code = String(r.code || '').trim() || nextCustCode(); }
+        if ('party_type' in r && r.party_type && !['cong_ty', 'ho_kinh_doanh', 'ca_nhan_kd', 'ca_nhan'].includes(r.party_type)) throw new Error('Loại hình khách không hợp lệ');
+        if (!row.id) { r.party_type ||= 'ho_kinh_doanh'; r.code = String(r.code || '').trim() || nextCustCode(r); }
       }
       if (t === 'master_items') {
         const cur = row.id ? db.master_items.find(x => x.id === row.id) : null;
@@ -1571,6 +1588,7 @@
       },
       async payCommissions(ids, head) { need(isMgr()); const p = payCommRaw(ids, head); save(); return delay(p); },
       async saveSetting(key, value) { need(isMgr()); db.settings[key] = value; save(); },
+      async custCodeSuggest(name, provOld, prov) { return nextCustCode({ name, province_old: provOld, province: prov }, true); },
       // ----- Chốt sổ -----
       async closePeriod(row) {
         need(isMgr());
@@ -1658,8 +1676,29 @@
     return false;
   }
 
+  // ----- Bản 9.1: mã khách <TỈNH>_<TÊN><STT><MM><YY> (như customer_code_prov / customer_code_name, supabase/12) -----
+  const asciiUp = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toUpperCase();
+  const CODE_PRE = ['CONG TY TNHH', 'CTY TNHH', 'NHA PHAN PHOI', 'HO KINH DOANH', 'CUA HANG', 'DAI LY', 'CONG TY', 'TNHH', 'CTY', 'HKD', 'TIEM', 'SHOP', 'NPP', 'CH', 'DL'];
+  function custCodeProv(provOld, prov) {
+    let x = asciiUp(String(provOld || '').trim() || String(prov || '').trim());
+    if (!x) return 'KH';
+    if (['TPHCM', 'HCM', 'HOCHIMINH', 'TPHOCHIMINH', 'THANHPHOHOCHIMINH'].includes(x.replace(/[^A-Z0-9]/g, ''))) return 'HCM';
+    x = x.replace(/^\s*(THANH PHO\s+|TP\.?\s*)/, '').replace(/[^A-Z0-9]+/g, ' ').trim();
+    return x.split(' ').filter(Boolean).map(w => w[0]).join('') || 'KH';
+  }
+  function custCodeName(name) {
+    let x = String(name || ''); const i = x.indexOf(' - '); if (i >= 0) x = x.slice(0, i);
+    x = asciiUp(x).replace(/[^A-Z0-9]+/g, ' ').trim();
+    for (let again = true; again;) { again = false; for (const p of CODE_PRE) if (x.startsWith(p + ' ')) { x = x.slice(p.length + 1).trim(); again = true; break; } }
+    return x.replace(/ /g, '').slice(0, 10) || 'KH';
+  }
+  const custCodeBase = (name, provOld, prov) => custCodeProv(provOld, prov) + '_' + custCodeName(name);
+  // Tháng theo giờ Việt Nam: [YYYY-MM, MMYY]
+  const vnYm = (at = new Date()) => { const d = new Date(new Date(at).getTime() + 7 * 3600e3).toISOString(); return [d.slice(0, 7), d.slice(5, 7) + d.slice(2, 4)]; };
+  const custCodeFmt = (base, n, mmyy) => base + (n < 10 ? '0' + n : String(n)) + mmyy;
+
   window.Store = {
-    viErr, DOC,
+    viErr, DOC, custCodeBase,
     create() {
       if (key && looksSecret(key)) throw new Error('js/config.js đang chứa SECRET key. Xoá ngay, chỉ dùng Publishable key (sb_publishable_...), và vào Supabase tạo lại secret key mới.');
       const a = !key || forceDemo ? demoAdapter() : supabaseAdapter();

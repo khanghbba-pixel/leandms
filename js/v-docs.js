@@ -289,6 +289,7 @@
       ${thu && !isNew && live.approval_state === 'duyet' && live.status === 'moi' ? `<div class="banner ok">${D.icon('check')}<span>Giá đã được ${esc(D.nameOf(live.approval_by))} duyệt. Đổi giá sẽ phải duyệt lại.</span></div>` : ''}
       ${thu && !isNew && live.help_reason ? `<div class="banner bad">${D.icon('alert')}<span><b>Cần hỗ trợ: ${esc(D.HELP[live.help_reason] || '')}.</b> ${esc(live.help_note || '')} · nhờ ${esc(D.nameOf(live.help_to))} lúc ${D.fmtDT(live.help_at)}</span></div>` : ''}
       ${thu && !isNew && D.isOverdue(live) ? `<div class="banner warn">${D.icon('clock')}<span>Đơn đã ở giai đoạn "${D.STAGES[D.stageOf(live)].label}" ${num(D.stageDays(live))} ngày, quá hạn ${num(D.slaDays(D.stageOf(live)))} ngày.</span></div>` : ''}
+      ${thu ? '<div id="debtb"></div>' : ''}
       ${stockWarn.length ? `<div class="banner warn">${D.icon('alert')}<span>Không đủ hàng để xuất: ${esc(stockWarn.join('; '))}.</span></div>` : ''}
       ${lockedDoc ? `<div class="banner warn">${D.icon('lock')}<span>Đơn thuộc kỳ đã chốt sổ (đến ${fmtDate(D.lockDate())}): chỉ xem, không sửa, huỷ hay mở lại được; vẫn xuất kho và giao hàng bình thường.</span></div>` : ''}
       ${!isNew && !canEdit ? `<p class="small" style="margin:0 0 12px">${isFinal ? 'Chứng từ đã đóng, chỉ Quản lý sửa được.' : 'Chứng từ của người khác, bạn chỉ xem.'}</p>` : ''}
@@ -317,6 +318,7 @@
             </details>
             <label class="frow"><span>Ghi chú</span><span class="fval"><textarea name="note" rows="2" ${dis} placeholder="${thu ? 'Giờ giao, yêu cầu riêng...' : 'Điều kiện giao, quy cách...'}">${esc(o.note)}</textarea></span></label>
             ${isNew && thu ? `<label class="frow"><span>Đặt cọc (tạo phiếu thu)</span><span class="fval"><input name="deposit" class="money" inputmode="numeric" placeholder="0"></span></label><label class="frow"><span>Hình thức cọc</span><span class="fval"><select name="dep_method">${Object.entries(D.METHOD).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></span></label>` : ''}
+            ${editable ? '<button type="button" class="btn tint ph-next" id="phnext">Tiếp: thêm hàng ›</button>' : ''}
           </fieldset>
         </div>
         <div class="split-r">
@@ -398,6 +400,8 @@
     const lt = editable ? D.lineTools({ head: $('.li-head', v), lines, disc: true, addLine: it => addLine(it), read: r => readRow(r), onQty: r => applyRule(r), onChange: () => { markDirty(); calc(); } }) : null;
     const applyRule = r => {
       if (!thu || r.dataset.manual || !editable) return;
+      // Bản 9.1: dòng chưa chọn sản phẩm thì chưa điền chiết khấu (tránh hiện sẵn 25% ở dòng trống)
+      if (!Number(r.dataset.pid) && !$('.nm', r)?.value.trim()) { setCk(r, 0); r.dataset.rule = ''; return; }
       const rule = D.suggestLineDiscount(partnerId, Number(r.dataset.pid) || null, parseQty($('.qty', r).value), f.order_date.value || today());
       setCk(r, rule ? rule.percent : 0);
       r.dataset.rule = rule ? rule.name : '';
@@ -423,8 +427,12 @@
         const sp = thu && p && spOfCust(p.id);
         if (sp && f.salesperson_id && f.salesperson_id.value !== sp) { f.salesperson_id.value = sp; f.salesperson_id.dispatchEvent(new Event('change')); }
         markDirty(); $$('.li', lines).forEach(applyRule); calc();
+        // Bản 9.1 (điện thoại): báo giá mới, chọn khách xong thì sang luôn phần Dòng hàng
+        if (p && isNew && $('.split.ph.ph-info', v) && !readItems().some(i => i.product_name)) setTimeout(goLines, 250);
       }
     });
+    function goLines() { $('.ftabs button[data-tab="lines"]', v)?.click(); window.scrollTo({ top: 0 }); }
+    const phn = $('#phnext', v); if (phn) phn.onclick = goLines;
     f.order_date.addEventListener('change', () => { $$('.li', lines).forEach(applyRule); calc(); });
     const addLine = (it = {}) => {
       const row = document.createElement('div');
@@ -520,6 +528,9 @@
       // Chỉ chuyển sang % khi có chính sách chiết khấu đơn; không có thì giữ ₫ như đơn đã lưu (đơn lưu chiết khấu bằng tiền)
       if (thu && editable && !discTouched) { if (or) f.dunit.value = 'pct'; f.discount.value = or ? String(or.percent).replace('.', ',') : ''; }
       const d = draft();
+      // Bản 9.1: khách vượt hạn mức hoặc có nợ quá hạn thì báo ngay khi lập báo giá
+      const dbx = thu && $('#debtb', v);
+      if (dbx) dbx.innerHTML = (isNew || o.status === 'moi') && D.debtBanner ? D.debtBanner(S.customers.find(x => x.id === partnerId), d.total, o.id) : '';
       $('#dhint', v).innerHTML = or && !discTouched ? `Theo "${esc(or.name)}"` : f.dunit.value === 'pct' && d.discount ? `= ${money(d.discount)}` : '';
       const lineDisc = Math.round(list - d.subtotal);
       $('#tot', v).innerHTML = `${lineDisc ? `<div><span class="muted">Tiền hàng theo giá bán</span><span>${money(list)}</span></div><div><span class="muted">Chiết khấu dòng</span><span>-${money(lineDisc)}</span></div>` : ''}

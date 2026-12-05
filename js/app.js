@@ -231,6 +231,8 @@
     document.body.classList.toggle('at-home', !page);
     document.body.classList.toggle('at-khac', page === 'khac');
     const two = parts.slice(0, 2).join('/');
+    // Bản 9.1: màn chọn khách check-in đã có nút trên từng thẻ, bỏ nút + nổi (che nút Check-in)
+    document.body.classList.toggle('no-fab', two === 'vieng-tham/chon');
     markNav(qs && params.get('status') ? raw : ['kho', 'cong-no', 'hoa-hong', 'tong-quan', 'lien-he', 'ke-toan', 'hoat-dong'].includes(page) ? two : page);
     $$('.dd.open').forEach(x => x.classList.remove('open'));
     $('#modal').innerHTML = '';

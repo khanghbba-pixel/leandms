@@ -1,0 +1,41 @@
+/* Bản 9.0: Chương trình bán hàng (js/v-programs.js) */
+.pg-sum{display:flex;flex-direction:column;gap:12px;margin:4px 0 16px;padding:14px;border-radius:12px;background:var(--surface-2)}
+.pg-sum-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.pg-sum-h .small{color:var(--muted)}
+.pg-run-bar{height:8px;border-radius:4px;background:var(--fill);overflow:hidden}
+.pg-run-bar i{display:block;height:100%;border-radius:4px;background:var(--good)}
+.pg-run-t{display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pg-run-t b{color:var(--ink);font-weight:600}
+.pg-ks{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px 14px}
+.pg-k{display:flex;flex-direction:column;gap:2px;min-width:0}
+.pg-k span{font-size:12.5px;color:var(--muted)}
+.pg-k b{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pg-k small{font-size:12px;color:var(--muted)}
+
+.pg-joins{display:flex;flex-direction:column;gap:14px}
+.pg-jh{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.pg-jh .small{margin:0;color:var(--muted);flex:1 1 220px}
+.pg-sugg{padding:12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.pg-sugg h3{margin:0 0 8px;font-size:14px}
+.pg-srow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-top:.5px solid var(--line)}
+.pg-srow:first-of-type{border-top:0}
+.pg-srow>span,.pg-j-m{display:flex;flex-direction:column;gap:2px;min-width:0}
+.pg-srow small,.pg-j-m small{font-size:12.5px;color:var(--muted)}
+.pg-jl{display:flex;flex-direction:column}
+.pg-j{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:.5px solid var(--line)}
+.pg-j:first-child{border-top:0}
+.pg-j-m{flex:1}
+.pg-j-m a{color:inherit;text-decoration:none}
+.pg-j-m small a{color:var(--accent)}
+.pg-j-n{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pg-j-n small{font-size:12px;color:var(--good)}
+.pg-fit,.pg-chk{margin:0;color:var(--good)}
+.pg-fit,.pg-chk.bad{color:var(--warn)}
+
+@media (max-width:640px){
+  .pg-j{flex-wrap:wrap;row-gap:6px}
+  .pg-j-m{flex:0 0 100%}
+  .pg-j-n{flex:1;align-items:flex-start}
+  .pg-j .btn{margin-left:auto;min-height:40px}
+  .pg-jh .btn{width:100%;min-height:44px}
+}

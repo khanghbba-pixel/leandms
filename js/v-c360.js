@@ -1,0 +1,220 @@
+// Bản 9.1: các tab mới của trang khách hàng: Thị trường, Hình ảnh, Timeline, Hoạt động; ô KPI tốc độ thanh toán.
+// Gắn từ v-partners.js: tabs = [...tabs, ...D.c360Tabs(c)]; renderTab: if (D.c360Render(k, el, c)) return;
+(() => {
+  'use strict';
+  const D = window.DMS;
+  const { $, $$, esc, money, num, fmtDate, S } = D;
+  const fmtDT = x => (x ? D.fmtDT(x) : '');
+  const mgr = () => D.isMgr();
+  const mine = r => mgr() || r.created_by === S.me?.id;
+  const PERIOD = { tuan: 'tuần', thang: 'tháng', quy: 'quý', nam: 'năm' };
+  const PER_MONTH = { tuan: 52 / 12, thang: 1, quy: 1 / 3, nam: 1 / 12 };
+  D.PHOTO_KIND = { mat_tien: 'Mặt tiền', ke_hang: 'Kệ hàng', trung_bay: 'Trưng bày', kho: 'Kho', san_pham_doi_thu: 'Sản phẩm đối thủ', khac: 'Khác', checkin: 'Check-in' };
+  const qtyTxt = x => String(Number(x)).replace('.', ',');
+  const nccTxt = s => (/^(ncc\b|nhà cung cấp)/i.test(s) ? s : 'NCC ' + s);
+
+  const markets = c => (S.customer_markets || []).filter(m => m.customer_id === c.id).sort((a, b) => String(b.seen_date).localeCompare(String(a.seen_date)) || b.id - a.id);
+  const photos = c => [
+    ...(S.customer_photos || []).filter(p => p.customer_id === c.id).map(p => ({ id: p.id, src: p.photo, kind: p.kind || 'khac', at: p.taken_at || p.created_at, by: p.created_by, note: p.note || '', row: p })),
+    ...(S.sales_visits || []).filter(x => x.customer_id === c.id && x.photo).map(x => ({ id: 'v' + x.id, src: x.photo, kind: 'checkin', at: x.check_in_at || x.visit_date, by: x.profile_id, note: [D.VISIT_RESULT?.[x.result], x.note].filter(Boolean).join(' · '), visit: x }))
+  ].sort((a, b) => String(b.at).localeCompare(String(a.at)));
+
+  D.c360Tabs = c => {
+    const nm = markets(c).length, np = photos(c).length;
+    const na = (S.activities || []).filter(a => a.model === 'customer' && a.res_id === c.id).length;
+    return [['market', `Thị trường${nm ? ` <span class="c">${nm}</span>` : ''}`], ['photos', `Hình ảnh${np ? ` <span class="c">${np}</span>` : ''}`], ['timeline', 'Timeline'], ['acts', `Hoạt động${na ? ` <span class="c">${na}</span>` : ''}`]];
+  };
+
+  D.c360Render = (key, el, c) => {
+    if (key === 'market') { marketTab(el, c); return true; }
+    if (key === 'photos') { photoTab(el, c); return true; }
+    if (key === 'timeline') { timelineTab(el, c); return true; }
+    if (key === 'acts') { D.activityTab(el, 'customer', c.id, c.name); return true; }
+    return false;
+  };
+
+  // Ô KPI "Tốc độ thanh toán" cho Tổng quan 360
+  D.c360PayKpi = c => {
+    const s = D.payStats ? D.payStats(c.id) : null;
+    if (!s || !s.n) return '<div><span class="k">Tốc độ thanh toán</span><b class="muted">Chưa có đơn trả đủ</b><small>tính khi khách trả đủ ít nhất 1 đơn</small></div>';
+    const late = s.limit != null && s.avg > s.limit;
+    return `<div><span class="k">Tốc độ thanh toán</span><b class="${late ? 'owe' : ''}">TB ${num(s.avg)} ngày trả đủ</b><small>${s.onTime != null ? `${Math.round(s.onTime * 100)}% đúng hạn ${num(s.limit)} ngày · ` : ''}${num(s.n)} đơn</small></div>`;
+  };
+
+  // ================= Thị trường =================
+  function marketTab(el, c) {
+    const rows = markets(c);
+    const sup = {}, brand = {};
+    rows.forEach(m => {
+      if (m.supplier_name) sup[m.supplier_name] = Math.max(sup[m.supplier_name] || 0, Number(m.share_pct) || 0);
+      if (m.brand_name) brand[m.brand_name] = (brand[m.brand_name] || 0) + 1;
+    });
+    // Sản lượng ước theo tháng: mỗi sản phẩm lấy ghi nhận mới nhất, quy về tháng
+    const latest = {};
+    rows.forEach(m => { const k = [m.supplier_name, m.brand_name, m.product_name].join('|').toLowerCase(); if (!latest[k]) latest[k] = m; });
+    const est = Object.values(latest).filter(m => m.qty != null && m.qty !== '');
+    const byUnit = {}; let val = 0;
+    est.forEach(m => { const q = Number(m.qty) * (PER_MONTH[m.period] || 1); const u = m.unit || 'đơn vị'; byUnit[u] = (byUnit[u] || 0) + q; if (m.price != null && m.price !== '') val += q * Number(m.price); });
+    el.innerHTML = `<div class="mk-head"><div><h2>Thị trường của khách</h2><p class="small">Khách đang lấy hàng của ai, brand nào, bán chạy gì và bao nhiêu. Sales ghi khi đi thị trường.</p></div>
+        <button type="button" class="btn primary" data-mknew>+ Ghi nhận</button></div>
+      ${rows.length ? `<div class="c360-kpi mk-sum">
+        <div><span class="k">Đang lấy hàng của</span><b>${Object.keys(sup).length ? Object.entries(sup).map(([n, p]) => esc(n) + (p ? ` <small>${num(p)}%</small>` : '')).join(', ') : '<span class="muted">Chưa ghi</span>'}</b></div>
+        <div><span class="k">Brand đang bán</span><b>${Object.keys(brand).length ? Object.keys(brand).map(esc).join(', ') : '<span class="muted">Chưa ghi</span>'}</b></div>
+        <div><span class="k">Sản lượng ước / tháng</span><b>${Object.keys(byUnit).length ? Object.entries(byUnit).map(([u, q]) => `${qtyTxt(Math.round(q * 10) / 10)} ${esc(u)}`).join(' · ') : '<span class="muted">Chưa ghi số lượng</span>'}</b><small>${val ? 'khoảng ' + money(Math.round(val)) + ' / tháng' : ''}</small></div>
+      </div>` : ''}
+      ${rows.length ? `<div class="list mk-list">${rows.map(m => `<button type="button" class="item mk-it" data-mk="${m.id}">
+          <span class="main"><b>${esc([m.product_name, m.brand_name].filter(Boolean).join(' · ') || m.supplier_name)}</b>
+            <span>${esc([m.supplier_name ? nccTxt(m.supplier_name) : '', m.qty != null && m.qty !== '' ? `${qtyTxt(m.qty)} ${m.unit || ''}/${PERIOD[m.period] || 'tháng'}`.replace(' /', '/') : '', m.share_pct != null && m.share_pct !== '' ? `chiếm ${num(m.share_pct)}%` : ''].filter(Boolean).join(' · '))}</span>
+            <span class="small">${fmtDate(m.seen_date)} · ${esc(D.nameOf(m.created_by))}${m.note ? ' · ' + esc(m.note) : ''}</span></span>
+          <span class="side">${m.price != null && m.price !== '' ? `<b>${money(m.price)}</b>` : ''}</span></button>`).join('')}</div>`
+        : `<div class="mk-empty">${D.empty('Chưa có ghi nhận thị trường')}<p class="small muted">Ví dụ: khách lấy loa JBL của NCC Minh Phát, bán khoảng 20 cái mỗi tháng, giá 1.200.000 ₫.</p></div>`}`;
+    $('[data-mknew]', el).onclick = () => marketSheet(c, null, () => marketTab(el, c));
+    $$('[data-mk]', el).forEach(b => { b.onclick = () => marketSheet(c, rows.find(m => m.id === Number(b.dataset.mk)), () => marketTab(el, c)); });
+  }
+
+  function marketSheet(c, m, after) {
+    const isNew = !m, can = isNew || mine(m), dis = can ? '' : 'disabled';
+    const dl = (id, list) => `<datalist id="${id}">${[...new Set(list.filter(Boolean))].map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
+    const all = S.customer_markets || [];
+    D.sheet({
+      title: isNew ? 'Ghi nhận thị trường' : 'Thị trường: ' + (m.product_name || m.brand_name || m.supplier_name),
+      sub: isNew ? esc(c.name) : `${esc(D.nameOf(m.created_by))} ghi ${fmtDate(m.seen_date)}${can ? '' : '. Chỉ người ghi hoặc Quản lý sửa được.'}`,
+      submit: can ? 'Lưu' : 'Đóng',
+      body: `<div class="form-grid">
+        <label class="field wide"><span>NCC khách đang lấy hàng</span><input name="supplier_name" list="mk-sup" value="${esc(m?.supplier_name || '')}" placeholder="Có thể là đối thủ hoặc chính mình" ${dis}>${dl('mk-sup', all.map(x => x.supplier_name))}</label>
+        <label class="field"><span>Brand</span><input name="brand_name" list="mk-br" value="${esc(m?.brand_name || '')}" ${dis}>${dl('mk-br', [...all.map(x => x.brand_name), ...(S.brands || []).map(b => b.name)])}</label>
+        <label class="field"><span>Sản phẩm chủ lực</span><input name="product_name" value="${esc(m?.product_name || '')}" ${dis}></label>
+        <label class="field"><span>Giá khách đang mua</span><input name="price" class="money" inputmode="numeric" value="${D.fmtMoneyInput(m?.price ?? '')}" placeholder="0" ${dis}></label>
+        <label class="field"><span>Tỉ trọng trong cửa hàng (%)</span><input name="share_pct" inputmode="decimal" value="${esc(m?.share_pct ?? '')}" placeholder="vd 40" ${dis}></label>
+        <label class="field"><span>Số lượng</span><input name="qty" inputmode="decimal" value="${esc(m?.qty != null ? qtyTxt(m.qty) : '')}" ${dis}></label>
+        <label class="field"><span>Đơn vị</span><input name="unit" value="${esc(m?.unit || '')}" placeholder="cái, bộ, thùng" ${dis}></label>
+        <label class="field"><span>Mỗi</span><select name="period" ${dis}>${Object.entries(PERIOD).map(([k, t]) => `<option value="${k}" ${(m?.period || 'thang') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label class="field"><span>Ngày ghi nhận</span><input name="seen_date" type="date" value="${esc(m?.seen_date || D.today())}" ${dis}></label>
+        <label class="field wide"><span>Ghi chú</span><textarea name="note" rows="2" ${dis}>${esc(m?.note || '')}</textarea></label></div>`,
+      onOpen: form => D.moneyBlur?.(form),
+      danger: !isNew && can ? { label: 'Xoá', run: async () => {
+        if (!(await D.confirm('Xoá ghi nhận này?', 'Không lấy lại được.', 'Xoá'))) return false;
+        const ok = await D.attempt(() => D.Store.deleteRow('customer_markets', m.id), 'Đã xoá');
+        if (ok) { await D.refresh(true); after?.(); }
+        return ok;
+      } } : null,
+      onSubmit: async form => {
+        if (!can) return true;
+        const n = x => { const s = String(x || '').trim().replace(',', '.'); return s === '' ? null : Number(s); };
+        const row = {
+          id: m?.id, customer_id: c.id, supplier_name: form.supplier_name.value.trim(), brand_name: form.brand_name.value.trim(), product_name: form.product_name.value.trim(),
+          price: form.price.value.trim() ? D.parseMoney(form.price.value) : null, qty: n(form.qty.value), unit: form.unit.value.trim(), period: form.period.value,
+          share_pct: n(form.share_pct.value), seen_date: form.seen_date.value || D.today(), note: form.note.value.trim()
+        };
+        if (!(row.supplier_name + row.brand_name + row.product_name)) { D.toast('Ghi ít nhất NCC, brand hoặc sản phẩm', 'bad'); form.supplier_name.focus(); return false; }
+        if ([row.qty, row.share_pct].some(x => x != null && !Number.isFinite(x))) { D.toast('Số lượng, tỉ trọng phải là số', 'bad'); return false; }
+        if (row.share_pct != null && (row.share_pct < 0 || row.share_pct > 100)) { D.toast('Tỉ trọng từ 0 tới 100%', 'bad'); form.share_pct.focus(); return false; }
+        const ok = await D.attempt(() => D.Store.saveRow('customer_markets', row), isNew ? 'Đã ghi nhận' : 'Đã lưu');
+        if (!ok) return false;
+        await D.refresh(true); after?.();
+        return true;
+      }
+    });
+  }
+
+  // ================= Hình ảnh =================
+  function photoTab(el, c, kindSel) {
+    const all = photos(c);
+    const k = kindSel || el._pk || '';
+    el._pk = k;
+    const list = k ? all.filter(p => p.kind === k) : all;
+    const kinds = Object.keys(D.PHOTO_KIND).filter(x => all.some(p => p.kind === x));
+    let last = '';
+    el.innerHTML = `<div class="mk-head"><div><h2>Hình ảnh cửa hàng</h2><p class="small">Ảnh Sales chụp và ảnh lúc check-in, mới nhất ở trên.</p></div>
+        <button type="button" class="btn primary" data-phnew>${D.icon('image')} Chụp / tải ảnh</button></div>
+      ${kinds.length > 1 ? `<div class="c3-chips ph-chips" role="group" aria-label="Lọc loại ảnh"><button type="button" class="chip" data-pk="" aria-pressed="${!k}">Tất cả ${num(all.length)}</button>${kinds.map(x => `<button type="button" class="chip" data-pk="${x}" aria-pressed="${k === x}">${esc(D.PHOTO_KIND[x])} ${num(all.filter(p => p.kind === x).length)}</button>`).join('')}</div>` : ''}
+      ${list.length ? `<div class="ph-tl">${list.map((p, i) => {
+        const day = String(p.at).slice(0, 10), head = day !== last ? `${last ? '</div>' : ''}<div class="tl-day"><span>${fmtDate(day)}</span></div><div class="ph-grid">` : '';
+        last = day;
+        return `${head}<button type="button" class="ph-it" data-ph="${i}" aria-label="Xem ảnh ${esc(D.PHOTO_KIND[p.kind] || '')} ngày ${fmtDate(day)}"><img src="${esc(p.src)}" alt="" width="160" height="160" loading="lazy"><span class="ph-k">${esc(D.PHOTO_KIND[p.kind] || 'Khác')}</span></button>`;
+      }).join('')}</div></div>` : `<div class="mk-empty">${D.empty('Chưa có ảnh')}<p class="small muted">Chụp mặt tiền, kệ hàng, khu trưng bày để lần sau biết cửa hàng thay đổi ra sao.</p></div>`}`;
+    $('[data-phnew]', el).onclick = () => newPhoto(c, () => photoTab(el, c));
+    $$('[data-pk]', el).forEach(b => { b.onclick = () => { el._pk = b.dataset.pk; photoTab(el, c, b.dataset.pk); }; });
+    $$('[data-ph]', el).forEach(b => { b.onclick = () => viewPhoto(c, list[Number(b.dataset.ph)], () => photoTab(el, c)); });
+  }
+
+  async function newPhoto(c, after) {
+    let raw;
+    try { raw = await D.pickImage(1600); } catch (e) { if (!/Chưa chọn/.test(e.message)) D.toast(e.message, 'bad'); return; }
+    D.sheet({
+      title: 'Lưu ảnh cửa hàng', sub: esc(c.name),
+      body: `<img class="ph-big" src="${esc(raw)}" alt="Ảnh vừa chọn" width="600" height="400">
+        <div class="form-grid">
+          <label class="field"><span>Loại ảnh</span><select name="kind">${Object.entries(D.PHOTO_KIND).filter(([x]) => x !== 'checkin').map(([x, t]) => `<option value="${x}">${esc(t)}</option>`).join('')}</select></label>
+          <label class="field wide"><span>Ghi chú</span><input name="note" placeholder="vd kệ loa mới, trưng bày brand đối thủ"></label></div>`,
+      onSubmit: async form => {
+        const ok = await D.attempt(async () => {
+          const url = await D.saveImage('customers', raw, 1200);
+          return D.Store.saveRow('customer_photos', { customer_id: c.id, photo: url, kind: form.kind.value, note: form.note.value.trim(), taken_at: new Date().toISOString() });
+        }, 'Đã lưu ảnh');
+        if (!ok) return false;
+        await D.refresh(true); after?.();
+        return true;
+      }
+    });
+  }
+
+  function viewPhoto(c, p, after) {
+    const can = p.row && mine(p.row);
+    D.sheet({
+      title: `${D.PHOTO_KIND[p.kind] || 'Ảnh'} · ${fmtDate(String(p.at).slice(0, 10))}`,
+      sub: `${esc(D.nameOf(p.by))} · ${esc(fmtDT(p.at))}`, wide: true,
+      body: `<img class="ph-big" src="${esc(p.src)}" alt="${esc(D.PHOTO_KIND[p.kind] || 'Ảnh')} của ${esc(c.name)}" width="900" height="600">${p.note ? `<p>${esc(p.note)}</p>` : ''}${p.visit ? '<p class="small muted">Ảnh chụp lúc check-in viếng thăm.</p>' : ''}`,
+      danger: can ? { label: 'Xoá ảnh', run: async () => {
+        if (!(await D.confirm('Xoá ảnh này?', 'Không lấy lại được.', 'Xoá'))) return false;
+        const ok = await D.attempt(() => D.Store.deleteRow('customer_photos', p.row.id), 'Đã xoá ảnh');
+        if (ok) { await D.refresh(true); after?.(); }
+        return ok;
+      } } : null
+    });
+  }
+
+  // ================= Timeline =================
+  const TL = {
+    order: { t: 'Đơn hàng', i: 'order', c: 'var(--accent)' }, pay: { t: 'Thu tiền', i: 'wallet', c: 'var(--good)' },
+    visit: { t: 'Viếng thăm', i: 'people', c: 'var(--indigo)' }, photo: { t: 'Hình ảnh', i: 'image', c: 'var(--series-3)' },
+    market: { t: 'Thị trường', i: 'chart', c: 'var(--orange)' }, act: { t: 'Hoạt động', i: 'clock', c: 'var(--s-moi)' },
+    note: { t: 'Ghi chú', i: 'inbox', c: 'var(--muted)' }, life: { t: 'Vòng đời', i: 'tag', c: 'var(--indigo)' }, prog: { t: 'Chương trình', i: 'coins', c: 'var(--orange)' }
+  };
+  function timelineItems(c) {
+    const out = [];
+    const add = (k, at, by, text, href = '') => { if (at) out.push({ k, at: String(at), by, text, href }); };
+    const ords = S.orders.filter(o => o.partner_id === c.id), oid = new Set(ords.map(o => o.id));
+    ords.forEach(o => add('order', o.created_at || o.order_date, o.created_by, `Tạo ${o.status === 'moi' ? 'báo giá' : 'đơn'} ${o.code} · ${money(o.total)}`, '#/ban-hang/' + o.id));
+    (S.order_stages || []).filter(x => oid.has(x.doc_id) && x.stage !== 'bao_gia').forEach(x => { const o = ords.find(y => y.id === x.doc_id); add('order', x.at, x.by, `${o.code} sang ${D.STAGES?.[x.stage]?.label || x.stage}`, '#/ban-hang/' + o.id); });
+    S.payments.filter(p => p.customer_id === c.id).forEach(p => add('pay', p.created_at || p.pay_date, p.created_by, `${p.direction === 'thu' ? 'Thu' : 'Hoàn'} ${money(p.amount)}${p.code ? ' · ' + p.code : ''}${p.method ? ' · ' + (D.METHOD[p.method] || '') : ''}`, '#/cong-no/phieu?loai=thu'));
+    (S.sales_visits || []).filter(x => x.customer_id === c.id).forEach(x => add('visit', x.check_in_at || x.visit_date, x.profile_id, `Check-in${x.result ? ': ' + (D.VISIT_RESULT?.[x.result] || x.result) : ''}${x.note ? ' · ' + x.note : ''}`, '#/vieng-tham'));
+    (S.customer_photos || []).filter(p => p.customer_id === c.id).forEach(p => add('photo', p.taken_at || p.created_at, p.created_by, `Chụp ảnh ${(D.PHOTO_KIND[p.kind] || '').toLowerCase()}${p.note ? ' · ' + p.note : ''}`));
+    markets(c).forEach(m => add('market', m.created_at || m.seen_date, m.created_by, `Ghi thị trường: ${[m.product_name, m.brand_name, m.supplier_name ? nccTxt(m.supplier_name) : ''].filter(Boolean).join(' · ')}`));
+    (S.activities || []).filter(a => a.model === 'customer' && a.res_id === c.id).forEach(a => add('act', a.created_at || a.due_date, a.created_by || a.user_id, `Lên lịch ${(D.ACT?.[a.type]?.label || 'việc').toLowerCase()}${a.summary ? ': ' + a.summary : ''} · hạn ${fmtDate(a.due_date)} · giao ${D.nameOf(a.user_id)}`));
+    (S.messages || []).filter(m => m.model === 'customer' && m.res_id === c.id).forEach(m => {
+      if (m.kind === 'activity_done') { const v = m.values?.[0] || {}; add('act', m.created_at, m.author_id, `Đã xong ${(D.ACT?.[v.label]?.label || 'hoạt động').toLowerCase()}${v.new ? ': ' + v.new : ''}${m.body ? ' · ' + m.body : ''}`); }
+      else if ((m.kind === 'note' || m.kind === 'comment') && m.body) add('note', m.created_at, m.author_id, String(m.body).replace(/<[^>]*>/g, ''));
+    });
+    (S.customer_stages || []).filter(x => x.customer_id === c.id).forEach(x => add('life', x.at, x.by, `Vòng đời: ${D.LIFE?.[x.state]?.label || x.state}${x.note ? ' · ' + x.note : ''}`));
+    (S.program_joins || []).filter(j => j.customer_id === c.id).forEach(j => { const p = (S.sales_programs || []).find(x => x.id === j.program_id); add('prog', j.created_at || j.join_date, j.profile_id || j.created_by, `Tham gia ${p ? p.name : 'chương trình'}${Number(j.sales_amount) ? ' · ' + money(j.sales_amount) : ''}`, p ? '#/chuong-trinh/' + p.id : ''); });
+    return out.sort((a, b) => b.at.localeCompare(a.at));
+  }
+
+  function timelineTab(el, c) {
+    const all = timelineItems(c), k = el._tk || '';
+    const list = (k ? all.filter(x => x.k === k) : all).slice(0, el._tn || 60);
+    const has = Object.keys(TL).filter(x => all.some(y => y.k === x));
+    let last = '';
+    el.innerHTML = `<h2>Timeline</h2>
+      ${has.length > 1 ? `<div class="c3-chips tl-chips" role="group" aria-label="Lọc loại"><button type="button" class="chip" data-tk="" aria-pressed="${!k}">Tất cả</button>${has.map(x => `<button type="button" class="chip" data-tk="${x}" aria-pressed="${k === x}">${esc(TL[x].t)} ${num(all.filter(y => y.k === x).length)}</button>`).join('')}</div>` : ''}
+      ${list.length ? `<ol class="c-tl">${list.map(x => {
+        const day = x.at.slice(0, 10), sep = day !== last ? `<li class="tl-day"><span>${day === D.today() ? 'Hôm nay' : fmtDate(day)}</span></li>` : '';
+        last = day;
+        const body = `<span class="c-tl-ic" style="--c:${TL[x.k].c}">${D.icon(TL[x.k].i)}</span><span class="c-tl-b"><span class="c-tl-t">${esc(x.text)}</span><span class="small">${esc(TL[x.k].t)} · ${esc(D.nameOf(x.by))}${x.at.length > 10 ? ' · ' + esc(new Date(x.at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })) : ''}</span></span>`;
+        return `${sep}<li>${x.href ? `<a class="c-tl-it" href="${esc(x.href)}">${body}</a>` : `<div class="c-tl-it">${body}</div>`}</li>`;
+      }).join('')}</ol>${(k ? all.filter(x => x.k === k) : all).length > list.length ? '<button type="button" class="btn ml-more" data-tlmore>Xem thêm</button>' : ''}` : D.empty('Chưa có gì')}`;
+    $$('[data-tk]', el).forEach(b => { b.onclick = () => { el._tk = b.dataset.tk; el._tn = 60; timelineTab(el, c); }; });
+    const mb = $('[data-tlmore]', el); if (mb) mb.onclick = () => { el._tn = (el._tn || 60) + 60; timelineTab(el, c); };
+  }
+})();

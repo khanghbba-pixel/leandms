@@ -381,11 +381,14 @@
     const body = VIEWS[t](c);
     v.innerHTML = `
       <div class="page-head"><div><h1>Tổng quan</h1><p class="sub">${fmtDate(c.from)} đến ${fmtDate(c.to)}${t === 'ban-hang' || t === 'tong-hop' ? ' · doanh số tính đơn đã xác nhận (không gồm báo giá, đơn huỷ)' : ''}</p></div>
-        <div class="seg" role="group" aria-label="Khoảng thời gian">${D.PERIODS.map(([k, x]) => `<button type="button" data-p="${k}" aria-pressed="${S.period === k}">${x}</button>`).join('')}</div></div>
+        <div class="seg dash-per-seg" role="group" aria-label="Khoảng thời gian">${D.PERIODS.map(([k, x]) => `<button type="button" data-p="${k}" aria-pressed="${S.period === k}">${x}</button>`).join('')}</div>
+        <select class="mt-sel dash-per-sel" data-dper aria-label="Khoảng thời gian">${D.PERIODS.map(([k, x]) => `<option value="${k}" ${S.period === k ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
       <nav class="topics" aria-label="Chủ đề">${TOPICS.map(([k, x]) => `<a href="#/tong-quan/${k}" aria-current="${k === t ? 'page' : 'false'}">${x}</a>`).join('')}</nav>
       <div class="dash">${body}</div>`;
     if (pending) pending();
     $$('[data-p]', v).forEach(b => { b.onclick = () => { S.period = b.dataset.p; S.periodPicked = true; dashboard(v, t); }; });
+    /* Bản 9.1: điện thoại chọn kỳ bằng ô thả xuống như Trang chủ */
+    const dp = $('[data-dper]', v); if (dp) dp.onchange = () => { S.period = dp.value; S.periodPicked = true; dashboard(v, t); $('[data-dper]', v)?.focus(); };
   }
 
   D.routes['tong-quan'] = (v, [topic]) => dashboard(v, topic);

@@ -40,6 +40,30 @@
     });
   };
 
+  // Bản 9.1: thanh chip tên cột (có số đếm) cho điện thoại; bấm chip nhảy tới cột.
+  // Mở trang trên điện thoại thì tự cuộn tới cột đầu tiên có thẻ, tránh cảm giác "không có đơn".
+  D.boardChips = (nav, host) => {
+    const board = $('.kb-board', host); if (!nav || !board) return;
+    const lanes = $$('.kb-lane', board);
+    nav.innerHTML = lanes.map(l => { const h = $('.kb-lane-h', l); const n = $('.kb-n', h).textContent;
+      return `<button type="button" class="kb-chip ${n === '0' ? 'zero' : ''}" data-go="${esc(l.dataset.col)}" style="${esc(h.getAttribute('style') || '')}"><span class="kb-dot"></span>${esc($('b', h).textContent)}<span class="kb-cn">${esc(n)}</span></button>`; }).join('');
+    const chips = $$('.kb-chip', nav);
+    const go = (l, smooth) => board.scrollTo({ left: l.offsetLeft - board.offsetLeft, behavior: smooth ? 'smooth' : 'auto' });
+    const mark = () => {
+      const x = board.scrollLeft + 4;
+      let i = 0; lanes.forEach((l, j) => { if (l.offsetLeft - board.offsetLeft <= x) i = j; });
+      chips.forEach((c, j) => { const on = j === i; c.classList.toggle('on', on); c.setAttribute('aria-current', on ? 'true' : 'false'); });
+      const c = chips[i]; if (c) nav.scrollTo({ left: c.offsetLeft - nav.offsetLeft - 12, behavior: 'auto' });
+    };
+    chips.forEach((c, j) => { c.onclick = () => go(lanes[j], true); });
+    board.addEventListener('scroll', D.debounce(mark, 80), { passive: true });
+    if (matchMedia('(max-width:700px)').matches) {
+      const first = lanes.find(l => $('.kb-item', l));
+      if (first) go(first, false);
+    }
+    mark();
+  };
+
   const daysTxt = n => (n < 1 ? 'hôm nay' : `${num(n)} ngày`);
   const salesName = o => D.nameOf(D.salesOf(o));
 
@@ -157,6 +181,7 @@
         <select id="pdays" aria-label="Đơn đã xong trong"><option value="30" ${st.days === '30' ? 'selected' : ''}>Đơn xong 30 ngày</option><option value="90" ${st.days === '90' ? 'selected' : ''}>Đơn xong 90 ngày</option><option value="all" ${st.days === 'all' ? 'selected' : ''}>Tất cả đơn xong</option></select>
         <a class="btn sm" href="#/ban-hang/diem-ket">Điểm kẹt</a>
       </div>
+      <nav class="kb-chips" id="kbchips" aria-label="Các cột giai đoạn"></nav>
       <div id="board"></div>`;
     const fk = st.flt || 'all';
     const items = shown.filter(o => fk === 'over' ? D.isOverdue(o) : fk === 'help' ? !!o.help_reason : fk === 'wait' ? o.approval_state === 'can_duyet' : true);
@@ -181,6 +206,7 @@
             ${k === 'huy' && o.lost_reason ? `<span class="small">${esc(D.LOST[o.lost_reason] || '')}</span>` : ''}</div></div>`;
       }
     });
+    D.boardChips($('#kbchips', v), $('#board', v));
     const pq = $('#pq', v); pq.oninput = D.debounce(() => { st.q = pq.value; const pos = pq.selectionStart; pipeline(v); const n = $('#pq', v); n.focus(); n.setSelectionRange(pos, pos); }, 250);
     const pw = $('#pwho', v); if (pw) pw.onchange = () => { st.who = pw.value; pipeline(v); };
     $('#pdays', v).onchange = e => { st.days = e.target.value; pipeline(v); };

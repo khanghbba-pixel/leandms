@@ -1,0 +1,22 @@
+/* Bản 9.1: sửa giao diện điện thoại Trang chủ, Tổng quan, Kanban giai đoạn đơn bán */
+
+/* Trang chủ: kỳ này chưa có số thì ghi nhãn nhẹ, không đỏ */
+.mt-d.mt-none{color:var(--muted);font-weight:500}
+
+/* Tổng quan: máy tính giữ dãy nút, điện thoại dùng ô chọn kỳ như Trang chủ */
+.dash-per-sel{display:none}
+@media (max-width:700px){
+  .dash-per-seg{display:none!important}
+  .dash-per-sel{display:block;width:100%;max-width:100%;margin-top:4px}
+}
+
+/* Kanban giai đoạn đơn bán: thanh chip tên cột, chỉ hiện trên điện thoại */
+.kb-chips{display:none}
+@media (max-width:700px){
+  .kb-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 10px;padding:2px 0;-webkit-overflow-scrolling:touch}
+  .kb-chips::-webkit-scrollbar{display:none}
+  .kb-chip{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:500 13px/1.2 var(--font);cursor:pointer;white-space:nowrap}
+  .kb-chip .kb-cn{font-size:12px;font-weight:600;background:var(--fill);border-radius:999px;padding:1px 7px;font-variant-numeric:tabular-nums}
+  .kb-chip.zero{color:var(--muted)}
+  .kb-chip.on{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c);font-weight:600}
+}

@@ -389,7 +389,7 @@
     items: () => (S().master_items || []).filter(m => m.kind === kind && m.active !== false).sort((a, b) => (a.seq || 0) - (b.seq || 0) || a.name.localeCompare(b.name, 'vi')),
     label: m => m.name, sub: m => (kind === 'chanh_xe' ? [m.data?.phone, m.data?.address].filter(Boolean).join(' · ') : kind === 'nhom_khach' && (m.data?.debt_limit || m.data?.debt_days) ? `Hạn mức ${m.data.debt_limit ? D.money(m.data.debt_limit) : '-'} · ${m.data.debt_days ?? '-'} ngày` : ''),
     byName: true, href: () => '#/cau-hinh/danh-muc?k=' + kind,
-    create: (D.isMgr() || kind === 'chanh_xe') ? async name => { const r = await D.Store.saveRow('master_items', { kind, name, seq: 90, data: {} }); await relReload(); return r; } : null,
+    create: D.isMgr() ? async name => { const r = await D.Store.saveRow('master_items', { kind, name, seq: 90, data: {} }); await relReload(); return r; } : null,
     title: MK[kind]
   });
   const relReload = async () => { if (D.loadAll) await D.loadAll(); };
@@ -417,12 +417,13 @@
   // Ô many2one gắn với 1 ô ẩn (giá trị id hoặc tên): dùng trong recordForm và các bảng trượt
   D.m2oField = (text, hidden, f, opts = {}) => {
     const rel = D.relOf(f);
-    return D.m2o(text, {
+    // Bản 9.1: giữ tay cầm trên ô chữ, để form khác đặt lại giá trị (vd chọn tỉnh cũ thì tự điền tỉnh mới)
+    return (text._m2o = D.m2o(text, {
       items: rel.items, label: rel.label, sub: rel.sub, href: rel.href, value: rel.byName ? D.relFind(rel, hidden.value)?.id ?? hidden.value : hidden.value,
       create: f.noCreate ? null : rel.create, placeholder: f.placeholder || 'Gõ để tìm...',
       onPick: r => { hidden.value = r ? D.relKey(rel, r) : ''; hidden.dispatchEvent(new Event('change', { bubbles: true })); opts.onPick?.(r); f.onPick?.(r, hidden.form); },
       ...(f.m2oOpts || {})
-    });
+    }));
   };
 
   // Ô many2many: các thẻ đã chọn + ô gõ để thêm (cùng kiểu tìm với many2one). Giá trị: mảng id hoặc tên, lưu JSON trong ô ẩn

@@ -36,9 +36,10 @@
         menu: [{ t: 'Đơn hàng', ch: [{ t: 'Theo giai đoạn (Kanban)', h: 'ban-hang/giai-doan' }, { t: 'Báo giá', h: 'ban-hang?status=moi' }, { t: 'Đơn bán', h: 'ban-hang' }, { t: 'Chi tiết đơn hàng', h: 'ban-hang/chi-tiet' }, { t: 'Đề nghị xuất hoá đơn', h: 'hoa-don' }] },
           { t: 'Khách hàng', ch: [{ t: 'Khách hàng', h: 'khach-hang' }, { t: 'Vòng đời mua hàng', h: 'khach-hang/vong-doi' }, { t: 'Khách hàng theo giai đoạn', h: 'khach-hang/giai-doan' }] },
           { t: 'Sản phẩm', ch: [{ t: 'Sản phẩm', h: 'san-pham' }, { t: 'Danh mục sản phẩm', h: 'san-pham/danh-muc' }, { t: 'Bảng giá', h: 'ban-hang/bang-gia' }, { t: 'Brand', h: 'san-pham/brand' }] },
+          { t: 'Kế hoạch bán hàng', ch: [{ t: 'Chương trình bán hàng', h: 'chuong-trinh' }, { t: 'Giao doanh số', h: 'giao-doanh-so' }, { t: 'Đội bán hàng', h: 'doi-ban-hang' }, { t: 'Báo cáo chương trình', h: 'chuong-trinh/bao-cao' }] },
           { t: 'Hoa hồng', ch: [{ t: 'Theo người hưởng', h: 'hoa-hong' }, { t: 'Chi tiết từng đơn', h: 'hoa-hong/chi-tiet' }, { t: 'Đối soát cộng tác viên', h: 'doi-soat-ctv', mgr: true }] },
           { t: 'Báo cáo', ch: [{ t: 'Phễu và doanh số theo nhân viên', h: 'ban-hang/pheu' }, { t: 'Khách hàng theo giai đoạn', h: 'khach-hang/giai-doan' }, { t: 'Báo cáo viếng thăm', h: 'vieng-tham/bao-cao' }, { t: 'Điểm kẹt bán hàng', h: 'ban-hang/diem-ket' }, { t: 'Phân tích bán hàng', h: 'ban-hang/phan-tich' }, { t: 'Phân tích giá bán', h: 'ban-hang/gia' }, { t: 'Chi tiết đơn hàng', h: 'ban-hang/chi-tiet' }, { t: 'Phân tích hoa hồng', h: 'hoa-hong/chi-tiet' }] },
-          { t: 'Cấu hình', ch: [{ t: 'Chính sách chiết khấu', h: 'chiet-khau' }, { t: 'Chính sách hoa hồng', h: 'hoa-hong/chinh-sach', mgr: true }, { t: 'Cộng tác viên', h: 'hoa-hong/ctv', mgr: true }] }] },
+          { t: 'Cấu hình', ch: [{ t: 'Danh mục khách hàng', h: 'cau-hinh/danh-muc' }, { t: 'Chính sách công nợ', h: 'cau-hinh/cong-no', mgr: true }, { t: 'Chính sách chiết khấu', h: 'chiet-khau' }, { t: 'Chính sách hoa hồng', h: 'hoa-hong/chinh-sach', mgr: true }, { t: 'Cộng tác viên', h: 'hoa-hong/ctv', mgr: true }] }] },
       { k: 'mua', t: 'Mua hàng', g: 'purchase', c: '#d9730d', home: 'mua-hang', pages: ['mua-hang', 'nha-cung-cap'],
         menu: [{ t: 'Đơn mua', ch: [{ t: 'Yêu cầu báo giá (nháp)', h: 'mua-hang?status=nhap' }, { t: 'Đơn mua', h: 'mua-hang' }, { t: 'Chi tiết đơn mua', h: 'mua-hang/chi-tiet' }] },
           { t: 'Báo cáo', ch: [{ t: 'Phân tích mua hàng', h: 'mua-hang/phan-tich' }, { t: 'Phân tích giá mua', h: 'mua-hang/gia' }] }, { t: 'Nhà cung cấp', h: 'nha-cung-cap' }] },
@@ -129,7 +130,7 @@
   D.QUICK = () => [
     { t: 'Tạo đơn bán', i: 'order', h: 'ban-hang/moi' },
     { t: 'Check-in khách', i: 'pin', h: 'vieng-tham/chon' },
-    { t: 'Thu tiền', i: 'cash', run: () => D.paymentSheet?.({ direction: 'thu' }) },
+    { t: 'Thu tiền', i: 'cash', run: () => D.paymentSheet?.({ direction: 'thu', quick: true }) },
     { t: 'Thêm khách', i: 'userplus', h: 'khach-hang/moi' }
   ];
   const quickRun = q => { if (q.run) q.run(); else location.hash = '#/' + q.h; };
@@ -230,14 +231,15 @@
       { t: 'Đơn hàng', v: oc.length, p: op.length, f: D.num, h: 'ban-hang' },
       { t: 'Doanh số', v: sum(oc), p: sum(op), f: D.short, h: 'ban-hang' },
       { t: 'Khách mua hàng', v: buyers(oc), p: buyers(op), f: D.num, h: 'khach-hang' },
-      { t: 'Khách mới', v: newC(inCur), p: newC(inPrev), f: D.num, h: 'khach-hang' }
+      { t: 'Khách mới', v: newC(inCur), p: newC(inPrev), f: D.num, h: 'khach-hang', e: 'Chưa có khách mới trong kỳ' }
     ];
     // Cả hai kỳ bằng 0 thì không hiện %, tránh kiểu "▲ 0%" gây hiểu nhầm
-    const delta = (v, p) => !v && !p ? '' : !p ? '<span class="mt-d up">Mới</span>'
+    // Bản 9.1: kỳ này bằng 0 thì không hiện "▼ 100%" đỏ, chỉ ghi nhãn nhẹ
+    const delta = (v, p, e) => !v ? `<span class="mt-d mt-none">${esc(e || 'Chưa có đơn trong kỳ')}</span>` : !p ? '<span class="mt-d up">Mới</span>'
       : (() => { const x = Math.round((v - p) / p * 100); return x === 0 ? '<span class="mt-d">Bằng kỳ trước</span>' : `<span class="mt-d ${x > 0 ? 'up' : 'down'}">${x > 0 ? '▲' : '▼'} ${Math.abs(x)}%</span>`; })();
     // Bản 9.1: chọn kỳ bằng 1 ô thả xuống thay cho dãy nút
     return `<section class="mtiles-w"><div class="mtiles-h"><select class="mt-sel" data-mpersel aria-label="Chọn kỳ">${Object.entries(MPER).map(([k, [l]]) => `<option value="${k}" ${per.p === k ? 'selected' : ''}>${l}</option>`).join('')}</select><span class="small muted">so với ${MPER[per.p][1]}</span></div>
-      <div class="mtiles">${tiles.map(x => `<a class="mt" href="#/${x.h}"><span class="mt-t">${esc(x.t)}</span><b class="mt-v num">${esc(x.f(x.v))}</b>${delta(x.v, x.p)}</a>`).join('')}</div></section>`;
+      <div class="mtiles">${tiles.map(x => `<a class="mt" href="#/${x.h}"><span class="mt-t">${esc(x.t)}</span><b class="mt-v num">${esc(x.f(x.v))}</b>${delta(x.v, x.p, x.e)}</a>`).join('')}</div></section>`;
   }
   document.addEventListener('change', e => {
     const s = e.target.closest?.('[data-mpersel]'); if (!s) return;
@@ -257,7 +259,14 @@
   const pinKey = () => 'leandms-pins-' + (S.me && S.me.id);
   const getPins = () => { try { const x = JSON.parse(localStorage.getItem(pinKey())); if (Array.isArray(x)) return x; } catch (e) { /* dùng mặc định */ } return PIN_DEF; };
   // Mục "Tổng quan" / "Tổng hợp" của module nào cũng trùng tên: ghim thì hiện tên module cho dễ phân biệt
-  const tile = (h, t, m) => `<a class="kh-it" href="#/${esc(h)}">${D.appIcon(m.g, m.c, 40)}<span>${esc(/^Tổng (quan|hợp)$/.test(t) ? m.t : t)}</span></a>`;
+  // Bản 9.1: mục ghim có icon riêng (không dùng chung icon module), vẽ bằng bộ icon nét TI trên nền màu module
+  const LEAF_IC = { 'viec': 'check', 'vieng-tham/chon': 'pin', 'vieng-tham': 'pin', 'luong-thuong/kpi': 'target', 'luong-thuong': 'cash', 'tuyen-dung': 'userplus',
+    'cong-no': 'wallet', 'cong-no/nhan-vien': 'people', 'cong-no/phai-tra': 'out', 'kho': 'box', 'tong-quan': 'chart', 'hoat-dong': 'clock', 'hop-thu': 'mail' };
+  const leafIcon = (h, m, size) => (LEAF_IC[h] ? `<svg class="appic" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true" style="color:${m.c}">
+    <rect width="64" height="64" rx="15" fill="currentColor"/><rect width="64" height="32" rx="15" fill="#fff" fill-opacity=".10"/><rect y="16" width="64" height="16" fill="#fff" fill-opacity=".10"/>
+    <g transform="translate(12 12) scale(1.667)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${TI[LEAF_IC[h]]}</g></svg>` : D.appIcon(m.g, m.c, size));
+  D.leafIcon = leafIcon;
+  const tile = (h, t, m) => `<a class="kh-it" href="#/${esc(h)}">${leafIcon(h, m, 40)}<span>${esc(/^Tổng (quan|hợp)$/.test(t) ? m.t : t)}</span></a>`;
   function khac(v) {
     D.nav = null;
     const all = leaves(), mods = D.MODULES();

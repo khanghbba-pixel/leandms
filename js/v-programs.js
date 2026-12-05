@@ -1,0 +1,349 @@
+// Bản 9.0: Chương trình bán hàng / khuyến mãi (học Odoo Loyalty & Promotions).
+// Quản lý tạo chương trình: thời gian chạy, điều kiện (áp cho brand / danh mục / sản phẩm, mua tối thiểu), phần thưởng, đối tượng khách.
+// Sales đưa khách vào chương trình và gắn đơn áp dụng (program_joins). Báo cáo: chương trình nào, Sales nào, khách nào tham gia.
+(() => {
+  'use strict';
+  const D = window.DMS;
+  const { $, $$, esc, money, num, fmtDate, S, sum } = D;
+
+  D.PRG_KIND = {
+    chiet_khau: { label: 'Chiết khấu %', hint: 'Giảm theo % giá trị hàng trong chương trình' },
+    giam_tien: { label: 'Giảm tiền', hint: 'Giảm 1 số tiền cố định mỗi đơn đạt điều kiện' },
+    tang_hang: { label: 'Tặng hàng', hint: 'Mua đủ điều kiện thì tặng sản phẩm' },
+    tich_luy: { label: 'Tích luỹ doanh số', hint: 'Cộng dồn doanh số trong kỳ, cuối kỳ thưởng theo % hoặc số tiền' },
+    trung_bay: { label: 'Thưởng trưng bày', hint: 'Khách trưng bày hàng đúng chuẩn thì được thưởng tiền' }
+  };
+  D.PRG_STATE = {
+    nhap: { label: 'Nháp', c: 'var(--gray)' }, dang_chay: { label: 'Đang chạy', c: 'var(--good)' },
+    tam_dung: { label: 'Tạm dừng', c: 'var(--orange)' }, ket_thuc: { label: 'Kết thúc', c: 'var(--s-huy)' }
+  };
+  const APPLY = { all: 'Mọi sản phẩm', brand: 'Theo brand', categ: 'Theo danh mục', product: 'Một sản phẩm' };
+
+  const progs = () => S.sales_programs || [];
+  const joinsOf = id => (S.program_joins || []).filter(j => j.program_id === id);
+  const orderOf = id => (id ? S.orders.find(o => o.id === id) : null);
+  const counted = o => !!o && D.DOCS.order.counted.includes(o.status);
+  // Doanh số 1 dòng tham gia: có gắn đơn thì lấy tổng đơn (đơn đã chốt), không thì số Sales ghi tay
+  const joinRev = j => { const o = orderOf(j.order_id); return o ? (counted(o) ? Number(o.total) : 0) : Number(j.sales_amount || 0); };
+  const progRev = p => sum(joinsOf(p.id), joinRev);
+  const progReward = p => sum(joinsOf(p.id), j => Number(j.reward_value || 0));
+  const progCusts = p => new Set(joinsOf(p.id).map(j => j.customer_id)).size;
+  const expired = p => p.state === 'dang_chay' && p.to_date && p.to_date < D.today();
+  const notYet = p => p.state === 'dang_chay' && p.from_date && p.from_date > D.today();
+  const period = p => (p.from_date || p.to_date ? `${p.from_date ? fmtDate(p.from_date) : '...'} - ${p.to_date ? fmtDate(p.to_date) : 'không hạn'}` : 'Chưa đặt ngày');
+  const stPill = p => `${D.pill(D.PRG_STATE[p.state]?.label || p.state, D.PRG_STATE[p.state]?.c)}${expired(p) ? ' <span class="kc-flag warn">hết hạn</span>' : notYet(p) ? ' <span class="kc-flag">chưa tới ngày</span>' : ''}`;
+
+  // Khách có thuộc đối tượng chương trình không (như programFits ở store.js)
+  D.programFits = (p, c) => !!c && (!(p.customer_ids || []).length || p.customer_ids.includes(c.id)) && (!(p.cust_groups || []).length || p.cust_groups.includes(c.cust_group))
+    && (!(p.provinces || []).length || p.provinces.includes(c.province));
+  // Dòng hàng thuộc phạm vi chương trình
+  const itemFits = (p, i) => {
+    if (p.apply === 'all' || !p.apply) return true;
+    const pr = S.products.find(x => x.id === i.product_id);
+    if (!pr) return false;
+    if (p.apply === 'brand') return pr.brand_id === p.brand_id;
+    if (p.apply === 'categ') { let c = (S.product_categories || []).find(x => x.id === pr.categ_id); while (c) { if (c.id === p.categ_id) return true; c = (S.product_categories || []).find(x => x.id === c.parent_id); } return false; }
+    return pr.id === p.product_id;
+  };
+  // Đơn có đạt điều kiện không: SL và giá trị hàng trong phạm vi
+  D.programCheck = (p, o) => {
+    const its = (o.items || []).filter(i => itemFits(p, i));
+    const qty = sum(its, i => Number(i.qty) || 0), amt = sum(its, D.lineAmt);
+    const ok = its.length > 0 && qty >= Number(p.min_qty || 0) && amt >= Number(p.min_amount || 0);
+    return { ok, qty, amt };
+  };
+  // Gợi ý thưởng theo loại chương trình
+  const suggestReward = (p, amt) => {
+    if ((p.kind === 'chiet_khau' || p.kind === 'tich_luy') && p.reward_percent) return Math.round(amt * Number(p.reward_percent) / 100);
+    if (p.kind === 'tang_hang' && p.gift_product_id) { const g = S.products.find(x => x.id === p.gift_product_id); return Math.round(Number(p.gift_qty || 1) * Number(g?.cost || g?.price || 0)); }
+    return Number(p.reward_amount || 0);
+  };
+  const rewardText = p => {
+    if (p.kind === 'chiet_khau') return p.reward_percent ? `Giảm ${D.pctTxt(p.reward_percent)}%` : 'Chưa đặt % giảm';
+    if (p.kind === 'tang_hang') { const g = S.products.find(x => x.id === p.gift_product_id); return g ? `Tặng ${num(p.gift_qty || 1)} ${esc(g.unit || '')} ${esc(g.name)}`.replace(/\s+/g, ' ') : 'Chưa chọn hàng tặng'; }
+    if (p.kind === 'tich_luy') return p.reward_percent ? `Thưởng ${D.pctTxt(p.reward_percent)}% doanh số tích luỹ` : p.reward_amount ? `Thưởng ${money(p.reward_amount)} khi đạt` : 'Chưa đặt mức thưởng';
+    return p.reward_amount ? `${p.kind === 'giam_tien' ? 'Giảm' : 'Thưởng'} ${money(p.reward_amount)}` : 'Chưa đặt số tiền';
+  };
+  const condText = p => {
+    const sc = p.apply === 'brand' ? `hàng brand ${(S.brands || []).find(b => b.id === p.brand_id)?.name || '?'}` : p.apply === 'categ' ? `hàng danh mục ${D.categFull ? D.categFull(p.categ_id) : '?'}` : p.apply === 'product' ? `sản phẩm ${S.products.find(x => x.id === p.product_id)?.name || '?'}` : 'mọi sản phẩm';
+    const mins = [Number(p.min_qty) ? `từ ${num(p.min_qty)} cái` : '', Number(p.min_amount) ? `từ ${money(p.min_amount)}` : ''].filter(Boolean).join(' và ');
+    return `Mua ${sc}${mins ? ' ' + mins : ''}`;
+  };
+  const nextCode = () => { const n = Math.max(0, ...progs().map(p => Number((/^CT(\d+)$/i.exec(p.code || '') || [])[1] || 0))) + 1; return 'CT' + String(n).padStart(3, '0'); };
+
+  // ================= Danh sách chương trình =================
+  function list(v) {
+    D.nav = 'chuong-trinh';
+    const mgr = D.isMgr();
+    v.innerHTML = `<div class="page-head"><div><h1>Chương trình bán hàng</h1><p class="sub">Khuyến mãi, chiết khấu, tặng hàng, tích luỹ, trưng bày. Sales đưa khách vào chương trình đang chạy và gắn đơn áp dụng để tính doanh số, thưởng.</p></div></div><div id="lv"></div>`;
+    D.listView($('#lv', v), {
+      key: 'programs', title: 'Chương trình bán hàng',
+      actions: `${mgr ? '<a class="btn primary" href="#/chuong-trinh/moi">+ Tạo chương trình</a>' : ''}<a class="btn" href="#/chuong-trinh/bao-cao">Báo cáo</a>`,
+      rows: progs, rowHref: p => '#/chuong-trinh/' + p.id, phoneAmt: 'rev',
+      defaultOrder: (a, b) => Object.keys(D.PRG_STATE).indexOf(a.state) - Object.keys(D.PRG_STATE).indexOf(b.state) || String(b.from_date || '').localeCompare(String(a.from_date || '')) || b.id - a.id,
+      defaultFilters: ['run'],
+      columns: [
+        { key: 'name', label: 'Chương trình', get: p => p.name, render: p => `<b>${esc(p.name)}</b>` },
+        { key: 'code', label: 'Mã', get: p => p.code || '' },
+        { key: 'kind', label: 'Loại', get: p => D.PRG_KIND[p.kind]?.label || '' },
+        { key: 'st', label: 'Trạng thái', get: p => D.PRG_STATE[p.state]?.label, render: stPill },
+        { key: 'per', label: 'Thời gian chạy', get: p => p.from_date || '', render: p => esc(period(p)), text: period, phone: true },
+        { key: 'rw', label: 'Phần thưởng', get: rewardText, cls: 'clip', optional: 'hide' },
+        { key: 'cust', label: 'Số khách', get: progCusts, align: 'r', fmt: num, sum: true },
+        { key: 'rev', label: 'Doanh số', get: progRev, align: 'r', sum: true },
+        { key: 'rwv', label: 'Thưởng đã ghi', get: progReward, align: 'r', sum: true, optional: 'hide' },
+        { key: 'budget', label: 'Ngân sách', get: p => Number(p.budget || 0), align: 'r', sum: true, optional: 'hide' }
+      ],
+      searchFields: [{ key: 'name', label: 'Tên', get: p => [p.name, p.code] }, { key: 'desc', label: 'Mô tả', get: p => p.description }],
+      filters: [
+        { key: 'run', group: 'Trạng thái', label: 'Đang chạy', fn: p => p.state === 'dang_chay' },
+        ...Object.entries(D.PRG_STATE).filter(([k]) => k !== 'dang_chay').map(([k, x]) => ({ key: 'st:' + k, group: 'Trạng thái', label: x.label, fn: p => p.state === k })),
+        { key: 'exp', group: 'Thời gian', label: 'Đang chạy nhưng đã hết hạn', fn: expired },
+        ...Object.entries(D.PRG_KIND).map(([k, x]) => ({ key: 'k:' + k, group: 'Loại', label: x.label, fn: p => p.kind === k })),
+        ...D.dateFilters(p => p.from_date, 'Ngày bắt đầu')
+      ],
+      groupBys: [{ key: 'st', label: 'Trạng thái', get: p => D.PRG_STATE[p.state]?.label, sortKey: p => Object.keys(D.PRG_STATE).indexOf(p.state) }, { key: 'kind', label: 'Loại', get: p => D.PRG_KIND[p.kind]?.label || '' }, ...D.dateGroups('from', 'Ngày bắt đầu', p => p.from_date)]
+    });
+  }
+
+  // ================= Form chương trình =================
+  function form(v, id) {
+    D.nav = 'chuong-trinh';
+    const mgr = D.isMgr(), isNew = !id;
+    if (isNew && !mgr) { v.innerHTML = D.empty('Chỉ Quản lý tạo chương trình', 'Nhờ Quản lý tạo, bạn đưa khách vào chương trình khi nó đang chạy.'); return; }
+    const p0 = isNew ? { code: nextCode(), kind: 'chiet_khau', state: 'nhap', apply: 'all', from_date: D.today(), min_qty: 0, min_amount: 0, cust_groups: [], provinces: [], customer_ids: [] } : progs().find(x => x.id === id);
+    if (!p0) { v.innerHTML = D.empty('Không tìm thấy chương trình'); return; }
+    const p = { ...p0 };
+    const js = isNew ? [] : joinsOf(p.id);
+    const kindIn = ks => r => !ks.includes(r.kind);
+    const fields = [
+      { type: 'sec', key: '_tt', label: 'Thông tin' },
+      { key: 'code', label: 'Mã chương trình', placeholder: 'vd CT001' },
+      { key: 'kind', label: 'Loại chương trình', type: 'select', options: Object.entries(D.PRG_KIND).map(([k, x]) => [k, x.label]) },
+      { key: 'from_date', label: 'Ngày bắt đầu', type: 'date' },
+      { key: 'to_date', label: 'Ngày kết thúc', type: 'date', placeholder: 'Để trống nếu không hạn' },
+      { key: 'description', label: 'Mô tả cho Sales', type: 'textarea', wide: true, placeholder: 'Nội dung nói với khách, cách áp dụng, giấy tờ cần chụp...' },
+      { type: 'sec', key: '_dk', label: 'Điều kiện', hint: 'Đơn đạt cả số lượng và giá trị tối thiểu (tính trên hàng thuộc phạm vi) mới được hưởng.' },
+      { key: 'apply', label: 'Áp cho', type: 'select', options: Object.entries(APPLY) },
+      { key: 'brand_id', label: 'Brand', type: 'm2o', rel: 'brands', noCreate: true, hideIf: r => r.apply !== 'brand' },
+      { key: 'categ_id', label: 'Danh mục sản phẩm', type: 'm2o', rel: 'product_categories', noCreate: true, hideIf: r => r.apply !== 'categ' },
+      { key: 'product_id', label: 'Sản phẩm', type: 'm2o', rel: 'products', noCreate: true, hideIf: r => r.apply !== 'product' },
+      { key: 'min_qty', label: 'Số lượng tối thiểu', type: 'qty' },
+      { key: 'min_amount', label: 'Giá trị tối thiểu', type: 'money' },
+      { type: 'sec', key: '_pt', label: 'Phần thưởng' },
+      { key: 'reward_percent', label: 'Giảm / thưởng theo %', type: 'qty', hideIf: kindIn(['chiet_khau', 'tich_luy']) },
+      { key: 'reward_amount', label: 'Số tiền giảm / thưởng', type: 'money', hideIf: kindIn(['giam_tien', 'tich_luy', 'trung_bay']) },
+      { key: 'gift_product_id', label: 'Hàng tặng', type: 'm2o', rel: 'products', noCreate: true, hideIf: kindIn(['tang_hang']) },
+      { key: 'gift_qty', label: 'Số lượng tặng', type: 'qty', hideIf: kindIn(['tang_hang']) },
+      { type: 'sec', key: '_dt', label: 'Đối tượng khách', hint: 'Để trống tất cả là mọi khách đều tham gia được. Chọn khách chỉ định thì chỉ những khách đó.' },
+      { key: 'cust_groups', label: 'Nhóm khách', type: 'm2m', rel: 'nhom_khach', noCreate: true, wide: true },
+      { key: 'provinces', label: 'Tỉnh / thành', type: 'm2m', rel: 'provinces', noCreate: true, wide: true },
+      { key: 'customer_ids', label: 'Khách chỉ định', type: 'm2m', rel: 'customers', noCreate: true, wide: true },
+      { type: 'sec', key: '_ns', label: 'Ngân sách và mục tiêu' },
+      { key: 'budget', label: 'Ngân sách thưởng', type: 'money' },
+      { key: 'target_revenue', label: 'Doanh số mục tiêu', type: 'money' },
+      { key: 'note', label: 'Ghi chú nội bộ', type: 'textarea', wide: true }
+    ];
+    // Thanh thời gian chạy + số liệu nhanh
+    const summary = isNew ? '' : (() => {
+      const rev = progRev(p), rw = progReward(p);
+      let bar = '';
+      if (p.from_date && p.to_date) {
+        const all = Math.max(1, (new Date(p.to_date) - new Date(p.from_date)) / 864e5 + 1), done = Math.min(all, Math.max(0, (new Date(D.today()) - new Date(p.from_date)) / 864e5 + 1));
+        const left = Math.round(all - done);
+        bar = `<div class="pg-run" role="img" aria-label="Đã chạy ${num(Math.round(done))} trên ${num(Math.round(all))} ngày"><div class="pg-run-bar"><i style="width:${(done / all) * 100}%"></i></div><div class="pg-run-t"><span>${fmtDate(p.from_date)}</span><b>${done <= 0 ? 'Chưa bắt đầu' : left > 0 ? `Còn ${num(left)} ngày` : 'Đã hết thời gian'}</b><span>${fmtDate(p.to_date)}</span></div></div>`;
+      }
+      const k = (t, x, d = '') => `<div class="pg-k"><span>${t}</span><b>${x}</b>${d ? `<small>${d}</small>` : ''}</div>`;
+      return `<div class="pg-sum"><div class="pg-sum-h">${stPill(p)}<span class="small">${esc(D.PRG_KIND[p.kind]?.label || '')} · ${esc(condText(p))} · ${rewardText(p)}</span></div>${bar}
+        <div class="pg-ks">${k('Khách tham gia', num(progCusts(p)), `${num(js.length)} lượt`)}${k('Doanh số', money(rev), p.target_revenue ? `${D.pct(rev, p.target_revenue)} mục tiêu` : '')}${k('Thưởng đã ghi', money(rw), p.budget ? `${D.pct(rw, p.budget)} ngân sách` : '')}</div></div>`;
+    })();
+    const acts = [];
+    if (!isNew && mgr) {
+      if (['nhap', 'tam_dung'].includes(p.state)) acts.push(`<button type="button" class="btn primary" data-pst="dang_chay">${p.state === 'nhap' ? 'Bắt đầu chạy' : 'Chạy tiếp'}</button>`);
+      if (p.state === 'dang_chay') acts.push('<button type="button" class="btn" data-pst="tam_dung">Tạm dừng</button>');
+      if (p.state !== 'ket_thuc') acts.push('<button type="button" class="btn" data-pst="ket_thuc">Kết thúc</button>');
+      else acts.push('<button type="button" class="btn" data-pst="dang_chay">Mở lại</button>');
+      acts.push('<button type="button" class="btn danger" data-pdel>Xoá</button>');
+    }
+    D.recordForm(v, {
+      crumbs: [['#/chuong-trinh', 'Chương trình bán hàng']], titleKey: 'name', titleLabel: 'Tên chương trình', record: p, isNew, editable: mgr,
+      fields, summary, actions: acts.join(''), tabKey: 'program',
+      tabs: [['joins', `Khách tham gia <span class="c">${num(js.length)}</span>`], ['act', 'Hoạt động'], ['chat', 'Trao đổi']],
+      renderTab: (k, el) => {
+        if (k === 'joins') joinsTab(el, p);
+        else if (k === 'act') D.activityTab(el, 'program', p.id, p.name);
+        else D.chatter(el, 'program', p.id, p.name, { noActs: true });
+      },
+      onSave: async vals => {
+        const row = { ...vals, id: p.id };
+        row.code = String(row.code || '').trim() || (isNew ? nextCode() : '');
+        if (!row.to_date) row.to_date = null; if (!row.from_date) row.from_date = null;
+        if (row.from_date && row.to_date && row.to_date < row.from_date) { D.toast('Ngày kết thúc phải sau ngày bắt đầu', 'bad'); return false; }
+        if (row.apply !== 'brand') row.brand_id = null; if (row.apply !== 'categ') row.categ_id = null; if (row.apply !== 'product') row.product_id = null;
+        if (row.apply === 'brand' && !row.brand_id) { D.toast('Chọn brand áp dụng', 'bad'); return false; }
+        if (row.apply === 'categ' && !row.categ_id) { D.toast('Chọn danh mục áp dụng', 'bad'); return false; }
+        if (row.apply === 'product' && !row.product_id) { D.toast('Chọn sản phẩm áp dụng', 'bad'); return false; }
+        if (row.reward_percent != null && (row.reward_percent < 0 || row.reward_percent > 100)) { D.toast('% thưởng từ 0 đến 100', 'bad'); return false; }
+        ['reward_percent', 'reward_amount', 'gift_qty', 'budget', 'target_revenue'].forEach(k => { if (!row[k]) row[k] = null; });
+        if (!['chiet_khau', 'tich_luy'].includes(row.kind)) row.reward_percent = null;
+        if (row.kind !== 'tang_hang') { row.gift_product_id = null; row.gift_qty = null; }
+        row.min_qty = Number(row.min_qty || 0); row.min_amount = Number(row.min_amount || 0);
+        if (isNew) { delete row.id; row.state = 'nhap'; }
+        const sv = await D.attempt(() => D.Store.saveRow('sales_programs', row));
+        if (!sv) return false;
+        await D.refresh(true);
+        return sv;
+      },
+      afterSave: sv => (isNew ? D.go('chuong-trinh/' + sv.id) : D.route())
+    });
+    $$('[data-pst]', v).forEach(b => { b.onclick = async () => {
+      const to = b.dataset.pst;
+      if (to === 'dang_chay' && p.to_date && p.to_date < D.today()) return D.toast('Ngày kết thúc đã qua, sửa ngày kết thúc rồi chạy lại', 'bad');
+      if (await D.attempt(async () => {
+        await D.Store.saveRow('sales_programs', { id: p.id, state: to });
+        await D.Store.postMessage({ model: 'program', res_id: p.id, kind: 'note', body: `Trạng thái: ${D.PRG_STATE[p.state].label} → ${D.PRG_STATE[to].label}` });
+      }, `${p.name}: ${D.PRG_STATE[to].label}`)) { await D.refresh(true); D.route(); }
+    }; });
+    const del = $('[data-pdel]', v);
+    if (del) del.onclick = () => D.sheet({ title: `Xoá chương trình ${p.name}?`, sub: `${num(js.length)} lượt khách tham gia sẽ mất theo. Chương trình đã chạy nên chọn Kết thúc thay vì xoá.`, submit: 'Xoá',
+      onSubmit: async () => { const ok = await D.attempt(() => D.Store.deleteRow('sales_programs', p.id), 'Đã xoá'); if (ok) { await D.refresh(true); D.go('chuong-trinh'); } return ok; } });
+  }
+
+  // ================= Tab Khách tham gia =================
+  function joinsTab(el, p) {
+    const mgr = D.isMgr(), me = S.me.id;
+    const js = joinsOf(p.id).slice().sort((a, b) => String(b.join_date).localeCompare(String(a.join_date)) || b.id - a.id);
+    const canRun = p.state === 'dang_chay' && !expired(p) && !notYet(p);
+    const canAdd = mgr || canRun;
+    const mine = j => mgr || j.created_by === me;
+    // Gợi ý: đơn đã chốt trong kỳ của khách thuộc đối tượng, đạt điều kiện, chưa gắn
+    const linked = new Set(js.map(j => j.order_id).filter(Boolean));
+    const sugg = !canAdd ? [] : S.orders.filter(o => counted(o) && !linked.has(o.id) && (!p.from_date || o.order_date >= p.from_date) && (!p.to_date || o.order_date <= p.to_date)
+      && (mgr || D.salesOf(o) === me) && D.programFits(p, S.customers.find(c => c.id === o.partner_id)) && D.programCheck(p, o).ok)
+      .sort((a, b) => b.order_date.localeCompare(a.order_date)).slice(0, 8);
+    el.innerHTML = `<div class="pg-joins">
+      <div class="pg-jh"><p class="small">${canRun ? 'Đưa khách vào chương trình, gắn đơn áp dụng để tính doanh số và thưởng.' : p.state === 'dang_chay' ? 'Chương trình chưa tới ngày hoặc đã hết hạn.' : `Chương trình đang ở trạng thái ${D.PRG_STATE[p.state].label.toLowerCase()}${mgr ? '' : ', chỉ thêm khách khi đang chạy'}.`}</p>
+        ${canAdd ? '<button type="button" class="btn primary sm" data-jadd>+ Thêm khách tham gia</button>' : ''}</div>
+      ${sugg.length ? `<div class="pg-sugg"><h3>Đơn đạt điều kiện, chưa gắn <span class="c">${num(sugg.length)}</span></h3>${sugg.map(o => `<div class="pg-srow"><span><b>${esc(o.partner_name)}</b><small>${esc(o.code)} · ${fmtDate(o.order_date)} · ${money(o.total)}</small></span><button type="button" class="btn sm" data-jo="${o.id}">Gắn</button></div>`).join('')}</div>` : ''}
+      ${js.length ? `<div class="pg-jl">${js.map(j => { const c = S.customers.find(x => x.id === j.customer_id), o = orderOf(j.order_id); return `<div class="pg-j">
+          <div class="pg-j-m"><a href="#/khach-hang/${j.customer_id}"><b>${esc(c?.name || 'Khách đã xoá')}</b></a>
+            <small>${o ? `<a href="#/ban-hang/${o.id}">${esc(o.code)}</a>${counted(o) ? '' : ' (chưa chốt)'}` : 'Chưa gắn đơn'} · ${fmtDate(j.join_date)} · ${esc(D.nameOf(j.profile_id) || '')}</small>${j.note ? `<small class="muted">${esc(j.note)}</small>` : ''}</div>
+          <div class="pg-j-n"><b class="num">${money(joinRev(j))}</b>${Number(j.reward_value) ? `<small>Thưởng ${money(j.reward_value)}</small>` : ''}</div>
+          ${mine(j) ? `<button type="button" class="btn sm ghost" data-jed="${j.id}" aria-label="Sửa dòng tham gia">Sửa</button>` : ''}</div>`; }).join('')}</div>` : '<p class="muted">Chưa có khách tham gia.</p>'}
+    </div>`;
+    // Màn hẹp (tab lên đầu trang): chỉ vẽ lại tab này để không bị đẩy về tab Thông tin
+    const redraw = async () => {
+      await D.refresh(true);
+      if (!matchMedia('(max-width:1000px)').matches) return D.route();
+      const np = progs().find(x => x.id === p.id) || p;
+      const c = el.closest('.split')?.querySelector('[data-tab="joins"] .c'); if (c) c.textContent = num(joinsOf(p.id).length);
+      joinsTab(el, np);
+    };
+    const add = $('[data-jadd]', el); if (add) add.onclick = () => joinSheet(p, null, null, redraw);
+    $$('[data-jo]', el).forEach(b => { b.onclick = () => { const o = orderOf(Number(b.dataset.jo)); joinSheet(p, null, o, redraw); }; });
+    $$('[data-jed]', el).forEach(b => { b.onclick = () => joinSheet(p, js.find(j => j.id === Number(b.dataset.jed)), null, redraw); });
+  }
+
+  // Thêm / sửa 1 dòng khách tham gia
+  function joinSheet(p, j, preOrder, done) {
+    const mgr = D.isMgr();
+    let custId = j?.customer_id || preOrder?.partner_id || null;
+    D.sheet({
+      title: j ? 'Sửa khách tham gia' : 'Thêm khách tham gia', sub: `${esc(p.name)} · ${esc(condText(p))} · ${rewardText(p)}`,
+      body: `<div class="form-grid">
+        <label class="field wide"><span>Khách hàng</span><input name="cust" placeholder="Gõ tên, mã hoặc số điện thoại" ${j && !mgr ? 'disabled' : ''}></label>
+        <p class="small wide pg-fit" hidden></p>
+        <label class="field wide"><span>Đơn áp dụng</span><select name="order"></select></label>
+        <p class="small wide pg-chk" hidden></p>
+        <label class="field"><span>Ngày tham gia</span><input name="jd" type="date" value="${esc(j?.join_date || preOrder?.order_date || D.today())}"></label>
+        <label class="field"><span>Doanh số (khi chưa gắn đơn)</span><input name="amt" class="money" inputmode="numeric" value="${D.fmtMoneyInput(j?.sales_amount || 0)}"></label>
+        <label class="field"><span>Thưởng / giá trị khuyến mãi</span><input name="rw" class="money" inputmode="numeric" value="${D.fmtMoneyInput(j?.reward_value || 0)}"></label>
+        <label class="field wide"><span>Ghi chú</span><textarea name="note" rows="2" placeholder="vd đã chụp ảnh trưng bày, khách nhận quà ngày...">${esc(j?.note || '')}</textarea></label></div>`,
+      submit: j ? 'Lưu' : 'Thêm vào chương trình',
+      danger: j ? { label: 'Bỏ khỏi chương trình', run: async () => { const ok = await D.attempt(() => D.Store.deleteRow('program_joins', j.id), 'Đã bỏ khỏi chương trình'); if (ok) await done(); return ok; } } : null,
+      onOpen: f => {
+        D.moneyBlur(f);
+        const fill = () => {
+          const c = S.customers.find(x => x.id === custId);
+          const fitEl = $('.pg-fit', f);
+          fitEl.hidden = !c || D.programFits(p, c);
+          fitEl.textContent = c && !D.programFits(p, c) ? `${c.name} không thuộc đối tượng chương trình${mgr ? ' (Quản lý vẫn thêm được)' : ''}.` : '';
+          const os = !custId ? [] : S.orders.filter(o => o.partner_id === custId && o.status !== 'huy' && (!p.from_date || o.order_date >= p.from_date) && (!p.to_date || o.order_date <= p.to_date)).sort((a, b) => b.order_date.localeCompare(a.order_date));
+          const sel = j?.order_id || preOrder?.id || '';
+          f.order.innerHTML = `<option value="">Không gắn đơn (ghi doanh số tay)</option>${os.map(o => `<option value="${o.id}" ${o.id === sel ? 'selected' : ''}>${esc(o.code)} · ${fmtDate(o.order_date)} · ${money(o.total)}${counted(o) ? '' : ' · chưa chốt'}</option>`).join('')}`;
+          check();
+        };
+        const check = () => {
+          const o = orderOf(Number(f.order.value)), el = $('.pg-chk', f);
+          f.amt.closest('.field').hidden = !!o;
+          if (!o) { el.hidden = true; return; }
+          const r = D.programCheck(p, o);
+          el.hidden = false; el.classList.toggle('bad', !r.ok);
+          el.textContent = r.ok ? `Đạt điều kiện: ${num(r.qty)} cái, ${money(r.amt)} hàng trong phạm vi. Gợi ý thưởng ${money(suggestReward(p, r.amt))}.` : `Chưa đạt điều kiện: mới ${num(r.qty)} cái, ${money(r.amt)} hàng trong phạm vi.`;
+          if (!j && r.ok && !D.parseMoney(f.rw.value)) f.rw.value = D.fmtMoneyInput(suggestReward(p, r.amt));
+        };
+        D.m2o(f.cust, { ...D.REL.customers, items: () => S.customers, value: custId, placeholder: 'Gõ tên, mã hoặc số điện thoại', onPick: c => { custId = c ? c.id : null; fill(); } });
+        f.order.onchange = check;
+        fill();
+      },
+      onSubmit: async f => {
+        if (!custId) { D.toast('Chọn khách hàng', 'bad'); return false; }
+        const oid = Number(f.order.value) || null;
+        const row = { id: j?.id, program_id: p.id, customer_id: custId, order_id: oid, join_date: f.jd.value || D.today(), sales_amount: oid ? Number(orderOf(oid)?.total || 0) : D.parseMoney(f.amt.value), reward_value: D.parseMoney(f.rw.value), note: f.note.value.trim() };
+        if (!row.id) delete row.id;
+        const ok = await D.attempt(() => D.Store.saveRow('program_joins', row), j ? 'Đã lưu' : 'Đã thêm khách vào chương trình');
+        if (ok) await done();
+        return ok;
+      }
+    });
+  }
+
+  // ================= Báo cáo: chương trình × Sales × khách =================
+  function report(v) {
+    D.nav = 'chuong-trinh/bao-cao';
+    const rows = (S.program_joins || []).map(j => ({ j, p: progs().find(x => x.id === j.program_id), c: S.customers.find(x => x.id === j.customer_id), o: orderOf(j.order_id) })).filter(r => r.p);
+    const all = progs();
+    const kpi = (k, x, d = '') => `<div class="kpi"><div class="k">${k}</div><div class="v">${x}</div><div class="d">${d}</div></div>`;
+    const running = all.filter(p => p.state === 'dang_chay');
+    v.innerHTML = `<div class="page-head"><div><h1>Báo cáo chương trình</h1><p class="sub">Sales nào đưa khách nào vào chương trình nào, doanh số và thưởng. Mỗi dòng là 1 lượt tham gia (1 khách hoặc 1 đơn).</p></div><div class="acts"><a class="btn" href="#/chuong-trinh">Danh sách chương trình</a></div></div>
+      <div class="kpis">${kpi('Đang chạy', num(running.length), `${num(all.length)} chương trình`)}${kpi('Khách tham gia', num(new Set(rows.map(r => r.j.customer_id)).size), `${num(rows.length)} lượt`)}${kpi('Doanh số', money(sum(rows, r => joinRev(r.j))), 'đơn đã chốt và số ghi tay')}${kpi('Thưởng đã ghi', money(sum(rows, r => Number(r.j.reward_value || 0))), '')}</div>
+      <div id="lv" style="margin-top:16px"></div>`;
+    const custN = rs => new Set(rs.map(r => r.j.customer_id)).size;
+    D.listView($('#lv', v), {
+      key: 'program-report', title: 'Báo cáo chương trình', rows: () => rows, rowKey: r => r.j.id,
+      rowHref: r => '#/chuong-trinh/' + r.p.id,
+      defaultOrder: (a, b) => String(b.j.join_date).localeCompare(String(a.j.join_date)),
+      columns: [
+        { key: 'prog', label: 'Chương trình', get: r => r.p.name, render: r => `<b>${esc(r.p.name)}</b>` },
+        { key: 'cust', label: 'Khách hàng', get: r => r.c?.name || '' },
+        { key: 'sales', label: 'Sales', get: r => D.nameOf(r.j.profile_id) || 'Chưa rõ', phoneAlways: true },
+        { key: 'order', label: 'Đơn', get: r => r.o?.code || '' },
+        { key: 'date', label: 'Ngày', get: r => r.j.join_date, fmt: fmtDate },
+        { key: 'ncust', label: 'Số khách', get: () => 1, align: 'r', fmt: num, agg: custN },
+        { key: 'rev', label: 'Doanh số', get: r => joinRev(r.j), align: 'r', sum: true },
+        { key: 'rw', label: 'Thưởng', get: r => Number(r.j.reward_value || 0), align: 'r', sum: true },
+        { key: 'grp', label: 'Nhóm khách', get: r => r.c?.cust_group || '', optional: 'hide' },
+        { key: 'prov', label: 'Tỉnh', get: r => r.c?.province || '', optional: 'hide' }
+      ],
+      searchFields: [{ key: 'prog', label: 'Chương trình', get: r => [r.p.name, r.p.code] }, { key: 'cust', label: 'Khách', get: r => [r.c?.name, r.c?.code] }, { key: 'sales', label: 'Sales', get: r => D.nameOf(r.j.profile_id) }],
+      staff: { of: r => r.j.profile_id, group: 'Sales' },
+      filters: [
+        { key: 'run', group: 'Chương trình', label: 'Chương trình đang chạy', fn: r => r.p.state === 'dang_chay' },
+        ...all.map(p => ({ key: 'p:' + p.id, group: 'Chương trình', label: p.name, fn: r => r.p.id === p.id })),
+        { key: 'o', group: 'Đơn', label: 'Có gắn đơn', fn: r => !!r.o }, { key: 'no', group: 'Đơn', label: 'Chưa gắn đơn', fn: r => !r.o },
+        ...D.dateFilters(r => r.j.join_date)
+      ],
+      groupBys: [{ key: 'prog', label: 'Chương trình', get: r => r.p.name }, { key: 'sales', label: 'Sales', get: r => D.nameOf(r.j.profile_id) || 'Chưa rõ' }, { key: 'cust', label: 'Khách hàng', get: r => r.c?.name || '' },
+        { key: 'grp', label: 'Nhóm khách', get: r => r.c?.cust_group || 'Chưa phân nhóm' }, { key: 'prov', label: 'Tỉnh', get: r => r.c?.province || 'Chưa rõ' }, ...D.dateGroups('date', 'Ngày tham gia', r => r.j.join_date)],
+      presets: [
+        { label: 'Doanh số theo chương trình', view: 'graph', gv: { x: 'prog', m: 'rev', type: 'hbar' } },
+        { label: 'Doanh số theo Sales', view: 'graph', gv: { x: 'sales', m: 'rev', type: 'hbar' } },
+        { label: 'Chương trình × Sales', view: 'pivot', pv: { rows: ['prog'], cols: ['sales'], m: 'rev' } },
+        { label: 'Số khách theo chương trình và Sales', view: 'pivot', pv: { rows: ['prog'], cols: ['sales'], m: 'ncust' } }
+      ],
+      pivotRow: 'prog', pivotCol: 'sales', pivotMeasure: 'rev', graphX: 'prog', graphType: 'hbar'
+    });
+  }
+
+  D.routes['chuong-trinh'] = (v, [b]) => (b === 'moi' ? form(v, null) : b === 'bao-cao' ? report(v) : b ? form(v, Number(b)) : list(v));
+})();

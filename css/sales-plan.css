@@ -1,0 +1,74 @@
+/* Bản 9.0: Đội bán hàng, Giao doanh số (js/v-sales-plan.js) */
+.sp-bar-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.sp-y{display:flex;align-items:center;gap:8px}
+.sp-y select{min-height:36px;border-radius:10px;padding:0 10px;font:600 15px var(--font)}
+.sp-kpis .kpi .sp-bar{margin-top:8px;width:100%}
+
+/* Thanh tiến độ: xanh khi đạt, cam khi chậm so với số ngày đã qua, đỏ khi kỳ đã hết mà chưa đạt */
+.sp-bar{display:inline-block;width:72px;height:6px;border-radius:3px;background:var(--fill);overflow:hidden;vertical-align:middle}
+.sp-bar>i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.sp-bar.ok>i{background:var(--good)}
+.sp-bar.warn>i{background:var(--orange)}
+.sp-bar.bad>i{background:var(--bad)}
+.sp-t.ok,.sp-pct.ok b{color:var(--good)}
+.sp-t.warn,.sp-pct.warn b{color:var(--warn)}
+.sp-t.bad,.sp-pct.bad b{color:var(--bad)}
+
+/* Danh sách chỉ tiêu dạng cây */
+.sp-list{padding:4px 0}
+.sp-head,.sp-row{display:grid;grid-template-columns:minmax(0,1.6fr) 1fr 1fr 130px;gap:12px;align-items:center;padding:10px 16px}
+.sp-head{font-size:12px;color:var(--muted);font-weight:600;border-bottom:.5px solid var(--line)}
+.sp-head>span:nth-child(n+2):nth-child(-n+4){text-align:right}
+.sp-row{border-top:.5px solid var(--line)}
+.sp-row:first-of-type{border-top:0}
+.sp-row.cur{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.sp-name{display:flex;gap:6px;align-items:flex-start;min-width:0;padding-left:calc(var(--d,0) * 22px)}
+.sp-name>div{min-width:0}
+.sp-name b{font-weight:600}
+.sp-tg,.sp-tg0{flex:none;width:28px;height:28px}
+.sp-tg{border:0;background:var(--fill);border-radius:8px;cursor:pointer;color:var(--ink);font-size:13px;line-height:1}
+.sp-now{display:inline-block;font-size:11px;font-weight:600;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:6px;padding:1px 6px;vertical-align:1px}
+.sp-num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sp-num b{font-weight:600}
+.sp-l{display:none}
+.sp-pct{display:flex;align-items:center;justify-content:flex-end;gap:8px;font-variant-numeric:tabular-nums}
+.sp-list.mgr .sp-head,.sp-list.mgr .sp-row{grid-template-columns:minmax(0,1.6fr) 1fr 1fr 130px 170px}
+.sp-act{display:flex;gap:6px;justify-content:flex-end}
+.sp-act [hidden]{display:none}
+
+/* Bảng trượt giao chỉ tiêu */
+.g2f{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px;margin-bottom:12px}
+.g2f>[hidden]{display:none}
+.sp-form .m2o-txt{width:100%}
+.sp-how{border:0;padding:0;margin:12px 0;display:grid;gap:8px}
+.sp-how legend{font-size:13px;color:var(--muted);font-weight:500;margin-bottom:6px}
+.sp-prev{background:var(--surface-2);border-radius:12px;padding:10px 12px;margin-bottom:12px;line-height:1.5}
+.sp-hint{margin:0 0 8px}
+
+/* Doanh số đội theo thành viên */
+.sp-tt{display:grid}
+.sp-tr{display:grid;grid-template-columns:minmax(0,1.5fr) 60px 1fr 1fr 130px;gap:12px;align-items:center;padding:10px 4px;border-top:.5px solid var(--line);font-variant-numeric:tabular-nums}
+.sp-tr>span:nth-child(n+2){text-align:right;white-space:nowrap}
+.sp-th{font-size:12px;color:var(--muted);font-weight:600;border-top:0}
+.sp-tot{font-weight:600;background:var(--surface-2);border-radius:10px;border-top:0;margin-top:4px;padding:12px 10px}
+.sp-pc{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+
+@media (max-width:640px){
+  .sp-head{display:none}
+  .sp-row,.sp-list.mgr .sp-row{grid-template-columns:1fr 1fr;gap:6px 12px;padding:12px 14px}
+  .sp-name{grid-column:1/2;grid-row:1;padding-left:calc(var(--d,0) * 14px)}
+  .sp-num{text-align:left}
+  .sp-l{display:block;font-size:12px;color:var(--muted)}
+  .sp-pct{grid-column:1/-1;justify-content:flex-start}
+  .sp-pct .sp-bar{flex:1;width:auto}
+  .sp-act{grid-column:2/3;grid-row:1;align-self:start}
+  .sp-act .btn{min-height:36px;padding:0 10px}
+  .sp-tr{grid-template-columns:1fr 1fr;gap:4px 12px;padding:12px 4px}
+  .sp-th{display:none}
+  .sp-who{grid-column:1/-1;font-weight:600}
+  .sp-tr>span:nth-child(n+2){text-align:left}
+  .sp-tr>span[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--muted);font-weight:400}
+  .sp-pc{grid-column:1/-1;justify-content:flex-start}
+  .sp-pc::before{display:none!important}
+  .sp-pc .sp-bar{flex:1;width:auto}
+}
