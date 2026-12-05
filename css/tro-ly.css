@@ -1,0 +1,48 @@
+/* Trợ lý LeanDMS: nút tròn + khung chat (js/tro-ly.js). Theo DESIGN-SYSTEM: thẻ trắng bo 22px, màu hệ thống, kính mờ chỉ cho nút nổi */
+.tl-root[hidden]{display:none}
+.tl-fab{position:fixed;right:20px;bottom:20px;z-index:60;width:56px;height:56px;border-radius:50%;border:0;display:grid;place-items:center;background:var(--accent);color:var(--on-accent,#fff);box-shadow:0 6px 20px rgba(0,0,0,.18);cursor:pointer;transition:transform .15s}
+.tl-fab:hover{transform:scale(1.05)}
+.tl-fab:focus-visible{outline:3px solid var(--accent-soft);outline-offset:2px}
+.tl-root.open .tl-fab{display:none}
+.tl-panel{position:fixed;right:20px;bottom:20px;z-index:61;width:380px;max-width:calc(100vw - 24px);height:min(600px,calc(100vh - 40px));display:flex;flex-direction:column;background:var(--surface);color:var(--ink);border-radius:22px;box-shadow:0 12px 40px rgba(0,0,0,.22);overflow:hidden}
+.tl-panel[hidden]{display:none}
+.tl-head{display:flex;align-items:center;gap:8px;padding:14px 14px 10px 18px;border-bottom:.5px solid var(--line)}
+.tl-head b{font-size:17px}
+.tl-head .tl-dim{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-x{border:0;background:var(--fill);color:var(--ink);width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:14px}
+.tl-ctx{display:flex;gap:4px;margin:8px 12px 0;padding:3px;border-radius:10px;background:var(--fill);overflow-x:auto;scrollbar-width:none}
+.tl-ctx::-webkit-scrollbar{display:none}
+.tl-ctx button{flex:1 0 auto;border:0;background:transparent;color:var(--ink);border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer;white-space:nowrap;min-height:32px}
+.tl-ctx button[aria-pressed="true"]{background:var(--surface);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.tl-ctx button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.tl-msg .tl-chip{display:inline-block;margin-top:8px}
+.tl-log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px;background:var(--surface-2)}
+.tl-msg{max-width:88%;padding:9px 12px;border-radius:16px;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+.tl-msg.me{align-self:flex-end;background:var(--accent);color:var(--on-accent,#fff);border-bottom-right-radius:6px}
+.tl-msg.bot{align-self:flex-start;background:var(--surface);border-bottom-left-radius:6px}
+.tl-msg a{color:var(--accent);font-weight:600;text-decoration:none}
+.tl-list{margin:6px 0 2px;padding-left:18px}
+.tl-list li{margin:3px 0}
+.tl-dim{color:var(--muted);font-size:13px}
+.tl-warn{color:var(--red,#ff3b30);font-weight:600}
+.tl-wait span{display:inline-block;width:7px;height:7px;margin:0 2px;border-radius:50%;background:var(--muted);animation:tl-b 1s infinite}
+.tl-wait span:nth-child(2){animation-delay:.15s}.tl-wait span:nth-child(3){animation-delay:.3s}
+@keyframes tl-b{0%,80%,100%{opacity:.3}40%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.tl-wait span{animation:none}.tl-fab{transition:none}}
+.tl-chips{display:flex;gap:6px;overflow-x:auto;padding:8px 12px 0;scrollbar-width:none}
+.tl-chips::-webkit-scrollbar{display:none}
+.tl-chip{flex:none;border:.5px solid var(--line);background:var(--surface);color:var(--accent);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;white-space:nowrap}
+.tl-form{display:flex;gap:8px;padding:10px 12px 4px}
+.tl-form input{flex:1;min-width:0;border:.5px solid var(--line);background:var(--fill);color:var(--ink);border-radius:999px;padding:10px 14px;font-size:16px}
+.tl-send{border:0;background:var(--accent);color:var(--on-accent,#fff);width:42px;height:42px;border-radius:50%;cursor:pointer;font-size:16px}
+.tl-note{margin:0;padding:2px 14px 10px;font-size:11px;color:var(--muted)}
+/* Điện thoại: nút nằm trên thanh dưới; khung chat thành trang toàn màn hình */
+@media (max-width:899px){
+  .tl-fab{right:16px;bottom:calc(72px + env(safe-area-inset-bottom))}
+  body.in-form .tl-fab{display:none}
+  .tl-panel{inset:0;width:auto;max-width:none;height:auto;border-radius:0;padding-bottom:env(safe-area-inset-bottom)}
+  .tl-head{padding-top:calc(12px + env(safe-area-inset-top))}
+}
+@media print{.tl-root{display:none!important}}
+/* Bản 9.1: trên điện thoại nút trợ lý đứng trên nút + nổi và thanh tab dưới, không đè nhau */
+@media (max-width:899px){.tl-fab{right:20px;bottom:calc(144px + env(safe-area-inset-bottom));width:48px;height:48px}body.in-form .tl-fab,body.at-home .tl-fab,body.at-khac .tl-fab,body.no-fab .tl-fab{bottom:calc(76px + env(safe-area-inset-bottom))}}
