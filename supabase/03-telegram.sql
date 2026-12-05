@@ -9,7 +9,8 @@
 --   2. Hàm cho app (người đã đăng nhập): tạo mã liên kết, xem / huỷ liên kết
 --   3. Hàm cho bot (chỉ service_role, Edge Function telegram-bot gọi): tra cứu theo quyền người hỏi
 --   4. Bảng tin group khi đơn được chốt / huỷ, nhắc giao hàng mỗi sáng
--- Quyền xem trong bot chặt hơn app: nhân viên / CTV chỉ thấy đơn, khách, doanh số của mình.
+-- Quyền xem trong bot giống app: chưa có record rule (mọi thành viên xem mọi đơn, khách, số đã bán);
+-- access right theo vai trò vẫn giữ (doanh thu công ty, đặt group, duyệt giá chỉ Quản lý).
 -- =====================================================================
 
 -- ---------- 1. Bảng ----------
@@ -166,16 +167,14 @@ begin
     order by o.order_date desc, o.id desc limit least(greatest(coalesce(p_limit, 8), 1), 20)) s), '[]'::jsonb);
 end $$;
 
--- Tra 1 đơn theo mã. Nhân viên chỉ tra được đơn của mình.
+-- Tra 1 đơn theo mã. Chưa có record rule (giống app: mọi thành viên xem mọi đơn), chỉ cần đã liên kết.
 create or replace function public.tg_order(p_chat bigint, p_code text) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare a profiles := public.tg_actor(p_chat); o orders; v_sp text; v_paid numeric;
 begin
   if a.id is null then raise exception 'Chưa liên kết tài khoản'; end if;
   select * into o from orders where upper(code) = upper(trim(coalesce(p_code, '')));
-  if o.id is null or not (a.role = 'quan_ly' or o.salesperson_id = a.id or o.created_by = a.id) then
-    return null;   -- không phân biệt "không có" với "không được xem", tránh dò mã đơn người khác
-  end if;
+  if o.id is null then return null; end if;
   select full_name into v_sp from profiles where id = o.salesperson_id;
   v_paid := case when o.status in ('moi','huy') then 0 else public.order_paid(o.id) end;
   return jsonb_build_object('code', o.code, 'date', o.order_date, 'partner', o.partner_name, 'salesperson', coalesce(v_sp, ''),
@@ -204,7 +203,7 @@ end $$;
 
 -- Công nợ khách, cùng công thức với app (js/core.js D.calc.ledger):
 -- đơn bán đã xác nhận / đã xuất kho / đã giao, trừ phiếu thu bán hàng, cộng lại phiếu chi hoàn tiền khách.
--- Nhân viên chỉ thấy khách từng có đơn do mình bán / lập.
+-- Mọi thành viên thấy mọi khách (chưa có record rule, giống app).
 create or replace function public.tg_debt(p_chat bigint, p_q text) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare a profiles := public.tg_actor(p_chat); v_q text := trim(coalesce(p_q, ''));
@@ -219,7 +218,6 @@ begin
       'open_orders', (select count(*) from orders o where o.partner_id = c.id and o.status in ('da_xac_nhan','dang_giao'))) x
     from customers c
     where (c.name ilike '%' || v_q || '%' or c.phone like '%' || v_q || '%')
-      and (a.role = 'quan_ly' or exists (select 1 from orders o where o.partner_id = c.id and (o.salesperson_id = a.id or o.created_by = a.id)))
     limit 8) s), '[]'::jsonb);
 end $$;
 
@@ -240,7 +238,7 @@ begin
 end $$;
 
 -- Số lượng đã bán theo mặt hàng trong tháng (đơn đã xác nhận trở đi, theo ngày đơn).
--- Nhân viên: chỉ đơn của mình. Quản lý: mọi người, tách theo NV bán.
+-- Mọi thành viên xem của mọi người, tách theo NV bán (chưa có record rule).
 create or replace function public.tg_product_sales(p_chat bigint, p_q text, p_month date default null) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare a profiles := public.tg_actor(p_chat); v_q text := trim(coalesce(p_q, ''));
@@ -257,7 +255,6 @@ begin
     left join profiles p on p.id = coalesce(o.salesperson_id, o.created_by)
     where o.status in ('da_xac_nhan','dang_giao','hoan_tat') and o.order_date >= v_from and o.order_date < v_to
       and (i.product_name ilike '%' || v_q || '%' or coalesce(pr.sku, '') ilike '%' || v_q || '%')
-      and (a.role = 'quan_ly' or o.salesperson_id = a.id or o.created_by = a.id)
     group by i.product_name, p.full_name
     limit 20) s), '[]'::jsonb));
 end $$;
@@ -382,7 +379,7 @@ begin
 end $$;
 
 -- ---------- 4. Bảng tin và nhắc việc ----------
--- Đơn chốt / huỷ: báo group (mã đơn, khách, NV; không SĐT, không giá)
+-- Đơn chốt / huỷ: báo group (mã đơn, khách, NV, giá trị đơn; không SĐT). Group nội bộ, thông tin công khai trong đội.
 create or replace function public.tg_order_news() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare v_group text; v_sp text; v_msg text;
@@ -398,7 +395,8 @@ begin
     else null end;
   if v_msg is null then return new; end if;
   insert into tg_outbox (chat_id, body, dedupe_key)
-  values (v_group::bigint, v_msg || E'\nKhách: ' || new.partner_name || E'\nNV: ' || coalesce(v_sp, 'chưa gán'),
+  values (v_group::bigint, v_msg || E'\nKhách: ' || new.partner_name || E'\nNV: ' || coalesce(v_sp, 'chưa gán')
+            || E'\nGiá trị: ' || replace(to_char(coalesce(new.total, 0), 'FM999G999G999G990'), ',', '.') || ' đ',
           'tin:' || new.id || ':' || new.status)
   on conflict (dedupe_key) do nothing;
   return new;
@@ -436,6 +434,82 @@ begin
   return v_n;
 end $$;
 
+-- ---------- 5. Bản tin sáng 9h30 / chiều 17h30 (thay nhắc giao hàng 7h) ----------
+-- tg_digest gom số liệu cả đội trong 1 lần gọi; hàm máy chủ dựng tin cho từng người + group, nhờ AI viết nhận xét,
+-- rồi đưa vào hàng gửi qua tg_enqueue. tg_digest_claim giữ chỗ để mỗi buổi chỉ chạy 1 lần dù cron gọi mỗi phút.
+-- Doanh số theo ngày đơn, đơn đã xác nhận trở đi (giống tg_my_sales). Đã thu: phiếu thu bán hàng trong ngày, gắn đơn của người đó.
+create or replace function public.tg_digest(p_day date default null) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare v_day date := coalesce(p_day, (now() at time zone 'Asia/Ho_Chi_Minh')::date);
+  v_m date := date_trunc('month', v_day)::date;
+begin
+  return jsonb_build_object(
+    'day', v_day,
+    -- Group "NTK · Bản tin" (group_news_chat_id, /bantin); chưa đặt thì dùng group bảng tin cũ (group_chat_id)
+    'group_chat', (select nullif(value, '')::bigint from tg_config where key in ('group_news_chat_id', 'group_chat_id') and value <> '' order by key = 'group_news_chat_id' desc limit 1),
+    'ship_late_all', (select count(*) from pickings k where k.type = 'xuat' and k.status = 'san_sang' and k.pick_date < v_day),
+    'people', coalesce((select jsonb_agg(x order by (x->>'revenue_day')::numeric desc, (x->>'revenue_month')::numeric desc, x->>'name') from (
+      select jsonb_build_object(
+        'id', p.id, 'name', p.full_name, 'role', p.role, 'chat_id', l.chat_id,
+        'todo_late', (select count(*) from activities a where a.user_id = p.id and a.due_date < v_day),
+        'todo_n', (select count(*) from activities a where a.user_id = p.id and a.due_date <= v_day),
+        'todo', coalesce((select jsonb_agg(jsonb_build_object('type', a.type, 'summary', a.summary, 'res', a.res_name, 'late', v_day - a.due_date) order by a.due_date, a.id)
+                 from (select * from activities a where a.user_id = p.id and a.due_date <= v_day order by a.due_date, a.id limit 8) a), '[]'::jsonb),
+        'next_n', (select count(*) from activities a where a.user_id = p.id and a.due_date = v_day + 1),
+        'next', coalesce((select jsonb_agg(jsonb_build_object('type', a.type, 'summary', a.summary, 'res', a.res_name, 'late', 0) order by a.id)
+                 from (select * from activities a where a.user_id = p.id and a.due_date = v_day + 1 order by a.id limit 8) a), '[]'::jsonb),
+        'ship', coalesce((select jsonb_agg(jsonb_build_object('code', k.code, 'order', o.code, 'partner', o.partner_name, 'late', greatest(v_day - k.pick_date, 0)) order by k.pick_date, k.id)
+                 from pickings k join orders o on o.id = k.src_id
+                 where k.src_type = 'order' and k.type = 'xuat' and k.status = 'san_sang' and k.pick_date <= v_day and coalesce(o.salesperson_id, o.created_by) = p.id), '[]'::jsonb),
+        'ship_next', (select count(*) from pickings k join orders o on o.id = k.src_id
+                 where k.src_type = 'order' and k.type = 'xuat' and k.status = 'san_sang' and k.pick_date = v_day + 1 and coalesce(o.salesperson_id, o.created_by) = p.id),
+        'quotes', (select count(*) from orders o where o.status = 'moi' and coalesce(o.salesperson_id, o.created_by) = p.id),
+        'warranty', (select count(*) from warranty_claims w where w.assigned_to = p.id and w.status not in ('da_tra', 'tu_choi', 'huy')),
+        'done_acts', (select count(*) from messages m where m.kind = 'activity_done' and m.author_id = p.id and (m.created_at at time zone 'Asia/Ho_Chi_Minh')::date = v_day),
+        'delivered', (select count(*) from pickings k join orders o on o.id = k.src_id
+                 where k.src_type = 'order' and k.type = 'xuat' and k.status = 'hoan_tat' and (k.done_at at time zone 'Asia/Ho_Chi_Minh')::date = v_day
+                   and coalesce(o.salesperson_id, o.created_by) = p.id),
+        'visits', (select count(*) from sales_visits s where s.profile_id = p.id and s.visit_date = v_day),
+        'orders_day', (select count(*) from orders o where coalesce(o.salesperson_id, o.created_by) = p.id and o.status in ('da_xac_nhan','dang_giao','hoan_tat') and o.order_date = v_day),
+        'revenue_day', (select coalesce(sum(o.total), 0) from orders o where coalesce(o.salesperson_id, o.created_by) = p.id and o.status in ('da_xac_nhan','dang_giao','hoan_tat') and o.order_date = v_day),
+        'revenue_month', (select coalesce(sum(o.total), 0) from orders o where coalesce(o.salesperson_id, o.created_by) = p.id and o.status in ('da_xac_nhan','dang_giao','hoan_tat') and o.order_date >= v_m and o.order_date <= v_day),
+        'collected_day', (select coalesce(sum(y.amount), 0) from payments y join orders o on o.id = y.order_id
+                 where y.direction = 'thu' and y.category = 'ban_hang' and y.pay_date = v_day and coalesce(o.salesperson_id, o.created_by) = p.id)
+      ) x
+      from profiles p left join tg_links l on l.profile_id = p.id
+      where p.active) s), '[]'::jsonb));
+end $$;
+
+-- Giữ chỗ 1 buổi (vd 'bantin:sang:2026-12-05'). Trả false nếu buổi đó đã xong hoặc đang chạy (chạy dở quá 10 phút thì cho chạy lại).
+create or replace function public.tg_digest_claim(p_key text) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare v_now bigint := extract(epoch from now())::bigint;
+begin
+  insert into tg_config (key, value) values (p_key, 'chay:' || v_now)
+  on conflict (key) do update set value = excluded.value
+    where tg_config.value like 'chay:%' and split_part(tg_config.value, ':', 2)::bigint < v_now - 600;
+  if not found then return false; end if;
+  delete from tg_config where key like 'bantin:%' and key <> p_key and value = 'xong' and right(key, 10) < to_char(now() - interval '14 days', 'YYYY-MM-DD');
+  delete from tg_outbox where status = 'da_gui' and sent_at < now() - interval '30 days';
+  return true;
+end $$;
+create or replace function public.tg_digest_done(p_key text) returns void
+language sql security definer set search_path = public as $$ update tg_config set value = 'xong' where key = p_key; $$;
+
+-- Đưa nhiều tin vào hàng gửi; trùng dedupe_key thì bỏ qua. p_rows: [{chat_id, body, parse_mode, dedupe_key}]
+create or replace function public.tg_enqueue(p_rows jsonb) returns int
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  insert into tg_outbox (chat_id, body, parse_mode, dedupe_key)
+  select (r->>'chat_id')::bigint, r->>'body', coalesce(nullif(r->>'parse_mode', ''), ''), r->>'dedupe_key'
+  from jsonb_array_elements(coalesce(p_rows, '[]'::jsonb)) r
+  where (r->>'chat_id') is not null and coalesce(r->>'body', '') <> ''
+  on conflict (dedupe_key) do nothing;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
 -- ---------- Quyền gọi hàm ----------
 do $$
 declare f text;
@@ -448,7 +522,8 @@ begin
       'public.tg_unbind(bigint)','public.tg_my_orders(bigint, int)','public.tg_order(bigint, text)','public.tg_stock(bigint, text)',
       'public.tg_debt(bigint, text)','public.tg_my_sales(bigint, date)','public.tg_product_sales(bigint, text, date)','public.tg_company(bigint, date)','public.tg_set_group(bigint, bigint)',
       'public.tg_inbox_add(bigint, text)','public.tg_inbox_take(int)','public.tg_inbox_chat(bigint)','public.tg_inbox_answer(bigint, text, boolean)',
-      'public.tg_outbox_claim(int)','public.tg_outbox_done(bigint, boolean, text, int)','public.tg_morning(date)'] loop
+      'public.tg_outbox_claim(int)','public.tg_outbox_done(bigint, boolean, text, int)','public.tg_morning(date)',
+      'public.tg_digest(date)','public.tg_digest_claim(text)','public.tg_digest_done(text)','public.tg_enqueue(jsonb)'] loop
     execute format('revoke execute on function %s from public, anon, authenticated', f);
     execute format('grant execute on function %s to service_role', f);
   end loop;

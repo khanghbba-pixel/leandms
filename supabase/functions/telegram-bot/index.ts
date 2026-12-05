@@ -1,11 +1,11 @@
 // Hàm máy chủ (Supabase Edge Function) cho bot Telegram của LeanDMS. Chạy 24/7, không tốn phí (gói Free).
 // Ba lối vào, phân biệt bằng ?task=:
 //   (không có)  Webhook Telegram gọi. Kiểm header X-Telegram-Bot-Api-Secret-Token.
-//   cron        Supabase Cron gọi mỗi phút: nhắc giao hàng buổi sáng, gửi hàng tin chờ. Kiểm header x-leandms-cron.
+//   cron        Supabase Cron gọi mỗi phút: bản tin sáng 9h30 / chiều 17h30, gửi hàng tin chờ. Kiểm header x-leandms-cron.
 //   setup       Gọi 1 lần sau khi deploy: đăng webhook, danh sách lệnh. Kiểm header x-leandms-cron.
 //   worker      Claude Code trên máy Khang / Nhi: lấy câu tự do, tra cứu theo quyền người hỏi, trả lời. Kiểm header x-leandms-worker.
-// Biến môi trường (Supabase › Edge Functions › Secrets): TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, LEANDMS_CRON_SECRET,
-// LEANDMS_WORKER_SECRET. SUPABASE_URL và khoá service role do Supabase tự cấp, không bao giờ ra khỏi máy chủ.
+// Biến môi trường (Supabase › Edge Functions › Secrets): TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, LEANDMS_CRON_SECRET, TELEGRAM_APP_URL (trang Mini App, không bắt buộc),
+// LEANDMS_WORKER_SECRET; GEMINI_API_KEY + GEMINI_MODEL (không bắt buộc, gói miễn phí Google AI Studio: viết lại câu gợi ý bản tin). SUPABASE_URL và khoá service role do Supabase tự cấp, không bao giờ ra khỏi máy chủ.
 // Deploy với --no-verify-jwt (Telegram không gửi JWT; đã có các header bí mật ở trên). Cách cài: HUONG-DAN-TELEGRAM.md.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import * as L from "./logic.ts";
@@ -64,7 +64,7 @@ async function lookup(tool: Tool, chat: number, q = "", role: L.Role = "nhan_vie
 
 // ---------- Webhook ----------
 type Msg = {
-  message_id: number; text?: string; chat: { id: number; type: string };
+  message_id: number; text?: string; chat: { id: number; type: string; is_forum?: boolean };
   from?: { id: number; username?: string; is_bot?: boolean }; reply_to_message?: { text?: string };
 };
 
@@ -72,18 +72,25 @@ async function onMessage(m: Msg) {
   const chat = m.chat.id;
   const intent = L.parse(m.text, m.reply_to_message?.text);
 
-  // Group: chỉ nhận /bangtin của Quản lý; mọi thứ khác im lặng (group chỉ là bảng tin)
+  // Group: chỉ nhận /bantin, /nhomviec của Quản lý; mọi thứ khác im lặng
   if (m.chat.type !== "private") {
-    if (intent.k === "group" && m.from) {
-      const ok = await rpc<boolean>("tg_set_group", { p_chat: m.from.id, p_group: chat });
-      await send(chat, ok ? "Đã đặt group này làm bảng tin LeanDMS: đơn chốt, huỷ, giao xong sẽ báo ở đây (không kèm giá, số điện thoại)."
-                          : "Chỉ Quản lý đã liên kết tài khoản mới đặt được group bảng tin.");
+    if ((intent.k === "news" || intent.k === "work") && m.from) {
+      const ok = await rpc<boolean>("tg_set_group_kind", { p_actor: m.from.id, p_group: chat, p_kind: intent.k });
+      if (!ok) { await send(chat, "Chỉ Quản lý đã liên kết tài khoản mới đặt được group."); return; }
+      if (intent.k === "news") await setupNews(m.chat); else await setupWork(chat);
     }
     return;
   }
   if (m.from?.is_bot) return;
   if (!m.text) { await send(chat, "Bot hiện chỉ đọc tin nhắn chữ."); return; }
 
+  // Nút "Tạo đơn" ở group Việc dẫn về đây (t.me/bot?start=taodon): mở biểu mẫu
+  if (intent.k === "start" && intent.arg === "taodon") {
+    const app = env("TELEGRAM_APP_URL");
+    await send(chat, app ? "Bấm nút dưới để mở biểu mẫu tạo đơn." : "Biểu mẫu tạo đơn chưa bật.",
+      app ? { inline_keyboard: [[{ text: "Tạo đơn", web_app: { url: app } }]] } : undefined);
+    return;
+  }
   if (intent.k === "start" && intent.arg) {
     const r = await rpc<{ ok: boolean; name?: string; reason?: string }>("tg_bind", { p_code: intent.arg, p_chat: chat, p_username: m.from?.username ?? "" });
     if (!r.ok) { await send(chat, L.esc(r.reason ?? "Không liên kết được.")); return; }
@@ -99,7 +106,8 @@ async function onMessage(m: Msg) {
     case "ask": await send(chat, L.ASK[intent.what], L.forceReply(intent.what)); return;
     case "my": case "sales": case "company": await send(chat, (await lookup(intent.k, chat)).html, kb); return;
     case "order": case "stock": case "debt": case "sold": await send(chat, (await lookup(intent.k, chat, intent.q, who.role)).html, kb); return;
-    case "group": await send(chat, "Gõ /bangtin trong group muốn dùng làm bảng tin (thêm bot vào group trước).", kb); return;
+    case "group": case "news": case "work":
+      await send(chat, "Gõ lệnh này trong group: /bantin cho group Bản tin (bật Chủ đề trước), /nhomviec cho group Việc. Thêm bot vào group và cho quyền quản trị trước.", kb); return;
     case "unlink":
       await rpc("tg_unbind", { p_chat: chat });
       await send(chat, "Đã huỷ liên kết. Muốn dùng lại thì tạo mã mới trong LeanDMS.", { remove_keyboard: true });
@@ -112,15 +120,101 @@ async function onMessage(m: Msg) {
   }
 }
 
+// ---------- Nút bấm trong tin: duyệt giá, chốt đơn ----------
+type Cb = { id: string; from: { id: number }; data?: string; message?: { message_id: number; chat: { id: number }; text?: string } };
+type CbRes = { ok: boolean; done?: boolean; msg: string; line?: string };
+async function onCallback(q: Cb) {
+  const act = L.parseCallback(q.data);
+  if (!act) { await tg("answerCallbackQuery", { callback_query_id: q.id }); return; }
+  // Người bấm lấy từ q.from (Telegram ký), không từ dữ liệu nút: nút bị chuyển tiếp cho người khác cũng không vượt quyền
+  const r = act.k === "approve"
+    ? await rpc<CbRes>("tg_cb_approve", { p_chat: q.from.id, p_id: act.id, p_ok: act.ok })
+    : await rpc<CbRes>("tg_cb_confirm", { p_chat: q.from.id, p_id: act.id });
+  await tg("answerCallbackQuery", { callback_query_id: q.id, text: r.msg.slice(0, 190), show_alert: !r.ok && !r.done });
+  // Xong hoặc đã có người xử lý: ghi kết quả vào tin gốc, bỏ nút (sửa tin không kèm reply_markup thì nút mất)
+  if ((r.ok || r.done) && q.message?.text != null) {
+    await tg("editMessageText", {
+      chat_id: q.message.chat.id, message_id: q.message.message_id,
+      text: `${q.message.text}\n\n${r.line ?? r.msg}`, link_preview_options: { is_disabled: true },
+    });
+  }
+}
+
+// ---------- Đặt group ----------
+let botName = "";
+async function botUsername() {
+  if (!botName) { const r = await tg("getMe", {}); botName = (r.result as { username?: string } | undefined)?.username ?? ""; }
+  return botName;
+}
+
+// Group Bản tin: có Chủ đề thì tạo đủ 5 chủ đề (đã có thì giữ), đăng lời giới thiệu im lặng vào từng chủ đề
+async function setupNews(c: { id: number; is_forum?: boolean }) {
+  if (!c.is_forum) {
+    await send(c.id, "Đã đặt group này làm group Bản tin. Group chưa bật Chủ đề: Quản trị vào Cài đặt group, bật Chủ đề (Topics), rồi gõ lại /bantin để bot tạo 5 chủ đề. Tạm thời tin vẫn gửi vào đây, có tiền tố [Doanh số], [Nhắc việc]...");
+    return;
+  }
+  const topics = await rpc<{ key: string; name: string; color: number; thread: number | null }[]>("tg_topics", {});
+  const made: string[] = [], failed: string[] = [];
+  for (const t of topics) {
+    if (t.thread) continue;
+    const r = await tg("createForumTopic", { chat_id: c.id, name: t.name, icon_color: t.color });
+    const id = (r.result as { message_thread_id?: number } | undefined)?.message_thread_id;
+    if (!r.ok || !id) { failed.push(t.name); continue; }
+    await rpc("tg_set_topic", { p_topic: t.key, p_thread: id });
+    made.push(t.name);
+    if (L.TOPIC_INTRO[t.key]) await tg("sendMessage", { chat_id: c.id, message_thread_id: id, text: L.TOPIC_INTRO[t.key], disable_notification: true });
+  }
+  await send(c.id, failed.length
+    ? `Đã đặt group Bản tin. Chưa tạo được chủ đề: ${failed.join(", ")}. Cho bot quyền quản trị "Quản lý chủ đề" rồi gõ lại /bantin.`
+    : `Đã đặt group này làm group Bản tin${made.length ? `, tạo ${made.length} chủ đề: ${made.join(", ")}` : ", 5 chủ đề đã sẵn sàng"}. Tin thường gom vào 1 tin "Hôm nay" mỗi chủ đề, chỉ kêu lúc 9h30, 17h30 và khi có cảnh báo.`);
+}
+
+// Group Việc: tin cần bấm (duyệt giá, hoá đơn) vào đây; ghim 1 tin có nút mở biểu mẫu tạo đơn
+async function setupWork(chat: number) {
+  const name = await botUsername();
+  const r = await send(chat, "[Việc] Group này nhận việc cần bấm: [Duyệt] giá vượt hạn mức, [Hoá đơn] cần xuất. Bấm xong tin tự ghi \"Đã xử lý\", nên nhìn là biết còn việc nào treo.\nTạo đơn: bấm nút dưới, biểu mẫu mở trong chat riêng với bot.",
+    name ? { inline_keyboard: [[{ text: "Tạo đơn", url: `https://t.me/${name}?start=taodon` }]] } : undefined);
+  const id = (r.result as { message_id?: number } | undefined)?.message_id;
+  if (r.ok && id) await tg("pinChatMessage", { chat_id: chat, message_id: id, disable_notification: true });
+}
+
+// ---------- Tin "Hôm nay": gửi lần đầu (im lặng), sau đó chỉ sửa ----------
+type Live = { key: string; chat_id: number; thread_id: number | null; message_id: number | null; text: string };
+async function liveFlush() {
+  const rows = await rpc<Live[]>("tg_live_claim", {});
+  let n = 0;
+  for (const r of rows ?? []) {
+    const done = (mid: number | null, retry = false, lost = false) => rpc("tg_live_done", { p_key: r.key, p_message_id: mid, p_retry: retry, p_lost: lost });
+    if (r.message_id) {
+      const e = await tg("editMessageText", { chat_id: r.chat_id, message_id: r.message_id, text: r.text, link_preview_options: { is_disabled: true } }, false);
+      if (e.ok || /not modified/i.test(e.description ?? "")) { await done(null); n++; }
+      else if (/not found|can't be edited/i.test(e.description ?? "")) await done(null, false, true);   // tin bị xoá: lượt sau gửi tin mới
+      else await done(null, true);
+    } else {
+      const s = await tg("sendMessage", {
+        chat_id: r.chat_id, text: r.text, disable_notification: true, link_preview_options: { is_disabled: true },
+        ...(r.thread_id ? { message_thread_id: r.thread_id } : {}),
+      }, false);
+      const mid = (s.result as { message_id?: number } | undefined)?.message_id ?? null;
+      if (s.ok && mid) { await done(mid); n++; } else await done(null, true);
+    }
+    await sleep(60);
+  }
+  return n;
+}
+
 // ---------- Hàng gửi ----------
-type Out = { id: number; chat_id: number; body: string; parse_mode: string; reply_markup: unknown };
+type Out = { id: number; chat_id: number; body: string; parse_mode: string; reply_markup: unknown; message_thread_id: number | null; urgent: boolean };
 async function flush(limit = 25) {
   const rows = await rpc<Out[]>("tg_outbox_claim", { p_limit: limit });
   let sent = 0, failed = 0;
+  const quiet = L.quietHour();
   for (const o of rows ?? []) {
     const r = await tg("sendMessage", {
       chat_id: o.chat_id, text: o.body, link_preview_options: { is_disabled: true },
       ...(o.parse_mode ? { parse_mode: o.parse_mode } : {}), ...(o.reply_markup ? { reply_markup: o.reply_markup } : {}),
+      ...(o.message_thread_id ? { message_thread_id: o.message_thread_id } : {}),
+      ...(quiet && !o.urgent ? { disable_notification: true } : {}),
     }, false);
     if (r.ok) { sent++; await rpc("tg_outbox_done", { p_id: o.id, p_ok: true, p_error: "", p_retry_after: null }); }
     else {
@@ -137,16 +231,53 @@ async function flush(limit = 25) {
   return { sent, failed };
 }
 
-async function cron() {
-  const morning = L.vnHour() >= 7 ? await rpc<number>("tg_morning", {}) : 0;   // gọi nhiều lần trong ngày vẫn chỉ nhắc 1 lần
-  return { morning, ...(await flush()) };
+// ---------- Bản tin sáng / chiều ----------
+// Chi phí $0: gợi ý theo quy tắc luôn có; có GEMINI_API_KEY (gói miễn phí) thì Gemini viết lại, chỉ nhận số đếm ẩn danh.
+async function geminiNotes(kind: L.DigestKind, d: L.Digest): Promise<L.AiNotes | null> {
+  const key = env("GEMINI_API_KEY");
+  if (!key || !d.people.length) return null;
+  try {
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+      method: "POST",
+      headers: { "x-goog-api-key": key, "Content-Type": "application/json", "Api-Revision": "2026-05-20" },
+      body: JSON.stringify(L.geminiBody(kind, d, env("GEMINI_MODEL") || "gemini-3.5-flash-lite")),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!r.ok) { console.warn(`[gemini] lỗi ${r.status}`); return null; }   // 429 hết lượt miễn phí, 400 sai khoá...: dùng gợi ý quy tắc
+    return L.parseAiNotes(L.geminiText(await r.json()), d);
+  } catch (e) {
+    console.warn(`[gemini] ${String(e)}`);
+    return null;
+  }
+}
+
+async function digest(kind: L.DigestKind, day: string) {
+  const key = `bantin:${kind}:${day}`;
+  if (!(await rpc<boolean>("tg_digest_claim", { p_key: key }))) return 0;
+  const d = await rpc<L.Digest>("tg_digest", { p_day: day });
+  const notes = L.mergeNotes(L.ruleNotes(kind, d), await geminiNotes(kind, d));
+  const rows = d.people.filter((p) => p.chat_id).map((p) => ({
+    chat_id: p.chat_id, body: L.fmtDigestPerson(kind, d, p, notes), parse_mode: "HTML", dedupe_key: `${key}:${p.id}`, topic: null as string | null,
+  }));
+  // Group Bản tin: gắn chủ đề để tin vào đúng Topic (tin riêng không có chủ đề)
+  if (d.group_chat) rows.push({ chat_id: d.group_chat, body: L.fmtDigestGroup(kind, d, notes), parse_mode: "HTML", dedupe_key: `${key}:group`, topic: L.DIGEST_TOPIC[kind] });
+  const n = await rpc<number>("tg_enqueue", { p_rows: rows });
+  await rpc("tg_digest_done", { p_key: key });
+  return n;
+}
+
+async function cron(now = Date.now()) {
+  const kind = L.digestDue(now);   // ngoài khung giờ: không làm gì; trong khung: mỗi buổi chỉ chạy 1 lần
+  const queued = kind ? await digest(kind, L.vnDate(now)) : 0;
+  const alerts = new Date(now).getUTCMinutes() % 15 === 0 ? await rpc<number>("tg_stock_alerts", {}) : 0;   // 15 phút / lần
+  return { digest: kind && queued ? kind : null, queued, alerts, ...(await flush()), live: await liveFlush() };
 }
 
 async function setup() {
   // req.url bên trong Edge Function có thể là địa chỉ nội bộ, nên dựng từ SUPABASE_URL
   const hook = `${env("SUPABASE_URL").replace(/\/$/, "")}/functions/v1/telegram-bot`;
   const a = await tg("setWebhook", {
-    url: hook, secret_token: env("TELEGRAM_WEBHOOK_SECRET"), allowed_updates: ["message"], max_connections: 10,
+    url: hook, secret_token: env("TELEGRAM_WEBHOOK_SECRET"), allowed_updates: ["message", "callback_query"], max_connections: 10,
   });
   const b = await tg("setMyCommands", { commands: [
     { command: "menu", description: "Hiện các nút" },
@@ -158,7 +289,13 @@ async function setup() {
     { command: "huongdan", description: "Hướng dẫn" },
     { command: "huylienket", description: "Huỷ liên kết tài khoản" },
   ], scope: { type: "all_private_chats" } });
-  const c = await tg("setMyCommands", { commands: [{ command: "bangtin", description: "Quản lý: đặt group này làm bảng tin" }], scope: { type: "all_group_chats" } });
+  const c = await tg("setMyCommands", { commands: [
+    { command: "bantin", description: "Quản lý: đặt group này làm group Bản tin (tự tạo 5 chủ đề)" },
+    { command: "nhomviec", description: "Quản lý: đặt group này làm group Việc (duyệt, hoá đơn)" },
+  ], scope: { type: "all_group_chats" } });
+  // Nút menu "Tạo đơn" trong chat riêng mở Mini App (khi đã có địa chỉ trang)
+  const app = env("TELEGRAM_APP_URL");
+  if (app) await tg("setChatMenuButton", { menu_button: { type: "web_app", text: "Tạo đơn", web_app: { url: app } } });
   const info = await tg("getWebhookInfo", {});
   return { webhook: a.ok, commands: b.ok && c.ok, info: info.result };
 }
@@ -203,15 +340,17 @@ Deno.serve(async (req) => {
   }
 
   // Webhook: luôn trả 200 để Telegram không gửi lại mãi; lỗi thì ghi log và báo người dùng
-  const update = await req.json().catch(() => null) as { update_id?: number; message?: Msg } | null;
+  const update = await req.json().catch(() => null) as { update_id?: number; message?: Msg; callback_query?: Cb } | null;
   if (!update?.update_id) return json({ ok: true });
   try {
     if (!(await rpc<boolean>("tg_seen", { p_update: update.update_id }))) return json({ ok: true });   // đã xử lý rồi
     if (update.message) await onMessage(update.message);
+    else if (update.callback_query) await onCallback(update.callback_query);
   } catch (e) {
     console.error("[webhook]", e);
     const chat = update.message?.chat;
     if (chat?.type === "private") await send(chat.id, "Bot gặp lỗi khi xử lý, anh/chị thử lại sau ít phút.").catch(() => {});
+    if (update.callback_query) await tg("answerCallbackQuery", { callback_query_id: update.callback_query.id, text: "Bot gặp lỗi, thử lại sau ít phút." }).catch(() => {});
   }
   return json({ ok: true });
 });

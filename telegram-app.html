@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Tạo đơn LeanDMS</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:var(--tg-theme-bg-color,#fff);--bg2:var(--tg-theme-secondary-bg-color,#f2f3f5);--tx:var(--tg-theme-text-color,#16181d);--hint:var(--tg-theme-hint-color,#8a8f98);
+  --link:var(--tg-theme-link-color,#2a7ae2);--btn:var(--tg-theme-button-color,#2a7ae2);--btx:var(--tg-theme-button-text-color,#fff);--sep:rgba(127,127,127,.18);--ok:#1f9d55;--warn:#c27c0e;--bad:#d64545}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg2);color:var(--tx);font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+main{padding:12px 12px 96px;max-width:560px;margin:0 auto}
+h1{font-size:22px;margin:4px 4px 2px;font-weight:700;letter-spacing:-.2px}.sub{color:var(--hint);margin:0 4px 12px;font-size:13px}
+.card{background:var(--bg);border-radius:14px;padding:12px;margin-bottom:12px}
+.lbl{font-size:12px;font-weight:600;color:var(--hint);text-transform:uppercase;letter-spacing:.4px;margin:0 2px 8px}
+input,textarea{width:100%;border:0;background:var(--bg2);color:var(--tx);border-radius:10px;padding:11px 12px;font:inherit;outline:none}
+input:focus,textarea:focus{box-shadow:0 0 0 2px var(--btn)}
+.list{margin-top:6px}.opt{display:flex;justify-content:space-between;gap:8px;padding:10px 4px;border-bottom:1px solid var(--sep);cursor:pointer}
+.opt:last-child{border-bottom:0}.opt small{color:var(--hint)}.opt b{font-weight:600}
+.chip{display:flex;justify-content:space-between;align-items:center;background:var(--bg2);border-radius:10px;padding:10px 12px}
+.chip a{color:var(--link);text-decoration:none;font-size:14px}
+.line{padding:10px 0;border-bottom:1px solid var(--sep)}.line:last-child{border-bottom:0}
+.line .t{display:flex;justify-content:space-between;gap:8px}.line .t small{color:var(--hint)}
+.row{display:flex;align-items:center;gap:8px;margin-top:8px}.step{display:flex;align-items:center;background:var(--bg2);border-radius:10px}
+.step button{width:36px;height:36px;border:0;background:none;color:var(--link);font-size:20px}.step input{width:56px;text-align:center;background:none;padding:6px 0}
+.ck{width:92px;display:flex;align-items:center;background:var(--bg2);border-radius:10px;padding-right:8px}.ck input{background:none;text-align:right;padding:8px 4px}
+.amt{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums}.x{border:0;background:none;color:var(--bad);font-size:13px}
+.tag{font-size:11px;padding:2px 6px;border-radius:6px;background:rgba(31,157,85,.12);color:var(--ok)}.tag.w{background:rgba(194,124,14,.14);color:var(--warn)}
+.sum div{display:flex;justify-content:space-between;padding:4px 0;font-variant-numeric:tabular-nums}.sum .g{font-size:18px;font-weight:700;border-top:1px solid var(--sep);margin-top:6px;padding-top:8px}
+.hint{color:var(--hint);font-size:12.5px}.err{color:var(--bad);font-size:14px;margin:8px 4px}
+.empty{color:var(--hint);text-align:center;padding:14px 0;font-size:14px}
+/* Bản in */
+.paper{background:#fff;color:#111;border-radius:6px;padding:18px 16px;box-shadow:0 2px 14px rgba(0,0,0,.12);font:12px/1.45 "Times New Roman",Times,serif}
+.paper .hd{display:flex;gap:10px;align-items:flex-start;border-bottom:2px solid #1f3a68;padding-bottom:8px}
+.paper .logo{width:40px;height:40px;border-radius:8px;background:#1f3a68;color:#fff;display:grid;place-items:center;font:700 13px/1 -apple-system,sans-serif}
+.paper .co b{font-size:13px;color:#1f3a68}.paper .no{margin-left:auto;text-align:right}
+.paper h2{font-size:17px;text-align:center;margin:12px 0 2px;color:#1f3a68;letter-spacing:.5px}.paper .meta{text-align:center;margin-bottom:10px}
+.paper table{width:100%;border-collapse:collapse;margin:8px 0}.paper th,.paper td{border:1px solid #9aa6b8;padding:4px 5px;vertical-align:top}
+.paper th{background:#eef2f8;font-weight:700;font-size:11px}.paper .n{text-align:right;white-space:nowrap}.paper .c{text-align:center}
+.paper .tt div{display:flex;justify-content:space-between;padding:1.5px 0}.paper .tt .g{font-weight:700;font-size:13.5px;border-top:1px solid #111;margin-top:3px;padding-top:4px}
+.paper .words{margin-top:6px;font-style:italic}.paper .sign{display:grid;grid-template-columns:1fr 1fr 1fr;text-align:center;margin-top:16px;gap:6px}
+.paper .sign small{display:block;color:#666;font-style:italic;margin-bottom:34px}
+.stamp{display:inline-block;border:2px solid;border-radius:6px;padding:2px 8px;font:700 12px/1.2 -apple-system,sans-serif;letter-spacing:.6px;transform:rotate(-4deg)}
+.stamp.draft{color:#8a8f98}.stamp.ok{color:var(--ok)}.stamp.wait{color:var(--warn)}
+.done{text-align:center;padding:24px 8px}.done .ic{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;margin:0 auto 12px;font-size:32px;color:#fff;background:var(--ok)}
+.done.wait .ic{background:var(--warn)}.done h2{margin:0 0 6px;font-size:21px}
+.hide{display:none}
+.fallbtn{display:none;width:100%;margin-top:4px;border:0;border-radius:12px;padding:14px;background:var(--btn);color:var(--btx);font:600 16px/1 inherit}
+body.nomain .fallbtn{display:block}
+</style>
+</head>
+<body>
+<main>
+  <section id="vForm">
+    <h1>Đơn mới</h1><p class="sub" id="who">Đang tải…</p>
+    <div class="card"><div class="lbl">Khách hàng</div>
+      <div id="custPick"><input id="qCust" placeholder="Tìm tên đại lý hoặc tỉnh" autocomplete="off"><div class="list" id="custList"></div></div>
+      <div id="custChip" class="chip hide"><div><b id="custName"></b><br><small class="hint" id="custProv"></small></div><a href="#" id="custChange">Đổi</a></div>
+    </div>
+    <div class="card"><div class="lbl">Hàng hoá</div>
+      <input id="qProd" placeholder="Tìm tên hoặc mã hàng" autocomplete="off"><div class="list" id="prodList"></div>
+      <div id="lines"></div>
+    </div>
+    <div class="card"><div class="lbl">Ghi chú</div><textarea id="note" rows="2" placeholder="Hẹn giao, địa chỉ khác…"></textarea></div>
+    <div class="card sum" id="sum"></div>
+    <div class="err" id="err"></div>
+    <button class="fallbtn" id="fbPreview">Xem bản in</button>
+  </section>
+  <section id="vPrint" class="hide">
+    <div id="paper"></div>
+    <p class="hint" style="margin:10px 4px">Giá và chiết khấu tính lại trên máy chủ theo bảng giá của khách khi bấm Chốt. Chiết khấu vượt hạn mức sẽ chờ Quản lý duyệt.</p>
+    <div class="err" id="err2"></div>
+    <button class="fallbtn" id="fbCommit">Chốt đơn</button>
+  </section>
+  <section id="vDone" class="hide"></section>
+</main>
+<script>
+(function () {
+  "use strict";
+  var tg = window.Telegram && window.Telegram.WebApp;
+  // Địa chỉ hàm máy chủ: ?api=... (thử) hoặc theo nơi đặt trang
+  var API = new URLSearchParams(location.search).get("api") ||
+    (location.hostname === "127.0.0.1" ? "https://myvlsvmilivhllluiazr.supabase.co/functions/v1/telegram-app"
+                                       : "https://seqagrlkabpgmbdrewvw.supabase.co/functions/v1/telegram-app");
+  var CO = { name: "CÔNG TY TNHH NAM TÙNG KHANG", short: "NTK", mst: "0315362331" };
+  var S = { boot: null, cust: null, lines: [], rule: {}, result: null };
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  var vnd = function (n) { return Math.round(n || 0).toLocaleString("vi-VN"); };
+  var fold = function (s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase(); };
+  var today = new Date(); var vatRate = today < new Date("2027-01-01") ? 8 : 10; // NQ 204/2025/QH15: 8% đến hết 31/12/2026
+
+  function haptic(t) { try { tg && tg.HapticFeedback && tg.HapticFeedback[t === "ok" ? "notificationOccurred" : "selectionChanged"](t === "ok" ? "success" : undefined); } catch (e) {} }
+  function api(action, extra) {
+    var body = Object.assign({ action: action, initData: tg ? tg.initData : "" }, extra || {});
+    return fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || ("Lỗi " + r.status)); return d; }); });
+  }
+
+  // ---------- Số tiền bằng chữ ----------
+  var cs = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"];
+  function doc3(n, full) {
+    var tr = Math.floor(n / 100), ch = Math.floor(n % 100 / 10), dv = n % 10, s = [];
+    if (full || tr > 0) s.push(cs[tr] + " trăm");
+    if (ch === 0 && dv > 0 && (full || tr > 0)) s.push("linh");
+    if (ch === 1) s.push("mười"); else if (ch > 1) s.push(cs[ch] + " mươi");
+    if (dv > 0) s.push(dv === 5 && ch > 0 ? "lăm" : dv === 1 && ch > 1 ? "mốt" : dv === 4 && ch > 1 ? "tư" : cs[dv]);
+    return s.join(" ");
+  }
+  function docSo(n) {
+    n = Math.round(n); if (n === 0) return "Không đồng";
+    var u = ["", "nghìn", "triệu", "tỷ"], g = [], o = [];
+    while (n > 0) { g.push(n % 1000); n = Math.floor(n / 1000); }
+    for (var i = g.length - 1; i >= 0; i--) { if (g[i] === 0) continue; o.push(doc3(g[i], i < g.length - 1) + (u[i] ? " " + u[i] : "")); }
+    var s = o.join(" "); return s.charAt(0).toUpperCase() + s.slice(1) + " đồng";
+  }
+
+  // ---------- Tính tiền ----------
+  function calc(lines) {
+    var gross = 0, ck = 0;
+    lines.forEach(function (l) { var g = l.qty * l.price; gross += g; ck += Math.round(g * (l.discount || 0) / 100); });
+    var base = gross - ck, vat = Math.round(base * vatRate / 100);
+    return { gross: gross, ck: ck, base: base, vat: vat, total: base + vat };
+  }
+
+  // ---------- Khách ----------
+  function renderCust() {
+    var q = fold($("qCust").value), list = S.boot.customers.filter(function (c) { return !q || fold(c.name + " " + c.province).indexOf(q) >= 0; }).slice(0, 6);
+    $("custList").innerHTML = list.map(function (c) { return '<div class="opt" data-id="' + c.id + '"><b>' + esc(c.name) + '</b><small>' + esc(c.province) + "</small></div>"; }).join("") ||
+      '<div class="empty">Không thấy khách</div>';
+  }
+  function pickCust(id) {
+    S.cust = S.boot.customers.find(function (c) { return c.id === id; }); haptic();
+    $("custPick").classList.add("hide"); $("custChip").classList.remove("hide");
+    $("custName").textContent = S.cust.name; $("custProv").textContent = S.cust.province;
+    requote(); update();
+  }
+
+  // ---------- Hàng ----------
+  function renderProd() {
+    var q = fold($("qProd").value); if (!q) { $("prodList").innerHTML = ""; return; }
+    var list = S.boot.products.filter(function (p) { return fold(p.sku + " " + p.name).indexOf(q) >= 0; }).slice(0, 6);
+    $("prodList").innerHTML = list.map(function (p) {
+      var low = p.onhand <= 0 ? ' <span class="tag w">hết</span>' : "";
+      return '<div class="opt" data-id="' + p.id + '"><div><b>' + esc(p.name) + "</b><br><small>" + esc(p.sku) + " · tồn " + vnd(p.onhand) + " " + esc(p.unit) + low + "</small></div><small>" + vnd(p.price) + "</small></div>";
+    }).join("") || '<div class="empty">Không thấy hàng</div>';
+  }
+  function addProd(id) {
+    var p = S.boot.products.find(function (x) { return x.id === id; });
+    var ex = S.lines.find(function (l) { return l.product_id === id; });
+    if (ex) ex.qty += 1; else S.lines.push({ product_id: p.id, sku: p.sku, name: p.name, unit: p.unit, price: Number(p.price), onhand: Number(p.onhand), qty: 1, discount: null });
+    $("qProd").value = ""; $("prodList").innerHTML = ""; haptic(); requote(); update();
+  }
+  function renderLines() {
+    $("lines").innerHTML = S.lines.map(function (l, i) {
+      var rule = S.rule[l.product_id], d = l.discount == null ? (rule || 0) : l.discount;
+      var over = l.qty > l.onhand ? '<span class="tag w">vượt tồn ' + vnd(l.onhand) + "</span>" : '<span class="tag">tồn ' + vnd(l.onhand) + "</span>";
+      return '<div class="line" data-i="' + i + '"><div class="t"><div><b>' + esc(l.name) + "</b><br><small>" + esc(l.sku) + " · " + vnd(l.price) + " / " + esc(l.unit) + " · " + over +
+        (rule ? ' · bảng giá ' + (+rule.toFixed(2)) + "%" : "") + '</small></div><button class="x" data-act="rm">Bỏ</button></div>' +
+        '<div class="row"><div class="step"><button data-act="dec">−</button><input inputmode="decimal" data-act="qty" value="' + l.qty + '"><button data-act="inc">+</button></div>' +
+        '<div class="ck"><input inputmode="decimal" data-act="ck" value="' + (+d.toFixed(2)) + '">%</div><div class="amt">' + vnd(l.qty * l.price * (1 - d / 100)) + "</div></div></div>";
+    }).join("") || '<div class="empty">Tìm và chọn hàng ở ô trên</div>';
+  }
+  var qt;
+  function requote() {
+    clearTimeout(qt); if (!S.cust || !S.lines.length) return;
+    qt = setTimeout(function () {
+      api("quote", { customer: S.cust.id, items: S.lines.map(function (l) { return { product_id: l.product_id, qty: l.qty }; }) })
+        .then(function (r) { (r || []).forEach(function (x) { S.rule[x.product_id] = Number(x.rule_pct) || 0; }); update(); }).catch(function () {});
+    }, 250);
+  }
+  function eff() { return S.lines.map(function (l) { return Object.assign({}, l, { discount: l.discount == null ? (S.rule[l.product_id] || 0) : l.discount }); }); }
+  function update() {
+    renderLines();
+    var c = calc(eff()), over = eff().some(function (l) { return l.discount > (S.rule[l.product_id] || 0) + S.boot.max_disc; });
+    $("sum").innerHTML = '<div><span>Tiền hàng</span><span>' + vnd(c.gross) + "</span></div><div><span>Chiết khấu</span><span>− " + vnd(c.ck) + "</span></div>" +
+      "<div><span>Thuế GTGT " + vatRate + "%</span><span>" + vnd(c.vat) + '</span></div><div class="g"><span>Tổng thanh toán</span><span>' + vnd(c.total) + "</span></div>" +
+      (over ? '<div class="hint" style="color:var(--warn)">Có dòng chiết khấu vượt hạn mức, đơn sẽ chờ Quản lý duyệt.</div>' : "");
+    var ready = S.cust && S.lines.length && S.lines.every(function (l) { return l.qty > 0; });
+    setMain(ready ? "Xem bản in" : null, preview);
+  }
+
+  // ---------- Bản in ----------
+  function paper(d, stamp) {
+    var rows = d.items.map(function (l, i) {
+      var g = l.qty * l.price, ck = Math.round(g * (l.discount || 0) / 100);
+      return "<tr><td class=c>" + (i + 1) + "</td><td>" + esc(l.sku) + "</td><td>" + esc(l.name) + "</td><td class=c>" + esc(l.unit) + "</td><td class=n>" + vnd(l.qty) +
+        "</td><td class=n>" + vnd(l.price) + "</td><td class=n>" + (l.discount ? (+Number(l.discount).toFixed(2)) + "%" : "") + "</td><td class=n>" + vnd(g - ck) + "</td></tr>";
+    }).join("");
+    var c = calc(d.items);
+    return '<div class="paper"><div class="hd"><div class="logo">' + CO.short + '</div><div class="co"><b>' + CO.name + "</b><div>MST: " + CO.mst + '</div></div><div class="no">' + stamp +
+      "</div></div><h2>ĐƠN ĐẶT HÀNG</h2><div class=meta>Số: <b>" + esc(d.code || "(chưa cấp số)") + "</b> · Ngày " + today.toLocaleDateString("vi-VN") + "</div>" +
+      "<div><b>Khách hàng:</b> " + esc(d.partner) + (d.province ? " · " + esc(d.province) : "") + "</div><div><b>Nhân viên kinh doanh:</b> " + esc(d.salesperson) + "</div>" +
+      "<table><tr><th>STT</th><th>Mã</th><th>Tên hàng</th><th>ĐVT</th><th>SL</th><th>Đơn giá</th><th>CK</th><th>Thành tiền</th></tr>" + rows + "</table>" +
+      '<div class="tt"><div><span>Cộng tiền hàng</span><span>' + vnd(c.gross) + "</span></div><div><span>Chiết khấu</span><span>− " + vnd(c.ck) + "</span></div><div><span>Tiền hàng sau chiết khấu</span><span>" +
+      vnd(c.base) + "</span></div><div><span>Thuế GTGT (" + vatRate + "%)</span><span>" + vnd(c.vat) + '</span></div><div class="g"><span>TỔNG THANH TOÁN</span><span>' + vnd(c.total) + "</span></div></div>" +
+      '<div class="words">Bằng chữ: ' + docSo(c.total) + ".</div>" + (d.note ? "<div>Ghi chú: " + esc(d.note) + "</div>" : "") +
+      '<div class="sign"><div><b>Bên mua</b><small>(Ký, ghi rõ họ tên)</small></div><div><b>Người lập</b><small>(Ký, ghi rõ họ tên)</small></div><div><b>Bên bán</b><small>(Ký, đóng dấu)</small></div></div></div>';
+  }
+  function show(v) { ["vForm", "vPrint", "vDone"].forEach(function (x) { $(x).classList.toggle("hide", x !== v); }); window.scrollTo(0, 0); }
+  function preview() {
+    haptic(); show("vPrint");
+    $("paper").innerHTML = paper({ code: "", partner: S.cust.name, province: S.cust.province, salesperson: S.boot.who.name, note: $("note").value.trim(), items: eff() }, '<span class="stamp draft">BẢN NHÁP</span>');
+    setBack(function () { show("vForm"); setBack(null); update(); });
+    setMain("Chốt đơn", commit);
+  }
+  var busy = false;
+  function commit() {
+    if (busy) return; busy = true; $("err2").textContent = ""; setMainLoading(true);
+    api("order", { customer: S.cust.id, note: $("note").value.trim(), confirm: true,
+                   items: eff().map(function (l) { return { product_id: l.product_id, qty: l.qty, discount: l.discount }; }) })
+      .then(function (r) {
+        S.result = r; var wait = r.approval === "can_duyet"; haptic("ok");
+        $("vDone").innerHTML = '<div class="done' + (wait ? " wait" : "") + '"><div class="ic">' + (wait ? "⏳" : "✓") + "</div><h2>" + (wait ? "Đơn " + esc(r.code) + " chờ duyệt" : "Đã chốt đơn " + esc(r.code)) +
+          '</h2><p class="hint">' + (wait ? esc(r.approval_note) + ". Đã nhắn Quản lý duyệt trên Telegram." : "Nhóm bảng tin đã được báo, không kèm giá.") + "</p></div>" +
+          paper({ code: r.code, partner: r.partner, province: r.province, salesperson: r.salesperson, note: "", items: r.items },
+                wait ? '<span class="stamp wait">CHỜ DUYỆT</span>' : '<span class="stamp ok">ĐÃ CHỐT</span>');
+        show("vDone"); setBack(null); setMain("Xong", function () { tg ? tg.close() : location.reload(); });
+      })
+      .catch(function (e) { $("err2").textContent = e.message; })
+      .finally(function () { busy = false; setMainLoading(false); });
+  }
+
+  // ---------- Nút chính của Telegram (có dự phòng khi mở ngoài Telegram) ----------
+  var mainFn = null, backFn = null;
+  function setMain(text, fn) {
+    mainFn = fn;
+    if (tg && tg.MainButton) { if (text) { tg.MainButton.setText(text); tg.MainButton.show(); } else tg.MainButton.hide(); }
+    $("fbPreview").textContent = text || ""; $("fbCommit").textContent = text || "";
+  }
+  function setMainLoading(on) { if (tg && tg.MainButton) on ? tg.MainButton.showProgress() : tg.MainButton.hideProgress(); }
+  function setBack(fn) { backFn = fn; if (tg && tg.BackButton) fn ? tg.BackButton.show() : tg.BackButton.hide(); }
+  if (tg && tg.MainButton) { tg.MainButton.onClick(function () { mainFn && mainFn(); }); tg.BackButton.onClick(function () { backFn && backFn(); }); }
+  if (!tg || !tg.initData) document.body.classList.add("nomain");
+  $("fbPreview").onclick = function () { mainFn && mainFn(); }; $("fbCommit").onclick = function () { mainFn && mainFn(); };
+
+  // ---------- Sự kiện ----------
+  $("qCust").oninput = renderCust; $("qProd").oninput = renderProd;
+  $("custList").onclick = function (e) { var o = e.target.closest(".opt"); if (o && o.dataset.id) pickCust(Number(o.dataset.id)); };
+  $("prodList").onclick = function (e) { var o = e.target.closest(".opt"); if (o && o.dataset.id) addProd(Number(o.dataset.id)); };
+  $("custChange").onclick = function (e) { e.preventDefault(); S.cust = null; $("custChip").classList.add("hide"); $("custPick").classList.remove("hide"); $("qCust").focus(); update(); };
+  $("lines").onclick = function (e) {
+    var b = e.target.closest("button"); if (!b) return; var i = Number(b.closest(".line").dataset.i), l = S.lines[i];
+    if (b.dataset.act === "rm") S.lines.splice(i, 1); else if (b.dataset.act === "inc") l.qty += 1; else if (b.dataset.act === "dec") l.qty = Math.max(1, l.qty - 1);
+    haptic(); requote(); update();
+  };
+  $("lines").onchange = function (e) {
+    var t = e.target, i = Number(t.closest(".line").dataset.i), l = S.lines[i], v = Number(String(t.value).replace(",", "."));
+    if (t.dataset.act === "qty") l.qty = Math.max(0, isFinite(v) ? v : 0); else if (t.dataset.act === "ck") l.discount = Math.min(100, Math.max(0, isFinite(v) ? v : 0));
+    requote(); update();
+  };
+
+  if (tg) { tg.ready(); tg.expand(); }
+  api("boot").then(function (d) {
+    S.boot = d; $("who").textContent = d.who.name + " · " + d.customers.length + " khách · " + d.products.length + " mã hàng";
+    renderCust(); update();
+  }).catch(function (e) { $("who").textContent = ""; $("err").textContent = e.message; });
+})();
+</script>
+</body>
+</html>

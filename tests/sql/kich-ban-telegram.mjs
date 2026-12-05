@@ -87,10 +87,11 @@ const o2 = await saveDoc(S2, 'order', { partner_id: KD, partner_name: 'Khách D�
 await setSt(S2, 'order', o2.id, 'da_xac_nhan');
 const news = await svc(`select body from public.tg_outbox where chat_id = $1 order by id`, [GROUP]);
 ok(news.length === 2 && /đã chốt/.test(news[0].body) && /Thái lớn/.test(news[0].body), 'group nhận tin đơn chốt', news);
-ok(news.every(n => !/0901234567|200\.000|200000/.test(n.body)), 'tin group không có SĐT, không có giá');
+ok(news.every(n => !/0901234567/.test(n.body)) && /Giá trị: 200\.000 đ/.test(news[0].body), 'tin group có giá trị đơn, không có SĐT', news);
 const mine = await srpc('tg_my_orders($1, 8)', [C1]);
 ok(mine.length === 1 && mine[0].code === o1.code, 'Đơn của tôi chỉ có đơn của mình', mine);
-ok((await srpc('tg_order($1, $2)', [C1, o2.code])) === null, 'nhân viên không tra được đơn người khác');
+ok((await srpc('tg_order($1, $2)', [C1, o2.code]))?.code === o2.code, 'chưa có record rule: nhân viên tra được đơn người khác (giống app)');
+ok((await srpc('tg_order($1, $2)', [C1, 'DH99999'])) === null, 'mã đơn không có thì trả rỗng');
 const full = await srpc('tg_order($1, $2)', [CM, o1.code.toLowerCase()]);
 ok(full && full.items.length === 1 && Number(full.total) === 200000 && full.salesperson === 'Thái lớn', 'Quản lý tra được mọi đơn', full);
 ok(full.pickings.length === 1 && full.pickings[0].status === 'Sẵn sàng', 'đơn chốt có phiếu xuất Sẵn sàng', full.pickings);
@@ -101,7 +102,7 @@ ok(st.length === 1 && Number(st[0].qty) === 10 && !('cost' in st[0]), 'tồn kho
 ok((await srpc('tg_stock($1, $2)', [C1, 'b'])).length === 0, 'từ khoá 1 ký tự không tra');
 await as(M, `insert into public.payments (direction, category, customer_id, order_id, partner_name, amount) values ('thu','ban_hang',$1,$2,'Khách Cường',50000)`, [KC, o1.id]);
 const d1 = await srpc('tg_debt($1, $2)', [C1, 'Khách']);
-ok(d1.length === 1 && d1[0].name === 'Khách Cường' && Number(d1[0].balance) === 150000, 'nhân viên chỉ thấy khách của mình, nợ 150.000', d1);
+ok(d1.length === 2 && Number(d1.find(x => x.name === 'Khách Cường')?.balance) === 150000, 'chưa có record rule: nhân viên thấy mọi khách, Cường nợ 150.000', d1);
 const dM = await srpc('tg_debt($1, $2)', [CM, 'Khách']);
 ok(dM.length === 2, 'Quản lý thấy mọi khách', dM);
 ok(Number((await srpc('tg_order($1, $2)', [C1, o1.code])).left) === 150000, 'đơn còn phải thu 150.000');
@@ -112,7 +113,7 @@ const co = await srpc('tg_company($1, null)', [CM]);
 ok(Number(co.revenue) === 300000 && Number(co.receivable) === 250000 && co.by_staff.length === 2, 'Quản lý xem doanh thu công ty', co);
 
 const ps1 = await srpc('tg_product_sales($1, $2, null)', [C1, 'bơm']);
-ok(ps1.rows.length === 1 && Number(ps1.rows[0].qty) === 2 && ps1.rows[0].staff === 'Thái lớn', 'NV xem số đã bán: chỉ của mình (2 cái)', ps1);
+ok(ps1.rows.length === 2 && ps1.rows.reduce((s, x) => s + Number(x.qty), 0) === 3, 'chưa có record rule: NV xem số đã bán của mọi người, tách theo NV', ps1);
 const psM = await srpc('tg_product_sales($1, $2, null)', [CM, 'A1']);
 ok(psM.rows.length === 2 && psM.rows.reduce((s, x) => s + Number(x.qty), 0) === 3, 'Quản lý xem số đã bán theo từng NV (tìm theo mã hàng)', psM);
 

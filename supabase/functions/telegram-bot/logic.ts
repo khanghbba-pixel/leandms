@@ -33,6 +33,8 @@ export type Intent =
   | { k: "company" }
   | { k: "ask"; what: AskKind }
   | { k: "group" }
+  | { k: "news" }
+  | { k: "work" }
   | { k: "unlink" }
   | { k: "free"; text: string }
   | { k: "ignore" };
@@ -58,7 +60,8 @@ export function parse(raw: string | undefined, replyTo?: string): Intent {
       case "cuatoi": return { k: "my" };
       case "doanhso": return { k: "sales" };
       case "congty": return { k: "company" };
-      case "bangtin": return { k: "group" };
+      case "bangtin": case "bantin": return { k: "news" };
+      case "nhomviec": return { k: "work" };
       case "huylienket": return { k: "unlink" };
       default: return { k: "help" };
     }
@@ -138,7 +141,7 @@ export function helpText(role: Role, name: string): string {
     "",
     "Câu hỏi khác cứ gõ tự do. Bot ghi nhận và trả lời khi trợ lý bật (giờ làm việc).",
     "",
-    "Lệnh: /don, /ton, /congno, /doanhso, /banra (số đã bán theo mặt hàng), /huylienket" + (role === "quan_ly" ? ", /congty, /bangtin (gõ trong group để đặt group bảng tin)" : ""),
+    "Lệnh: /don, /ton, /congno, /doanhso, /banra (số đã bán theo mặt hàng), /huylienket" + (role === "quan_ly" ? ", /congty; trong group: /bantin (group Bản tin, tự tạo 5 chủ đề), /nhomviec (group Việc: duyệt, hoá đơn)" : ""),
   );
   return lines.join("\n");
 }
@@ -201,9 +204,9 @@ export function fmtDebt(list: DebtRow[], q: string): string {
 type Sold = { month: string; rows: { product: string; unit: string; staff: string; qty: number; revenue: number; orders: number }[] };
 export function fmtSold(s: Sold, q: string, role: Role): string {
   if (q.trim().length < 2) return "Gõ ít nhất 2 ký tự tên hoặc mã hàng.";
-  if (!s?.rows?.length) return `Tháng ${esc(s?.month ?? "")} chưa bán hàng nào khớp "<b>${esc(q)}</b>"` + (role === "quan_ly" ? "." : " trong đơn của anh/chị.");
+  if (!s?.rows?.length) return `Tháng ${esc(s?.month ?? "")} chưa bán hàng nào khớp "<b>${esc(q)}</b>"` + ".";
   const rows = s.rows.map((r) =>
-    `• ${esc(r.product)}${role === "quan_ly" ? ` · ${esc(r.staff)}` : ""}: <b>${qty(r.qty)} ${esc(r.unit)}</b> · ${vnd(r.revenue)} (${r.orders} đơn)`);
+    `• ${esc(r.product)} · ${esc(r.staff)}: <b>${qty(r.qty)} ${esc(r.unit)}</b> · ${vnd(r.revenue)} (${r.orders} đơn)`);
   return clip(`<b>Đã bán tháng ${esc(s.month)}</b> khớp "${esc(q)}"\n\n` + rows.join("\n"));
 }
 
@@ -252,3 +255,219 @@ export function safeEqual(a: string | null | undefined, b: string | null | undef
 
 // Giờ Việt Nam (UTC+7, không đổi giờ mùa hè)
 export const vnHour = (now = Date.now()) => new Date(now + 7 * 3600e3).getUTCHours();
+
+// Giờ:phút Việt Nam tính bằng phút trong ngày, và ngày Việt Nam dạng YYYY-MM-DD
+export const vnMinutes = (now = Date.now()) => { const d = new Date(now + 7 * 3600e3); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
+export const vnDate = (now = Date.now()) => new Date(now + 7 * 3600e3).toISOString().slice(0, 10);
+
+// ---------- Bản tin sáng / chiều ----------
+export type DigestKind = "sang" | "chieu";
+// Quy ước thông báo (Khang chốt 05/12/2026): mọi tin có tiền tố; group "NTK · Bản tin" chia chủ đề (Topics).
+// Bản tin sáng vào chủ đề Nhắc việc, chiều vào chủ đề Doanh số; phiên github-2f map chủ đề -> message_thread_id khi gửi.
+export const TAG: Record<DigestKind, string> = { sang: "[Nhắc việc]", chieu: "[Doanh số]" };
+export const DIGEST_TOPIC: Record<DigestKind, "nhac_viec" | "doanh_so"> = { sang: "nhac_viec", chieu: "doanh_so" };
+// Khung giờ gửi (phút trong ngày): sáng 9:30-11:30, chiều 17:30-20:00. Lỡ khung (bot tắt, lỗi) thì bỏ buổi đó, không gửi muộn.
+export const DIGEST_WINDOW: Record<DigestKind, [number, number]> = { sang: [9 * 60 + 30, 11 * 60 + 30], chieu: [17 * 60 + 30, 20 * 60] };
+export const digestDue = (now = Date.now()): DigestKind | null => {
+  const m = vnMinutes(now);
+  for (const k of ["sang", "chieu"] as DigestKind[]) { const [a, b] = DIGEST_WINDOW[k]; if (m >= a && m < b) return k; }
+  return null;
+};
+
+type Act = { type: string; summary: string; res: string; late: number };
+type Ship = { code: string; order: string; partner: string; late: number };
+export type DigestPerson = {
+  id: string; name: string; role: Role; chat_id: number | null;
+  todo_late: number; todo_n: number; todo: Act[]; next_n: number; next: Act[];
+  ship: Ship[]; ship_next: number; quotes: number; warranty: number;
+  done_acts: number; delivered: number; visits: number;
+  orders_day: number; revenue_day: number; revenue_month: number; collected_day: number;
+};
+export type Digest = { day: string; group_chat: number | null; ship_late_all: number; people: DigestPerson[] };
+export type AiNotes = { group: string; people: Record<string, string> };
+
+const ACT: Record<string, string> = { todo: "Việc", call: "Gọi", email: "Email", meeting: "Họp", remind: "Nhắc", upload: "Tải tài liệu" };
+const dm = (iso: string) => day(iso).slice(0, 5);
+const nextDay = (iso: string) => new Date(Date.parse(iso + "T00:00:00Z") + 864e5).toISOString().slice(0, 10);
+const actLine = (a: Act) => `• ${esc(ACT[a.type] ?? "Việc")}: ${esc(a.summary || "(không tên)")}${a.res ? " · " + esc(a.res) : ""}${a.late > 0 ? ` <b>(trễ ${a.late} ngày)</b>` : ""}`;
+const more = (shown: number, total: number) => (total > shown ? `\n• ... và ${total - shown} việc khác, xem trong app` : "");
+const note = (s?: string) => (s && s.trim() ? `\n\n<i>${esc(s.trim())}</i>` : "");
+
+export function fmtDigestPerson(kind: DigestKind, d: Digest, p: DigestPerson, ai?: AiNotes | null): string {
+  const L: string[] = [];
+  if (kind === "sang") {
+    L.push(`${TAG.sang} <b>Bản tin sáng ${dm(d.day)}</b> · ${esc(p.name)}`);
+    if (p.todo_n) L.push(`\nViệc cần làm hôm nay: ${p.todo_n}${p.todo_late ? `, trong đó <b>${p.todo_late} quá hạn</b>` : ""}`, ...p.todo.map(actLine), more(p.todo.length, p.todo_n));
+    else L.push("\nHôm nay chưa có việc nào tới hạn.");
+    if (p.ship.length) L.push(`\nGiao hàng hôm nay: ${p.ship.length}`, ...p.ship.map(s => `• ${esc(s.code)} · ${esc(s.order)} · ${esc(s.partner)}${s.late > 0 ? ` <b>(trễ ${s.late} ngày)</b>` : ""}`));
+    const extra = [p.quotes ? `${p.quotes} báo giá đang mở` : "", p.warranty ? `${p.warranty} phiếu bảo hành đang xử lý` : ""].filter(Boolean);
+    if (extra.length) L.push("\n" + extra.join(" · "));
+    L.push(`\nDoanh số tháng tới nay: <b>${vnd(p.revenue_month)}</b>`);
+    if (p.role === "quan_ly") {
+      const t = team(d);
+      L.push(`\n<b>Cả đội</b>: ${t.todo} việc cần làm (${t.late} quá hạn), ${t.ship} phiếu giao hôm nay` + (d.ship_late_all ? `, <b>${d.ship_late_all} phiếu xuất quá hạn</b>` : "") + `. Doanh số tháng: ${vnd(t.month)}`);
+    }
+  } else {
+    L.push(`${TAG.chieu} <b>Tổng kết ngày ${dm(d.day)}</b> · ${esc(p.name)}`);
+    L.push(`\nĐã xử lý: ${p.done_acts} việc xong · ${p.delivered} lần giao · ${p.visits} lần check-in`);
+    L.push(`Doanh số hôm nay: <b>${vnd(p.revenue_day)}</b> (${p.orders_day} đơn) · đã thu ${vnd(p.collected_day)}`);
+    L.push(`Doanh số tháng tới nay: <b>${vnd(p.revenue_month)}</b>`);
+    const left = [p.todo_n ? `${p.todo_n} việc tới hạn chưa xong${p.todo_late ? ` (${p.todo_late} quá hạn)` : ""}` : "", p.ship.length ? `${p.ship.length} phiếu giao chưa xong` : ""].filter(Boolean);
+    if (left.length) L.push(`Còn tồn: ${left.join(", ")}`);
+    const nd = dm(nextDay(d.day));
+    if (p.next_n || p.ship_next) {
+      L.push(`\nNgày mai ${nd}: ${p.next_n} việc, ${p.ship_next} phiếu giao`, ...p.next.map(actLine), more(p.next.length, p.next_n));
+    } else L.push(`\nNgày mai ${nd}: chưa có việc nào được hẹn.`);
+    if (p.role === "quan_ly") {
+      const t = team(d);
+      L.push(`\n<b>Cả đội hôm nay</b>: ${vnd(t.day)} (${t.orders} đơn), đã thu ${vnd(t.collected)}, ${t.done} việc xong, ${t.delivered} lần giao. Doanh số tháng: ${vnd(t.month)}`);
+    }
+  }
+  return clip(L.filter(x => x !== "").join("\n") + note(ai?.people[p.id]) + (p.role === "quan_ly" && ai?.group ? note("Cả đội: " + ai.group) : ""));
+}
+
+function team(d: Digest) {
+  const s = (f: (p: DigestPerson) => number) => d.people.reduce((a, p) => a + (Number(f(p)) || 0), 0);
+  return { todo: s(p => p.todo_n), late: s(p => p.todo_late), ship: s(p => p.ship.length), day: s(p => p.revenue_day), orders: s(p => p.orders_day),
+    month: s(p => p.revenue_month), collected: s(p => p.collected_day), done: s(p => p.done_acts), delivered: s(p => p.delivered) };
+}
+
+// Group: sáng là việc từng người (không tên khách); chiều là doanh số từng người (Khang chọn 05/12/2026 cho group thấy doanh số từng người)
+export function fmtDigestGroup(kind: DigestKind, d: Digest, ai?: AiNotes | null): string {
+  const t = team(d), L: string[] = [];
+  if (kind === "sang") {
+    L.push(`${TAG.sang} <b>Bản tin sáng ${dm(d.day)}</b>`, `Cả đội: ${t.todo} việc cần làm (${t.late} quá hạn), ${t.ship} phiếu giao hôm nay\n`);
+    for (const p of d.people) if (p.todo_n || p.ship.length) L.push(`• ${esc(p.name)}: ${p.todo_n} việc${p.todo_late ? ` (${p.todo_late} quá hạn)` : ""}, ${p.ship.length} giao`);
+  } else {
+    L.push(`${TAG.chieu} <b>Tổng kết ngày ${dm(d.day)}</b>`, `Cả đội: <b>${vnd(t.day)}</b> (${t.orders} đơn), đã thu ${vnd(t.collected)}, ${t.done} việc xong, ${t.delivered} lần giao\n`);
+    for (const p of d.people) if (p.revenue_day || p.done_acts || p.delivered || p.visits || p.collected_day)
+      L.push(`• ${esc(p.name)}: ${vnd(p.revenue_day)} (${p.orders_day} đơn), thu ${vnd(p.collected_day)}, ${p.done_acts} việc xong`);
+    L.push(`\nDoanh số tháng tới nay: <b>${vnd(t.month)}</b>`);
+  }
+  return clip(L.join("\n") + note(ai?.group));
+}
+
+// ---------- Câu gợi ý ----------
+// Luôn có gợi ý theo quy tắc ($0, chạy trên Supabase). Có GEMINI_API_KEY thì Gemini (gói miễn phí) viết lại cho tự nhiên;
+// Gemini lỗi / thiếu người nào thì người đó dùng gợi ý quy tắc.
+const tr = (n: number) => (n >= 1e9 ? (n / 1e9).toFixed(1).replace(".0", "").replace(".", ",") + " tỷ" : n >= 1e6 ? (n / 1e6).toFixed(1).replace(".0", "").replace(".", ",") + " triệu" : n >= 1e3 ? Math.round(n / 1e3) + " nghìn" : String(Math.round(n)));
+const dayOfMonth = (iso: string) => Number(iso.slice(8, 10)) || 1;
+export function ruleNotes(kind: DigestKind, d: Digest): AiNotes {
+  const people: Record<string, string> = {}, t = team(d);
+  for (const p of d.people) {
+    const tips: string[] = [];
+    const shipLate = p.ship.filter(s => s.late > 0), oldest = Math.max(0, ...p.todo.map(a => a.late));
+    if (kind === "sang") {
+      if (p.todo_late) tips.push(`Ưu tiên ${p.todo_late} việc quá hạn trước${oldest > 1 ? `, việc cũ nhất đã trễ ${oldest} ngày` : ""}.`);
+      if (shipLate.length) tips.push(`Có ${shipLate.length} phiếu giao bị trễ, nên giao trong buổi sáng.`);
+      else if (p.ship.length) tips.push(`Hôm nay có ${p.ship.length} phiếu cần giao.`);
+      if (tips.length < 2 && p.quotes >= 3) tips.push(`${p.quotes} báo giá đang mở, gọi khách để chốt bớt.`);
+      if (!tips.length) tips.push(p.role === "quan_ly" ? "Không có việc gấp, có thể rà báo cáo và đơn chờ duyệt." : "Chưa có việc tới hạn, dành thời gian check-in khách và tìm đơn mới.");
+    } else {
+      const avg = p.revenue_month / dayOfMonth(d.day);
+      if (p.revenue_day > 0) tips.push(`Chốt ${p.orders_day} đơn, ${tr(p.revenue_day)}` + (avg > 0 && p.revenue_month > p.revenue_day ? `, bằng ${Math.round((p.revenue_day / avg) * 100)}% trung bình mỗi ngày của tháng.` : "."));
+      else if (!p.done_acts && !p.visits && !p.delivered) tips.push("Hôm nay chưa ghi nhận đơn, việc xong hay lần check-in nào.");
+      else tips.push(`Chưa có đơn mới, đã xong ${p.done_acts} việc, ${p.visits} lần check-in.`);
+      if (p.todo_late) tips.push(`Còn ${p.todo_late} việc quá hạn, xử lý đầu giờ mai.`);
+      else if (p.next_n || p.ship_next) tips.push(`Mai có ${p.next_n} việc và ${p.ship_next} phiếu giao đã hẹn.`);
+    }
+    people[p.id] = tips.slice(0, 2).join(" ");
+  }
+  let group: string;
+  if (kind === "sang") {
+    group = t.late ? `Cả đội có ${t.late} việc quá hạn, xử lý trước 12h.` : t.todo ? `Cả đội có ${t.todo} việc tới hạn hôm nay, chưa có việc quá hạn.` : "Hôm nay chưa có việc tới hạn.";
+    if (d.ship_late_all) group += ` ${d.ship_late_all} phiếu xuất đang trễ, Quản lý kiểm tra giúp.`;
+  } else {
+    const top = [...d.people].filter(p => p.revenue_day > 0).sort((a, b) => b.revenue_day - a.revenue_day);
+    const avg = t.month / dayOfMonth(d.day);
+    group = t.day > 0 ? `Hôm nay cả đội đạt ${tr(t.day)}` + (avg > 0 && t.month > t.day ? `, bằng ${Math.round((t.day / avg) * 100)}% trung bình ngày của tháng.` : ".") : "Hôm nay cả đội chưa có đơn mới.";
+    if (top.length > 1) group += ` Dẫn đầu: ${top[0].name} (${tr(top[0].revenue_day)}).`;
+    if (t.late) group += ` Còn ${t.late} việc quá hạn chuyển sang mai.`;
+  }
+  return { group, people };
+}
+
+// ---------- Gemini (không bắt buộc) ----------
+// Gói miễn phí: Google được dùng nội dung gửi lên, nên CHỈ gửi số đếm ẩn danh (p1, p2...): không tên nhân viên, tên khách,
+// số điện thoại, nội dung việc. Câu trả lời ghép lại tên trên máy chủ.
+export function aiInput(kind: DigestKind, d: Digest) {
+  return {
+    buoi: kind === "sang" ? "sáng, đầu ngày làm việc" : "chiều, cuối ngày làm việc", ngay: d.day,
+    phieu_xuat_qua_han_ca_doi: d.ship_late_all,
+    nhan_vien: d.people.map((p, i) => ({
+      id: "p" + (i + 1), vai_tro: p.role === "quan_ly" ? "Quản lý" : "Nhân viên",
+      viec_toi_han: p.todo_n, viec_qua_han: p.todo_late, viec_ngay_mai: p.next_n,
+      loai_viec_toi_han: p.todo.reduce((a: Record<string, number>, x) => { const k = ACT[x.type] ?? "Việc"; a[k] = (a[k] ?? 0) + 1; return a; }, {}),
+      phieu_giao_toi_han: p.ship.length, phieu_giao_tre_nhat_ngay: Math.max(0, ...p.ship.map(s => s.late)), phieu_giao_ngay_mai: p.ship_next,
+      bao_gia_dang_mo: p.quotes, bao_hanh_dang_xu_ly: p.warranty,
+      viec_da_xong_hom_nay: p.done_acts, lan_giao_hom_nay: p.delivered, lan_check_in_hom_nay: p.visits,
+      don_hom_nay: p.orders_day, doanh_so_hom_nay: p.revenue_day, da_thu_hom_nay: p.collected_day, doanh_so_thang: p.revenue_month,
+    })),
+  };
+}
+export const AI_SYSTEM = [
+  "Bạn viết lời nhắn ngắn cho bản tin Telegram của một đội bán hàng nhỏ (máy bơm, thiết bị) tại Việt Nam.",
+  "Dữ liệu là số liệu thật của từng nhân viên trong ngày. Chỉ dựa vào các con số được đưa, không bịa thêm, không đoán nguyên nhân.",
+  "Buổi sáng: với mỗi người, 1-2 câu nói nên ưu tiên gì hôm nay (việc quá hạn, phiếu giao trễ, báo giá đang mở). Nhóm: 1-2 câu cho cả đội.",
+  "Buổi chiều: với mỗi người, 1-2 câu nhận xét kết quả hôm nay và điều cần lưu ý cho ngày mai. Nhóm: 2 câu tổng kết cả đội.",
+  "Dữ liệu ẩn danh (p1, p2...): không viết mã p1, không đoán tên; nói trực tiếp với người đọc bằng 'anh/chị'. Lời nhóm không nêu tên ai.",
+  "Giọng thân thiện, thẳng, như trưởng nhóm nói với anh em; không khen sáo rỗng, không dùng emoji, không dùng dấu gạch ngang dài.",
+  "Người không có việc và không có số thì viết một câu ngắn trung tính. Tiền viết dạng 1,5 triệu hoặc 250 nghìn.",
+].join("\n");
+export const AI_SCHEMA = {
+  type: "object", additionalProperties: false, required: ["nhom", "nguoi"],
+  properties: {
+    nhom: { type: "string" },
+    nguoi: { type: "array", items: { type: "object", additionalProperties: false, required: ["id", "nhan_xet"], properties: { id: { type: "string" }, nhan_xet: { type: "string" } } } },
+  },
+};
+// Đọc JSON AI trả về, map id p1..pn về id tài khoản; sai khuôn thì trả null (bản tin vẫn gửi, chỉ thiếu nhận xét)
+export function parseAiNotes(text: string | undefined, d: Digest): AiNotes | null {
+  try {
+    const j = JSON.parse(text ?? "");
+    if (typeof j?.nhom !== "string" || !Array.isArray(j?.nguoi)) return null;
+    const people: Record<string, string> = {};
+    for (const x of j.nguoi) { const i = Number(String(x?.id ?? "").replace(/^p/, "")) - 1; if (d.people[i] && typeof x.nhan_xet === "string") people[d.people[i].id] = x.nhan_xet.replace(/—/g, "-").slice(0, 400); }
+    return { group: j.nhom.replace(/—/g, "-").slice(0, 600), people };
+  } catch { return null; }
+}
+
+// Nút bấm trong tin (inline keyboard). ap:1:<id> duyệt giá, ap:0:<id> từ chối, ch:<id> chốt đơn. Khác mẫu thì bỏ qua.
+export type CbAct = { k: "approve"; id: number; ok: boolean } | { k: "confirm"; id: number } | null;
+export function parseCallback(d?: string): CbAct {
+  const a = /^ap:([01]):(\d{1,12})$/.exec(d ?? "");
+  if (a) return { k: "approve", ok: a[1] === "1", id: Number(a[2]) };
+  const c = /^ch:(\d{1,12})$/.exec(d ?? "");
+  if (c) return { k: "confirm", id: Number(c[1]) };
+  return null;
+}
+
+// Thân yêu cầu Gemini Interactions API (tài liệu aistudio.google.com/docs/structured-output, Api-Revision 2026-05-20)
+export function geminiBody(kind: DigestKind, d: Digest, model: string) {
+  return {
+    model,
+    input: AI_SYSTEM + "\n\nTrả về JSON đúng khuôn. Số liệu:\n" + JSON.stringify(aiInput(kind, d)),
+    response_format: { type: "text", mime_type: "application/json", schema: AI_SCHEMA },
+    generation_config: { thinking_level: model.includes("lite") ? "minimal" : "low" },
+  };
+}
+// Lấy chữ từ phản hồi Interactions API: steps[].type = "model_output" → content[].text
+export function geminiText(j: unknown): string {
+  const steps = (j as { steps?: { type?: string; content?: { type?: string; text?: string }[] }[] })?.steps ?? [];
+  return steps.filter(x => x.type === "model_output").flatMap(x => x.content ?? []).filter(c => c.type === "text").map(c => c.text ?? "").join("");
+}
+// Gemini đè lên gợi ý quy tắc từng người; ai Gemini bỏ sót thì giữ gợi ý quy tắc
+export const mergeNotes = (rule: AiNotes, ai: AiNotes | null): AiNotes =>
+  ai ? { group: ai.group.trim() || rule.group, people: { ...rule.people, ...Object.fromEntries(Object.entries(ai.people).filter(([, v]) => v.trim())) } } : rule;
+
+// Ngoài giờ 21h tới 7h: tin không gấp gửi im lặng (không kêu)
+export const quietHour = (now = Date.now()) => { const h = vnHour(now); return h >= 21 || h < 7; };
+
+// Lời giới thiệu đăng vào từng chủ đề khi bot vừa tạo (im lặng)
+export const TOPIC_INTRO: Record<string, string> = {
+  doanh_so: "[Doanh số] Đơn chốt, huỷ trong ngày gom vào 1 tin \"Hôm nay\" (bot sửa dần, không kêu). 17h30 có bản tin doanh số từng người.",
+  nhac_viec: "[Nhắc việc] 9h30 mỗi sáng: việc tới hạn, việc quá hạn, phiếu giao hôm nay của cả đội.",
+  giao_hang: "[Giao hàng] Đơn xuất kho, giao xong trong ngày gom vào 1 tin \"Hôm nay\", không kêu.",
+  canh_bao: "[Cảnh báo] Hàng tồn âm, dưới mức tối thiểu. Chủ đề duy nhất kêu ngay khi có việc.",
+  chung: "[Chung] Chỗ anh em trao đổi. Bot không đăng vào đây.",
+};
