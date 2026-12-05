@@ -5,7 +5,8 @@
   "scripts": {
     "test": "node kich-ban-7.0.mjs",
     "test:telegram": "node kich-ban-telegram.mjs",
-    "test:bot": "node kich-ban-bot.mjs"
+    "test:bot": "node kich-ban-bot.mjs",
+    "test:8.4": "node kich-ban-8.4.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.5.17"
