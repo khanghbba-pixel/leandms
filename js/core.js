@@ -755,6 +755,13 @@ window.DMS.tabIntoView = b => { const bar = b.parentElement; if (!bar || bar.scr
     vv.addEventListener('resize', onRs);
     setTimeout(once, 650); // bàn phím đã mở sẵn (chuyển từ ô khác sang) thì không có resize
   });
+  // Bản 9.1.2: chạm vào ô số (số lượng, đơn giá, số tiền...) thì bôi đen sẵn, gõ là thay số cũ, khỏi bị nối thành "31" hay "500000132.869.976"
+  document.addEventListener('focusin', e => {
+    const el = e.target;
+    if (!(el instanceof HTMLInputElement) || el.readOnly || el.disabled || !el.value) return;
+    if (!(el.type === 'number' || /^(numeric|decimal)$/.test(el.inputMode || el.getAttribute('inputmode') || '') || el.classList.contains('money') || el.classList.contains('qty'))) return;
+    setTimeout(() => { if (document.activeElement === el) { try { el.select(); } catch (_) { /* type=number trên vài máy không cho chọn */ } } }, 0);
+  });
   document.addEventListener('focusout', e => {
     setTimeout(() => {
       if (isText(document.activeElement)) return;
@@ -768,4 +775,19 @@ window.DMS.tabIntoView = b => { const bar = b.parentElement; if (!bar || bar.scr
     if (e.key === 'Enter' && touch.matches && isSearch(el) && !el.classList.contains('sq') && !el.closest('form')) el.blur();
   });
   window.addEventListener('hashchange', release);
+  // Bản 9.1.2: đo phần màn hình bàn phím đang che (--kb) và chiều cao vùng nhìn thấy (--vvh).
+  // Khay (sheet) và khung Trợ lý là lớp cố định: iPhone không tự đẩy lên, nên CSS dùng 2 biến này để đặt chúng ngay trên bàn phím.
+  const vv0 = window.visualViewport;
+  if (vv0) {
+    let raf = 0;
+    const upd = () => { raf = 0;
+      const kb = touch.matches ? Math.max(0, Math.round(window.innerHeight - vv0.height - vv0.offsetTop)) : 0;
+      const de = document.documentElement.style;
+      de.setProperty('--kb', (kb > 80 ? kb : 0) + 'px'); de.setProperty('--vvh', Math.round(vv0.height) + 'px');
+      const a = document.activeElement;
+      if (kb > 80 && isText(a) && a.closest('.sheet, .tl-panel')) setTimeout(() => a.scrollIntoView({ block: 'nearest' }), 30);
+    };
+    const req = () => { if (!raf) raf = requestAnimationFrame(upd); };
+    vv0.addEventListener('resize', req); vv0.addEventListener('scroll', req);
+  }
 })();

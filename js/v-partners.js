@@ -262,7 +262,7 @@
       if (k === 'c360') { if (pc.kind === 'customer') c360(el, p, r); else s360(el, p, r); return; }
       if (k === 'chat') { D.chatter(el, pc.kind, id, p.name); return; }
       if (k === 'docs') {
-        el.innerHTML = docs.length ? `<div class="list">${docs.map(d => { const ps = D.calc.payState(cfg, d); return `<a class="item" href="#/${cfg.route}/${d.id}"><span class="main"><b>${esc(d.code)} · ${fmtDate(d.order_date)}</b><span>${esc(d.items.map(i => i.product_name).join(', '))}</span></span><span class="side"><b>${money(d.total)}</b><small>${D.statusPill(cfg, d.status)} ${ps ? D.pill(ps.label, ps.c) : ''}</small></span></a>`; }).join('')}</div>` : D.empty('Chưa có chứng từ');
+        el.innerHTML = docs.length ? `<div class="list">${docs.map(d => { const ps = D.calc.payState(cfg, d); return `<a class="item" href="#/${cfg.route}/${d.id}"><span class="main"><b>${esc(d.code)} <span class="dt">· ${fmtDate(d.order_date)}</span></b><span class="clamp2">${d.items.length > 1 ? `<i class="n">${d.items.length} mặt hàng:</i> ` : ''}${esc(d.items.map(i => i.product_name).join(', '))}</span></span><span class="side"><b>${money(d.total)}</b><small class="pills">${D.statusPill(cfg, d.status)} ${ps ? D.pill(ps.label, ps.c) : ''}</small></span></a>`; }).join('')}</div>` : D.empty('Chưa có chứng từ');
       } else if (k === 'ledger') {
         ledgerTab(el, pc, cfg, entries);
       } else {

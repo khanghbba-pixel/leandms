@@ -180,4 +180,21 @@ t("bản 9.1: khách mua nhiều nhất, bạn làm được gì", () => {
   assert.equal(r.sources[0].label, "khách");
   assert.match(T.answer({ y: "gioi_thieu" }, {}, Dm), /Doanh số/);
 });
+t("bản 9.1.2: thống kê linh hoạt", () => {
+  const ci = L.cleanIntent({ y: "thong_ke", do: "hack", theo: "tinh", gioi_han: 999, sap_xep: "x", tinh: "Cần Thơ" });
+  assert.deepEqual([ci.do, ci.theo, ci.gioi_han, ci.sap_xep, ci.tinh], ["doanh_so", "tinh", 50, undefined, "Cần Thơ"]);
+  assert.equal(L.cleanIntent({ y: "doanh_so", theo: "tinh" }).theo, undefined);
+  assert.ok(L.SCHEMA.properties.theo.enum.includes("nhan_vien"));
+  assert.equal(T.ruleIntent("tỉnh nào mua nhiều nhất").theo, "tinh");
+  assert.equal(T.ruleIntent("nhân viên nào bán nhiều nhất quý này").theo, "nhan_vien");
+  assert.equal(T.ruleIntent("doanh số từng tháng năm nay").theo, "thang");
+  assert.equal(T.ruleIntent("Khách nào còn nợ?").y, "cong_no");
+  const mgrD = { ...Dm, isMgr: () => true };
+  const r = T.answerFull({ y: "thong_ke", do: "doanh_so", theo: "nhan_vien", ky: "thang_nay", ctx: "quan_ly" }, {}, mgrD);
+  assert.match(r.html, /Doanh số theo nhân viên.*tổng <b>6\.000/s);
+  assert.equal(r.sources[0].label, "đơn bán");
+  assert.match(T.answer({ y: "thong_ke", do: "so_don", theo: "khong", ky: "thang_nay", ctx: "quan_ly" }, {}, mgrD), /Số đơn.*2 đơn/s);
+  assert.match(T.answer({ y: "thong_ke", do: "so_luong", theo: "san_pham", ky: "thang_nay", ctx: "quan_ly" }, {}, mgrD), /TD100G2/);
+  assert.match(T.answer({ y: "thong_ke", do: "doanh_so", theo: "khong", tu_khoa: "khongcosp", ky: "thang_nay", ctx: "quan_ly" }, {}, mgrD), /Không có số liệu/);
+});
 console.log(`\n${n}/${n} kiểm thử trợ lý đạt`);

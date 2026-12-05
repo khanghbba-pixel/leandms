@@ -2,10 +2,14 @@
 // Nguyên tắc dữ liệu (Khang chốt 05/12/2026): Gemini gói miễn phí CHỈ đọc câu hỏi để đoán ý.
 // Tên khách đã được app thay bằng mã K1, K2... trước khi gửi; số liệu do app tự tra trên trình duyệt, không gửi lên Google.
 
-export const INTENTS = ["don_cua_toi", "tra_don", "ton_kho", "cho_xuat", "cong_no", "thu_tien", "chua_hoa_don", "doanh_so", "ban_chay", "khach", "viec", "huong_dan", "chao", "khong_ro"] as const;
+export const INTENTS = ["don_cua_toi", "tra_don", "ton_kho", "cho_xuat", "cong_no", "thu_tien", "chua_hoa_don", "doanh_so", "ban_chay", "khach", "top_khach", "thong_ke", "viec", "huong_dan", "chao", "gioi_thieu", "khong_ro"] as const;
 export type IntentKind = typeof INTENTS[number];
 export const PERIODS = ["hom_nay", "7_ngay", "thang_nay", "thang_truoc", "quy_nay", "nam_nay", "tat_ca"] as const;
 export const STOCK_FILTERS = ["tat_ca", "sap_het", "het"] as const;
+// Bản 9.1.2: thống kê linh hoạt = đo gì (do) × nhóm theo gì (theo) × lọc × kỳ. App tự tính, Gemini chỉ tách câu hỏi ra các trường này.
+export const MEASURES = ["doanh_so", "so_don", "so_luong", "cong_no", "thu_tien"] as const;
+export const GROUPS = ["khong", "khach", "san_pham", "nhan_vien", "tinh", "thuong_hieu", "nhom_sp", "thang", "ngay"] as const;
+export const SORTS = ["giam", "tang"] as const;
 
 // Ngữ cảnh theo bộ phận (Khang chốt 06/12/2026): 1 khoá, nhiều ngữ cảnh. Ngữ cảnh chỉ giúp Gemini hiểu đúng nghĩa câu hỏi
 // theo nghiệp vụ; quyền xem số liệu vẫn do vai trò + RLS quyết định ở app.
@@ -26,6 +30,12 @@ export type Intent = {
   ky?: typeof PERIODS[number];
   loc_ton?: typeof STOCK_FILTERS[number];
   tra_loi?: string;
+  do?: typeof MEASURES[number];
+  theo?: typeof GROUPS[number];
+  sap_xep?: typeof SORTS[number];
+  gioi_han?: number;
+  tinh?: string;
+  nhan_vien?: string;
 };
 
 // Mặc định 1 project Google AI Studio "LeanDMS Chatbot"; model này hết lượt (429) thì sang model sau trong CÙNG project
@@ -56,9 +66,21 @@ export const SYSTEM = [
   "- doanh_so: doanh số, doanh thu, bán được bao nhiêu tiền (ky = khoảng thời gian).",
   "- ban_chay: bán chạy, bán nhiều nhất, sản phẩm nào bán được nhiều (ky).",
   "- khach: hỏi thông tin chung 1 khách (mua gì, lần cuối mua khi nào) (khach = mã K).",
+  "- top_khach: khách mua nhiều nhất, khách lớn nhất, xếp hạng khách theo doanh số, khách VIP (ky = khoảng thời gian). Hỏi nợ thì là cong_no, không phải top_khach.",
+  "- thong_ke: câu thống kê, so sánh, xếp hạng, nhóm theo, hoặc có điều kiện lọc mà các ý trên không đủ. Điền:",
+  "  do = doanh_so (tiền bán) | so_don (số đơn) | so_luong (số cái/bộ bán ra) | cong_no (còn nợ) | thu_tien (tiền đã thu);",
+  "  theo = khach | san_pham | nhan_vien | tinh | thuong_hieu | nhom_sp | thang | ngay | khong (chỉ cần 1 con số tổng);",
+  "  sap_xep = giam (nhiều nhất, cao nhất, top) | tang (ít nhất, thấp nhất); gioi_han = số dòng muốn xem (mặc định 10, 'nhất' số ít thì 1);",
+  "  lọc: tu_khoa = tên/mã sản phẩm, thương hiệu hoặc nhóm hàng; khach = mã K; tinh = tên tỉnh/thành; nhan_vien = tên nhân viên bán hàng.",
+  "  Ví dụ: 'tỉnh nào mua nhiều nhất' -> do=doanh_so, theo=tinh. 'máy mài bán cho những ai' -> do=so_luong, theo=khach, tu_khoa=máy mài.",
+  "  'nhân viên nào bán giỏi nhất quý này' -> do=doanh_so, theo=nhan_vien, ky=quy_nay, gioi_han=1. 'doanh số từng tháng năm nay' -> theo=thang, ky=nam_nay.",
+  "  'K1 hay mua gì' -> do=so_luong, theo=san_pham, khach=K1, ky=tat_ca. 'khách ở Cần Thơ nợ bao nhiêu' -> do=cong_no, theo=khach, tinh=Cần Thơ.",
+  "  'tháng này Bosch bán được bao nhiêu' -> do=doanh_so, theo=khong, tu_khoa=Bosch. 'bao nhiêu đơn hôm nay' -> do=so_don, theo=khong, ky=hom_nay.",
+  "  Câu đơn giản 'doanh số tháng này' vẫn là doanh_so; 'khách nào còn nợ' vẫn là cong_no.",
   "- viec: việc cần làm, nhắc việc, lịch gọi khách hôm nay.",
   "- huong_dan: hỏi cách dùng phần mềm (tạo đơn, thu tiền, xuất kho, xuất hoá đơn...). Viết tra_loi ngắn (tối đa 5 bước, mỗi bước 1 dòng) dựa trên HƯỚNG DẪN bên dưới; không bịa menu không có.",
   "- chao: chào hỏi, cảm ơn. tra_loi 1 câu ngắn, thân thiện.",
+  "- gioi_thieu: hỏi trợ lý là ai, làm được gì, hỏi được những gì, có chức năng gì.",
   "- khong_ro: câu không thuộc các ý trên (kể cả hỏi kiến thức ngoài, yêu cầu viết văn, lập trình): không trả lời nội dung đó.",
   "ky: hom_nay | 7_ngay | thang_nay | thang_truoc | quy_nay | nam_nay | tat_ca. Không nói rõ thì thang_nay.",
   "Không bao giờ bịa số liệu: con số do phần mềm tự tra.",
@@ -82,6 +104,12 @@ export const SCHEMA = {
     ky: { type: "STRING", enum: [...PERIODS] },
     loc_ton: { type: "STRING", enum: [...STOCK_FILTERS] },
     tra_loi: { type: "STRING" },
+    do: { type: "STRING", enum: [...MEASURES] },
+    theo: { type: "STRING", enum: [...GROUPS] },
+    sap_xep: { type: "STRING", enum: [...SORTS] },
+    gioi_han: { type: "INTEGER" },
+    tinh: { type: "STRING" },
+    nhan_vien: { type: "STRING" },
   },
   required: ["y"],
 };
@@ -131,6 +159,14 @@ export function cleanIntent(raw: unknown): Intent | null {
   if (y === "huong_dan" || y === "chao") {
     const t = String(o.tra_loi ?? "").trim().slice(0, 800);
     if (t) out.tra_loi = t;
+  }
+  if (y === "thong_ke") {
+    out.do = pick(o.do, MEASURES) ?? "doanh_so";
+    out.theo = pick(o.theo, GROUPS) ?? "khong";
+    const s = pick(o.sap_xep, SORTS); if (s) out.sap_xep = s;
+    const g = Math.round(Number(o.gioi_han)); if (g >= 1) out.gioi_han = Math.min(g, 50);
+    const tn = String(o.tinh ?? "").trim().slice(0, 40); if (tn) out.tinh = tn;
+    const nv = String(o.nhan_vien ?? "").trim().slice(0, 40); if (nv) out.nhan_vien = nv;
   }
   if (y === "tra_don" && !out.ma_don) out.y = "don_cua_toi";
   return out;
