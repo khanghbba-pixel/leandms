@@ -783,6 +783,18 @@
     else if (db.orders.some(o => !o.salesperson_id)) { db.orders.forEach(o => { o.salesperson_id ||= o.created_by; }); save(); }
     // Bản 6.5: dữ liệu NTK nạp lại 1 lần để tách mã dịch vụ (PKK-BH) khỏi tồn kho
     if (db && DATASET === 'ntk' && db.seedRev !== 2) fresh();
+    // Bản 8.7: người phụ trách khách lấy từ bản thật (js/ntk-data.js: staff, customers[].salesperson), gắn 1 lần, không nạp lại dữ liệu
+    if (db && DATASET === 'ntk' && !db.ntkSales && window.DMS_NTK_DATA?.staff) {
+      const pid = {};
+      window.DMS_NTK_DATA.staff.forEach((s, i) => {
+        let p = db.profiles.find(x => x.full_name === s.name);
+        if (!p) { p = { id: `ntk${i + 1}`, email: '', full_name: s.name, role: 'nhan_vien', active: true, created_at: nowIso() }; db.profiles.push(p); }
+        pid[s.name] = p.id;
+      });
+      const sp = Object.fromEntries(window.DMS_NTK_DATA.customers.map(c => [c.name, c.salesperson]));
+      db.customers.forEach(c => { if (!c.salesperson_id && pid[sp[c.name]]) c.salesperson_id = pid[sp[c.name]]; });
+      db.ntkSales = 1; save();
+    }
     if (db) { db.warranty_claims ||= []; db.feedback ||= []; if (db.products.some(p => !p.kind)) { db.products.forEach(p => { p.kind ||= 'hang_hoa'; }); save(); } }
     // Bản 6.3: brand, bảng giá, nhật ký giai đoạn đơn, vòng đời khách
     if (db && !db.order_stages) {
