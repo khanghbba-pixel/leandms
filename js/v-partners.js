@@ -14,7 +14,7 @@
   D.ownerOptions = keep => S.profiles.filter(x => x.active !== false || x.id === keep).map(x => [x.id, x.full_name]);
 
   // Bản 8.8: hồ sơ khách kiểu AMIS CRM (supabase/09-ho-so-khach.sql)
-  D.PARTY_TYPE = { to_chuc: 'Tổ chức', ca_nhan: 'Cá nhân' };
+  D.PARTY_TYPE = { ho_kinh_doanh: 'Hộ kinh doanh', cong_ty: 'Công ty', ca_nhan: 'Cá nhân (khách lẻ)' };
   D.CUST_GROUPS = ['Đại lý', 'Cửa hàng', 'Thợ / đội thi công', 'Công trình', 'Khách lẻ', 'Cộng tác viên'];
   D.CUST_SOURCES = ['Khách cũ giới thiệu', 'Sales tự tìm', 'Hãng giới thiệu', 'Facebook', 'Zalo', 'Website', 'Hội chợ', 'Khác'];
   const uniq = (rows, k, base = []) => [...new Set([...base, ...rows.map(r => String(r[k] || '').trim()).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'vi'));
@@ -117,7 +117,7 @@
           { key: 'hd:nobill', group: 'Hoá đơn', label: 'Chưa có email nhận hoá đơn', fn: p => !String(p.bill_email || p.email || '').trim() },
           { key: 'cn:limit', group: 'Công nợ', label: 'Vượt hạn mức nợ', fn: p => p.debt_limit != null && Number(p.debt_limit) > 0 && R(p).balance > Number(p.debt_limit) },
           { key: 'cn:nolimit', group: 'Công nợ', label: 'Chưa đặt hạn mức nợ', fn: p => p.debt_limit == null || !Number(p.debt_limit) },
-          ...Object.entries(D.PARTY_TYPE).map(([k, t]) => ({ key: 'lh:' + k, group: 'Loại hình', label: t, fn: p => (p.party_type || 'to_chuc') === k })),
+          ...Object.entries(D.PARTY_TYPE).map(([k, t]) => ({ key: 'lh:' + k, group: 'Loại hình', label: t, fn: p => (p.party_type || 'ho_kinh_doanh') === k })),
           ...uniq(S.customers, 'cust_group').map(g => ({ key: 'nk:' + g, group: 'Nhóm khách', label: g, fn: p => p.cust_group === g })),
           ...uniq(S.customers, 'source').map(g => ({ key: 'ng:' + g, group: 'Nguồn khách', label: g, fn: p => p.source === g })),
           ...uniq(S.customers, 'province').map(g => ({ key: 'tm:' + g, group: 'Tỉnh mới', label: g, fn: p => p.province === g })),
@@ -145,7 +145,7 @@
       } : {}),
       groupBys: [...(pc.kind === 'customer' ? [{ key: 'owner', label: 'Nhân viên phụ trách', get: p => D.ownerName(p) || 'Chưa giao' }, { key: 'life', label: 'Vòng đời', get: p => D.LIFE[D.lifecycleOf(p)].label, sortKey: p => Object.keys(D.LIFE).indexOf(D.lifecycleOf(p)) }, { key: 'prov', label: 'Tỉnh / thành (mới)', get: p => p.province || 'Chưa rõ' }, { key: 'prov_old', label: 'Tỉnh cũ', get: p => p.province_old || 'Chưa rõ' },
             { key: 'ward', label: 'Phường / xã', get: p => (p.ward ? `${p.ward}${p.province ? ', ' + p.province : ''}` : 'Chưa rõ') },
-            { key: 'ptype', label: 'Loại hình', get: p => D.PARTY_TYPE[p.party_type || 'to_chuc'] }, { key: 'grp', label: 'Nhóm khách', get: p => p.cust_group || 'Chưa phân nhóm' },
+            { key: 'ptype', label: 'Loại hình', get: p => D.PARTY_TYPE[p.party_type || 'ho_kinh_doanh'] || 'Hộ kinh doanh' }, { key: 'grp', label: 'Nhóm khách', get: p => p.cust_group || 'Chưa phân nhóm' },
             { key: 'src', label: 'Nguồn khách', get: p => p.source || 'Chưa rõ nguồn' }, { key: 'chanh', label: 'Chành xe', get: p => p.chanh_name || 'Không qua chành' },
             { key: 'pl', label: 'Bảng giá', get: p => D.pricelistOf(p.id)?.name || 'Không có' },
             { key: 'limit', label: 'Hạn mức nợ', get: p => (p.debt_limit == null || !Number(p.debt_limit) ? 'Chưa đặt hạn mức' : R(p).balance > Number(p.debt_limit) ? 'Vượt hạn mức' : 'Trong hạn mức') },

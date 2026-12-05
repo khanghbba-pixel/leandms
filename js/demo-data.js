@@ -65,7 +65,7 @@ window.DMS_DEMO_SEED = function (db, E, dataset) {
     salesperson_id: ['u1', 'u2', 'u3', null][i % 4], // bản 8.7: nhân viên phụ trách (1/4 khách chưa giao)
     ...(i < 3 ? { lat: 10.7769 + i * 0.01, lng: 106.7009, loc_by: 'u1', loc_at: stamp.created_at } : {}),
     // Bản 8.8: hồ sơ khách mẫu (tỉnh mới / cũ, nhóm, nguồn, chành xe)
-    province: 'TP.HCM', province_old: ['TP.HCM', 'Bình Dương', 'Bà Rịa - Vũng Tàu'][i % 3], party_type: i >= 12 ? 'to_chuc' : 'ca_nhan',
+    province: 'TP.HCM', province_old: ['TP.HCM', 'Bình Dương', 'Bà Rịa - Vũng Tàu'][i % 3], party_type: i >= 12 ? 'cong_ty' : 'ho_kinh_doanh',
     cust_group: ['Đại lý', 'Cửa hàng', 'Thợ / đội thi công', 'Khách lẻ'][i % 4], source: ['Khách cũ giới thiệu', 'Sales tự tìm', 'Zalo'][i % 3],
     code: 'KH' + String(i + 1).padStart(3, '0'),
     ...(i % 5 === 0 ? { chanh_name: 'Chành Phương Trang', chanh_phone: '0281234567', chanh_address: 'Bến xe Miền Tây' } : {}),
