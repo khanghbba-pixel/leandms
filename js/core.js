@@ -682,7 +682,7 @@
     mua: [['mua-hang', 'Đơn mua'], ['nha-cung-cap', 'Nhà cung cấp']],
     kho: [['kho', 'Tổng quan kho'], ['kho/phieu-nhap', 'Phiếu nhập kho'], ['kho/phieu-xuat', 'Phiếu xuất kho'], ['kho/kiem-ke', 'Kiểm kê'], ['kho/nhap-xuat', 'Sổ nhập xuất'], ['san-pham', 'Sản phẩm']],
     no: [['cong-no', 'Phải thu khách hàng'], ['cong-no/phai-tra', 'Phải trả NCC'], ['cong-no/phieu', 'Phiếu thu chi']],
-    tc: [['lai-lo', 'Lời lỗ theo kỳ'], ['chi-phi', 'Chi phí'], ['chot-so', 'Chốt sổ kỳ']]
+    tc: [['lai-lo', 'Lời lỗ theo kỳ'], ['chi-phi', 'Chi phí']]
   };
   D.searchBox = (id, ph, val) => `<label class="search">${D.icon('search')}<input id="${id}" type="search" placeholder="${esc(ph)}" value="${esc(val || '')}" aria-label="${esc(ph)}"></label>`;
   D.debounce = (fn, ms = 140) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };

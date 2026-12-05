@@ -50,7 +50,7 @@
     // 12 tháng gần nhất
     const ms = monthsSince().slice(0, 12).reverse().map(monthRange);
     const monthly = ms.map(m => ({ m, r: pnl(m.from, m.to) }));
-    const canClose = st.mode === 'thang' && !closing && cur.to < D.today() && !D.isLocked(cur.from);
+    const canClose = false; // 8.3.3: không dùng chốt sổ tay (không có kế toán)
     v.innerHTML = `${D.subnav(D.SUB.tc, 'lai-lo')}
       <div class="page-head"><div><h1>Lời lỗ theo kỳ</h1><p class="sub">Doanh thu tính theo ngày đơn đã xác nhận, giá vốn theo giá vốn bình quân lúc bán, chi phí theo ngày phiếu chi, hao hụt theo ngày ghi sổ kho.</p></div>
         <div class="acts"><button class="btn" id="xls">Xuất Excel</button><button class="btn" id="prn">In</button>${canClose ? `<button class="btn primary" id="close">${D.icon('lock')} Chốt sổ ${esc(cur.label.toLowerCase())}</button>` : ''}</div></div>

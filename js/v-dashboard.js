@@ -343,7 +343,7 @@
         ${kpi('Chi phí hoạt động', money(p.opex), D.pct(p.opex, p.revenue) + ' doanh thu')}
         ${kpi('Hao hụt, xuất khác', money(p.outCost - p.countDiff), 'hàng hỏng, quà tặng, kiểm kê')}
         ${kpi(p.net >= 0 ? 'Lợi nhuận ròng' : 'Lỗ ròng', money(p.net), `biên ${D.pct(p.net, p.revenue)}`, p.net >= 0 ? 'hero' : 'lossk')}
-        ${kpi('Kỳ đã chốt sổ', D.lockDate() ? fmtDate(D.lockDate()) : 'Chưa chốt', `${S.closings.length} kỳ đã chốt`)}
+        ${kpi('Chi hoa hồng', money(p.commission), D.pct(p.commission, p.revenue) + ' doanh thu')}
       </div>
       ${card('Lãi gộp và lợi nhuận ròng theo tháng', '<div id="ch1"></div>', { link: '#/lai-lo', linkText: 'Báo cáo lời lỗ' })}
       <div class="grid g2" style="margin-top:16px">

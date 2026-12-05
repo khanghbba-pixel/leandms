@@ -51,7 +51,7 @@
         menu: [{ t: 'Tổng quan', h: 'ke-toan' }, 
           { t: 'Khách hàng', ch: [{ t: 'Phải thu khách hàng', h: 'cong-no' }, { t: 'Phiếu thu', h: 'cong-no/phieu?loai=thu' }] },
           { t: 'Nhà cung cấp', ch: [{ t: 'Phải trả nhà cung cấp', h: 'cong-no/phai-tra' }, { t: 'Phiếu chi', h: 'cong-no/phieu?loai=chi', mgr: true }] },
-          { t: 'Kế toán', ch: [{ t: 'Tất cả phiếu thu chi', h: 'cong-no/phieu' }, { t: 'Chi phí', h: 'chi-phi', mgr: true }, { t: 'Khoá sổ (chốt sổ kỳ)', h: 'chot-so', mgr: true }] },
+          { t: 'Kế toán', ch: [{ t: 'Tất cả phiếu thu chi', h: 'cong-no/phieu' }, { t: 'Chi phí', h: 'chi-phi', mgr: true }] },
           { t: 'Báo cáo', mgr: true, ch: [{ t: 'Báo cáo dòng tiền', h: 'dong-tien' }, { t: 'Phân tích thu chi', h: 'ke-toan/phan-tich' }, { t: 'Lời lỗ theo kỳ', h: 'lai-lo' }, { t: 'Sổ quỹ tiền mặt, ngân hàng', h: 'so-quy' }, { t: 'Tuổi nợ phải thu', h: 'cong-no' }, { t: 'Tuổi nợ phải trả', h: 'cong-no/phai-tra' }] }] },
       { k: 'lt', t: 'Lương thưởng Sales', g: 'payroll', c: '#0b6e4f', home: 'vieng-tham', pages: ['vieng-tham', 'luong-thuong'],
         menu: [{ t: 'Check-in khách hàng', h: 'vieng-tham/chon' },
@@ -75,9 +75,9 @@
       bh: (S.warranty_claims || []).filter(c => D.claimOverdue?.(c)).length,
       mua: S.purchases.filter(o => o.status === 'da_dat' && o.expected_date && o.expected_date < D.today()).length,
       kho: S.pickings.filter(k => k.status === 'san_sang').length,
-      kt: Object.values(D.calc.ledger('customer')).filter(r => r.aging[1] + r.aging[2] + r.aging[3] > 0).length + (!D.isMgr() ? 0 : (() => { const l = D.lockDate(); const t = new Date(); const prevEnd = D.ymd(new Date(t.getFullYear(), t.getMonth(), 0)); return !l || l < prevEnd ? 1 : 0; })())
+      kt: Object.values(D.calc.ledger('customer')).filter(r => r.aging[1] + r.aging[2] + r.aging[3] > 0).length
     };
-    const tip = { cv: 'việc đến hạn và tin chưa đọc', ban: 'báo giá chờ xác nhận', mua: 'đơn mua trễ hẹn', kho: 'phiếu kho chờ xử lý', kt: 'khách nợ quá hạn hoặc tháng chưa chốt sổ', bh: 'phiếu bảo hành quá hạn xử lý' };
+    const tip = { cv: 'việc đến hạn và tin chưa đọc', ban: 'báo giá chờ xác nhận', mua: 'đơn mua trễ hẹn', kho: 'phiếu kho chờ xử lý', kt: 'khách nợ quá hạn trên 30 ngày', bh: 'phiếu bảo hành quá hạn xử lý' };
     return { n, tip };
   };
 
@@ -160,11 +160,7 @@
     const { n, tip } = badges();
     const h = new Date().getHours();
     const al = D.myAlerts();
-    const todo = Object.entries(n).filter(([k, x]) => x && mods.some(m => m.k === k)).flatMap(([k, x]) => {
-      if (k !== 'kt') return [[k, x]];
-      const over = Object.values(D.calc.ledger('customer')).filter(r => r.aging[1] + r.aging[2] + r.aging[3] > 0).length;
-      return [over ? ['kt', over, 'khách nợ quá hạn trên 30 ngày', 'cong-no'] : null, x - over > 0 ? ['kt', 'Tháng trước', 'chưa chốt sổ', 'chot-so'] : null].filter(Boolean);
-    });
+    const todo = Object.entries(n).filter(([k, x]) => x && mods.some(m => m.k === k)).map(([k, x]) => (k === 'kt' ? ['kt', x, '', 'cong-no'] : [k, x]));
     // Đơn gần đây của tôi (nhân viên) hoặc của cả nhóm (quản lý)
     const mine = S.orders.filter(o => D.isMgr() || o.created_by === S.me.id || D.salesOf?.(o) === S.me.id)
       .slice().sort((a, b) => String(b.order_date).localeCompare(String(a.order_date)) || b.id - a.id).slice(0, 5);

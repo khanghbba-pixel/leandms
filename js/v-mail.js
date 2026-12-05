@@ -308,7 +308,6 @@
       { k: 'hh', t: 'Đặt chính sách hoa hồng', d: 'Tỷ lệ ăn chia cho nhân viên và cộng tác viên.', done: S.commission_plans.length > 0, href: '#/hoa-hong/chinh-sach', mgr: true },
       { k: 'tv', t: 'Mời thành viên', d: 'Tạo tài khoản cho anh em, chọn vai trò Quản lý hoặc Nhân viên.', done: S.profiles.length > 1, href: '#/thanh-vien', mgr: true },
       { k: 'act', t: 'Lên lịch hoạt động đầu tiên', d: 'Giao việc cho mình hoặc người khác, có hạn và nhắc tự động.', done: (S.activities || []).some(a => a.created_by === S.me.id) || (S.messages || []).some(m => m.kind === 'activity_done' && m.author_id === S.me.id), act: true },
-      { k: 'cs', t: 'Chốt sổ tháng đầu tiên', d: 'Khoá số liệu kỳ đã xong để không ai sửa nhầm.', done: S.closings.length > 0, href: '#/chot-so', mgr: true }
     ].filter(s => mgr || !s.mgr);
   };
   // Nhắc việc tự tính từ dữ liệu (như các ô "To Confirm / To Deliver" của Odoo)
@@ -326,7 +325,6 @@
       { k: 'ton', n: S.products.filter(p => p.active && D.calc.qty(p.id) <= Number(p.min_qty || 0)).length, t: 'sản phẩm dưới tồn tối thiểu', href: '#/san-pham', c: 'var(--warn)', act: 'Đặt thêm hàng sắp hết' },
       ...(mgr ? [
         { k: 'hh', n: eligible.length, t: 'dòng hoa hồng đủ điều kiện chưa chi', href: '#/hoa-hong', c: 'var(--series-3)', act: 'Chi hoa hồng kỳ này' },
-        { k: 'cs', n: !D.lockDate() || D.lockDate() < prevEnd ? 1 : 0, t: 'tháng trước chưa chốt sổ', href: '#/chot-so', c: 'var(--indigo)', act: 'Chốt sổ tháng trước' }
       ] : [])
     ];
   };

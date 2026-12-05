@@ -1,5 +1,5 @@
 // Kế toán (gom Công nợ + Tài chính, bố cục như module Kế toán của Odoo):
-// Tổng quan theo sổ (Bán hàng, Mua hàng, Tiền mặt, Ngân hàng, Lời lỗ, Khoá sổ) và Sổ quỹ (thu chi theo quỹ, có số dư luỹ kế)
+// Tổng quan theo sổ (Bán hàng, Mua hàng, Tiền mặt, Ngân hàng, Lời lỗ) và Sổ quỹ (thu chi theo quỹ, có số dư luỹ kế)
 (() => {
   'use strict';
   const D = window.DMS;
@@ -53,10 +53,6 @@
           ['Doanh thu thuần', money(r0.revenue)], ['Lãi gộp', money(r0.gross)],
           ['Chi phí hoạt động', money(r0.opex), '', '#/chi-phi'], [r0.net >= 0 ? 'Lợi nhuận ròng' : 'Lỗ ròng', money(r0.net), r0.net < 0 ? 'owe' : 'sum', '#/lai-lo']
         ], '<a class="btn sm" href="#/lai-lo">Lời lỗ theo kỳ</a><button type="button" class="btn sm" data-exp>Khoản chi phí</button>') : ''}
-        ${mgr ? card('Khoá sổ', 'var(--gray)', '', [
-          ['Đã khoá đến', lock ? fmtDate(lock) : 'Chưa khoá'],
-          ['Tháng trước', !lock || lock < prevEnd ? 'Chưa chốt' : 'Đã chốt', !lock || lock < prevEnd ? 'owe' : '', '#/chot-so']
-        ], '<a class="btn sm" href="#/chot-so">Chốt sổ kỳ</a>') : ''}
       </div>
       ${mgr ? '<section class="card" style="margin-top:16px"><div class="card-head"><h2>Thu chi 6 tháng</h2><a class="btn sm" href="#/dong-tien">Báo cáo dòng tiền</a></div><div id="c6"></div></section>' : ''}`;
     $('[data-pay="thu"]', v)?.addEventListener('click', () => D.paymentSheet({ direction: 'thu' }));
