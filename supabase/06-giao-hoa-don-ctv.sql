@@ -442,6 +442,30 @@ do $$ begin
   end if;
 end $$;
 
+-- ---------- 3b. Telegram: khoá hẹn giờ tự cất vào Vault ----------
+-- Bot (service_role) gọi ở bước task=setup, chép khoá LEANDMS_CRON_SECRET của chính nó vào Vault để lịch pg_cron đọc.
+-- Không ai phải gõ khoá vào SQL Editor. Chỉ service_role gọi được.
+create or replace function public.tg_vault_cron_secret(p_secret text) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare v_id uuid;
+begin
+  if coalesce(length(p_secret), 0) < 16 then return false; end if;
+  if to_regclass('vault.secrets') is null then return false; end if;
+  execute 'select id from vault.secrets where name = $1' into v_id using 'leandms_cron_secret';
+  if v_id is null then
+    execute 'select vault.create_secret($1, $2, $3)' using p_secret, 'leandms_cron_secret', 'Khoá hẹn giờ bot Telegram (bot tự cất ở task=setup)';
+  else
+    execute 'select vault.update_secret($1, $2)' using v_id, p_secret;
+  end if;
+  return true;
+end $$;
+revoke execute on function public.tg_vault_cron_secret(text) from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    execute 'grant execute on function public.tg_vault_cron_secret(text) to service_role';
+  end if;
+end $$;
+
 -- ---------- 4. Cộng tác viên: bảng giá giao CTV ----------
 alter table public.agents add column if not exists pricelist_id bigint references public.pricelists(id) on delete set null;
 

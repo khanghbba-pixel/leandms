@@ -340,8 +340,10 @@ async function setup() {
   // Nút menu "Tạo đơn" trong chat riêng mở Mini App (khi đã có địa chỉ trang)
   const app = env("TELEGRAM_APP_URL");
   if (app) await tg("setChatMenuButton", { menu_button: { type: "web_app", text: "Tạo đơn", web_app: { url: app } } });
+  // Cất khoá hẹn giờ vào Vault cho lịch pg_cron (không ai phải dán khoá tay)
+  const vault = await rpc<boolean>("tg_vault_cron_secret", { p_secret: env("LEANDMS_CRON_SECRET") }).catch((e) => { console.warn("[setup] vault", e); return false; });
   const info = await tg("getWebhookInfo", {});
-  return { webhook: a.ok, commands: b.ok && c.ok, info: info.result };
+  return { webhook: a.ok, commands: b.ok && c.ok, vault, info: info.result };
 }
 
 // ---------- Claude Code (câu tự do) ----------
