@@ -9,6 +9,7 @@
     "test:8.4": "node kich-ban-8.4.mjs",
     "test:8.5": "node kich-ban-8.5.mjs",
     "test:8.7": "node kich-ban-8.7.mjs",
+    "test:8.8": "node kich-ban-8.8.mjs",
     "test:app": "node kich-ban-app.mjs"
   },
   "dependencies": {
