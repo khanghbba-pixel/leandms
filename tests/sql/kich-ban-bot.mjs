@@ -113,6 +113,7 @@ ok(r.status === 200 && /Chưa liên kết/.test(last(r).text) && last(r).reply_m
 const code1 = await rpc(S1, 'tg_link_code()', []);
 r = await say(C1, '/start ' + code1, { username: 'thai_lon' });
 ok(/Chào <b>Thái lớn<\/b>/.test(last(r).text) && last(r).reply_markup?.keyboard?.length === 5 && last(r).reply_markup.keyboard[0][0].text === 'Thu tiền', 'liên kết xong: lời chào + bàn phím nút', last(r));
+ok(calls.some(c => c.method === 'setChatMenuButton' && c.body.chat_id === 111 && c.body.menu_button?.text === 'Mở app'), 'liên kết xong: đặt nút Mở app cho riêng chat này');
 ok(!JSON.stringify(last(r).reply_markup).includes('Doanh thu công ty'), 'nhân viên không có nút Doanh thu công ty');
 r = await say(C2, '/start ' + code1);
 ok(/hết hạn|không đúng/.test(last(r).text), 'mã đã dùng: báo lỗi', last(r));

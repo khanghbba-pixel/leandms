@@ -179,7 +179,12 @@ async function onMessage(m: Msg) {
 
   switch (intent.k) {
     case "ignore": return;
-    case "start": case "menu": case "help": await send(chat, L.helpText(who.role, who.name), kb); return;
+    case "start": case "menu": case "help": {
+      // Đặt nút "Mở app" cho riêng chat này: nút mặc định của bot có thể bị cấu hình BotFather giữ nhãn cũ
+      const app = APP();
+      if (app && intent.k !== "help") await tg("setChatMenuButton", { chat_id: chat, menu_button: { type: "web_app", text: "Mở app", web_app: { url: app } } }).catch(() => {});
+      await send(chat, L.helpText(who.role, who.name), kb); return;
+    }
     case "ask": await send(chat, L.ASK[intent.what], L.forceReply(intent.what)); return;
     case "my": await send(chat, (await lookup(intent.k, chat)).html, kb); return;
     case "sales": { const s = await salesMsg(chat, "month", "me", who.role); await send(chat, s.html, s.kb); return; }
