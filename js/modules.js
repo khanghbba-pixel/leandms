@@ -34,10 +34,10 @@
         menu: [{ t: 'Liên hệ', h: 'lien-he' }, { t: 'Khách hàng', h: 'lien-he/khach-hang' }, { t: 'Nhà cung cấp', h: 'lien-he/nha-cung-cap' }, { t: 'Cộng tác viên', h: 'lien-he/ctv', mgr: true }, { t: 'Báo cáo', ch: [{ t: 'Phân tích liên hệ', h: 'lien-he/phan-tich' }] }] },
       { k: 'ban', t: 'Bán hàng', g: 'sales', c: '#1e8e3e', home: 'ban-hang', pages: ['ban-hang', 'don-hang', 'khach-hang', 'chiet-khau', 'hoa-hong', 'doi-soat-ctv'],
         menu: [{ t: 'Đơn hàng', ch: [{ t: 'Theo giai đoạn (Kanban)', h: 'ban-hang/giai-doan' }, { t: 'Báo giá', h: 'ban-hang?status=moi' }, { t: 'Đơn bán', h: 'ban-hang' }, { t: 'Chi tiết đơn hàng', h: 'ban-hang/chi-tiet' }, { t: 'Đề nghị xuất hoá đơn', h: 'hoa-don' }] },
-          { t: 'Khách hàng', ch: [{ t: 'Khách hàng', h: 'khach-hang' }, { t: 'Vòng đời khách hàng', h: 'khach-hang/vong-doi' }] },
+          { t: 'Khách hàng', ch: [{ t: 'Khách hàng', h: 'khach-hang' }, { t: 'Vòng đời khách hàng', h: 'khach-hang/vong-doi' }, { t: 'Khách hàng theo giai đoạn', h: 'khach-hang/giai-doan' }] },
           { t: 'Sản phẩm', ch: [{ t: 'Sản phẩm', h: 'san-pham' }, { t: 'Danh mục sản phẩm', h: 'san-pham/danh-muc' }, { t: 'Bảng giá', h: 'ban-hang/bang-gia' }, { t: 'Brand', h: 'san-pham/brand' }] },
           { t: 'Hoa hồng', ch: [{ t: 'Theo người hưởng', h: 'hoa-hong' }, { t: 'Chi tiết từng đơn', h: 'hoa-hong/chi-tiet' }, { t: 'Đối soát cộng tác viên', h: 'doi-soat-ctv', mgr: true }] },
-          { t: 'Báo cáo', ch: [{ t: 'Phễu và doanh số theo nhân viên', h: 'ban-hang/pheu' }, { t: 'Báo cáo viếng thăm', h: 'vieng-tham/bao-cao' }, { t: 'Điểm kẹt bán hàng', h: 'ban-hang/diem-ket' }, { t: 'Phân tích bán hàng', h: 'ban-hang/phan-tich' }, { t: 'Phân tích giá bán', h: 'ban-hang/gia' }, { t: 'Chi tiết đơn hàng', h: 'ban-hang/chi-tiet' }, { t: 'Phân tích hoa hồng', h: 'hoa-hong/chi-tiet' }] },
+          { t: 'Báo cáo', ch: [{ t: 'Phễu và doanh số theo nhân viên', h: 'ban-hang/pheu' }, { t: 'Khách hàng theo giai đoạn', h: 'khach-hang/giai-doan' }, { t: 'Báo cáo viếng thăm', h: 'vieng-tham/bao-cao' }, { t: 'Điểm kẹt bán hàng', h: 'ban-hang/diem-ket' }, { t: 'Phân tích bán hàng', h: 'ban-hang/phan-tich' }, { t: 'Phân tích giá bán', h: 'ban-hang/gia' }, { t: 'Chi tiết đơn hàng', h: 'ban-hang/chi-tiet' }, { t: 'Phân tích hoa hồng', h: 'hoa-hong/chi-tiet' }] },
           { t: 'Cấu hình', ch: [{ t: 'Chính sách chiết khấu', h: 'chiet-khau' }, { t: 'Chính sách hoa hồng', h: 'hoa-hong/chinh-sach', mgr: true }, { t: 'Cộng tác viên', h: 'hoa-hong/ctv', mgr: true }] }] },
       { k: 'mua', t: 'Mua hàng', g: 'purchase', c: '#d9730d', home: 'mua-hang', pages: ['mua-hang', 'nha-cung-cap'],
         menu: [{ t: 'Đơn mua', ch: [{ t: 'Yêu cầu báo giá (nháp)', h: 'mua-hang?status=nhap' }, { t: 'Đơn mua', h: 'mua-hang' }, { t: 'Chi tiết đơn mua', h: 'mua-hang/chi-tiet' }] },
@@ -183,15 +183,40 @@
   }
   D.routes[''] = v => home(v);
 
-  // ---------- Bản 8.6: 4 ô "Tháng này" trên Trang chủ (chỉ đọc số liệu có sẵn, so với cùng kỳ tháng trước) ----------
+  // ---------- Bản 8.6: 4 ô số trên Trang chủ (chỉ đọc số liệu có sẵn, so với cùng kỳ kỳ trước) ----------
+  // Bản 8.8: chọn kỳ nhanh Hôm nay / Tuần này / Tháng này / Quý này / Năm nay
+  // Tháng trước và 3 tháng cũ hơn ghi đích danh (vd "Tháng 9/2026"): so cả tháng với cả tháng liền trước
+  const MPER = (() => {
+    const t = new Date(), o = { d: ['Hôm nay', 'hôm qua'], w: ['Tuần này', 'cùng kỳ tuần trước'], m: ['Tháng này', 'cùng kỳ tháng trước'] };
+    [1, 2, 3, 4].forEach(i => { const a = new Date(t.getFullYear(), t.getMonth() - i, 1), b = new Date(t.getFullYear(), t.getMonth() - i - 1, 1); o['m' + i] = [i === 1 ? 'Tháng trước' : `Tháng ${a.getMonth() + 1}/${a.getFullYear()}`, `tháng ${b.getMonth() + 1}/${b.getFullYear()}`]; });
+    return { ...o, q: ['Quý này', 'cùng kỳ quý trước'], y: ['Năm nay', 'cùng kỳ năm trước'] };
+  })();
+  const perRange = (k, t) => {
+    const d = new Date(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10));
+    const ymd = x => D.ymd(x);
+    let s0, p0, pEnd;
+    if (/^m\d$/.test(k)) {
+      const i = +k[1], a = new Date(d.getFullYear(), d.getMonth() - i, 1), z = new Date(d.getFullYear(), d.getMonth() - i + 1, 0);
+      return { cur0: ymd(a), cur1: ymd(z), prev0: ymd(new Date(d.getFullYear(), d.getMonth() - i - 1, 1)), prev1: ymd(new Date(d.getFullYear(), d.getMonth() - i, 0)) };
+    }
+    if (k === 'd') { s0 = new Date(d); p0 = new Date(d); p0.setDate(p0.getDate() - 1); pEnd = new Date(p0); }
+    else if (k === 'w') { s0 = new Date(d); s0.setDate(d.getDate() - ((d.getDay() + 6) % 7)); p0 = new Date(s0); p0.setDate(p0.getDate() - 7); pEnd = new Date(p0); pEnd.setDate(pEnd.getDate() + 6); }
+    else {
+      const n = k === 'm' ? 1 : k === 'q' ? 3 : 12;
+      const m0 = k === 'm' ? d.getMonth() : k === 'q' ? Math.floor(d.getMonth() / 3) * 3 : 0;
+      s0 = new Date(d.getFullYear(), m0, 1); p0 = new Date(d.getFullYear(), m0 - n, 1); pEnd = new Date(d.getFullYear(), m0, 0);
+    }
+    // Cùng kỳ: kỳ trước tính tới cùng số ngày đã qua của kỳ này (không quá cuối kỳ trước)
+    const days = Math.round((d - s0) / 864e5);
+    const p1 = new Date(p0); p1.setDate(p1.getDate() + days);
+    return { cur0: ymd(s0), cur1: t, prev0: ymd(p0), prev1: ymd(p1 > pEnd ? pEnd : p1) };
+  };
   function monthTiles() {
-    const t = D.today(), day = +t.slice(8, 10);
-    const cur0 = t.slice(0, 8) + '01';
-    const pd = new Date(+t.slice(0, 4), +t.slice(5, 7) - 2, 1);
-    const pdays = new Date(pd.getFullYear(), pd.getMonth() + 1, 0).getDate();
-    const pm = `${pd.getFullYear()}-${String(pd.getMonth() + 1).padStart(2, '0')}-`;
-    const prev0 = pm + '01', prev1 = pm + String(Math.min(day, pdays)).padStart(2, '0');
-    const inCur = d => d && d >= cur0 && d <= t, inPrev = d => d && d >= prev0 && d <= prev1;
+    const t = D.today();
+    const per = D.filter('home-per', { p: 'm' });
+    if (!MPER[per.p]) per.p = 'm';
+    const { cur0, cur1, prev0, prev1 } = perRange(per.p, t);
+    const inCur = d => d && d >= cur0 && d <= cur1, inPrev = d => d && d >= prev0 && d <= prev1;
     const mine = o => D.isMgr() || o.created_by === S.me.id || D.salesOf?.(o) === S.me.id;
     const counted = D.DOCS.order.counted;
     const ords = S.orders.filter(o => counted.includes(o.status) && mine(o));
@@ -210,9 +235,15 @@
     // Cả hai kỳ bằng 0 thì không hiện %, tránh kiểu "▲ 0%" gây hiểu nhầm
     const delta = (v, p) => !v && !p ? '' : !p ? '<span class="mt-d up">Mới</span>'
       : (() => { const x = Math.round((v - p) / p * 100); return x === 0 ? '<span class="mt-d">Bằng kỳ trước</span>' : `<span class="mt-d ${x > 0 ? 'up' : 'down'}">${x > 0 ? '▲' : '▼'} ${Math.abs(x)}%</span>`; })();
-    return `<section class="mtiles-w"><div class="mtiles-h"><h2>Tháng này</h2><span class="small muted">so với cùng kỳ tháng trước</span></div>
+    return `<section class="mtiles-w"><div class="mtiles-h"><h2>${MPER[per.p][0]}</h2><span class="small muted">so với ${MPER[per.p][1]}</span></div>
+      <div class="mt-per" role="group" aria-label="Chọn kỳ">${Object.entries(MPER).map(([k, [l]]) => `<button type="button" data-mper="${k}" aria-pressed="${per.p === k}">${l}</button>`).join('')}</div>
       <div class="mtiles">${tiles.map(x => `<a class="mt" href="#/${x.h}"><span class="mt-t">${esc(x.t)}</span><b class="mt-v num">${esc(x.f(x.v))}</b>${delta(x.v, x.p)}</a>`).join('')}</div></section>`;
   }
+  document.addEventListener('click', e => {
+    const b = e.target.closest?.('[data-mper]'); if (!b) return;
+    D.filter('home-per', { p: 'm' }).p = b.dataset.mper;
+    const sec = b.closest('.mtiles-w'); if (sec) sec.outerHTML = monthTiles();
+  });
   D.monthTiles = monthTiles;
 
   // ---------- Bản 8.6: trang "Khác" (mục cuối thanh dưới) như app CRM anh Hai gửi ----------

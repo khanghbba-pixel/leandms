@@ -233,7 +233,7 @@
     } else {
       o = { order_date: today(), expected_date: '', partner_id: null, partner_name: '', phone: '', address: '', shipping_fee: 0, discount: 0, note: '', items: [], status: cfg.flow[0] };
       const p = Number(params.get('doi_tac')) && S[cfg.partnersKey].find(x => x.id === Number(params.get('doi_tac')));
-      if (p) Object.assign(o, { partner_id: p.id, partner_name: p.name, phone: p.phone, address: p.address });
+      if (p) Object.assign(o, { partner_id: p.id, partner_name: p.name, ...(thu ? D.custDeliver(p) : { phone: p.phone, address: p.address }) });
       const pr = Number(params.get('sp')) && S.products.find(x => x.id === Number(params.get('sp')));
       if (pr) o.items = [{ product_id: pr.id, product_name: pr.name, unit: pr.unit, qty: thu ? 1 : Math.max(pr.min_qty * 2 - D.calc.qty(pr.id), 1), price: cfg.priceOf(pr) }];
     }
@@ -392,7 +392,7 @@
       value: partnerId, allowFree: true,
       onPick: p => {
         partnerId = p ? p.id : null;
-        if (p) { if (p.phone) f.phone.value = p.phone; if (p.address) f.address.value = p.address; }
+        if (p) { const g = thu ? D.custDeliver(p) : { phone: p.phone, address: p.address }; if (g.phone) f.phone.value = g.phone; if (g.address) f.address.value = g.address; }
         markDirty(); $$('.li', lines).forEach(applyRule); calc();
       }
     });

@@ -2228,3 +2228,29 @@ fieldset{min-width:0;max-width:100%}
 .pin-r input{width:20px;height:20px;flex:none}
 /* Bản 8.6.1: bàn phím đang mở thì ẩn thanh dưới + nút tạo nhanh (iPhone đẩy chúng lên trên bàn phím, che kết quả) */
 @media (max-width:899px){body.kb-open nav.dock,body.kb-open .fab{display:none!important}}
+/* Bản 8.8: bảng giải thích vòng đời (trước đây thiếu CSS nên nhãn dính số: "Số đơn4") */
+.life-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 14px}
+.life-facts>div{display:flex;flex-direction:column;gap:2px;background:var(--surface-2);border-radius:12px;padding:10px 12px}
+.life-facts b{font-size:17px}
+.life-rules{margin:0 0 12px;padding:0;list-style:none;counter-reset:lr}
+.life-rules li{counter-increment:lr;display:grid;grid-template-columns:24px 1fr;gap:2px 8px;padding:9px 10px;border-radius:10px}
+.life-rules li::before{content:counter(lr);grid-row:span 2;width:22px;height:22px;border-radius:50%;background:var(--surface-2);color:var(--muted);font-size:12px;font-weight:600;display:grid;place-items:center}
+.life-rules li b{font-size:15px}
+.life-rules li .small{grid-column:2}
+.life-rules li.on{background:color-mix(in srgb,var(--c) 12%,transparent)}
+.life-rules li.on::before{background:var(--c);color:#fff}
+@media (max-width:640px){.life-facts{grid-template-columns:1fr 1fr 1fr;gap:6px}.life-facts>div{padding:8px}.life-facts b{font-size:15px}}
+/* Bản 8.8: nhóm ô trong hồ sơ khách (Thông tin chung, Địa chỉ, Xuất hoá đơn...) */
+.fsec{grid-column:1/-1;margin:18px 0 2px;font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.02em;display:flex;flex-direction:column;gap:2px}
+.fsec small{font-size:12px;font-weight:400;text-transform:none;letter-spacing:0}
+.split-l .fsec{margin-top:14px}
+/* Bản 8.8: chọn kỳ nhanh ở Trang chủ */
+.mtiles-h{flex-wrap:wrap}
+.mt-per{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 10px;padding:2px 0}
+.mt-per::-webkit-scrollbar{display:none}
+.mt-per button{flex:none;min-height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--line);background:var(--surface);color:var(--text);font-size:14px}
+.mt-per button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+/* Bản 8.8: báo cáo khách theo giai đoạn */
+.kgd-kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:0 0 14px}
+.kgd-kpi a{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--c);color:inherit;text-decoration:none}
+.kgd-kpi b{font-size:20px}

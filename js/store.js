@@ -25,7 +25,10 @@
     }
   };
   const FIELDS = {
-    customers: ['name', 'phone', 'email', 'address', 'note', 'province', 'pricelist_id', 'tax_code', 'salesperson_id', 'lat', 'lng'],
+    customers: ['name', 'phone', 'email', 'address', 'note', 'province', 'pricelist_id', 'tax_code', 'salesperson_id', 'lat', 'lng',
+      // Bản 8.8: hồ sơ khách kiểu AMIS (supabase/09-ho-so-khach.sql)
+      'code', 'party_type', 'cust_group', 'source', 'contact_name', 'contact_phone', 'website', 'ward', 'province_old', 'bill_name', 'bill_address', 'bill_email',
+      'ship_address', 'ship_contact', 'ship_phone', 'chanh_name', 'chanh_phone', 'chanh_address', 'debt_limit', 'debt_days', 'bank_account', 'bank_name'],
     suppliers: ['name', 'phone', 'email', 'address', 'tax_code', 'note'],
     products: ['sku', 'name', 'unit', 'price', 'cost', 'min_qty', 'active', 'tracking', 'brand_id', 'categ_id', 'image', 'invoice_name', 'category', 'warranty_months', 'kind'],
     product_categories: ['name', 'parent_id', 'note'],
@@ -76,6 +79,9 @@
     if (/rate limit|too many/i.test(m)) return 'Thao tác quá nhanh, thử lại sau ít phút';
     if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Không kết nối được máy chủ, kiểm tra mạng';
     if (/foreign key/i.test(m)) return 'Dữ liệu đang được dùng ở nơi khác, không xoá được';
+    if (/customers_code_uq/i.test(m)) return 'Mã khách đã có, chọn mã khác';
+    if (/customers_party_type_chk/i.test(m)) return 'Loại hình khách không hợp lệ';
+    if (/debt_days_check/i.test(m)) return 'Số ngày được nợ từ 0 đến 365';
     return m;
   }
   const attachItems = (heads, items) => {
@@ -770,7 +776,7 @@
       return n;
     }
     function fresh() {
-      db = { version: 5, dataset: DATASET, seedRev: 2, warranty_claims: [], feedback: [], product_categories: [], brands: [], pricelists: [], pricelist_items: [], order_stages: [], customer_stages: [], activities: [], messages: [], followers: [], notifications: [], seq: {}, profiles: [], customers: [], suppliers: [], products: [], orders: [], order_items: [], purchases: [], purchase_items: [], pickings: [], picking_items: [], stock_counts: [], count_items: [], stock_moves: [], payments: [], period_closings: [], doc_history: [], discount_rules: [], agents: [], commission_plans: [], order_commissions: [], locations: [], picking_ops: [], settings: { staff_max_discount: 10, default_location_id: 1 } };
+      db = { version: 5, dataset: DATASET, seedRev: 3, warranty_claims: [], feedback: [], product_categories: [], brands: [], pricelists: [], pricelist_items: [], order_stages: [], customer_stages: [], activities: [], messages: [], followers: [], notifications: [], seq: {}, profiles: [], customers: [], suppliers: [], products: [], orders: [], order_items: [], purchases: [], purchase_items: [], pickings: [], picking_items: [], stock_counts: [], count_items: [], stock_moves: [], payments: [], period_closings: [], doc_history: [], discount_rules: [], agents: [], commission_plans: [], order_commissions: [], locations: [], picking_ops: [], settings: { staff_max_discount: 10, default_location_id: 1 } };
       window.DMS_DEMO_SEED(db, engine, DATASET);
       // Dữ liệu mẫu (kiểm thử) mới có brand, bảng giá, trao đổi mẫu; dữ liệu thật không thêm gì tự chế
       if (DATASET === 'sample') { window.DMS_DEMO_CATALOG?.(db, { nextId }); seedMail(); }
@@ -781,20 +787,10 @@
     try { db = JSON.parse(ls.get(KEY) || 'null'); } catch (_) { db = null; }
     if (!db || db.version !== 5 || (db.dataset || 'sample') !== DATASET) fresh();
     else if (db.orders.some(o => !o.salesperson_id)) { db.orders.forEach(o => { o.salesperson_id ||= o.created_by; }); save(); }
-    // Bản 6.5: dữ liệu NTK nạp lại 1 lần để tách mã dịch vụ (PKK-BH) khỏi tồn kho
-    if (db && DATASET === 'ntk' && db.seedRev !== 2) fresh();
-    // Bản 8.7: người phụ trách khách lấy từ bản thật (js/ntk-data.js: staff, customers[].salesperson), gắn 1 lần, không nạp lại dữ liệu
-    if (db && DATASET === 'ntk' && !db.ntkSales && window.DMS_NTK_DATA?.staff) {
-      const pid = {};
-      window.DMS_NTK_DATA.staff.forEach((s, i) => {
-        let p = db.profiles.find(x => x.full_name === s.name);
-        if (!p) { p = { id: `ntk${i + 1}`, email: '', full_name: s.name, role: 'nhan_vien', active: true, created_at: nowIso() }; db.profiles.push(p); }
-        pid[s.name] = p.id;
-      });
-      const sp = Object.fromEntries(window.DMS_NTK_DATA.customers.map(c => [c.name, c.salesperson]));
-      db.customers.forEach(c => { if (!c.salesperson_id && pid[sp[c.name]]) c.salesperson_id = pid[sp[c.name]]; });
-      db.ntkSales = 1; save();
-    }
+    // Dữ liệu NTK nạp lại từ file khi đổi seedRev: 2 = tách mã dịch vụ (bản 6.5); 3 = bản 8.8, chỉ dữ liệu Excel + người phụ trách bản thật, bỏ đơn làm thử trên máy
+    if (db && DATASET === 'ntk' && db.seedRev !== 3) fresh();
+    // Bản 8.8: tỉnh cũ → tỉnh mới (giữ tên cũ ở province_old), như trigger customers_chuan_tinh (supabase/09)
+    if (db && !db.tinh88 && window.DMS?.chuanTinh) { db.customers.forEach(c => Object.assign(c, window.DMS.chuanTinh(c.province, c.province_old || (window.DMS.tinhMoiCua(c.province) ? c.province : '')))); db.tinh88 = 1; save(); }
     if (db) { db.warranty_claims ||= []; db.feedback ||= []; if (db.products.some(p => !p.kind)) { db.products.forEach(p => { p.kind ||= 'hang_hoa'; }); save(); } }
     // Bản 6.3: brand, bảng giá, nhật ký giai đoạn đơn, vòng đời khách
     if (db && !db.order_stages) {
@@ -854,6 +850,11 @@
       }
       // Bản 8.7: như trigger guard_customer_owner (supabase/08)
       if (t === 'customers') {
+        // Bản 8.8: như trigger customers_chuan_tinh và ràng buộc của supabase/09
+        if (('province' in r) || ('province_old' in r)) { const cur0 = row.id ? db.customers.find(x => x.id === row.id) : null; Object.assign(r, window.DMS.chuanTinh(r.province ?? cur0?.province, r.province_old ?? cur0?.province_old)); }
+        if (r.code && db.customers.some(x => x.id !== row.id && String(x.code || '').toLowerCase() === String(r.code).trim().toLowerCase())) throw new Error('Mã khách đã có, chọn mã khác');
+        if (r.debt_days != null && r.debt_days !== '' && (Number(r.debt_days) < 0 || Number(r.debt_days) > 365)) throw new Error('Số ngày được nợ từ 0 đến 365');
+        if (!isMgr() && 'debt_limit' in r) { const c0 = row.id ? db.customers.find(x => x.id === row.id) : null; if (!c0) r.debt_limit = null; else if ((r.debt_limit ?? null) !== (c0.debt_limit ?? null)) throw new Error('Chỉ Quản lý đặt hạn mức nợ của khách'); }
         const cur = row.id ? db.customers.find(x => x.id === row.id) : null;
         if ((('lat' in r) || ('lng' in r)) && ((r.lat ?? cur?.lat ?? null) == null) !== ((r.lng ?? cur?.lng ?? null) == null)) throw new Error('Vị trí cửa hàng cần đủ vĩ độ và kinh độ');
         if (!isMgr()) {

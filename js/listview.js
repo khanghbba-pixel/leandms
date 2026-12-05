@@ -30,18 +30,30 @@
     { key: key + ':nam', label: `${label}: Năm`, get: r => (get(r) || '').slice(0, 4) || 'Không có ngày', desc: true },
     { key: key + ':ngay', label: `${label}: Ngày`, get: r => D.fmtDate((get(r) || '').slice(0, 10)) || 'Không có ngày', sortKey: r => (get(r) || '').slice(0, 10), desc: true }
   ];
-  // Bộ lọc theo thời gian dùng chung
+  // Bộ lọc theo thời gian dùng chung. Bản 8.8: thêm hôm nay, tuần, quý, năm trước và 3 tháng cũ hơn ghi đích danh (vd "Tháng 9/2026")
   D.dateFilters = (get, group = 'Thời gian') => {
     const t = new Date(), y = t.getFullYear(), m = t.getMonth();
     const ym = (yy, mm) => D.ymd(new Date(yy, mm, 1)).slice(0, 7);
+    const d = r => String(get(r) || '').slice(0, 10);
+    const w0 = new Date(y, m, t.getDate() - ((t.getDay() + 6) % 7));
+    const wk = off => { const a = new Date(w0); a.setDate(a.getDate() + off * 7); const z = new Date(a); z.setDate(z.getDate() + 6); return [D.ymd(a), D.ymd(z)]; };
+    const qOf = mm => Math.floor(mm / 3);
+    const inR = ([a, z]) => r => { const x = d(r); return !!x && x >= a && x <= z; };
+    const older = [2, 3, 4].map(o => { const dd = new Date(y, m - o, 1); return { key: 'd:m-' + o, group, label: `Tháng ${dd.getMonth() + 1}/${dd.getFullYear()}`, fn: r => d(r).slice(0, 7) === ym(y, m - o) }; });
     return [
-      { key: 'd:thang', group, label: 'Tháng này', fn: r => (get(r) || '').slice(0, 7) === ym(y, m) },
-      { key: 'd:thang-truoc', group, label: 'Tháng trước', fn: r => (get(r) || '').slice(0, 7) === ym(y, m - 1) },
-      { key: 'd:30', group, label: '30 ngày qua', fn: r => get(r) && D.daysSince(get(r)) < 30 },
-      { key: 'd:nam', group, label: 'Năm nay', fn: r => (get(r) || '').slice(0, 4) === String(y) }
+      { key: 'd:hom-nay', group, label: 'Hôm nay', fn: r => d(r) === D.today() },
+      { key: 'd:tuan', group, label: 'Tuần này', fn: inR(wk(0)) },
+      { key: 'd:tuan-truoc', group, label: 'Tuần trước', fn: inR(wk(-1)) },
+      { key: 'd:thang', group, label: 'Tháng này', fn: r => d(r).slice(0, 7) === ym(y, m) },
+      { key: 'd:thang-truoc', group, label: 'Tháng trước', fn: r => d(r).slice(0, 7) === ym(y, m - 1) },
+      ...older,
+      { key: 'd:quy', group, label: 'Quý này', fn: r => { const x = d(r); return !!x && +x.slice(0, 4) === y && qOf(+x.slice(5, 7) - 1) === qOf(m); } },
+      { key: 'd:quy-truoc', group, label: 'Quý trước', fn: r => { const x = d(r); if (!x) return false; const pq = new Date(y, qOf(m) * 3 - 3, 1); return +x.slice(0, 4) === pq.getFullYear() && qOf(+x.slice(5, 7) - 1) === qOf(pq.getMonth()); } },
+      { key: 'd:30', group, label: '30 ngày qua', fn: r => !!get(r) && D.daysSince(get(r)) < 30 },
+      { key: 'd:nam', group, label: 'Năm nay', fn: r => d(r).slice(0, 4) === String(y) },
+      { key: 'd:nam-truoc', group, label: 'Năm trước', fn: r => d(r).slice(0, 4) === String(y - 1) }
     ];
   };
-
 
   // ================= Form bản ghi dùng chung (xem và sửa trên cùng 1 trang, như Odoo) =================
   // cfg: crumbs [[href,label]], titleKey, titleLabel, fields [{key,label,type:'text'|'money'|'qty'|'date'|'select'|'check'|'textarea',options,wide,placeholder}],
@@ -56,9 +68,10 @@
       if (f.type === 'select') return `<select name="${f.key}" ${dis || (f.ro ? 'disabled' : '')}>${f.options.map(([k, t]) => `<option value="${esc(k)}" ${String(v) === String(k) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
       if (f.type === 'check') return `<label class="check"><input type="checkbox" name="${f.key}" ${v ? 'checked' : ''} ${dis}> ${esc(f.checkLabel || '')}</label>`;
       if (f.type === 'textarea') return `<textarea name="${f.key}" rows="2" ${dis} placeholder="${esc(f.placeholder || '')}">${esc(v)}</textarea>`;
-      if (f.type === 'money') return `<input name="${f.key}" class="money" inputmode="numeric" value="${D.fmtMoneyInput(v)}" placeholder="0" ${dis}>`;
+      if (f.type === 'money') return `<input name="${f.key}" class="money" inputmode="numeric" value="${D.fmtMoneyInput(v)}" placeholder="0" ${dis || (f.ro ? 'disabled' : '')}>`;
       if (f.type === 'qty') return `<input name="${f.key}" class="money qty" inputmode="decimal" value="${esc(String(v ?? '').replace('.', ','))}" ${dis}>`;
-      return `<input name="${f.key}" type="${f.type === 'date' ? 'date' : f.type === 'tel' ? 'tel' : f.type === 'email' ? 'email' : 'text'}" value="${esc(v)}" placeholder="${esc(f.placeholder || '')}" ${dis}>`;
+      // f.list: gợi ý chọn nhanh nhưng vẫn gõ tự do được (datalist)
+      return `<input name="${f.key}" type="${f.type === 'date' ? 'date' : f.type === 'tel' ? 'tel' : f.type === 'email' ? 'email' : 'text'}" ${f.type === 'int' ? 'inputmode="numeric"' : ''} value="${esc(v)}" placeholder="${esc(f.placeholder || '')}" ${f.list ? `list="dl-${f.key}"` : ''} ${dis}>${f.list ? `<datalist id="dl-${f.key}">${(typeof f.list === 'function' ? f.list() : f.list).map(x => `<option value="${esc(x)}">`).join('')}</datalist>` : ''}`;
     };
     host.innerHTML = `<div class="bc">${cfg.crumbs.map(([h, t]) => `<a href="${h}">${esc(t)}</a><span>/</span>`).join('')}<b>${cfg.isNew ? 'Mới' : esc(r[cfg.titleKey])}</b>
         <span class="savebar" ${cfg.isNew ? '' : 'hidden'}><button type="button" class="btn sm primary" data-save>Lưu</button><button type="button" class="btn sm" data-discard>${cfg.isNew ? 'Huỷ bỏ' : 'Bỏ thay đổi'}</button><span class="small muted">${cfg.isNew ? 'Chưa lưu' : 'Có thay đổi chưa lưu'}</span></span></div>
@@ -67,7 +80,7 @@
       <form class="card doc-sheet rec ${cfg.tabs && !cfg.isNew ? 'split-l' : ''} ${cfg.editable ? '' : 'ro'}" novalidate>
         <div class="rec-title">${cfg.avatar || ''}<input class="title-in" name="${cfg.titleKey}" value="${esc(r[cfg.titleKey] || '')}" placeholder="${esc(cfg.titleLabel)}" aria-label="${esc(cfg.titleLabel)}" ${dis}></div>
         ${cfg.summary || ''}
-        <div class="fgrid">${cfg.fields.map(f => `<label class="frow ${f.wide ? 'wide' : ''}" data-fk="${f.key}" ${f.hideIf && f.hideIf(r) ? 'hidden' : ''}><span>${esc(f.label)}</span><span class="fval">${input(f)}</span></label>`).join('')}</div>
+        <div class="fgrid">${cfg.fields.map(f => f.type === 'sec' ? `<div class="fsec">${esc(f.label)}${f.hint ? `<small>${esc(f.hint)}</small>` : ''}</div>` : `<label class="frow ${f.wide ? 'wide' : ''}" data-fk="${f.key}" ${f.hideIf && f.hideIf(r) ? 'hidden' : ''}><span>${esc(f.label)}</span><span class="fval">${input(f)}</span></label>`).join('')}</div>
       </form>
       ${cfg.tabs && !cfg.isNew ? `<div class="split-r"><nav class="ftabs" role="tablist">${cfg.tabs.map(([k, t]) => `<button type="button" data-tab="${k}">${t}</button>`).join('')}</nav>${cfg.tabs.map(([k]) => `<div class="card fpanel" data-panel="${k}" hidden></div>`).join('')}</div></div>` : ''}`;
     const form = $('form', host), bar = $('.savebar', host);
@@ -77,11 +90,13 @@
     // Ô ẩn / hiện theo giá trị ô khác (vd sản phẩm dịch vụ thì ẩn tồn tối thiểu, theo lô)
     if (cfg.fields.some(f => f.hideIf)) form.addEventListener('change', () => { const o = read(); cfg.fields.filter(f => f.hideIf).forEach(f => { const el = $(`[data-fk="${f.key}"]`, form); if (el) el.hidden = !!f.hideIf(o); }); });
     D.moneyBlur(form);
+    cfg.bind?.(form);
     const read = () => {
       const o = { [cfg.titleKey]: form[cfg.titleKey].value.trim() };
       cfg.fields.forEach(f => {
+        if (f.type === 'sec') return;
         const el = form[f.key];
-        o[f.key] = f.type === 'check' ? el.checked : f.type === 'money' ? D.parseMoney(el.value) : f.type === 'qty' ? D.parseQty(el.value) : f.num ? (el.value ? Number(el.value) : null) : el.value.trim();
+        o[f.key] = f.type === 'check' ? el.checked : f.type === 'money' ? D.parseMoney(el.value) : f.type === 'qty' ? D.parseQty(el.value) : f.num || f.type === 'int' ? (el.value ? Number(el.value) : null) : el.value.trim();
       });
       return o;
     };
@@ -138,6 +153,8 @@
   D.listView = (host, cfg) => {
     const cols = cfg.columns.filter(c => !c.hidden);
     const st = D.filter('lv-' + cfg.key, { view: 'list', facets: [], filters: [...(cfg.defaultFilters || [])], groups: [...(cfg.defaultGroups || [])], sort: cfg.defaultSort || null, colq: {}, open: {}, off: 0, limit: 80, pv: null });
+    // Bản 8.8: hàng ô tìm theo từng cột nằm ngay dưới tiêu đề cột, bật sẵn trên máy tính (như AMIS CRM); tắt trong menu ⚙
+    st.colqOn ??= !window.matchMedia('(max-width:640px)').matches;
     cfg.init?.(st);
     const prefKey = 'dolthai-lv-' + (D.S.me?.id || '') + '-' + cfg.key;
     const defPrefs = () => ({ order: cols.map(c => c.key), hidden: cols.filter(c => c.optional === 'hide').map(c => c.key) });
@@ -214,7 +231,7 @@
     $('.cp-gear', host).onclick = e => { e.stopPropagation(); gm.hidden = !gm.hidden; };
     gm.addEventListener('click', () => { gm.hidden = true; });
     $('[data-colreset]', host).onclick = () => { prefs = defPrefs(); savePrefs(); render(); };
-    // Hàng ô tìm theo từng cột: ẩn mặc định cho gọn, bật trong menu ⚙ (đang có điều kiện lọc theo cột thì luôn hiện)
+    // Hàng ô tìm theo từng cột: bật sẵn trên máy tính, tắt / bật trong menu ⚙ (đang có điều kiện lọc theo cột thì luôn hiện)
     $('[data-colq]', host).onclick = e => { st.colqOn = !st.colqOn; if (!st.colqOn) st.colq = {}; e.currentTarget.textContent = st.colqOn ? 'Ẩn ô tìm theo cột' : 'Tìm theo từng cột'; render(); };
     // Điện thoại: danh sách dạng thẻ; xoay máy / đổi cỡ cửa sổ qua ngưỡng thì vẽ lại
     const mq = window.matchMedia('(max-width:640px)');

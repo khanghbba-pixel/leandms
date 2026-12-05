@@ -63,7 +63,13 @@ window.DMS_DEMO_SEED = function (db, E, dataset) {
     address: `${10 + Math.floor(rnd() * 300)} ${pick(duong)}, ${pick(quan)}, TP.HCM`,
     note: i >= 12 ? 'Khách sỉ, mua theo lô, trả chậm' : '', ...stamp,
     salesperson_id: ['u1', 'u2', 'u3', null][i % 4], // bản 8.7: nhân viên phụ trách (1/4 khách chưa giao)
-    ...(i < 3 ? { lat: 10.7769 + i * 0.01, lng: 106.7009, loc_by: 'u1', loc_at: stamp.created_at } : {})
+    ...(i < 3 ? { lat: 10.7769 + i * 0.01, lng: 106.7009, loc_by: 'u1', loc_at: stamp.created_at } : {}),
+    // Bản 8.8: hồ sơ khách mẫu (tỉnh mới / cũ, nhóm, nguồn, chành xe)
+    province: 'TP.HCM', province_old: ['TP.HCM', 'Bình Dương', 'Bà Rịa - Vũng Tàu'][i % 3], party_type: i >= 12 ? 'to_chuc' : 'ca_nhan',
+    cust_group: ['Đại lý', 'Cửa hàng', 'Thợ / đội thi công', 'Khách lẻ'][i % 4], source: ['Khách cũ giới thiệu', 'Sales tự tìm', 'Zalo'][i % 3],
+    code: 'KH' + String(i + 1).padStart(3, '0'),
+    ...(i % 5 === 0 ? { chanh_name: 'Chành Phương Trang', chanh_phone: '0281234567', chanh_address: 'Bến xe Miền Tây' } : {}),
+    ...(i >= 12 ? { debt_limit: 50000000, debt_days: 30, bill_name: t.toUpperCase(), bill_email: 'hoadon@example.vn' } : {})
   }));
   seq('customers', db.customers.length);
 
@@ -320,8 +326,12 @@ window.DMS_SEED_NTK = function (db, E, X) {
   });
   // Khách
   const cid = {};
+  // Người phụ trách: lấy từ bản thật (js/ntk-data.js: staff, customers[].salesperson); tỉnh đổi sang tỉnh mới, giữ tỉnh cũ (bản 8.8)
+  const spId = {};
+  (X.staff || []).forEach((s, i) => { let p = db.profiles.find(x => x.full_name === s.name); if (!p) { p = { id: `ntk${i + 1}`, email: '', full_name: s.name, role: 'nhan_vien', active: true, created_at: created }; db.profiles.push(p); } spId[s.name] = p.id; });
+  const tinh = c => (window.DMS?.chuanTinh ? window.DMS.chuanTinh(c.province || '', window.DMS.tinhMoiCua(c.province) ? c.province : '') : { province: c.province || '', province_old: '' });
   X.customers.forEach(c => {
-    const r = { id: E.nextId('customers'), name: c.name, phone: '', email: '', address: '', note: '', province: c.province || '', pricelist_id: c.ck ? plOf[c.ck] : null, ...stamp };
+    const r = { id: E.nextId('customers'), name: c.name, phone: '', email: '', address: '', note: '', ...tinh(c), salesperson_id: spId[c.salesperson] || null, pricelist_id: c.ck ? plOf[c.ck] : null, ...stamp };
     db.customers.push(r); cid[c.name] = r.id;
   });
   // Nhà cung cấp
