@@ -203,6 +203,8 @@ async function onMessage(m: Msg) {
       await send(chat, "Đã huỷ liên kết. Muốn dùng lại thì tạo mã mới trong LeanDMS.", { remove_keyboard: true });
       return;
     case "free": {
+      // Gõ ngắn kiểu tên khách, SĐT, tên hàng (không phải câu hỏi): thử tra đơn trước, có kết quả thì trả luôn
+      if (L.looksLikeSearch(intent.text) && (await appOrders(chat, intent.text.trim(), "all")).length) { await findOrders(chat, intent.text); return; }
       const r = await rpc<{ ok: boolean; waiting: number }>("tg_inbox_add", { p_chat: chat, p_text: intent.text });
       await send(chat, r.ok ? L.FREE_ACK(r.waiting) : `Đang có ${r.waiting} câu chờ trả lời. Chờ trợ lý trả lời bớt rồi gửi thêm nhé.`, kb);
       return;

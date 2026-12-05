@@ -174,6 +174,8 @@ const acts = last(r).reply_markup?.inline_keyboard?.flat() || [];
 ok(acts.some(b => b.text === 'Thu tiền' && b.web_app?.url === `https://app.test/telegram-app.html?go=pay&id=${o1.id}`) && acts.some(b => b.text === 'Giao hàng' && /go=ship/.test(b.web_app?.url)), 'chi tiết đơn có nút Thu tiền, Giao hàng mở Mini App', acts);
 r = await say(C1, 'bơm a', { replyTo: 'Gõ mã đơn cần tra (vd DH00047):' });
 ok(/Đơn khớp/.test(last(r).text) && last(r).text.includes(o1.code) && last(r).text.includes(o2.code) && last(r).reply_markup?.inline_keyboard?.[0]?.[0]?.callback_data?.startsWith('od:DH'), 'tra theo tên hàng (trả lời tin hỏi cũ): danh sách + nút từng đơn', last(r));
+r = await say(C1, 'cường');
+ok(/Đơn DH/.test(last(r).text) && last(r).text.includes(o1.code), 'gõ thẳng tên khách không trả lời câu hỏi: vẫn tra đơn', last(r).text);
 r = await say(C1, 'zzzz', { replyTo: 'Gõ mã đơn, tên khách, SĐT hoặc tên hàng:' });
 ok(/Không thấy đơn nào khớp/.test(last(r).text), 'không khớp: báo rõ');
 r = await say(C1, 'Thu tiền');

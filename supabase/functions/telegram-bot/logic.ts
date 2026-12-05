@@ -601,3 +601,10 @@ export function fmtSales2(s: Sales2): string {
   if (!Number(s.orders)) l.push("", "Chưa có đơn chốt trong kỳ này.");
   return clip(l.join("\n"));
 }
+
+// Tin gõ tự do trông như từ khoá tra cứu (ngắn, không dấu hỏi, không từ để hỏi) thì bot thử tra đơn trước khi xếp hàng chờ trợ lý
+export const looksLikeSearch = (t: string) => {
+  const s = t.trim();
+  return s.length >= 2 && s.length <= 40 && !/[?？]/.test(s) && s.split(/\s+/).length <= 5 &&
+    !/(?<!\p{L})(bao nhiêu|mấy|sao|gì|nào|không|chưa|ai|khi nào|ở đâu|thế nào)(?!\p{L})/iu.test(s);
+};
