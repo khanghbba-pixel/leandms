@@ -11,7 +11,7 @@ import { BOOT } from './harness.mjs';
 const root = fileURLToPath(new URL('../../supabase', import.meta.url));
 const db = new PGlite();
 await db.exec(BOOT);
-for (const f of ['01-tao-bang.sql', '02-ban-7.0.sql', '03-telegram.sql', '04-telegram-app.sql', '05-telegram-thongbao.sql']) await db.exec(readFileSync(root + '/' + f, 'utf8'));
+for (const f of ['01-tao-bang.sql', '02-ban-7.0.sql', '03-telegram.sql', '04-telegram-app.sql', '05-telegram-thongbao.sql', '06-giao-hoa-don-ctv.sql', '07-telegram-thao-tac.sql']) await db.exec(readFileSync(root + '/' + f, 'utf8'));
 
 let pass = 0, fail = 0;
 const ok = (cond, name, extra = '') => { if (cond) { pass++; console.log('  ĐẠT  ' + name); } else { fail++; console.log('  HỎNG ' + name + ' ' + (typeof extra === 'string' ? extra : JSON.stringify(extra))); } };
@@ -112,7 +112,7 @@ let r = await say(C1, '/menu');
 ok(r.status === 200 && /Chưa liên kết/.test(last(r).text) && last(r).reply_markup?.remove_keyboard, 'chưa liên kết: hướng dẫn tạo mã', last(r));
 const code1 = await rpc(S1, 'tg_link_code()', []);
 r = await say(C1, '/start ' + code1, { username: 'thai_lon' });
-ok(/Chào <b>Thái lớn<\/b>/.test(last(r).text) && last(r).reply_markup?.keyboard?.length === 4, 'liên kết xong: lời chào + bàn phím nút', last(r));
+ok(/Chào <b>Thái lớn<\/b>/.test(last(r).text) && last(r).reply_markup?.keyboard?.length === 5 && last(r).reply_markup.keyboard[0][0].text === 'Thu tiền', 'liên kết xong: lời chào + bàn phím nút', last(r));
 ok(!JSON.stringify(last(r).reply_markup).includes('Doanh thu công ty'), 'nhân viên không có nút Doanh thu công ty');
 r = await say(C2, '/start ' + code1);
 ok(/hết hạn|không đúng/.test(last(r).text), 'mã đã dùng: báo lỗi', last(r));
@@ -143,7 +143,7 @@ r = await say(C1, 'Đơn của tôi');
 ok(last(r).text.includes(o1.code) && !last(r).text.includes(o2.code) && last(r).parse_mode === 'HTML', 'Đơn của tôi: chỉ đơn mình', last(r).text);
 ok(last(r).text.includes('Cường &lt;Đại lý&gt; &amp; Co'), 'tên khách có ký tự HTML được escape');
 r = await say(C1, 'Tra đơn');
-ok(last(r).text === 'Gõ mã đơn cần tra (vd DH00047):' && last(r).reply_markup?.force_reply, 'Tra đơn: bot hỏi mã (force_reply)');
+ok(last(r).text === 'Gõ mã đơn, tên khách, SĐT hoặc tên hàng:' && last(r).reply_markup?.force_reply, 'Tra đơn: bot hỏi mã đơn, tên khách, SĐT, tên hàng (force_reply)');
 r = await say(C1, o1.code, { replyTo: 'Gõ mã đơn cần tra (vd DH00047):' });
 ok(/Đơn DH/.test(last(r).text) && /300\.000/.test(last(r).text) && /Còn phải thu/.test(last(r).text), 'trả lời mã: chi tiết đơn', last(r).text);
 r = await say(C1, o2.code.toLowerCase());
@@ -164,6 +164,40 @@ r = await say(CM, 'Doanh thu công ty');
 ok(/Doanh số: <b>400\.000/.test(last(r).text) && /Thái lớn/.test(last(r).text), 'Quản lý xem doanh thu công ty', last(r).text);
 r = await say(C1, 'Doanh số tháng');
 ok(/Doanh số: <b>300\.000/.test(last(r).text), 'Doanh số tháng của tôi', last(r).text);
+
+
+console.log('5b. Bản 8.5: tra đơn theo khách, Thu tiền, Giao hàng, lọc tồn kho, kỳ doanh số');
+r = await say(C1, 'cuong', { replyTo: 'Gõ mã đơn, tên khách, SĐT hoặc tên hàng:' });
+ok(/Đơn DH/.test(last(r).text) && last(r).text.includes(o1.code) && /Còn phải thu/.test(last(r).text), 'gõ tên khách không dấu, 1 đơn khớp: hiện chi tiết luôn', last(r).text);
+const acts = last(r).reply_markup?.inline_keyboard?.flat() || [];
+ok(acts.some(b => b.text === 'Thu tiền' && b.web_app?.url === `https://app.test/telegram-app.html?go=pay&id=${o1.id}`) && acts.some(b => b.text === 'Giao hàng' && /go=ship/.test(b.web_app?.url)), 'chi tiết đơn có nút Thu tiền, Giao hàng mở Mini App', acts);
+r = await say(C1, 'bơm a', { replyTo: 'Gõ mã đơn cần tra (vd DH00047):' });
+ok(/Đơn khớp/.test(last(r).text) && last(r).text.includes(o1.code) && last(r).text.includes(o2.code) && last(r).reply_markup?.inline_keyboard?.[0]?.[0]?.callback_data?.startsWith('od:DH'), 'tra theo tên hàng (trả lời tin hỏi cũ): danh sách + nút từng đơn', last(r));
+r = await say(C1, 'zzzz', { replyTo: 'Gõ mã đơn, tên khách, SĐT hoặc tên hàng:' });
+ok(/Không thấy đơn nào khớp/.test(last(r).text), 'không khớp: báo rõ');
+r = await say(C1, 'Thu tiền');
+ok(/Đơn còn nợ của tôi/.test(last(r).text) && last(r).text.includes(o1.code) && !last(r).text.includes(o2.code), 'Thu tiền (NV): chỉ đơn còn nợ của mình', last(r).text);
+ok(last(r).reply_markup?.inline_keyboard?.[0]?.[0]?.web_app?.url === `https://app.test/telegram-app.html?go=pay&id=${o1.id}`, 'mỗi đơn 1 nút mở thẳng màn thu tiền', last(r).reply_markup);
+r = await say(CM, '/giaohang');
+ok(/Đơn chờ giao/.test(last(r).text) && last(r).text.includes(o1.code) && last(r).text.includes(o2.code) && /go=ship&id=/.test(J(last(r).reply_markup)), 'Giao hàng (Quản lý): mọi đơn chờ giao, nút mở màn giao', last(r).text);
+r = await say(C1, 'Tồn kho');
+ok(/Chọn 1 bộ lọc/.test(last(r).text) && J(last(r).reply_markup).includes('st:low') && J(last(r).reply_markup).includes('st:wait'), 'Tồn kho: hiện nút lọc', last(r));
+let pb = await press(C1, 'st:wait');
+ok(pb.ans && /Hàng đang chờ giao/.test(pb.sent[0]?.text) && /Máy bơm A: <b>10<\/b>/.test(pb.sent[0]?.text) && /chờ giao 4 · bán được 6/.test(pb.sent[0]?.text), 'lọc Đang chờ giao: tồn, chờ giao, bán được', pb.sent[0]?.text);
+pb = await press(C1, 'st:out');
+ok(/Không có mặt hàng nào/.test(pb.sent[0]?.text), 'lọc Hết / âm: không có');
+pb = await press(C1, 'st:q');
+ok(pb.sent[0]?.text === 'Gõ tên hoặc mã hàng cần xem tồn:' && pb.sent[0]?.reply_markup?.force_reply, 'Gõ tên hàng: bot hỏi tên');
+r = await say(C1, 'Doanh số');
+ok(/Doanh số tháng/.test(last(r).text) && /Doanh số: <b>300\.000/.test(last(r).text) && J(last(r).reply_markup).includes('sl:7d:me') && !J(last(r).reply_markup).includes(':all'), 'Doanh số (NV): tháng này, nút chọn kỳ, không có nút toàn công ty', last(r));
+pb = await press(C1, 'sl:7d:all', 'Doanh số tháng');
+ok(pb.edit && /7 ngày/.test(pb.edit.text) && !/toàn công ty/.test(pb.edit.text) && pb.edit.reply_markup, 'NV bấm kỳ khác (cố xin toàn công ty): sửa tin tại chỗ, vẫn chỉ số của mình', pb.edit);
+r = await say(CM, 'Doanh thu công ty');
+ok(/toàn công ty/.test(last(r).text) && /Theo người/.test(last(r).text) && J(last(r).reply_markup).includes('sl:month:me'), 'Quản lý: toàn công ty theo người, có nút Của tôi', last(r).text);
+pb = await press(CM, 'od:' + o2.code);
+ok(pb.sent[0]?.text.includes(o2.code) && /go=pay/.test(J(pb.sent[0]?.reply_markup)), 'bấm 1 đơn trong danh sách: chi tiết + nút thao tác', pb.sent[0]);
+pb = await press(555, 'st:low');
+ok(/Chưa liên kết/.test(pb.ans?.text) && !pb.sent.length, 'người chưa liên kết bấm nút: từ chối');
 
 console.log('6. Câu tự do và Claude Code');
 r = await say(C1, 'Tuần sau khách Cường lấy thêm 5 máy được không?');
@@ -212,7 +246,7 @@ console.log('8. Setup webhook');
 calls.length = 0;
 const su = await (await post('?task=setup', {}, C)).json();
 const sw = calls.find(c => c.method === 'setWebhook');
-ok(calls.some(c => c.method === 'setChatMenuButton' && c.body.menu_button?.web_app?.url === 'https://app.test/telegram-app.html'), 'setup: nút menu Tạo đơn mở Mini App');
+ok(calls.some(c => c.method === 'setChatMenuButton' && c.body.menu_button?.text === 'Mở app' && c.body.menu_button?.web_app?.url === 'https://app.test/telegram-app.html'), 'setup: nút menu Mở app mở Mini App');
 ok(J(calls.find(c => c.method === 'setMyCommands' && c.body.scope?.type === 'all_group_chats')?.body.commands.map(x => x.command)) === '["bantin","nhomviec"]', 'setup: lệnh group /bantin, /nhomviec');
 ok(su.webhook && sw.body.url === 'https://demo.supabase.co/functions/v1/telegram-bot' && sw.body.secret_token === 'hook-secret' && J(sw.body.allowed_updates) === '["message","callback_query"]', 'setWebhook đúng địa chỉ, có secret, nhận message + bấm nút', sw?.body);
 
@@ -353,7 +387,7 @@ await post('?task=cron', {}, C);
 
 // Mở biểu mẫu từ nút Tạo đơn ở group Việc
 r = await say(C1, '/start taodon');
-ok(last(r).reply_markup?.inline_keyboard?.[0]?.[0]?.web_app?.url === 'https://app.test/telegram-app.html', '/start taodon: nút mở Mini App', last(r));
+ok(last(r).reply_markup?.inline_keyboard?.[0]?.[0]?.web_app?.url === 'https://app.test/telegram-app.html?go=new', '/start taodon: nút mở thẳng màn tạo đơn', last(r));
 fakeNow = at('15:00');
 
 console.log('9. Huỷ liên kết');

@@ -62,6 +62,39 @@ async function lookup(tool: Tool, chat: number, q = "", role: L.Role = "nhan_vie
   }
 }
 
+// ---------- Bản 8.5: tra đơn theo khách, thu tiền, giao hàng, tồn kho có lọc, doanh số theo kỳ ----------
+const APP = () => env("TELEGRAM_APP_URL");
+const appOrders = (chat: number, q: string, filter: string, mine = false) =>
+  rpc<L.OrderLite[]>("tg_app_orders", { p_chat: chat, p_q: q, p_filter: filter, p_period: "all", p_mine: mine });
+
+// Gõ mã đơn: chi tiết + nút Thu tiền / Giao hàng. Gõ tên khách, SĐT, tên hàng: danh sách đơn khớp, bấm 1 đơn để xem.
+async function findOrders(chat: number, q: string) {
+  const text = q.trim();
+  if (L.ORDER_CODE.test(text)) return orderDetail(chat, text.toUpperCase());
+  if (text.length < 2) { await send(chat, "Gõ ít nhất 2 ký tự: tên khách, SĐT, tên hàng hoặc mã đơn."); return; }
+  const list = await appOrders(chat, text, "all");
+  if (list.length === 1) return orderDetail(chat, list[0].code);
+  await send(chat, L.fmtOrderList(list, `Đơn khớp "${text}"`, `Không thấy đơn nào khớp "<b>${L.esc(text)}</b>". Thử tên khác, SĐT hoặc mã đơn.`),
+    list.length ? { inline_keyboard: list.slice(0, 8).map((o) => [{ text: `${o.code} · ${o.partner}`.slice(0, 48), callback_data: `od:${o.code}` }]) } : undefined);
+}
+async function orderDetail(chat: number, code: string) {
+  const d = await lookup("order", chat, code);
+  const row = d.data ? (await appOrders(chat, code, "all")).find((o) => o.code.toUpperCase() === code.toUpperCase()) : null;
+  await send(chat, d.html, L.orderActionsKb(row, APP()));
+}
+async function payShipList(chat: number, role: L.Role, go: "pay" | "ship") {
+  const mine = role !== "quan_ly";
+  const list = await appOrders(chat, "", go === "pay" ? "debt" : "ship", mine);
+  const who = mine ? " của tôi" : "";
+  await send(chat, go === "pay"
+    ? L.fmtOrderList(list, `Đơn còn nợ${who}`, "Không có đơn nào còn nợ.")
+    : L.fmtOrderList(list, `Đơn chờ giao${who}`, "Không có đơn nào chờ giao."), L.orderListKb(list, APP(), go));
+}
+async function salesMsg(chat: number, period: L.Period, scope: "me" | "all", role: L.Role) {
+  const d = await rpc<never>("tg_app_sales", { p_chat: chat, p_period: period, p_scope: scope });
+  return { html: L.fmtSales2(d), kb: L.salesKb(period, scope, role) };
+}
+
 // ---------- Webhook ----------
 type Msg = {
   message_id: number; text?: string; caption?: string; chat: { id: number; type: string; is_forum?: boolean };
@@ -132,7 +165,7 @@ async function onMessage(m: Msg) {
   if (intent.k === "start" && intent.arg === "taodon") {
     const app = env("TELEGRAM_APP_URL");
     await send(chat, app ? "Bấm nút dưới để mở biểu mẫu tạo đơn." : "Biểu mẫu tạo đơn chưa bật.",
-      app ? { inline_keyboard: [[{ text: "Tạo đơn", web_app: { url: app } }]] } : undefined);
+      app ? { inline_keyboard: [[{ text: "Tạo đơn", web_app: { url: L.appUrl(app, "go=new") } }]] } : undefined);
     return;
   }
   if (intent.k === "start" && intent.arg) {
@@ -148,8 +181,16 @@ async function onMessage(m: Msg) {
     case "ignore": return;
     case "start": case "menu": case "help": await send(chat, L.helpText(who.role, who.name), kb); return;
     case "ask": await send(chat, L.ASK[intent.what], L.forceReply(intent.what)); return;
-    case "my": case "sales": case "company": await send(chat, (await lookup(intent.k, chat)).html, kb); return;
-    case "order": case "stock": case "debt": case "sold": await send(chat, (await lookup(intent.k, chat, intent.q, who.role)).html, kb); return;
+    case "my": await send(chat, (await lookup(intent.k, chat)).html, kb); return;
+    case "sales": { const s = await salesMsg(chat, "month", "me", who.role); await send(chat, s.html, s.kb); return; }
+    case "company": {
+      if (who.role !== "quan_ly") { await send(chat, L.fmtCompany(null), kb); return; }
+      const s = await salesMsg(chat, "month", "all", who.role); await send(chat, s.html, s.kb); return;
+    }
+    case "order": await findOrders(chat, intent.q); return;
+    case "pay": case "ship": await payShipList(chat, who.role, intent.k); return;
+    case "stockMenu": await send(chat, L.STOCK_MENU, L.stockKb(APP())); return;
+    case "stock": case "debt": case "sold": await send(chat, (await lookup(intent.k, chat, intent.q, who.role)).html, kb); return;
     case "group": case "news": case "work":
       await send(chat, "Gõ lệnh này trong group: /bantin cho group Bản tin (bật Chủ đề trước), /nhomviec cho group Việc. Thêm bot vào group và cho quyền quản trị trước.", kb); return;
     case "unlink":
@@ -170,6 +211,25 @@ type CbRes = { ok: boolean; done?: boolean; msg: string; line?: string };
 async function onCallback(q: Cb) {
   const act = L.parseCallback(q.data);
   if (!act) { await tg("answerCallbackQuery", { callback_query_id: q.id }); return; }
+  // Nút tra cứu (bản 8.5): người bấm phải đã liên kết; dữ liệu lọc theo quyền của chính người bấm
+  if (act.k === "od" || act.k === "st" || act.k === "sl") {
+    const who = await rpc<{ name: string; role: L.Role } | null>("tg_whoami", { p_chat: q.from.id });
+    if (!who) { await tg("answerCallbackQuery", { callback_query_id: q.id, text: "Chưa liên kết tài khoản LeanDMS.", show_alert: true }); return; }
+    await tg("answerCallbackQuery", { callback_query_id: q.id });
+    const chat = q.from.id;
+    if (act.k === "od") await orderDetail(chat, act.code);
+    else if (act.k === "st" && act.f === "q") await send(chat, L.ASK.stock, L.forceReply("stock"));
+    else if (act.k === "st") {
+      const f = act.f as L.StockFilter;
+      await send(chat, L.fmtStockList(await rpc<never[]>("tg_app_stock", { p_chat: chat, p_q: "", p_filter: f }), f), L.stockKb(APP()));
+    } else {
+      // Đổi kỳ: sửa ngay tin cũ thay vì gửi tin mới, chat không bị dài ra
+      const s = await salesMsg(chat, act.period, act.scope, who.role);
+      const r = q.message ? await tg("editMessageText", { chat_id: q.message.chat.id, message_id: q.message.message_id, text: s.html, parse_mode: "HTML", reply_markup: s.kb, link_preview_options: { is_disabled: true } }) : { ok: false };
+      if (!r.ok && !/not modified/.test(String((r as { description?: string }).description ?? ""))) await send(chat, s.html, s.kb);
+    }
+    return;
+  }
   // Người bấm lấy từ q.from (Telegram ký), không từ dữ liệu nút: nút bị chuyển tiếp cho người khác cũng không vượt quyền
   const r = act.k === "approve"
     ? await rpc<CbRes>("tg_cb_approve", { p_chat: q.from.id, p_id: act.id, p_ok: act.ok })
@@ -327,10 +387,12 @@ async function setup() {
   });
   const b = await tg("setMyCommands", { commands: [
     { command: "menu", description: "Hiện các nút" },
-    { command: "don", description: "Tra đơn theo mã" },
-    { command: "ton", description: "Tồn kho theo tên hoặc mã hàng" },
+    { command: "thutien", description: "Đơn còn nợ, ghi phiếu thu" },
+    { command: "giaohang", description: "Đơn chờ giao, nhập số giao" },
+    { command: "don", description: "Tra đơn theo khách, SĐT, tên hàng, mã" },
+    { command: "ton", description: "Tồn kho: sắp hết, hết, chờ giao, theo tên" },
     { command: "congno", description: "Công nợ khách" },
-    { command: "doanhso", description: "Doanh số tháng của tôi" },
+    { command: "doanhso", description: "Doanh số theo kỳ" },
     { command: "banra", description: "Số đã bán trong tháng theo mặt hàng" },
     { command: "huongdan", description: "Hướng dẫn" },
     { command: "huylienket", description: "Huỷ liên kết tài khoản" },
@@ -339,9 +401,9 @@ async function setup() {
     { command: "bantin", description: "Quản lý: đặt group này làm group Bản tin (tự tạo 5 chủ đề)" },
     { command: "nhomviec", description: "Quản lý: đặt group này làm group Việc (duyệt, hoá đơn)" },
   ], scope: { type: "all_group_chats" } });
-  // Nút menu "Tạo đơn" trong chat riêng mở Mini App (khi đã có địa chỉ trang)
+  // Nút menu "Mở app" trong chat riêng mở Mini App: menu Tạo đơn, Thu tiền, Giao hàng, Tra đơn, Tồn kho, Doanh số
   const app = env("TELEGRAM_APP_URL");
-  if (app) await tg("setChatMenuButton", { menu_button: { type: "web_app", text: "Tạo đơn", web_app: { url: app } } });
+  if (app) await tg("setChatMenuButton", { menu_button: { type: "web_app", text: "Mở app", web_app: { url: app } } });
   // Cất khoá hẹn giờ vào Vault cho lịch pg_cron (không ai phải dán khoá tay)
   const vault = await rpc<boolean>("tg_vault_cron_secret", { p_secret: env("LEANDMS_CRON_SECRET") }).catch((e) => { console.warn("[setup] vault", e); return false; });
   const info = await tg("getWebhookInfo", {});

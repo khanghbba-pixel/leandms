@@ -2,24 +2,27 @@
 // Không gọi mạng, không đọc biến môi trường: chạy được cả trên Deno (Edge Function) lẫn Node (test).
 
 export const BTN = {
+  pay: "Thu tiền",
+  ship: "Giao hàng",
   my: "Đơn của tôi",
   order: "Tra đơn",
   stock: "Tồn kho",
   debt: "Công nợ khách",
-  sales: "Doanh số tháng",
+  sales: "Doanh số",
   company: "Doanh thu công ty",
   help: "Hướng dẫn",
 } as const;
 
 // Câu bot hỏi lại (force_reply). Người dùng trả lời vào đúng tin này thì bot biết đang tra gì, không cần lưu trạng thái.
 export const ASK = {
-  order: "Gõ mã đơn cần tra (vd DH00047):",
+  order: "Gõ mã đơn, tên khách, SĐT hoặc tên hàng:",
   stock: "Gõ tên hoặc mã hàng cần xem tồn:",
   debt: "Gõ tên hoặc số điện thoại khách:",
   sold: "Gõ tên hoặc mã hàng để xem số đã bán trong tháng:",
 } as const;
 
 export type AskKind = keyof typeof ASK;
+const ASK_ORDER_OLD = "Gõ mã đơn cần tra (vd DH00047):";   // tin hỏi cũ còn trong chat trước bản 8.5
 export type Intent =
   | { k: "start"; arg: string }
   | { k: "menu" }
@@ -31,6 +34,9 @@ export type Intent =
   | { k: "sold"; q: string }
   | { k: "sales" }
   | { k: "company" }
+  | { k: "pay" }
+  | { k: "ship" }
+  | { k: "stockMenu" }
   | { k: "ask"; what: AskKind }
   | { k: "group" }
   | { k: "news" }
@@ -39,7 +45,7 @@ export type Intent =
   | { k: "free"; text: string }
   | { k: "ignore" };
 
-const ORDER_CODE = /^DH\d{3,}$/i;
+export const ORDER_CODE = /^DH\d{3,}$/i;
 
 export function parse(raw: string | undefined, replyTo?: string): Intent {
   const text = (raw ?? "").trim();
@@ -54,7 +60,9 @@ export function parse(raw: string | undefined, replyTo?: string): Intent {
       case "menu": return { k: "menu" };
       case "help": case "huongdan": return { k: "help" };
       case "don": return arg ? { k: "order", q: arg } : { k: "ask", what: "order" };
-      case "ton": return arg ? { k: "stock", q: arg } : { k: "ask", what: "stock" };
+      case "ton": return arg ? { k: "stock", q: arg } : { k: "stockMenu" };
+      case "thutien": return { k: "pay" };
+      case "giaohang": return { k: "ship" };
       case "congno": return arg ? { k: "debt", q: arg } : { k: "ask", what: "debt" };
       case "banra": return arg ? { k: "sold", q: arg } : { k: "ask", what: "sold" };
       case "cuatoi": return { k: "my" };
@@ -70,14 +78,16 @@ export function parse(raw: string | undefined, replyTo?: string): Intent {
   switch (text) {
     case BTN.my: return { k: "my" };
     case BTN.order: return { k: "ask", what: "order" };
-    case BTN.stock: return { k: "ask", what: "stock" };
+    case BTN.stock: return { k: "stockMenu" };
+    case BTN.pay: return { k: "pay" };
+    case BTN.ship: return { k: "ship" };
     case BTN.debt: return { k: "ask", what: "debt" };
-    case BTN.sales: return { k: "sales" };
+    case BTN.sales: case "Doanh số tháng": return { k: "sales" };
     case BTN.company: return { k: "company" };
     case BTN.help: return { k: "help" };
   }
 
-  if (replyTo === ASK.order) return { k: "order", q: text };
+  if (replyTo === ASK.order || replyTo === ASK_ORDER_OLD) return { k: "order", q: text };
   if (replyTo === ASK.stock) return { k: "stock", q: text };
   if (replyTo === ASK.debt) return { k: "debt", q: text };
   if (replyTo === ASK.sold) return { k: "sold", q: text };
@@ -105,7 +115,8 @@ export type Role = "quan_ly" | "nhan_vien";
 
 export function keyboard(role: Role) {
   const rows = [
-    [{ text: BTN.my }, { text: BTN.order }],
+    [{ text: BTN.pay }, { text: BTN.ship }],
+    [{ text: BTN.order }, { text: BTN.my }],
     [{ text: BTN.stock }, { text: BTN.debt }],
     role === "quan_ly" ? [{ text: BTN.sales }, { text: BTN.company }] : [{ text: BTN.sales }],
     [{ text: BTN.help }],
@@ -130,18 +141,21 @@ export function helpText(role: Role, name: string): string {
   const lines = [
     `Chào <b>${esc(name)}</b>. Bấm nút bên dưới, trả lời ngay cả khi ngoài giờ:`,
     "",
+    `• <b>${BTN.pay}</b>: đơn còn nợ, bấm 1 đơn để ghi phiếu thu`,
+    `• <b>${BTN.ship}</b>: đơn chờ giao, bấm 1 đơn để nhập số giao`,
+    `• <b>${BTN.order}</b>: gõ tên khách, SĐT, tên hàng hoặc mã đơn`,
     `• <b>${BTN.my}</b>: 8 đơn gần nhất của anh/chị`,
-    `• <b>${BTN.order}</b>: gõ mã đơn, hoặc gửi thẳng mã (vd DH00047)`,
-    `• <b>${BTN.stock}</b>: tồn hiện tại theo tên hoặc mã hàng`,
+    `• <b>${BTN.stock}</b>: lọc sắp hết, hết, chờ giao, hoặc gõ tên hàng`,
     `• <b>${BTN.debt}</b>: số khách còn nợ (khách của anh/chị)`,
-    `• <b>${BTN.sales}</b>: doanh số và tiền đã thu trong tháng`,
+    `• <b>${BTN.sales}</b>: doanh số, tiền đã thu; bấm nút chọn kỳ (hôm nay, 7 ngày, tháng trước...)`,
   ];
-  if (role === "quan_ly") lines.push(`• <b>${BTN.company}</b>: toàn công ty, theo từng người`);
+  if (role === "quan_ly") lines.push(`• <b>${BTN.company}</b>: toàn công ty, theo từng người, theo kỳ`);
+  lines.push("", "Nút <b>Mở app</b> cạnh ô chat: tạo đơn, thu tiền, giao hàng, tra cứu trên 1 màn.");
   lines.push(
     "",
     "Câu hỏi khác cứ gõ tự do. Bot ghi nhận và trả lời khi trợ lý bật (giờ làm việc).",
     "",
-    "Lệnh: /don, /ton, /congno, /doanhso, /banra (số đã bán theo mặt hàng), /huylienket" + (role === "quan_ly" ? ", /congty; trong group: /bantin (group Bản tin, tự tạo 5 chủ đề), /nhomviec (group Việc: duyệt, hoá đơn)" : ""),
+    "Lệnh: /don, /ton, /thutien, /giaohang, /congno, /doanhso, /banra (số đã bán theo mặt hàng), /huylienket" + (role === "quan_ly" ? ", /congty; trong group: /bantin (group Bản tin, tự tạo 5 chủ đề), /nhomviec (group Việc: duyệt, hoá đơn)" : ""),
   );
   return lines.join("\n");
 }
@@ -433,8 +447,15 @@ export function parseAiNotes(text: string | undefined, d: Digest): AiNotes | nul
 }
 
 // Nút bấm trong tin (inline keyboard). ap:1:<id> duyệt giá, ap:0:<id> từ chối, ch:<id> chốt đơn. Khác mẫu thì bỏ qua.
-export type CbAct = { k: "approve"; id: number; ok: boolean } | { k: "confirm"; id: number } | null;
+export type CbAct = { k: "approve"; id: number; ok: boolean } | { k: "confirm"; id: number }
+  | { k: "od"; code: string } | { k: "st"; f: StockFilter | "q" } | { k: "sl"; period: Period; scope: "me" | "all" } | null;
 export function parseCallback(d?: string): CbAct {
+  const o = /^od:(DH\d{3,12})$/.exec(d ?? "");
+  if (o) return { k: "od", code: o[1] };
+  const t = /^st:(low|out|wait|q)$/.exec(d ?? "");
+  if (t) return { k: "st", f: t[1] as StockFilter | "q" };
+  const l = /^sl:([a-z_0-9]{2,12}):(me|all)$/.exec(d ?? "");
+  if (l && PERIODS.some(([k]) => k === l[1])) return { k: "sl", period: l[1] as Period, scope: l[2] as "me" | "all" };
   const a = /^ap:([01]):(\d{1,12})$/.exec(d ?? "");
   if (a) return { k: "approve", ok: a[1] === "1", id: Number(a[2]) };
   const c = /^ch:(\d{1,12})$/.exec(d ?? "");
@@ -487,3 +508,96 @@ export function parseInvoiceXml(xml: string): EInv | null {
 // Mã đề nghị ghi kèm file (vd "DN0012", "dn 12")
 export const invCode = (caption?: string) => { const m = (caption ?? "").match(/\bDN\s?(\d{1,6})\b/i); return m ? "DN" + m[1].padStart(4, "0") : ""; };
 export const isInvoiceFile = (name = "", mime = "") => /\.xml$/i.test(name) || /xml/i.test(mime) ? "xml" : /\.pdf$/i.test(name) || mime === "application/pdf" ? "pdf" : null;
+
+// ---------- Bản 8.5: tra đơn theo khách, thu tiền, giao hàng, tồn kho có lọc, doanh số theo kỳ ----------
+// Dữ liệu lấy từ các hàm tg_app_* (supabase/07-telegram-thao-tac.sql), dùng chung với Mini App.
+export const appUrl = (app: string, params: string) => app ? app + (app.includes("?") ? "&" : "?") + params : "";
+
+export type OrderLite = {
+  id: number; code: string; date: string; partner: string; phone?: string; province?: string; status: string; status_label: string;
+  total: number; paid: number; left: number; ship_id?: number | null; ship_code?: string | null; salesperson?: string;
+};
+const canPay = (o: OrderLite) => Number(o.left) > 0 && o.status !== "moi" && o.status !== "huy";
+
+export function fmtOrderList(list: OrderLite[], title: string, empty: string): string {
+  if (!list?.length) return empty;
+  const sum = list.reduce((a, o) => a + Math.max(Number(o.left) || 0, 0), 0);
+  const rows = list.slice(0, 12).map((o) =>
+    `<b>${esc(o.code)}</b> · ${day(o.date)} · ${esc(o.partner)}\n   ${esc(o.status_label)} · ${vnd(o.total)}` +
+    (o.status === "moi" || o.status === "huy" ? "" : Number(o.left) > 0 ? ` · còn nợ ${vnd(o.left)}` : " · đã thu đủ"));
+  return clip(`<b>${esc(title)}</b> (${list.length} đơn${sum > 0 ? ", còn nợ " + vnd(sum) : ""})\n\n` + rows.join("\n") +
+    (list.length > 12 ? `\n\nCòn ${list.length - 12} đơn nữa, mở app để xem hết.` : ""));
+}
+
+// Nút dưới danh sách: mỗi đơn 1 nút. Có Mini App thì mở thẳng màn thu tiền / giao hàng; không có thì xem chi tiết trong chat.
+export function orderListKb(list: OrderLite[], app: string, go: "pay" | "ship" | "order") {
+  const label = (o: OrderLite) => `${o.code} · ${o.partner}`.slice(0, 40) + (go === "pay" ? " · " + vnd(o.left) : "");
+  const rows: unknown[][] = (list ?? []).slice(0, 8).map((o) => [app
+    ? { text: label(o), web_app: { url: appUrl(app, `go=${go}&id=${o.id}`) } }
+    : { text: label(o), callback_data: `od:${o.code}` }]);
+  if (app) rows.push([{ text: go === "pay" ? "Mở danh sách thu tiền" : go === "ship" ? "Mở danh sách giao hàng" : "Tra trong app", web_app: { url: appUrl(app, `go=${go === "order" ? "find" : go}`) } }]);
+  return rows.length ? { inline_keyboard: rows } : undefined;
+}
+
+// Nút thao tác dưới chi tiết 1 đơn
+export function orderActionsKb(o: OrderLite | null | undefined, app: string) {
+  if (!o || !app) return undefined;
+  const row: unknown[] = [];
+  if (canPay(o)) row.push({ text: "Thu tiền", web_app: { url: appUrl(app, `go=pay&id=${o.id}`) } });
+  if (o.ship_id) row.push({ text: "Giao hàng", web_app: { url: appUrl(app, `go=ship&id=${o.id}`) } });
+  return { inline_keyboard: [...(row.length ? [row] : []), [{ text: "Xem trong app", web_app: { url: appUrl(app, `go=order&id=${o.id}`) } }]] };
+}
+
+export type StockFilter = "all" | "low" | "out" | "wait";
+export const STOCK_TITLE: Record<StockFilter, string> = { all: "Tồn kho", low: "Hàng sắp hết", out: "Hàng hết hoặc tồn âm", wait: "Hàng đang chờ giao" };
+export function stockKb(app: string) {
+  const rows: unknown[][] = [
+    [{ text: "Sắp hết", callback_data: "st:low" }, { text: "Hết / âm", callback_data: "st:out" }],
+    [{ text: "Đang chờ giao", callback_data: "st:wait" }, { text: "Gõ tên hàng", callback_data: "st:q" }],
+  ];
+  if (app) rows.push([{ text: "Xem trong app", web_app: { url: appUrl(app, "go=stock") } }]);
+  return { inline_keyboard: rows };
+}
+export const STOCK_MENU = "<b>Tồn kho</b>\nChọn 1 bộ lọc bên dưới, hoặc gõ tên / mã hàng (vd <code>/ton bơm</code>).";
+
+type StockRow2 = { sku: string; name: string; unit: string; qty: number; min: number; wait: number; free: number };
+export function fmtStockList(list: StockRow2[], f: StockFilter): string {
+  if (!list?.length) return `<b>${STOCK_TITLE[f]}</b>\n\nKhông có mặt hàng nào.`;
+  const rows = list.slice(0, 25).map((p) => {
+    const extra = Number(p.wait) > 0 ? ` · chờ giao ${qty(p.wait)} · bán được ${qty(p.free)}` : "";
+    const min = f === "low" && Number(p.min) > 0 ? ` (tối thiểu ${qty(p.min)})` : "";
+    return `• ${p.sku ? `<code>${esc(p.sku)}</code> ` : ""}${esc(p.name)}: <b>${qty(p.qty)}</b> ${esc(p.unit)}${min}${extra}`;
+  });
+  return clip(`<b>${STOCK_TITLE[f]}</b> (${list.length} mã)\n\n` + rows.join("\n") + (list.length > 25 ? `\n\nCòn ${list.length - 25} mã nữa, mở app để xem hết.` : ""));
+}
+
+export type Period = "today" | "yesterday" | "7d" | "week" | "month" | "last_month" | "quarter" | "year";
+export const PERIODS: [Period, string][] = [["today", "Hôm nay"], ["7d", "7 ngày"], ["month", "Tháng này"], ["last_month", "Tháng trước"], ["quarter", "Quý này"], ["year", "Năm nay"]];
+export function salesKb(period: Period, scope: "me" | "all", role: Role) {
+  const b = ([k, t]: [Period, string]) => ({ text: (k === period ? "• " : "") + t, callback_data: `sl:${k}:${scope}` });
+  const rows: unknown[][] = [PERIODS.slice(0, 3).map(b), PERIODS.slice(3).map(b)];
+  if (role === "quan_ly") rows.push([
+    { text: (scope === "me" ? "• " : "") + "Của tôi", callback_data: `sl:${period}:me` },
+    { text: (scope === "all" ? "• " : "") + "Toàn công ty", callback_data: `sl:${period}:all` },
+  ]);
+  return { inline_keyboard: rows };
+}
+type Sales2 = {
+  label: string; scope: "me" | "all"; name: string; orders: number; revenue: number; collected: number; quotes: number;
+  by_staff?: { name: string; orders: number; revenue: number }[] | null;
+  top_customers: { name: string; orders: number; revenue: number }[]; top_products: { name: string; unit: string; qty: number; revenue: number }[];
+};
+export function fmtSales2(s: Sales2): string {
+  const l = [
+    `<b>Doanh số ${esc(String(s.label ?? "").toLowerCase())}</b> · ${s.scope === "all" ? "toàn công ty" : esc(s.name)}`,
+    "",
+    `Doanh số: <b>${vnd(s.revenue)}</b> (${s.orders} đơn chốt)`,
+    `Đã thu trong kỳ: ${vnd(s.collected)}`,
+    `Báo giá đang mở: ${s.quotes}`,
+  ];
+  if (s.scope === "all" && s.by_staff?.length) l.push("", "<b>Theo người</b>", ...s.by_staff.map((x) => `• ${esc(x.name)}: ${vnd(x.revenue)} (${x.orders} đơn)`));
+  if (s.top_customers?.length) l.push("", "<b>Khách mua nhiều</b>", ...s.top_customers.slice(0, 3).map((x) => `• ${esc(x.name)}: ${vnd(x.revenue)}`));
+  if (s.top_products?.length) l.push("", "<b>Hàng bán chạy</b>", ...s.top_products.slice(0, 3).map((x) => `• ${esc(x.name)}: ${qty(x.qty)} ${esc(x.unit)} · ${vnd(x.revenue)}`));
+  if (!Number(s.orders)) l.push("", "Chưa có đơn chốt trong kỳ này.");
+  return clip(l.join("\n"));
+}

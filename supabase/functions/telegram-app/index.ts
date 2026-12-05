@@ -74,6 +74,27 @@ Deno.serve(async (req) => {
           p_chat: chat, p_customer: Number(body.customer), p_items: body.items ?? [],
           p_note: String(body.note ?? "").slice(0, 500), p_confirm: body.confirm === true,
         }));
+      // Bản 8.5: tra đơn, thu tiền, giao hàng, tồn kho, doanh số (supabase/07-telegram-thao-tac.sql)
+      case "orders":
+        return json(req, await rpc("tg_app_orders", {
+          p_chat: chat, p_q: String(body.q ?? "").slice(0, 80), p_filter: String(body.filter ?? "all"),
+          p_period: String(body.period ?? "all"), p_mine: body.mine === true,
+        }));
+      case "order_get":
+        return json(req, await rpc("tg_app_order_get", { p_chat: chat, p_id: Number(body.id) }));
+      case "pay":
+        return json(req, await rpc("tg_app_pay", {
+          p_chat: chat, p_order: Number(body.id), p_amount: Number(body.amount),
+          p_method: String(body.method ?? "chuyen_khoan"), p_note: String(body.note ?? "").slice(0, 300),
+        }));
+      case "ship":
+        return json(req, await rpc("tg_app_ship", { p_chat: chat, p_picking: Number(body.picking), p_lines: Array.isArray(body.lines) ? body.lines : [] }));
+      case "received":
+        return json(req, await rpc("tg_app_received", { p_chat: chat, p_order: Number(body.id) }));
+      case "stock":
+        return json(req, await rpc("tg_app_stock", { p_chat: chat, p_q: String(body.q ?? "").slice(0, 80), p_filter: String(body.filter ?? "all") }));
+      case "sales":
+        return json(req, await rpc("tg_app_sales", { p_chat: chat, p_period: String(body.period ?? "month"), p_scope: String(body.scope ?? "me") }));
       default:
         return json(req, { error: "Thao tác không hợp lệ" }, 400);
     }

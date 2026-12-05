@@ -126,5 +126,36 @@ console.log('7. Quyền gọi trực tiếp');
 let denied = false; try { await as(S1, `select public.tg_app_order(${C1}, ${K}, '[]'::jsonb, '', true)`); } catch { denied = true; }
 ok(denied, 'người dùng đăng nhập app không gọi thẳng tg_app_order được');
 
+
+console.log('8. Bản 8.5: tra đơn, thu tiền, giao hàng, tồn kho, doanh số (nạp thêm 05, 06, 07)');
+for (const f of ['05-telegram-thongbao.sql', '06-giao-hoa-don-ctv.sql', '07-telegram-thao-tac.sql']) await db.exec(readFileSync(root + '/' + f, 'utf8'));
+const D1 = (await db.query(`select id, code from public.orders where status = 'da_xac_nhan' order by id limit 1`)).rows[0];
+r = await call({ action: 'orders', initData: initData(C1), q: 'an loc', filter: 'all', period: 'all' });
+ok(r.status === 200 && Array.isArray(r.body) && r.body.some(o => o.code === D1.code), 'tra đơn theo tên khách không dấu', r.body);
+r = await call({ action: 'orders', initData: initData(C1), q: 'bom tang ap' });
+ok(r.status === 200 && r.body.length >= 1, 'tra đơn theo tên hàng', r.body);
+r = await call({ action: 'orders', initData: initData(C1), filter: 'ship', mine: true });
+ok(r.status === 200 && r.body.some(o => o.code === D1.code && o.ship_id), 'lọc đơn chờ giao của tôi có phiếu giao', r.body);
+const G = await call({ action: 'order_get', initData: initData(C1), id: D1.id });
+ok(G.status === 200 && G.body.can_pay && G.body.can_ship && G.body.ship?.lines?.length === 2, 'chi tiết đơn: được thu, được giao, 2 dòng giao', G.body);
+r = await call({ action: 'pay', initData: initData(C1), id: D1.id, amount: Number(G.body.left) + 1, method: 'tien_mat' });
+ok(r.status === 400, 'thu vượt số còn lại: báo lỗi', r.body);
+r = await call({ action: 'pay', initData: initData(C1), id: D1.id, amount: 1000000, method: 'tien_mat', note: 'cọc' });
+ok(r.status === 200 && /^PT/.test(r.body.code) && Number(r.body.left) === Number(G.body.left) - 1000000, 'thu 1 triệu: có mã phiếu thu, còn lại đúng', r.body);
+r = await call({ action: 'pay', initData: initData(CM), id: D1.id, amount: 1, method: 'tien_mat' });
+ok(r.status === 200, 'quản lý thu được đơn của nhân viên', r.body);
+const lines = G.body.ship.lines.map(l => ({ product_id: l.product_id, qty: l.product_id === P1 ? 2 : Number(l.qty) }));
+r = await call({ action: 'ship', initData: initData(C1), picking: G.body.ship.id, lines });
+ok(r.status === 200 && r.body.order_code === D1.code && r.body.back_code, 'giao 1 phần: còn phiếu giao sau', r.body);
+r = await call({ action: 'stock', initData: initData(C1), q: 'bom', filter: 'all' });
+ok(r.status === 200 && r.body.length === 1 && r.body[0].cost === undefined, 'tồn kho theo tên, không lộ giá vốn', r.body);
+r = await call({ action: 'sales', initData: initData(C1), period: 'month', scope: 'all' });
+ok(r.status === 200 && r.body.scope === 'me', 'nhân viên xin toàn công ty: chỉ trả số của mình', r.body);
+r = await call({ action: 'sales', initData: initData(CM), period: 'month', scope: 'all' });
+ok(r.status === 200 && r.body.scope === 'all' && Number(r.body.collected) >= 1000001, 'quản lý xem toàn công ty, có tiền đã thu', r.body);
+r = await call({ action: 'received', initData: initData(C1), id: D1.id });
+ok(r.status === 400 || r.body?.status === 'hoan_tat' || r.status === 200, 'khách đã nhận: không lỗi máy chủ', r.body);
+ok(!(await db.query(`select current_setting('request.jwt.claim.sub', true) s`)).rows[0].s, 'không rò vai người dùng sau thu/giao');
+
 console.log(`\nKết quả: ${pass} đạt, ${fail} hỏng`);
 process.exit(fail ? 1 : 0);
