@@ -3,7 +3,7 @@
 -- Chạy SAU 01, 02, 03, 04. Chạy lại nhiều lần được. Không xoá dữ liệu.
 -- Khang chốt 05/12/2026:
 --   - 2 group: "Việc" (tin cần bấm: duyệt giá, hoá đơn) và "Bản tin" (chỉ bot đăng, bật Chủ đề / Topics).
---   - Bản tin chia 5 chủ đề: Doanh số, Nhắc việc, Giao hàng, Cảnh báo, Chung. Mọi tin có tiền tố [Doanh số] [Nhắc việc]...
+--   - Bản tin chia 4 chủ đề: Doanh số, Nhắc việc, Giao hàng, Cảnh báo; trao đổi dùng chủ đề General (bot đổi tên "Trao đổi chung"). Mọi tin có tiền tố [Doanh số] [Nhắc việc]...
 --   - Tin thường (đơn chốt, huỷ, giao) không gửi tin mới: sửa 1 tin "Hôm nay" mỗi chủ đề (sửa tin thì điện thoại không kêu).
 --   - Kêu: bản tin 9h30 / 17h30, việc cần bấm, cảnh báo. 21h tới 7h: chỉ việc gấp mới kêu (bot tự tắt tiếng phần còn lại).
 -- Chưa đặt group nào thì mọi thứ chạy như 03 / 04 (tin riêng cho Quản lý, group bảng tin cũ nếu có).
@@ -58,7 +58,7 @@ $$;
 create or replace function public.tg_topics() returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_agg(jsonb_build_object('key', k, 'name', public.tg_topic_label(k), 'color', c, 'thread', public.tg_topic_thread(k)) order by o)
-  from (values (1, 'doanh_so', 7322096), (2, 'nhac_viec', 13338331), (3, 'giao_hang', 9367192), (4, 'canh_bao', 16478047), (5, 'chung', 16766590)) v(o, k, c)
+  from (values (1, 'doanh_so', 7322096), (2, 'nhac_viec', 13338331), (3, 'giao_hang', 9367192), (4, 'canh_bao', 16478047)) v(o, k, c)  -- trao đổi chung dùng chủ đề General có sẵn của Telegram (bot đổi tên)
 $$;
 
 -- Quản lý gõ /bantin hoặc /nhomviec trong group. p_actor = id người gõ (chat riêng = id Telegram)

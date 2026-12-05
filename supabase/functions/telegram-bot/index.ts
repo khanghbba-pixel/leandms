@@ -258,10 +258,11 @@ async function botUsername() {
   return botName;
 }
 
-// Group Bản tin: có Chủ đề thì tạo đủ 5 chủ đề (đã có thì giữ), đăng lời giới thiệu im lặng vào từng chủ đề
+// Group Bản tin: có Chủ đề thì tạo đủ 4 chủ đề (đã có thì giữ), đăng lời giới thiệu im lặng vào từng chủ đề.
+// Chỗ trao đổi dùng chủ đề General có sẵn (đổi tên "Trao đổi chung"), không tạo thêm chủ đề Chung để khỏi trùng.
 async function setupNews(c: { id: number; is_forum?: boolean }) {
   if (!c.is_forum) {
-    await send(c.id, "Đã đặt group này làm group Bản tin. Group chưa bật Chủ đề: Quản trị vào Cài đặt group, bật Chủ đề (Topics), rồi gõ lại /bantin để bot tạo 5 chủ đề. Tạm thời tin vẫn gửi vào đây, có tiền tố [Doanh số], [Nhắc việc]...");
+    await send(c.id, "Đã đặt group này làm group Bản tin. Group chưa bật Chủ đề: Quản trị vào Cài đặt group, bật Chủ đề (Topics), rồi gõ lại /bantin để bot tạo 4 chủ đề. Tạm thời tin vẫn gửi vào đây, có tiền tố [Doanh số], [Nhắc việc]...");
     return;
   }
   const topics = await rpc<{ key: string; name: string; color: number; thread: number | null }[]>("tg_topics", {});
@@ -275,9 +276,13 @@ async function setupNews(c: { id: number; is_forum?: boolean }) {
     made.push(t.name);
     if (L.TOPIC_INTRO[t.key]) await tg("sendMessage", { chat_id: c.id, message_thread_id: id, text: L.TOPIC_INTRO[t.key], disable_notification: true });
   }
+  if (made.length) {
+    await tg("editGeneralForumTopic", { chat_id: c.id, name: L.GENERAL_TOPIC });
+    await tg("sendMessage", { chat_id: c.id, text: L.TOPIC_INTRO.chung, disable_notification: true });
+  }
   await send(c.id, failed.length
     ? `Đã đặt group Bản tin. Chưa tạo được chủ đề: ${failed.join(", ")}. Cho bot quyền quản trị "Quản lý chủ đề" rồi gõ lại /bantin.`
-    : `Đã đặt group này làm group Bản tin${made.length ? `, tạo ${made.length} chủ đề: ${made.join(", ")}` : ", 5 chủ đề đã sẵn sàng"}. Tin thường gom vào 1 tin "Hôm nay" mỗi chủ đề, chỉ kêu lúc 9h30, 17h30 và khi có cảnh báo.`);
+    : `Đã đặt group này làm group Bản tin${made.length ? `, tạo ${made.length} chủ đề: ${made.join(", ")}` : ", 4 chủ đề đã sẵn sàng"}. Tin thường gom vào 1 tin "Hôm nay" mỗi chủ đề, chỉ kêu lúc 9h30, 17h30 và khi có cảnh báo.`);
 }
 
 // Group Việc: tin cần bấm (duyệt giá, hoá đơn) vào đây; ghim 1 tin có nút mở biểu mẫu tạo đơn
@@ -405,7 +410,7 @@ async function setup() {
     { command: "huylienket", description: "Huỷ liên kết tài khoản" },
   ], scope: { type: "all_private_chats" } });
   const c = await tg("setMyCommands", { commands: [
-    { command: "bantin", description: "Quản lý: đặt group này làm group Bản tin (tự tạo 5 chủ đề)" },
+    { command: "bantin", description: "Quản lý: đặt group này làm group Bản tin (tự tạo 4 chủ đề)" },
     { command: "nhomviec", description: "Quản lý: đặt group này làm group Việc (duyệt, hoá đơn)" },
   ], scope: { type: "all_group_chats" } });
   // Nút menu "Mở app" trong chat riêng mở Mini App: menu Tạo đơn, Thu tiền, Giao hàng, Tra đơn, Tồn kho, Doanh số

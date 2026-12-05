@@ -524,7 +524,7 @@ body.nomain .fallbtn{display:block}
   // =====================================================================
   // TỒN KHO
   // =====================================================================
-  var SF = [["all", "Tất cả"], ["low", "Sắp hết"], ["out", "Hết / âm"], ["wait", "Đang chờ giao"]];
+  var SF = [["all", "Tất cả"], ["low", "Sắp hết"], ["out", "Hết hàng"], ["wait", "Đang chờ giao"]];
   function openStock(filter) { S.stock = { q: "", filter: filter || "all" }; go("vStock", function () { $("qStock").value = ""; chips($("sChips"), SF, S.stock.filter); loadStock(); }); }
   var sseq = 0;
   function loadStock() {

@@ -138,24 +138,29 @@ export function notLinked(): string {
 }
 
 export function helpText(role: Role, name: string): string {
+  // Viết cho người ít dùng điện thoại: không bắt nhớ lệnh, chỉ chỉ vào nút
   const lines = [
-    `Chào <b>${esc(name)}</b>. Bấm nút bên dưới, trả lời ngay cả khi ngoài giờ:`,
+    `Chào <b>${esc(name)}</b>. Không cần gõ lệnh, cứ bấm các nút ở dưới ô chat:`,
     "",
-    `• <b>${BTN.pay}</b>: đơn còn nợ, bấm 1 đơn để ghi phiếu thu`,
-    `• <b>${BTN.ship}</b>: đơn chờ giao, bấm 1 đơn để nhập số giao`,
-    `• <b>${BTN.order}</b>: gõ tên khách, SĐT, tên hàng hoặc mã đơn`,
-    `• <b>${BTN.my}</b>: 8 đơn gần nhất của anh/chị`,
-    `• <b>${BTN.stock}</b>: lọc sắp hết, hết, chờ giao, hoặc gõ tên hàng`,
-    `• <b>${BTN.debt}</b>: số khách còn nợ (khách của anh/chị)`,
-    `• <b>${BTN.sales}</b>: doanh số, tiền đã thu; bấm nút chọn kỳ (hôm nay, 7 ngày, tháng trước...)`,
+    `• <b>${BTN.pay}</b>: xem đơn khách còn nợ, bấm 1 đơn để ghi tiền đã thu`,
+    `• <b>${BTN.ship}</b>: xem đơn chờ giao, bấm 1 đơn để ghi số đã giao`,
+    `• <b>${BTN.order}</b>: gõ tên khách, số điện thoại, tên hàng hoặc mã đơn`,
+    `• <b>${BTN.my}</b>: 8 đơn mới nhất của anh/chị`,
+    `• <b>${BTN.stock}</b>: hàng sắp hết, hết hàng, đang chờ giao, hoặc gõ tên hàng`,
+    `• <b>${BTN.debt}</b>: khách nào còn nợ bao nhiêu`,
+    `• <b>${BTN.sales}</b>: bán được bao nhiêu, thu được bao nhiêu; bấm Hôm nay, 7 ngày, Tháng trước... để đổi kỳ`,
   ];
-  if (role === "quan_ly") lines.push(`• <b>${BTN.company}</b>: toàn công ty, theo từng người, theo kỳ`);
-  lines.push("", "Nút <b>Mở app</b> cạnh ô chat: tạo đơn, thu tiền, giao hàng, tra cứu trên 1 màn.");
+  if (role === "quan_ly") lines.push(`• <b>${BTN.company}</b>: số của cả công ty và từng người`);
   lines.push(
     "",
-    "Câu hỏi khác cứ gõ tự do. Bot ghi nhận và trả lời khi trợ lý bật (giờ làm việc).",
+    "Nút <b>Mở app</b> (bên trái ô chat): tạo đơn, thu tiền, giao hàng trên màn lớn, dễ bấm hơn.",
     "",
-    "Lệnh: /don, /ton, /thutien, /giaohang, /congno, /doanhso, /banra (số đã bán theo mặt hàng), /huylienket" + (role === "quan_ly" ? ", /congty; trong group: /bantin (group Bản tin, tự tạo 5 chủ đề), /nhomviec (group Việc: duyệt, hoá đơn)" : ""),
+    "Muốn hỏi gì khác cứ gõ như nhắn tin. Câu bot chưa hiểu sẽ được trả lời trong giờ làm việc.",
+    "Mất các nút ở dưới? Gõ /menu.",
+  );
+  if (role === "quan_ly") lines.push(
+    "",
+    "Dành cho Quản lý: trong nhóm, gõ /bantin để đặt nhóm Bản tin, /nhomviec để đặt nhóm Việc. /congty xem nhanh cả công ty. /huylienket gỡ Telegram này khỏi tài khoản.",
   );
   return lines.join("\n");
 }
@@ -490,8 +495,9 @@ export const TOPIC_INTRO: Record<string, string> = {
   nhac_viec: "[Nhắc việc] 9h30 mỗi sáng: việc tới hạn, việc quá hạn, phiếu giao hôm nay của cả đội.",
   giao_hang: "[Giao hàng] Đơn xuất kho, giao xong trong ngày gom vào 1 tin \"Hôm nay\", không kêu.",
   canh_bao: "[Cảnh báo] Hàng tồn âm, dưới mức tối thiểu. Chủ đề duy nhất kêu ngay khi có việc.",
-  chung: "[Chung] Chỗ anh em trao đổi. Bot không đăng vào đây.",
+  chung: "[Trao đổi chung] Chỗ anh em nhắn với nhau. Bot không đăng vào đây.",
 };
+export const GENERAL_TOPIC = "Trao đổi chung";
 
 // ---------- Hoá đơn điện tử (8.4) ----------
 // Đọc file XML hoá đơn theo Thông tư 78 (không cần thư viện XML): ký hiệu, số, ngày, MST người mua, tiền hàng, thuế, tổng.
@@ -552,7 +558,7 @@ export type StockFilter = "all" | "low" | "out" | "wait";
 export const STOCK_TITLE: Record<StockFilter, string> = { all: "Tồn kho", low: "Hàng sắp hết", out: "Hàng hết hoặc tồn âm", wait: "Hàng đang chờ giao" };
 export function stockKb(app: string) {
   const rows: unknown[][] = [
-    [{ text: "Sắp hết", callback_data: "st:low" }, { text: "Hết / âm", callback_data: "st:out" }],
+    [{ text: "Sắp hết", callback_data: "st:low" }, { text: "Hết hàng", callback_data: "st:out" }],
     [{ text: "Đang chờ giao", callback_data: "st:wait" }, { text: "Gõ tên hàng", callback_data: "st:q" }],
   ];
   if (app) rows.push([{ text: "Xem trong app", web_app: { url: appUrl(app, "go=stock") } }]);
