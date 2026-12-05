@@ -305,6 +305,8 @@ async function digest(kind: L.DigestKind, day: string) {
   }));
   // Group Bản tin: gắn chủ đề để tin vào đúng Topic (tin riêng không có chủ đề)
   if (d.group_chat) rows.push({ chat_id: d.group_chat, body: L.fmtDigestGroup(kind, d, notes), parse_mode: "HTML", dedupe_key: `${key}:group`, topic: L.DIGEST_TOPIC[kind] });
+  // Chưa có ai nhận (chưa đặt group, chưa ai liên kết): không đánh dấu xong. Chỗ giữ tự hết hạn sau 10 phút, cron thử lại trong khung giờ.
+  if (!rows.length) return 0;
   const n = await rpc<number>("tg_enqueue", { p_rows: rows });
   await rpc("tg_digest_done", { p_key: key });
   return n;
