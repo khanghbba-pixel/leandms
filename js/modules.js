@@ -235,14 +235,14 @@
     // Cả hai kỳ bằng 0 thì không hiện %, tránh kiểu "▲ 0%" gây hiểu nhầm
     const delta = (v, p) => !v && !p ? '' : !p ? '<span class="mt-d up">Mới</span>'
       : (() => { const x = Math.round((v - p) / p * 100); return x === 0 ? '<span class="mt-d">Bằng kỳ trước</span>' : `<span class="mt-d ${x > 0 ? 'up' : 'down'}">${x > 0 ? '▲' : '▼'} ${Math.abs(x)}%</span>`; })();
-    return `<section class="mtiles-w"><div class="mtiles-h"><h2>${MPER[per.p][0]}</h2><span class="small muted">so với ${MPER[per.p][1]}</span></div>
-      <div class="mt-per" role="group" aria-label="Chọn kỳ">${Object.entries(MPER).map(([k, [l]]) => `<button type="button" data-mper="${k}" aria-pressed="${per.p === k}">${l}</button>`).join('')}</div>
+    // Bản 9.1: chọn kỳ bằng 1 ô thả xuống thay cho dãy nút
+    return `<section class="mtiles-w"><div class="mtiles-h"><select class="mt-sel" data-mpersel aria-label="Chọn kỳ">${Object.entries(MPER).map(([k, [l]]) => `<option value="${k}" ${per.p === k ? 'selected' : ''}>${l}</option>`).join('')}</select><span class="small muted">so với ${MPER[per.p][1]}</span></div>
       <div class="mtiles">${tiles.map(x => `<a class="mt" href="#/${x.h}"><span class="mt-t">${esc(x.t)}</span><b class="mt-v num">${esc(x.f(x.v))}</b>${delta(x.v, x.p)}</a>`).join('')}</div></section>`;
   }
-  document.addEventListener('click', e => {
-    const b = e.target.closest?.('[data-mper]'); if (!b) return;
-    D.filter('home-per', { p: 'm' }).p = b.dataset.mper;
-    const sec = b.closest('.mtiles-w'); if (sec) sec.outerHTML = monthTiles();
+  document.addEventListener('change', e => {
+    const s = e.target.closest?.('[data-mpersel]'); if (!s) return;
+    D.filter('home-per', { p: 'm' }).p = s.value;
+    const sec = s.closest('.mtiles-w'); if (sec) { sec.outerHTML = monthTiles(); document.querySelector('[data-mpersel]')?.focus(); }
   });
   D.monthTiles = monthTiles;
 

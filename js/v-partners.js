@@ -90,6 +90,7 @@
         { key: 'note', label: 'Ghi chú', get: p => p.note, optional: 'hide', cls: 'clip' },
         { key: 'by', label: 'Người tạo', get: p => D.nameOf(p.created_by), optional: 'hide' }
       ],
+      staff: { of: p => p.salesperson_id, group: pc.kind === 'customer' ? 'Nhân viên phụ trách' : 'Người phụ trách' },
       searchFields: [{ key: 'name', label: 'Tên', get: p => p.name }, { key: 'phone', label: 'Điện thoại', get: p => [p.phone, p.contact_phone, p.ship_phone].filter(Boolean) },
         ...(pc.kind === 'customer' ? [{ key: 'code', label: 'Mã khách', get: p => p.code || '' }, { key: 'prov', label: 'Tỉnh (mới hoặc cũ)', get: p => [p.province, p.province_old].filter(Boolean) }, { key: 'contact', label: 'Người liên hệ', get: p => p.contact_name || '' }, { key: 'chanh', label: 'Chành xe', get: p => p.chanh_name || '' }] : []),
         { key: 'address', label: 'Địa chỉ', get: p => [p.address, p.ward, p.ship_address, p.bill_address].filter(Boolean) }, { key: 'tax', label: 'Mã số thuế', get: p => p.tax_code }, { key: 'note', label: 'Ghi chú', get: p => p.note }],

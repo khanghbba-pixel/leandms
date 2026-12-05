@@ -73,6 +73,7 @@
         { label: 'Xoá', danger: true, mgr: true, only: o => !cfg.stockOn.includes(o.status), none: 'Chứng từ đã xuất / nhập kho phải Huỷ trước rồi mới xoá', confirm: rs => ['Xoá vĩnh viễn ' + rs.length + ' chứng từ?', 'Xoá hẳn chứng từ và dòng hàng, không khôi phục được.', 'Xoá vĩnh viễn'], run: rs => D.bulkRun(rs, o => D.Store.deleteDoc(cfg.type, o.id), 'Đã xoá') }
       ],
       columns,
+      staff: thu ? { of: o => D.salesOf(o), group: 'Nhân viên bán hàng' } : { of: o => o.created_by, group: 'Người tạo' },
       searchFields: [
         { key: 'code', label: 'Mã', get: o => o.code },
         { key: 'partner', label: cfg.partnerLabel, get: o => o.partner_name },
@@ -364,6 +365,29 @@
 
     const f = $('#of', v);
     let partnerId = o.partner_id;
+    // Bản 9.1: cuộn xuống quá ô khách thì hiện thanh tên khách dính trên đầu, bấm vào để cuộn lại ô khách
+    if (f.partner_name && 'IntersectionObserver' in window) {
+      const pin = document.createElement('button');
+      pin.type = 'button'; pin.className = 'cust-pin glass-solid'; pin.hidden = true;
+      v.append(pin);
+      const row = f.partner_name.closest('.frow') || f.partner_name;
+      let out = false;
+      const draw = () => {
+        const nm = f.partner_name.value.trim(), ph = f.phone?.value.trim() || '';
+        pin.innerHTML = `<span class="small">${esc(cfg.partnerLabel)}</span><b>${esc(nm || 'Chưa chọn')}</b>${ph ? `<span class="small">${esc(ph)}</span>` : ''}`;
+        pin.classList.toggle('empty', !nm);
+        const on = out && !(document.activeElement && row.contains(document.activeElement));
+        pin.hidden = !on; document.body.classList.toggle('pin-on', on);
+      };
+      const io = new IntersectionObserver(([e]) => { out = !e.isIntersecting && (e.boundingClientRect.top < 0 || !row.offsetParent); /* cuộn qua, hoặc đang ở tab khác trên điện thoại */ draw(); }, { threshold: 0 });
+      io.observe(row);
+      f.addEventListener('input', e => { if (e.target === f.partner_name || e.target === f.phone) draw(); });
+      f.addEventListener('change', draw);
+      pin.onclick = () => { row.scrollIntoView({ block: 'center' }); };
+      const stop = new MutationObserver(() => { if (!pin.isConnected || !row.isConnected) { io.disconnect(); stop.disconnect(); pin.remove(); document.body.classList.remove('pin-on'); } });
+      stop.observe(v, { childList: true });
+      draw();
+    }
     // Chính sách chiết khấu đơn chỉ tự gợi ý cho đơn mới; đơn đã lưu giữ đúng số đã chốt
     let discTouched = !isNew;
     let dirty = isNew;
@@ -730,6 +754,7 @@
         ...(thu ? [{ key: 'sp', label: 'Nhân viên bán hàng', get: r => D.nameOf(D.salesOf(r.o)), phoneAlways: true }] : []),
         { key: 'by', label: 'Người tạo', get: r => D.nameOf(r.o.created_by), cls: 'muted', optional: thu ? 'hide' : undefined }
       ].filter(c => !opt.price || !['price', 'disc', 'list', 'cost', 'gp', 'margin', 'status'].includes(c.key)),
+      staff: thu ? { of: r => D.salesOf(r.o), group: 'Nhân viên bán hàng' } : { of: r => r.o.created_by, group: 'Người tạo' },
       searchFields: [
         { key: 'product', label: 'Sản phẩm', get: r => [r.i.product_name, prod(r)?.sku || ''] },
         { key: 'categ', label: 'Danh mục', get: r => D.categName(prod(r)) },

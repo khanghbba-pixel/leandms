@@ -85,8 +85,19 @@
     menu.setAttribute('role', 'listbox');
     let opts = [], active = -1, silent = false;
 
+    // Bản 9.1: điện thoại luôn mở danh sách phía dưới ô nhập, không lật lên/xuống khi bàn phím đang trượt (gây giật)
+    const touchUI = matchMedia('(pointer:coarse) and (max-width:900px)').matches;
+    let raf = 0;
+    const placeSoon = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; if (menu.isConnected) place(); }); };
     const place = () => {
       const r = input.getBoundingClientRect();
+      if (touchUI) {
+        const vv = window.visualViewport, vh = vv ? vv.height + vv.offsetTop : window.innerHeight;
+        menu.style.bottom = ''; menu.style.top = (r.bottom + 4) + 'px';
+        menu.style.maxHeight = Math.max(140, Math.min(320, vh - r.bottom - 12)) + 'px';
+        menu.style.minWidth = r.width + 'px'; menu.style.left = Math.max(8, r.left) + 'px';
+        return;
+      }
       // iPhone: bàn phím không làm innerHeight nhỏ lại, phải lấy vùng nhìn thấy (visualViewport) để danh sách không chui dưới bàn phím
       const vv = window.visualViewport, vh = vv ? vv.height + vv.offsetTop : window.innerHeight;
       const below = vh - r.bottom;
@@ -245,9 +256,10 @@
     menu.addEventListener('click', e => { const li = e.target.closest('[data-k]'); if (li) choose(Number(li.dataset.k)); });
     caret.addEventListener('mousedown', e => e.preventDefault());
     caret.addEventListener('click', () => { if (menu.isConnected) close(); else { input.focus(); render(true); } });
-    window.addEventListener('resize', () => { if (menu.isConnected) place(); });
-    window.visualViewport?.addEventListener('resize', () => { if (menu.isConnected) place(); });
-    document.addEventListener('scroll', e => { if (menu.isConnected && !menu.contains(e.target)) place(); }, true);
+    window.addEventListener('resize', () => { if (menu.isConnected) placeSoon(); });
+    window.visualViewport?.addEventListener('resize', () => { if (menu.isConnected) placeSoon(); });
+    window.visualViewport?.addEventListener('scroll', () => { if (menu.isConnected) placeSoon(); });
+    document.addEventListener('scroll', e => { if (menu.isConnected && !menu.contains(e.target)) placeSoon(); }, true);
 
     const api = {
       el: box,

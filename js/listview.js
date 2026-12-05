@@ -206,6 +206,19 @@
   });
   D.listView = (host, cfg) => {
     const cols = cfg.columns.filter(c => !c.hidden);
+    // Bản 9.1: ô tìm mặc định tìm trên mọi trường (lựa chọn "Tất cả" đứng đầu, Enter là dùng nó)
+    if (cfg.searchFields?.length && cfg.searchFields[0].key !== '_all') {
+      const sfs = cfg.searchFields.slice();
+      const colVal = (c, r) => { try { return c.get ? c.get(r) : ''; } catch { return ''; } };
+      cfg.searchFields = [{ key: '_all', label: 'Tất cả', get: r => [...sfs.flatMap(f => [].concat(f.get(r))), ...cols.map(c => colVal(c, r))].filter(x => x != null && x !== '').map(String) }, ...sfs];
+    }
+    // Bản 9.1: lọc theo từng nhân viên (cfg.staff = { of: bản ghi -> id nhân viên, group: tên nhóm lọc })
+    if (cfg.staff && !cfg._staffDone) {
+      cfg._staffDone = true;
+      const ids = new Set(cfg.rows().map(r => cfg.staff.of(r)).filter(Boolean));
+      const people = D.S.profiles.filter(p => ids.has(p.id)).sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), 'vi'));
+      if (people.length > 1 || (people.length === 1 && people[0].id !== D.S.me?.id)) cfg.filters = [...(cfg.filters || []), ...people.map(p => ({ key: 'nv:' + p.id, group: cfg.staff.group || 'Nhân viên', label: p.full_name, fn: r => cfg.staff.of(r) === p.id }))];
+    }
     const st = D.filter('lv-' + cfg.key, { view: 'list', facets: [], filters: [...(cfg.defaultFilters || [])], groups: [...(cfg.defaultGroups || [])], sort: cfg.defaultSort || null, colq: {}, open: {}, off: 0, limit: 80, pv: null });
     // Bản 8.8: hàng ô tìm theo từng cột nằm ngay dưới tiêu đề cột, bật sẵn trên máy tính (như AMIS CRM); tắt trong menu ⚙
     st.colqOn ??= !window.matchMedia('(max-width:640px)').matches;

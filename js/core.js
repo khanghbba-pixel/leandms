@@ -745,7 +745,14 @@ window.DMS.tabIntoView = b => { const bar = b.parentElement; if (!bar || bar.scr
     v.style.minHeight = Math.max(v.offsetHeight, top() - v.getBoundingClientRect().top - window.scrollY + window.innerHeight + 40) + 'px';
     lockEl = el;
     const go = () => { if (document.activeElement === el) window.scrollTo({ top: top(), behavior: 'auto' }); };
-    setTimeout(go, 60); setTimeout(go, 380); // lần 2: sau khi bàn phím iPhone trượt lên xong
+    // Bản 9.1: cuộn đúng 1 lần, khi bàn phím đã trượt lên xong (vùng nhìn thấy thôi đổi cỡ), để không giành cuộn với iPhone gây giật
+    const vv = window.visualViewport;
+    if (!vv) { setTimeout(go, 380); return; }
+    let t = 0, done = false;
+    const once = () => { if (done) return; done = true; vv.removeEventListener('resize', onRs); go(); };
+    const onRs = () => { clearTimeout(t); t = setTimeout(once, 140); };
+    vv.addEventListener('resize', onRs);
+    setTimeout(once, 650); // bàn phím đã mở sẵn (chuyển từ ô khác sang) thì không có resize
   });
   document.addEventListener('focusout', e => {
     setTimeout(() => {

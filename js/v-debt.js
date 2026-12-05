@@ -159,6 +159,7 @@
         { key: 'note', label: 'Ghi chú', get: p => p.note, cls: 'clip', optional: 'hide' },
         { key: 'by', label: 'Người lập', get: p => D.nameOf(p.created_by), cls: 'muted' }
       ],
+      staff: { of: p => p.created_by, group: 'Người lập' },
       searchFields: [
         { key: 'code', label: 'Mã phiếu', get: p => p.code }, { key: 'partner', label: 'Đối tác', get: p => p.partner_name },
         { key: 'doc', label: 'Chứng từ', get: p => docOf(p)?.code || '' }, { key: 'note', label: 'Ghi chú', get: p => p.note }

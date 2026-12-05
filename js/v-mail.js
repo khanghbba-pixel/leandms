@@ -426,6 +426,7 @@
         { key: 'note', label: 'Ghi chú', get: a => a.note, optional: 'hide', cls: 'clip' },
         { key: 'done', label: '', get: () => '', render: a => `<button type="button" class="btn sm tint" data-adone="${a.id}">${svg('check')} Xong</button>` }
       ],
+      staff: { of: a => a.user_id, group: 'Người' },
       searchFields: [{ key: 'summary', label: 'Nội dung', get: a => a.summary + ' ' + a.note }, { key: 'res', label: 'Chứng từ', get: a => a.res_name }, { key: 'user', label: 'Người làm', get: a => D.nameOf(a.user_id) }],
       filters: [
         { key: 'mine', group: 'Người', label: 'Hoạt động của tôi', fn: a => a.user_id === S.me.id },
