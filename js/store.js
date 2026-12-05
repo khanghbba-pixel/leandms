@@ -29,7 +29,8 @@
       // Bản 8.8: hồ sơ khách kiểu AMIS (supabase/09-ho-so-khach.sql)
       'code', 'party_type', 'cust_group', 'source', 'contact_name', 'contact_phone', 'website', 'ward', 'province_old', 'bill_name', 'bill_address', 'bill_email',
       'ship_address', 'ship_contact', 'ship_phone', 'chanh_name', 'chanh_phone', 'chanh_address', 'debt_limit', 'debt_days', 'bank_account', 'bank_name',
-      'birth_date'], // bản 9.0
+      'birth_date', // bản 9.0
+      'tiktok', 'facebook', 'youtube'], // bản 9.1 (supabase/12-ma-khach-loai-hinh.sql)
     // Bản 9.0 (supabase/11-ke-hoach-ban-hang.sql)
     master_items: ['kind', 'name', 'seq', 'active', 'data', 'note'],
     customer_markets: ['customer_id', 'supplier_name', 'brand_name', 'product_name', 'price', 'qty', 'unit', 'period', 'share_pct', 'seen_date', 'note'],

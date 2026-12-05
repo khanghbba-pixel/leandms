@@ -284,7 +284,7 @@
           <div class="spanel" hidden role="group" aria-label="Bộ lọc, nhóm và yêu thích"></div>
           <div class="sp-dim" aria-hidden="true"></div>
         </div>
-        <div class="cp-r"><div class="pager"></div>
+        <div class="cp-r"><div class="cp-tot small" aria-live="polite"></div><div class="pager"></div>
           <div class="vsw" role="group" aria-label="Kiểu xem">${[...(cfg.card ? [['kanban', 'Thẻ', IC.kanban]] : []), ['list', 'Danh sách', IC.list], ['pivot', 'Pivot', IC.pivot], ['graph', 'Biểu đồ', IC.graph]].map(([k, t, ic]) => `<button type="button" data-v="${k}" aria-pressed="${st.view === k}" title="${t}" aria-label="${t}">${ic}</button>`).join('')}</div></div>
       </div>
       ${hint ? `<p class="cp-hint small" hidden>${hint}</p>` : ''}
@@ -583,9 +583,11 @@
         const pills = [...new Map(parts.filter(h => /class="pill/.test(h)).map(h => [h.replace(/<[^>]*>/g, '').trim(), h])).values()].slice(0, 2);
         const meta = cfg.phoneMeta ? cfg.phoneMeta.map(k => vc.find(c => c.key === k) || cfg.columns.find(c => c.key === k)).filter(Boolean).map(c => `${esc(c.label)} ${cellHtml(c, r)}`) : [...parts.filter(h => !/class="pill/.test(h)).slice(0, 2), ...always];
         const href = cfg.rowHref && cfg.rowHref(r);
+        // cfg.phoneSub(r): dòng nhỏ dưới số tiền (HTML, vd "Nợ quá hạn ..."), chuỗi rỗng thì bỏ
+        const sub = cfg.phoneSub ? cfg.phoneSub(r) || '' : '';
         return `<div class="ml-row ${cfg.rowClass ? cfg.rowClass(r) : ''}" ${href ? `data-href="${esc(href)}"` : cfg.onRow ? `data-ri="${lastRows.indexOf(r)}"` : ''} tabindex="0" role="${href || cfg.onRow ? 'link' : 'listitem'}">
           <div class="ml-main"><div class="ml-t">${cellHtml(c0, r)}</div>${meta.length ? `<div class="ml-m">${meta.join('<i>·</i>')}</div>` : ''}</div>
-          <div class="ml-side">${amt ? `${cfg.phoneAmt ? `<small class="ml-al">${esc(amt.label)}</small>` : ''}<b class="num">${cellHtml(amt, r)}</b>` : ''}</div>${pills.length ? `<div class="ml-tags">${pills.join('')}</div>` : ''}</div>`;
+          <div class="ml-side">${amt ? `${cfg.phoneAmt ? `<small class="ml-al">${esc(amt.label)}</small>` : ''}<b class="num">${cellHtml(amt, r)}</b>` : ''}${sub ? `<span class="ml-sub">${sub}</span>` : ''}</div>${pills.length ? `<div class="ml-tags">${pills.join('')}</div>` : ''}</div>`;
       };
       const body = $('.lv-body', host);
       body.innerHTML = rows.length ? `<div class="ml">${rows.slice(0, lim).map(card).join('')}</div>${rows.length > lim ? `<button type="button" class="btn ml-more" data-more>Xem thêm ${num(Math.min(40, rows.length - lim))} / còn ${num(rows.length - lim)}</button>` : ''}`
@@ -884,7 +886,10 @@
       const rows = apply();
       lastRows = rows;
       const sumCols = cols.filter(c => c.sum && c.metaSum);
-      $('.cp-meta', host).innerHTML = `Tổng số: ${num(rows.length)}${sumCols.map(c => ` · ${esc(c.label)} ${esc((c.fmt || D.money)(D.sum(rows, r => Number(c.get(r)) || 0)))}`).join('')}`;
+      // Mỗi số là 1 cụm không ngắt giữa chừng, chỉ xuống dòng ở dấu "·". Điện thoại: dòng tổng nằm cùng hàng cụm nút đổi cách xem (.cp-tot), không rớt xuống dưới
+      const metaHtml = [`Tổng số: ${num(rows.length)}`, ...sumCols.map(c => `${c.label} ${(c.fmt || D.money)(D.sum(rows, r => Number(c.get(r)) || 0))}`)].map(t => `<span class="cp-mi">${esc(t)}</span>`).join('<i class="cp-dot"> · </i>');
+      $('.cp-meta', host).innerHTML = metaHtml;
+      $('.cp-tot', host).innerHTML = metaHtml;
       renderGrpBtns(rows);
       $('.colmenu', host).hidden = true;
       const ph = mq.matches;

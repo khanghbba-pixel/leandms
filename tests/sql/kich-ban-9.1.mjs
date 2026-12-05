@@ -42,6 +42,8 @@ console.log('1. Loại hình 4 giá trị');
   }
   ok(!!(await err(as(S1, `insert into public.customers (name, party_type) values ('Sai', 'to_chuc')`))), 'Loại hình lạ bị chặn');
   ok((await one(S1, `insert into public.customers (name) values ('Mặc định') returning party_type`)).party_type === 'ho_kinh_doanh', 'Mặc định Hộ kinh doanh');
+  { const r = await one(S1, `insert into public.customers (name, website, tiktok, facebook, youtube) values ('Link MXH', 'a.vn', 'tiktok.com/@a', 'facebook.com/a', 'youtube.com/@a') returning tiktok, facebook, youtube`);
+    ok(r.tiktok === 'tiktok.com/@a' && r.facebook === 'facebook.com/a' && r.youtube === 'youtube.com/@a', 'Lưu được link TikTok, Facebook, YouTube'); }
 }
 
 console.log('2. Hàm cắt tỉnh, tên');

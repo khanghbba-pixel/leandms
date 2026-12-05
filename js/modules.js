@@ -167,11 +167,11 @@
           <a class="home-ic" href="#/hop-thu" aria-label="Thông báo${al.unread ? `: ${al.unread} chưa đọc` : ''}">${D.tic('bell')}${al.unread ? `<span class="st-n">${al.unread}</span>` : ''}</a>
           <a class="home-ic av" href="#/tai-khoan" aria-label="Tài khoản"><span class="avatar">${esc(D.initials(S.me.full_name))}</span></a></div></div>
       <div class="quick">${D.QUICK().map((q, i) => `<button type="button" class="qa" data-q="${i}">${D.tic(q.i)}<span>${esc(q.t)}</span></button>`).join('')}</div>
-      ${monthTiles()}
-      <div class="home-cols">
-        <section class="card home-card"><div class="card-head"><h2>Cần làm</h2></div>
+      <section class="card home-card home-need"><div class="card-head"><h2>Cần làm</h2></div>
           ${todo.length ? `<div class="todo-list">${todo.map(([k, x, t, h]) => { const m = mods.find(y => y.k === k); return `<a href="#/${h || m.home}" class="todo-row">${D.appIcon(m.g, m.c, 32)}<span class="t"><b class="num">${x}</b> ${esc(t || tip[k])}</span>${D.tic('chev', 'chev')}</a>`; }).join('')}</div>` : '<p class="muted home-empty">Không có việc gì đang chờ. Tạo đơn mới hoặc check-in khách để bắt đầu ngày làm việc.</p>'}
-        </section>
+      </section>
+      ${monthTiles()}
+      <div class="home-cols home-cols-1">
         <section class="card home-card"><div class="card-head"><h2>${D.isMgr() ? 'Đơn mới nhất' : 'Đơn của tôi'}</h2><a href="#/ban-hang" class="small">Xem tất cả</a></div>
           ${mine.length ? `<div class="todo-list">${mine.map(o => `<a href="#/ban-hang/${o.id}" class="todo-row ord"><span class="t"><b>${esc(o.partner_name || 'Khách lẻ')}</b><span class="small">${esc(o.code || '')} · ${esc(D.fmtDate(o.order_date))}${D.isMgr() ? ' · ' + esc(D.nameOf(D.salesOf(o)) || 'Chưa giao') : ''}</span></span><span class="r"><b class="num">${esc(D.money(o.total))}</b>${D.statusPill(D.DOCS.order, o.status)}</span></a>`).join('')}</div>` : '<p class="muted home-empty">Chưa có đơn nào. Bấm "Tạo đơn bán" để lập đơn đầu tiên.</p>'}
         </section>

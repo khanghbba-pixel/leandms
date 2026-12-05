@@ -8,6 +8,7 @@
 --      TÊN: tên khách trước " - ", bỏ dấu, bỏ tiền tố (Cửa hàng, Đại lý, Công ty TNHH...), chỉ chữ và số, tối đa 10 ký tự
 --      STT: đếm lại từ 01 mỗi tháng (giờ Việt Nam), tính chung toàn bộ khách. Khách cũ giữ nguyên mã. Nhập tay thì giữ.
 --   3. Nhóm khách: DLA, DLB, DLC, DA1, DA2, DA3, LE; nhóm mặc định cũ của bản 9.0 ngừng dùng nếu chưa khách nào dùng
+--   4. Tách ô "Website, Facebook" thành 4 ô link: Website (cột cũ website), TikTok, Facebook, YouTube
 -- Chạy SAU 01 → 11. Chạy lại nhiều lần được. Không xoá dữ liệu.
 -- =====================================================================
 
@@ -111,3 +112,8 @@ update public.master_items m set active = false
 where m.kind = 'nhom_khach' and m.active
   and m.name in ('Đại lý cấp 1', 'Đại lý cấp 2', 'Cửa hàng', 'Thợ / đội thi công', 'Công trình', 'Khách lẻ')
   and not exists (select 1 from public.customers c where c.cust_group = m.name);
+
+-- ---------- 4. Link mạng xã hội của khách (bản 9.1, 06/12/2026) ----------
+alter table public.customers add column if not exists tiktok text not null default '';
+alter table public.customers add column if not exists facebook text not null default '';
+alter table public.customers add column if not exists youtube text not null default '';

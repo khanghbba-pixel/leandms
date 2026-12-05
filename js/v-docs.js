@@ -10,6 +10,13 @@
   function docList(v, cfg, params) {
     const thu = cfg.type === 'order', mgr = D.isMgr();
     const ps = o => D.calc.payState(cfg, o);
+    // Bản 9.1: nợ quá hạn (NQH) của 1 đơn bán = số còn phải thu khi đơn đã quá số ngày được nợ (hồ sơ khách, nhóm, mặc định; chưa đặt thì 30 ngày)
+    const nqh = o => {
+      if (!thu || !cfg.counted.includes(o.status)) return 0;
+      const l = ps(o)?.left || 0; if (l <= 0) return 0;
+      const c = S.customers.find(x => x.id === o.partner_id), dd = (D.debtTerms ? D.debtTerms(c).days : null) ?? 30;
+      return D.daysSince(o.order_date) > dd ? l : 0;
+    };
     const payKey = o => { const p = ps(o); return !p ? 'Đã huỷ' : p.left <= 0 ? (thu ? 'Đã thu đủ' : 'Đã trả đủ') : p.paid > 0 ? (thu ? 'Thu một phần' : 'Trả một phần') : (thu ? 'Chưa thu' : 'Chưa trả'); };
     const listVal = o => sum(o.items, i => Number(i.qty) * Number(i.price));
     const discVal = o => Math.round(listVal(o) - o.subtotal + Number(o.discount));
@@ -29,6 +36,7 @@
       { key: 'total', label: 'Tổng tiền', get: o => Number(o.total), align: 'r', sum: true, metaSum: true },
       { key: 'paid', label: cfg.paidLabel, get: o => ps(o)?.paid || 0, align: 'r', sum: true, optional: 'hide' },
       { key: 'left', label: cfg.leftLabel, get: o => ps(o)?.left || 0, align: 'r', sum: true, metaSum: true, render: o => { const l = ps(o)?.left || 0; return l > 0 ? `<span class="owe">${money(l)}</span>` : '<span class="muted">0 ₫</span>'; } },
+      ...(thu ? [{ key: 'nqh', label: 'Nợ quá hạn', get: nqh, align: 'r', sum: true, optional: 'hide', render: o => { const x = nqh(o); return x > 0 ? `<span class="owe">${money(x)}</span>` : ''; } }] : []),
       ...(thu && mgr ? [
         { key: 'gp', label: 'Lãi gộp', get: o => (o.status === 'huy' ? 0 : Math.round(o.total - D.calc.orderCost(o))), align: 'r', sum: true, optional: 'hide' },
         { key: 'comm', label: 'Hoa hồng', get: o => sum(D.commOf(o.id), l => D.commAmount(l, o)), align: 'r', sum: true, optional: 'hide' }
@@ -73,6 +81,8 @@
         { label: 'Xoá', danger: true, mgr: true, only: o => !cfg.stockOn.includes(o.status), none: 'Chứng từ đã xuất / nhập kho phải Huỷ trước rồi mới xoá', confirm: rs => ['Xoá vĩnh viễn ' + rs.length + ' chứng từ?', 'Xoá hẳn chứng từ và dòng hàng, không khôi phục được.', 'Xoá vĩnh viễn'], run: rs => D.bulkRun(rs, o => D.Store.deleteDoc(cfg.type, o.id), 'Đã xoá') }
       ],
       columns,
+      // Thẻ điện thoại: đơn quá hạn nợ thì hiện "NQH <số tiền>" dưới tổng tiền
+      ...(thu ? { phoneSub: o => { const x = nqh(o); return x > 0 ? `<span class="owe">NQH ${money(x)}</span>` : ''; } } : {}),
       staff: thu ? { of: o => D.salesOf(o), group: 'Nhân viên bán hàng' } : { of: o => o.created_by, group: 'Người tạo' },
       searchFields: [
         { key: 'code', label: 'Mã', get: o => o.code },
