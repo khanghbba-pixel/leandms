@@ -874,8 +874,11 @@ tr.late td:nth-child(2){color:var(--warn);font-weight:600}
 .m2o>input{flex:1;min-width:0;width:100%;padding-right:34px}
 .m2o-caret{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:28px;height:28px;display:grid;place-items:center;border:0;background:transparent;color:var(--muted);border-radius:6px;cursor:pointer}
 .m2o-caret:hover{background:var(--surface-2);color:var(--ink)}
-.m2o-open{flex:none;display:grid;place-items:center;width:32px;height:32px;margin-left:4px;border-radius:8px;color:var(--accent)}
-.m2o-open:hover{background:var(--surface-2)}
+/* Có nút Xem: mũi tên nằm trong ô nhập, không đè lên nút */
+.m2o:has(>.m2o-open:not([hidden]))>.m2o-caret{position:static;transform:none;flex:none;margin-left:-32px}
+.m2o-open{flex:none;display:inline-flex;align-items:center;gap:2px;height:32px;padding:0 8px 0 12px;margin-left:6px;border-radius:16px;color:var(--accent);background:var(--surface-2);font-size:14px;font-weight:500;text-decoration:none;white-space:nowrap}
+.m2o-open:hover{background:var(--fill)}
+@media (pointer:coarse){.m2o-open{height:36px;padding:0 10px 0 14px}}
 .m2o-open[hidden]{display:none}
 .m2o.ro>input{padding-right:8px}
 .m2o-menu{position:fixed;z-index:70;list-style:none;margin:0;padding:6px;max-width:min(460px,calc(100vw - 16px));max-height:320px;overflow:auto;background:var(--surface);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.18),0 0 0 .5px var(--line)}
@@ -1604,7 +1607,8 @@ table td.r,table th.r{white-space:nowrap}
 .prl-tbl tr.ro td small{display:block;margin:2px 0 0}
 .prl-tbl td.r{text-align:right;white-space:nowrap}
 /* Ô many2one trong bảng quy tắc: nút "Mở hồ sơ" nằm trong ô để mọi ô cùng bề rộng với ô "Áp cho" */
-.prl-tbl .m2o .m2o-open{position:absolute;right:32px;top:50%;transform:translateY(-50%);width:26px;height:26px;margin:0}
+.prl-tbl .m2o .m2o-open{position:absolute;right:32px;top:50%;transform:translateY(-50%);width:26px;height:26px;margin:0;padding:0;justify-content:center;background:none}
+.prl-tbl .m2o-open-t{display:none}
 .prl-tbl .m2o:has(.m2o-open:not([hidden]))>input{padding-right:62px}
 .pl-try{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
 .pl-try>.m2o{flex:1 1 220px}

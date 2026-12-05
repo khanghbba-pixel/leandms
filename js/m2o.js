@@ -73,7 +73,8 @@
     caret.innerHTML = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     const link = document.createElement('a');
     link.className = 'm2o-open'; link.title = 'Mở hồ sơ'; link.setAttribute('aria-label', 'Mở hồ sơ');
-    link.innerHTML = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M5.5 3H3v8h8V8.5M8 2h4v4M12 2 6.5 7.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    // Bản 9.1: nút chữ "Xem" + mũi tên thay icon mở cửa sổ (icon nhỏ khó hiểu, khó bấm trên điện thoại)
+    link.innerHTML = '<span class="m2o-open-t">Xem</span><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     if (!ro) box.append(caret);
     if (o.href) box.append(link);
     const syncLink = () => { if (!o.href) return; link.hidden = !cur; if (cur) link.href = o.href(cur); };
