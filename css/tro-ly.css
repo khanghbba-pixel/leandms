@@ -46,3 +46,22 @@
 @media print{.tl-root{display:none!important}}
 /* Bản 9.1: trên điện thoại nút trợ lý đứng trên nút + nổi và thanh tab dưới, không đè nhau */
 @media (max-width:899px){.tl-fab{right:20px;bottom:calc(144px + env(safe-area-inset-bottom));width:48px;height:48px}body.in-form .tl-fab,body.at-home .tl-fab,body.at-khac .tl-fab,body.no-fab .tl-fab{bottom:calc(76px + env(safe-area-inset-bottom))}}
+/* Bản 9.1: phóng to khung chat, tin hệ thống nhỏ, mục Nguồn mở ra được */
+.tl-head .tl-big{display:grid;place-items:center}
+.tl-x:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.tl-panel.big{width:min(960px,calc(100vw - 40px));height:calc(100vh - 40px)}
+.tl-panel.big .tl-msg{max-width:min(760px,92%)}
+.tl-msg.tl-sys{align-self:center;background:transparent;padding:0 8px;font-size:12px;color:var(--muted)}
+.tl-src{margin-top:8px;border-top:.5px solid var(--line);padding-top:6px;font-size:13px}
+.tl-src summary{cursor:pointer;color:var(--accent);font-weight:600;list-style:none;min-height:28px;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.tl-src summary::-webkit-details-marker{display:none}
+.tl-src summary::before{content:'›';display:inline-block;transition:transform .15s}
+.tl-src[open] summary::before{transform:rotate(90deg)}
+.tl-src summary .tl-dim{font-weight:400}
+.tl-src ol{margin:4px 0;padding-left:22px;max-height:260px;overflow-y:auto}
+.tl-panel.big .tl-src ol{max-height:none}
+.tl-src li{margin:3px 0}
+.tl-src p{margin:6px 0 0}
+.tl-src-g + .tl-src-g{margin-top:6px}
+@media (max-width:899px){.tl-head .tl-big{display:none}.tl-panel.big{width:auto;height:auto}}
+@media (prefers-reduced-motion:reduce){.tl-src summary::before{transition:none}}

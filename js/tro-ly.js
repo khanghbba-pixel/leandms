@@ -47,24 +47,31 @@
   // Ngữ cảnh = góc nhìn: đổi gợi ý, câu hỏi được trả lời và cách hiểu câu mơ hồ. Quyền xem số liệu vẫn theo vai trò + RLS.
   const CTX = {
     ban_hang: { label: 'Bán hàng', sub: 'Đơn, tồn kho báo khách, công nợ, doanh số',
-      y: ['tra_don', 'don_cua_toi', 'ton_kho', 'cong_no', 'khach', 'doanh_so', 'ban_chay', 'viec'],
+      y: ['tra_don', 'don_cua_toi', 'ton_kho', 'cong_no', 'khach', 'top_khach', 'doanh_so', 'ban_chay', 'viec'],
       chips: ['Đơn của tôi', 'Còn máy mài không?', 'Khách nào còn nợ?', 'Doanh số tháng này', 'Việc hôm nay'] },
     kho: { label: 'Kho', sub: 'Tồn kho, hàng sắp hết, phiếu chờ xuất',
       y: ['tra_don', 'ton_kho', 'cho_xuat', 'ban_chay', 'viec'],
       chips: ['Phiếu chờ xuất', 'Hàng sắp hết', 'Hết hàng', 'Bán chạy tháng này', 'Việc hôm nay'] },
     tai_chinh: { label: 'Tài chính', sub: 'Công nợ, tiền đã thu, chưa xuất hoá đơn',
-      y: ['tra_don', 'cong_no', 'thu_tien', 'chua_hoa_don', 'khach', 'doanh_so', 'viec'],
+      y: ['tra_don', 'cong_no', 'thu_tien', 'chua_hoa_don', 'khach', 'top_khach', 'doanh_so', 'viec'],
       chips: ['Khách nào còn nợ?', 'Thu tiền tháng này', 'Chưa xuất hoá đơn', 'Doanh số tháng này', 'Việc hôm nay'] },
     quan_ly: { label: 'Quản lý', sub: 'Mọi mảng, doanh số cả công ty', mgr: true,
-      y: ['tra_don', 'don_cua_toi', 'ton_kho', 'cho_xuat', 'cong_no', 'thu_tien', 'chua_hoa_don', 'khach', 'doanh_so', 'ban_chay', 'viec'],
-      chips: ['Doanh số tháng này', 'Khách nào còn nợ?', 'Thu tiền tháng này', 'Phiếu chờ xuất', 'Hàng sắp hết'] }
+      y: ['tra_don', 'don_cua_toi', 'ton_kho', 'cho_xuat', 'cong_no', 'thu_tien', 'chua_hoa_don', 'khach', 'top_khach', 'doanh_so', 'ban_chay', 'viec'],
+      chips: ['Doanh số tháng này', 'Khách mua nhiều nhất', 'Khách nào còn nợ?', 'Thu tiền tháng này', 'Phiếu chờ xuất', 'Hàng sắp hết'] }
   };
-  const ALWAYS = ['huong_dan', 'chao', 'khong_ro'];
+  const ALWAYS = ['huong_dan', 'chao', 'gioi_thieu', 'khong_ro'];
   const ctxList = mgr => Object.keys(CTX).filter(k => mgr || !CTX[k].mgr);
   // Câu hỏi ngoài ngữ cảnh: trả lời ngữ cảnh nào lo được (null nếu ngữ cảnh hiện tại lo được)
   function ctxFor(y, ctx, mgr) {
     if (ALWAYS.includes(y) || (CTX[ctx] && CTX[ctx].y.includes(y))) return null;
     return ctxList(mgr).find(k => CTX[k].y.includes(y)) || 'none';
+  }
+  // Bản 9.1: tự chọn ngữ cảnh theo câu hỏi, không bắt người dùng bấm xác nhận.
+  // Quản lý hỏi ngoài ngữ cảnh thì về Quản lý (xem cả công ty), nhân viên thì về ngữ cảnh đầu tiên lo được câu đó.
+  function autoCtx(y, ctx, mgr) {
+    const o = ctxFor(y, ctx, mgr);
+    if (!o || o === 'none') return o;
+    return mgr && CTX.quan_ly.y.includes(y) ? 'quan_ly' : o;
   }
 
   // ---------- Đoán ý bằng quy tắc (dự phòng, không cần mạng) ----------
@@ -76,7 +83,10 @@
     if (k) out.khach = k[0];
     out.ky = /hom nay|today/.test(t) ? 'hom_nay' : /7 ngay|tuan/.test(t) ? '7_ngay' : /thang truoc/.test(t) ? 'thang_truoc' : /quy/.test(t) ? 'quy_nay' : /nam nay|ca nam/.test(t) ? 'nam_nay' : /tat ca|tu truoc/.test(t) ? 'tat_ca' : 'thang_nay';
     if (code) return { y: 'tra_don', ma_don: 'DH' + code[1].padStart(5, '0') };
+    if (/lam (duoc )?(nhung )?gi|giup (duoc )?(gi|nhung gi)|biet (lam )?gi|ban la ai|hoi (duoc )?(nhung )?gi|chuc nang/.test(t)) return { y: 'gioi_thieu' };
     if (/^(xin )?chao|^hi\b|^hello|cam on|thank/.test(t)) return { y: 'chao' };
+    // Khách mua nhiều nhất / mang lại doanh số lớn nhất
+    if (/khach/.test(t) && !/\bno\b|cong no|chua tra/.test(t) && /nhieu nhat|lon nhat|cao nhat|top|kiem (duoc )?nhieu|mua nhieu|doanh so cao|vip|xep hang/.test(t)) return { ...out, y: 'top_khach' };
     if (/lam sao|cach |the nao|o dau|huong dan|bam (nut )?nao/.test(t)) return { y: 'huong_dan' };
     if (/hoa don|xuat hd|\bhd\b/.test(t) && /chua|con|nao/.test(t)) return { y: 'chua_hoa_don' };
     if (/phieu (cho )?xuat|cho xuat|can xuat|chua giao|can giao|cho giao/.test(t) || (ctx === 'kho' && /don (dang )?cho|don chua/.test(t))) return { y: 'cho_xuat' };
@@ -114,6 +124,33 @@
   const link = (href, text) => `<a href="#/${href}" data-tl-go>${esc(text)}</a>`;
   const ul = rows => `<ul class="tl-list">${rows.map(r => `<li>${r}</li>`).join('')}</ul>`;
 
+  // ---------- Nguồn: các bản ghi đã dùng để tính câu trả lời (bản 9.1) ----------
+  // answer() ghi lại từng nhóm bản ghi; khung chat hiện "Nguồn: ..." mở ra xem, bấm từng dòng để mở bản ghi
+  let SRC = [];
+  const use = (label, rows) => { if (rows && rows.length) SRC.push({ label, rows }); };
+  const srcOrder = (o, d) => ({ href: 'ban-hang/' + o.id, t: o.code, s: [o.partner_name, fmtDate(o.order_date), money(o.total)].filter(Boolean).join(' · ') });
+  const srcProd = (p, q) => ({ href: 'san-pham/' + p.id, t: p.name, s: `tồn ${num(q)} ${p.unit || ''}`.trim() });
+  const srcPick = p => ({ href: 'kho/phieu/' + p.id, t: p.code, s: [p.partner_name, p.src_code, fmtDate(String(p.done_at || p.pick_date || '').slice(0, 10))].filter(Boolean).join(' · ') });
+  const srcCust = (c, extra) => ({ href: 'khach-hang/' + c.id, t: c.name, s: extra || '' });
+  const SRC_MAX = 60;
+  function srcHtml(src) {
+    if (!src || !src.length) return '';
+    const n = src.reduce((s, g) => s + g.rows.length, 0);
+    const at = new Date();
+    const hm = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+    return `<details class="tl-src"><summary>Nguồn: ${src.map(g => `${g.rows.length} ${esc(g.label)}`).join(', ')} <span class="tl-dim">· tra lúc ${hm}</span></summary>` +
+      src.map(g => `<div class="tl-src-g">${src.length > 1 ? `<div class="tl-dim">${esc(g.label)}</div>` : ''}<ol>${g.rows.slice(0, SRC_MAX).map(r =>
+        `<li><a href="#/${r.href}" data-tl-go>${esc(r.t)}</a>${r.s ? ` <span class="tl-dim">${esc(r.s)}</span>` : ''}</li>`).join('')}</ol>${g.rows.length > SRC_MAX ? `<div class="tl-dim">và ${g.rows.length - SRC_MAX} bản ghi khác</div>` : ''}</div>`).join('') +
+      `<p class="tl-dim">Tính từ dữ liệu đang tải trong app, theo quyền xem của bạn${n ? '' : ''}.</p></details>`;
+  }
+
+  // Trả lời kèm nguồn: { html, sources }
+  function answerFull(intent, map, d = D()) {
+    SRC = [];
+    const html = answer(intent, map, d);
+    const sources = SRC; SRC = [];
+    return { html, sources };
+  }
   function answer(intent, map, d = D()) {
     const S = d.S, me = S.me || {}, mgr = d.isMgr();
     const OD = d.DOCS.order;
@@ -121,12 +158,19 @@
     const custOf = tok => tok && map[tok] ? S.customers.find(c => c.id === map[tok].id) : null;
     switch (intent.y) {
       case 'chao': return esc(intent.tra_loi || 'Chào bạn! Bạn cần tra đơn, tồn kho, công nợ hay doanh số?');
+      case 'gioi_thieu': return 'Mình tra số liệu ngay trong LeanDMS, theo quyền xem của bạn. Bạn hỏi kiểu:' + ul([
+        '<b>Đơn hàng:</b> "đơn DH00093", "đơn của tôi"', '<b>Kho:</b> "còn máy mài không?", "hàng sắp hết", "phiếu chờ xuất"',
+        '<b>Công nợ, tiền:</b> "khách nào còn nợ?", "thu tiền tháng này", "chưa xuất hoá đơn"',
+        '<b>Doanh số:</b> "doanh số tháng này", "bán chạy quý này", "khách nào mua nhiều nhất năm nay"',
+        '<b>Khách:</b> "khách Minh Phú mua gì gần đây"', '<b>Việc:</b> "việc hôm nay", "làm sao tạo đơn"']) +
+        '<span class="tl-dim">Mình không viết văn, không trả lời kiến thức ngoài app.</span>';
       case 'huong_dan': return intent.tra_loi
         ? esc(intent.tra_loi).replace(/\n/g, '<br>')
         : 'Mình chưa trả lời được câu hướng dẫn lúc này (trợ lý AI đang bận). Bạn xem mục Hướng dẫn trong app, hoặc hỏi tra cứu số liệu nhé.';
       case 'tra_don': {
         const o = S.orders.find(x => String(x.code).toUpperCase() === intent.ma_don);
         if (!o) return `Không thấy đơn <b>${esc(intent.ma_don)}</b> (hoặc bạn không có quyền xem đơn này).`;
+        use('đơn bán', [srcOrder(o)]);
         const ps = d.calc.payState(OD, o);
         const items = (o.items || []).slice(0, 6).map(i => `${esc(i.product_name)}: ${num(i.qty)} ${esc(i.unit || '')}`);
         return `${link('ban-hang/' + o.id, o.code)} · ${esc(o.partner_name)}<br>Ngày ${fmtDate(o.order_date)} · ${esc(OD.STATUS[o.status]?.label || o.status)} · Tổng <b>${money(o.total)}</b>` +
@@ -138,6 +182,7 @@
           .filter(x => !OD.final.includes(x.o.status) || (counted(x.o) && x.ps && x.ps.left > 0))
           .sort((a, b) => String(b.o.order_date).localeCompare(String(a.o.order_date))).slice(0, 8);
         if (!os.length) return 'Bạn không có đơn nào đang dở hay còn nợ. 👍';
+        use('đơn bán', os.map(x => srcOrder(x.o)));
         return `Đơn của bạn đang dở hoặc còn phải thu (${os.length}):` + ul(os.map(({ o, ps }) =>
           `${link('ban-hang/' + o.id, o.code)} ${esc(o.partner_name)} · ${esc(OD.STATUS[o.status]?.label || '')}${ps && ps.left > 0 && counted(o) ? ` · còn <b>${money(ps.left)}</b>` : ''}`));
       }
@@ -150,6 +195,7 @@
         if (f === 'het') rows = rows.filter(r => r.q <= 0);
         if (!rows.length) return intent.tu_khoa ? `Không thấy sản phẩm khớp "<b>${esc(intent.tu_khoa)}</b>"${f !== 'tat_ca' ? ' trong nhóm này' : ''}.` : f === 'sap_het' ? 'Chưa có mặt hàng nào dưới mức tối thiểu.' : f === 'het' ? 'Không có mặt hàng nào hết hàng.' : 'Chưa có sản phẩm.';
         rows.sort((a, b) => (f === 'tat_ca' && intent.tu_khoa ? b.q - a.q : a.q - b.q));
+        use('sản phẩm', rows.map(r => srcProd(r.p, r.q)));
         const head = f === 'sap_het' ? 'Hàng sắp hết (dưới mức tối thiểu)' : f === 'het' ? 'Hàng hết hoặc tồn âm' : 'Tồn kho';
         return `${head}${rows.length > 10 ? ` (10/${rows.length} mặt hàng)` : ''}:` + ul(rows.slice(0, 10).map(r =>
           `${link('san-pham/' + r.p.id, r.p.name)}: <b>${num(r.q)}</b> ${esc(r.p.unit || '')}${r.min ? ` <span class="tl-dim">(tối thiểu ${num(r.min)})</span>` : ''}`));
@@ -158,6 +204,7 @@
         const pk = (S.pickings || []).filter(p => p.type === 'xuat' && (p.status === 'san_sang' || p.status === 'nhap'))
           .sort((a, b) => String(a.pick_date || '').localeCompare(String(b.pick_date || '')));
         if (!pk.length) return 'Không có phiếu xuất nào đang chờ. 👍';
+        use('phiếu xuất', pk.map(srcPick));
         return `Có ${pk.length} phiếu xuất đang chờ giao${pk.length > 8 ? ' (8 phiếu cũ nhất)' : ''}:` + ul(pk.slice(0, 8).map(p =>
           `${link('kho/phieu/' + p.id, p.code)} ${esc(p.partner_name || '')}${p.src_code ? ` · ${esc(p.src_code)}` : ''} · ${num((p.items || []).reduce((s, i) => s + (Number(i.qty) || 0), 0))} sp`));
       }
@@ -169,7 +216,9 @@
         const total = ps.reduce((s, p) => s + (Number(p.amount) || 0), 0);
         const who = c ? ` từ ${link('khach-hang/' + c.id, c.name)}` : '';
         if (!ps.length) return `Chưa có phiếu thu nào${who} ${PERIOD_LABEL[ky]}.`;
-        const recent = ps.slice().sort((x, y) => String(y.pay_date).localeCompare(String(x.pay_date))).slice(0, 5);
+        const all = ps.slice().sort((x, y) => String(y.pay_date).localeCompare(String(x.pay_date)));
+        use('phiếu thu', all.map(p => { const cu = p.customer_id && S.customers.find(x => x.id === p.customer_id); return { href: 'cong-no/phieu', t: p.code || fmtDate(p.pay_date), s: [p.code ? fmtDate(p.pay_date) : '', cu ? cu.name : 'Thu khác', money(p.amount)].filter(Boolean).join(' · ') }; }));
+        const recent = all.slice(0, 5);
         return `Đã thu${who} ${PERIOD_LABEL[ky]}: <b>${money(total)}</b> (${ps.length} phiếu). Gần nhất:` + ul(recent.map(p => {
           const cu = p.customer_id && S.customers.find(x => x.id === p.customer_id);
           return `${fmtDate(p.pay_date)} · ${cu ? esc(cu.name) : 'Thu khác'} · <b>${money(p.amount)}</b>`;
@@ -181,6 +230,7 @@
           && !inv.some(r => r.picking_id === p.id && r.status !== 'huy') && S.orders.some(o => o.id === p.src_id && o.status !== 'huy'))
           .sort((a, b) => String(b.done_at || b.pick_date || '').localeCompare(String(a.done_at || a.pick_date || '')));
         if (!pk.length) return 'Mọi lần giao đều đã đề nghị xuất hoá đơn. 👍';
+        use('phiếu xuất', pk.map(srcPick));
         return `Có ${pk.length} lần giao chưa đề nghị xuất hoá đơn${pk.length > 8 ? ' (8 lần gần nhất)' : ''}:` + ul(pk.slice(0, 8).map(p =>
           `${link('kho/phieu/' + p.id, p.code)} ${esc(p.partner_name || '')} · ${esc(p.src_code || '')} · ${fmtDate(String(p.done_at || p.pick_date || '').slice(0, 10))}`)) + link('hoa-don', 'Mở Đề nghị xuất hoá đơn');
       }
@@ -190,12 +240,17 @@
         if (c) {
           const r = led[c.id];
           if (!r || r.balance <= 0) return `${link('khach-hang/' + c.id, c.name)} không còn nợ.`;
+          use('khách', [srcCust(c, 'còn nợ ' + money(r.balance))]);
+          const OD2 = d.DOCS.order;
+          use('đơn còn phải thu', S.orders.filter(o => o.partner_id === c.id && OD2.counted.includes(o.status)).map(o => ({ o, ps: d.calc.payState(OD2, o) })).filter(x => x.ps && x.ps.left > 0)
+            .sort((a, b) => String(a.o.order_date).localeCompare(String(b.o.order_date))).map(x => ({ ...srcOrder(x.o), s: `${fmtDate(x.o.order_date)} · còn ${money(x.ps.left)}` })));
           const ag = d.AGING.map((a, i) => r.aging[i] > 0 ? `${a}: ${money(r.aging[i])}` : '').filter(Boolean);
           return `${link('khach-hang/' + c.id, c.name)} còn nợ <b>${money(r.balance)}</b>.` + (ag.length ? ul(ag.map(esc)) : '');
         }
         const rows = Object.values(led).filter(r => r.balance > 0).sort((a, b) => b.balance - a.balance);
         if (!rows.length) return 'Không có khách nào còn nợ.';
         const total = rows.reduce((s, r) => s + r.balance, 0);
+        use('khách còn nợ', rows.map(r => { const cu = S.customers.find(x => x.id === r.id); return cu ? srcCust(cu, 'còn nợ ' + money(r.balance)) : null; }).filter(Boolean));
         return `Tổng phải thu <b>${money(total)}</b> từ ${rows.length} khách. Nợ nhiều nhất:` + ul(rows.slice(0, 8).map(r => {
           const cu = S.customers.find(x => x.id === r.id);
           return `${cu ? link('khach-hang/' + cu.id, cu.name) : 'Khách #' + r.id}: <b>${money(r.balance)}</b>${r.aging[3] > 0 ? ' <span class="tl-warn">có nợ trên 90 ngày</span>' : ''}`;
@@ -209,6 +264,7 @@
         const mine = !mgr || intent.ctx === 'ban_hang';
         if (mine) os = os.filter(o => d.salesOf(o) === me.id);
         const who = mine ? ' của bạn' : '';
+        use('đơn bán', os.slice().sort((x, y) => String(y.order_date).localeCompare(String(x.order_date))).map(o => srcOrder(o)));
         if (intent.y === 'ban_chay') {
           const m = new Map();
           os.forEach(o => (o.items || []).forEach(i => { const k = i.product_id || i.product_name; const p = i.product_id && S.products.find(z => z.id === i.product_id); const x = m.get(k) || { name: p ? p.name : i.product_name, unit: p ? p.unit : i.unit, q: 0, v: 0 }; x.q += Number(i.qty) || 0; x.v += d.lineAmt(i); m.set(k, x); }));
@@ -224,12 +280,32 @@
         }
         return html;
       }
+      case 'top_khach': {
+        const ky = intent.ky || 'thang_nay';
+        const [a, b] = periodRange(ky);
+        let os = S.orders.filter(o => counted(o) && o.order_date >= a && o.order_date <= b);
+        const mine = !mgr || intent.ctx === 'ban_hang';
+        if (mine) os = os.filter(o => d.salesOf(o) === me.id);
+        const who = mine ? ' của bạn' : '';
+        const m = new Map();
+        os.forEach(o => { const x = m.get(o.partner_id) || { id: o.partner_id, name: o.partner_name, v: 0, n: 0 }; x.v += Number(o.total) || 0; x.n++; m.set(o.partner_id, x); });
+        const top = [...m.values()].sort((x, y) => y.v - x.v);
+        if (!top.length) return `Chưa có đơn nào${who} ${PERIOD_LABEL[ky]}.`;
+        const total = top.reduce((s, x) => s + x.v, 0);
+        use('khách', top.map(x => { const cu = S.customers.find(c => c.id === x.id); return { href: cu ? 'khach-hang/' + cu.id : 'ban-hang', t: cu ? cu.name : x.name, s: `${money(x.v)} · ${x.n} đơn` }; }));
+        return `Khách mua nhiều nhất${who} ${PERIOD_LABEL[ky]} (theo doanh số, ${top.length} khách, tổng ${money(total)}):` + ul(top.slice(0, 8).map(x => {
+          const cu = S.customers.find(c => c.id === x.id);
+          return `${cu ? link('khach-hang/' + cu.id, cu.name) : esc(x.name)}: <b>${money(x.v)}</b> <span class="tl-dim">${x.n} đơn · ${Math.round(x.v / total * 100)}%</span>`;
+        }));
+      }
       case 'khach': {
         const c = custOf(intent.khach);
         if (!c) return 'Bạn gõ đúng tên khách giúp mình nhé (vd "khách Minh Phú mua gì gần đây").';
         const st = d.custStats(c);
         const bal = d.calc.balanceOf('customer', c.id);
         const last = (st.orders || []).slice(-3).reverse();
+        use('khách', [srcCust(c)]);
+        use('đơn bán', (st.orders || []).slice().reverse().map(o => srcOrder(o)));
         return `${link('khach-hang/' + c.id, c.name)}: ${st.n} đơn, tổng ${money(st.revenue)}` + (st.last ? `, lần cuối ${fmtDate(st.last)}` : '') + `. ${bal > 0 ? `Còn nợ <b>${money(bal)}</b>.` : 'Không còn nợ.'}` +
           (last.length ? ul(last.map(o => `${link('ban-hang/' + o.id, o.code)} ${fmtDate(o.order_date)} · ${money(o.total)}`)) : '');
       }
@@ -237,12 +313,13 @@
         const t = ymd(new Date());
         const acts = (S.activities || []).filter(a => a.user_id === me.id).sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)));
         if (!acts.length) return 'Bạn không có việc nào đang chờ. 🎉';
+        use('việc', acts.map(a => ({ href: 'viec', t: a.summary || d.ACT?.[a.kind]?.label || 'Việc', s: 'hạn ' + fmtDate(a.due_date) })));
         const late = acts.filter(a => a.due_date < t).length;
         return `Bạn có ${acts.length} việc${late ? `, <span class="tl-warn">${late} việc quá hạn</span>` : ''}:` + ul(acts.slice(0, 8).map(a =>
           `${a.due_date < t ? '⚠️ ' : ''}${esc(a.summary || d.ACT?.[a.kind]?.label || 'Việc')} · hạn ${fmtDate(a.due_date)}`)) + link('viec', 'Mở Việc cần làm');
       }
       default:
-        return 'Mình chỉ trả lời được về đơn hàng, tồn kho, phiếu xuất, công nợ, tiền thu, hoá đơn, doanh số, khách hàng, việc cần làm và cách dùng LeanDMS. Thử một câu gợi ý bên dưới nhé.';
+        return 'Câu này mình chưa hiểu. Bạn hỏi về đơn hàng, tồn kho, phiếu xuất, công nợ, tiền thu, hoá đơn, doanh số, khách mua nhiều nhất, việc cần làm hoặc cách dùng LeanDMS nhé. Gõ "bạn làm được gì" để xem ví dụ.';
     }
   }
 
@@ -276,15 +353,17 @@
     const d = D();
     const { text, map } = mask(q, d.S.customers);
     let intent = await remoteIntent(text, ctx);
+    if (intent && intent.y === 'khong_ro') { const ri = ruleIntent(text, ctx); if (ri.y !== 'khong_ro') intent = ri; }
     const viaAi = !!intent;
     if (!intent) intent = ruleIntent(text, ctx);
     intent.ctx = ctx;
     if (intent.khach && !map[intent.khach]) delete intent.khach;
     if (['khach', 'cong_no'].includes(intent.y) && !intent.khach) { const k = Object.keys(map)[0]; if (k && intent.y === 'khach') intent.khach = k; }
-    const other = ctxFor(intent.y, ctx, d.isMgr());
-    if (other === 'none') return { html: 'Câu này nằm ngoài phần bạn được xem trong trợ lý.', intent, viaAi };
-    if (other) return { html: `Câu này thuộc ngữ cảnh <b>${esc(CTX[other].label)}</b>. <button type="button" class="tl-chip" data-tl-ctx="${other}" data-tl-q="${esc(q)}">Chuyển sang ${esc(CTX[other].label)} và hỏi lại</button>`, intent, viaAi };
-    return { html: answer(intent, map, d), intent, viaAi };
+    const other = autoCtx(intent.y, ctx, d.isMgr());
+    if (other === 'none') return { html: 'Câu này nằm ngoài phần bạn được xem trong trợ lý.', intent, viaAi, sources: [] };
+    if (other) intent.ctx = other;   // tự chuyển, giao diện chỉ báo 1 dòng nhỏ
+    const r = answerFull(intent, map, d);
+    return { html: r.html, sources: r.sources, intent, viaAi, ctx: other || ctx };
   }
 
   // ---------- Giao diện ----------
@@ -299,7 +378,7 @@
     root.querySelector('.tl-ctx').innerHTML = ctxList(mgr).map(c => `<button type="button" data-c="${c}" aria-pressed="${c === k}">${esc(CTX[c].label)}</button>`).join('');
     root.querySelector('.tl-head .tl-dim').textContent = CTX[k].sub;
     root.querySelector('.tl-chips').innerHTML = CTX[k].chips.map(s => `<button type="button" class="tl-chip">${esc(s)}</button>`).join('');
-    if (announce) say('bot', `Đã chuyển sang ngữ cảnh <b>${esc(CTX[k].label)}</b>.`);
+    if (announce) say('bot tl-sys', `Ngữ cảnh: ${esc(CTX[k].label)}`);
   }
   function build() {
     root = document.createElement('div');
@@ -307,7 +386,7 @@
     root.innerHTML = `
       <button type="button" class="tl-fab" aria-label="Mở trợ lý" title="Trợ lý"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M12 3C6.9 3 3 6.5 3 10.8c0 2.4 1.2 4.5 3.2 6L5.5 21l4.1-2.4c.8.2 1.6.3 2.4.3 5.1 0 9-3.5 9-7.8S17.1 3 12 3Zm-4 9a1.2 1.2 0 1 1 0-2.4A1.2 1.2 0 0 1 8 12Zm4 0a1.2 1.2 0 1 1 0-2.4 1.2 1.2 0 0 1 0 2.4Zm4 0a1.2 1.2 0 1 1 0-2.4 1.2 1.2 0 0 1 0 2.4Z"/></svg></button>
       <section class="tl-panel" role="dialog" aria-label="Trợ lý LeanDMS" hidden>
-        <header class="tl-head"><b>Trợ lý</b><span class="tl-dim"></span><button type="button" class="tl-x" aria-label="Đóng">✕</button></header>
+        <header class="tl-head"><b>Trợ lý</b><span class="tl-dim"></span><button type="button" class="tl-x tl-big" aria-label="Phóng to khung chat" aria-pressed="false" title="Phóng to"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></button><button type="button" class="tl-x tl-close" aria-label="Đóng">✕</button></header>
         <div class="tl-ctx" role="group" aria-label="Ngữ cảnh"></div>
         <div class="tl-log" aria-live="polite"></div>
         <div class="tl-chips"></div>
@@ -317,17 +396,19 @@
     document.body.append(root);
     log = root.querySelector('.tl-log'); input = root.querySelector('input');
     const panel = root.querySelector('.tl-panel');
-    const open = v => { panel.hidden = !v; root.classList.toggle('open', v); if (v) { if (!log.childElementCount) say('bot', `Chào bạn 👋 Đang ở ngữ cảnh <b>${esc(CTX[ctx].label)}</b>: ${esc(CTX[ctx].sub.toLowerCase())}. Đổi ngữ cảnh ở hàng nút phía trên.`); setTimeout(() => input.focus(), 50); } };
+    const open = v => { panel.hidden = !v; root.classList.toggle('open', v); if (v) { if (!log.childElementCount) say('bot', `Chào bạn 👋 Cứ hỏi tự nhiên, trợ lý tự chọn ngữ cảnh hợp với câu hỏi. Mỗi câu trả lời có mục <b>Nguồn</b> để mở xem các bản ghi đã dùng.`); setTimeout(() => input.focus(), 50); } };
     root.querySelector('.tl-fab').onclick = () => open(panel.hidden);
-    root.querySelector('.tl-x').onclick = () => open(false);
+    root.querySelector('.tl-close').onclick = () => open(false);
+    const BIG_KEY = 'tl-big', bigBtn = root.querySelector('.tl-big');
+    const setBig = v => { panel.classList.toggle('big', v); bigBtn.setAttribute('aria-pressed', String(v)); bigBtn.setAttribute('aria-label', v ? 'Thu nhỏ khung chat' : 'Phóng to khung chat'); bigBtn.title = v ? 'Thu nhỏ' : 'Phóng to'; try { W.localStorage.setItem(BIG_KEY, v ? '1' : ''); } catch (_) { /* bỏ qua */ } };
+    bigBtn.onclick = () => setBig(!panel.classList.contains('big'));
+    try { if (W.localStorage.getItem(BIG_KEY)) setBig(true); } catch (_) { /* bỏ qua */ }
     root.querySelector('.tl-chips').addEventListener('click', e => { const b = e.target.closest('.tl-chip'); if (b) send(b.textContent); });
     root.querySelector('.tl-ctx').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b && b.dataset.c !== ctx) setCtx(b.dataset.c, true); });
     let saved = null; try { saved = W.localStorage.getItem(CTX_KEY); } catch (_) { /* bỏ qua */ }
     setCtx(saved || (D().isMgr() ? 'quan_ly' : 'ban_hang'));
     root.querySelector('.tl-form').onsubmit = e => { e.preventDefault(); send(input.value); };
     log.addEventListener('click', e => {
-      const sw = e.target.closest('[data-tl-ctx]');
-      if (sw) { setCtx(sw.dataset.tlCtx, true); send(sw.dataset.tlQ); return; }
       if (e.target.closest('[data-tl-go]') && matchMedia('(max-width:899px)').matches) open(false);
     });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) open(false); });
@@ -348,7 +429,9 @@
     try {
       if (!D().S.loadedAt) await D().loadAll?.();
       const r = await ask(q, ctx);
-      wait.remove(); say('bot', r.html);
+      wait.remove();
+      if (r.ctx && r.ctx !== ctx) { setCtx(r.ctx); say('bot tl-sys', `Tự chuyển sang ngữ cảnh ${esc(CTX[r.ctx].label)}`); }
+      say('bot', r.html + srcHtml(r.sources));
     } catch (e) {
       wait.remove(); say('bot', 'Có lỗi khi tra: ' + esc(e.message || e));
     } finally { busy = false; }
@@ -361,7 +444,7 @@
     if (root && on && ctx && !ctxList(D().isMgr()).includes(ctx)) setCtx(ctx);   // đổi vai trò: bỏ ngữ cảnh Quản lý nếu mất quyền
   }
 
-  W.DMS_TROLY = { mask, ruleIntent, answer, periodRange, norm, CTX, ctxFor, ctxList };
+  W.DMS_TROLY = { mask, ruleIntent, answer, answerFull, srcHtml, periodRange, norm, CTX, ctxFor, autoCtx, ctxList };
   if (typeof document !== 'undefined' && document.addEventListener) {
     document.addEventListener('DOMContentLoaded', () => { sync(); setInterval(sync, 1500); W.addEventListener('hashchange', sync); });
   }
