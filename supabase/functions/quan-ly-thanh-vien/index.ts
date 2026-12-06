@@ -49,8 +49,11 @@ Deno.serve(async (req) => {
     const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
     const { data: who } = await admin.auth.getUser(jwt);
     if (!who?.user) return json({ error: "Chưa đăng nhập" }, 401);
-    const { data: me } = await admin.from("profiles").select("role, active").eq("id", who.user.id).maybeSingle();
+    // select("*") để chạy được cả khi prod chưa có cột no_settings (SQL 14)
+    const { data: me } = await admin.from("profiles").select("*").eq("id", who.user.id).maybeSingle();
     if (!me || me.role !== "quan_ly" || !me.active) return json({ error: "Chỉ Quản lý được làm việc này" }, 403);
+    // Bản 9.5: Quản lý không có quyền Cài đặt thì không tạo tài khoản, không đặt lại mật khẩu người khác
+    if (me.no_settings) return json({ error: "Tài khoản của bạn không có quyền Cài đặt nên không quản lý thành viên được" }, 403);
 
     const body = await req.json().catch(() => ({}));
     const action = String(body.action ?? "");
