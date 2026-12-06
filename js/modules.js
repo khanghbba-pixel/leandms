@@ -36,7 +36,7 @@
         menu: [{ t: 'Đơn hàng', ch: [{ t: 'Theo giai đoạn (Kanban)', h: 'ban-hang/giai-doan' }, { t: 'Báo giá', h: 'ban-hang?status=moi' }, { t: 'Đơn bán', h: 'ban-hang' }, { t: 'Chi tiết đơn hàng', h: 'ban-hang/chi-tiet' }, { t: 'Đề nghị xuất hoá đơn', h: 'hoa-don' }] },
           { t: 'Khách hàng', ch: [{ t: 'Khách hàng', h: 'khach-hang' }, { t: 'Vòng đời mua hàng', h: 'khach-hang/vong-doi' }, { t: 'Khách hàng theo giai đoạn', h: 'khach-hang/giai-doan' }] },
           { t: 'Sản phẩm', ch: [{ t: 'Sản phẩm', h: 'san-pham' }, { t: 'Danh mục sản phẩm', h: 'san-pham/danh-muc' }, { t: 'Bảng giá', h: 'ban-hang/bang-gia' }, { t: 'Brand', h: 'san-pham/brand' }] },
-          { t: 'Kế hoạch bán hàng', ch: [{ t: 'Chương trình bán hàng', h: 'chuong-trinh' }, { t: 'Giao doanh số', h: 'giao-doanh-so' }, { t: 'Đội bán hàng', h: 'doi-ban-hang' }, { t: 'Báo cáo chương trình', h: 'chuong-trinh/bao-cao' }] },
+          { t: 'Kế hoạch bán hàng', ch: [{ t: 'Chương trình bán hàng', h: 'chuong-trinh' }, { t: 'Kế hoạch & Hành động', h: 'ke-hoach-hanh-dong' }, { t: 'Giao doanh số', h: 'giao-doanh-so' }, { t: 'Đội bán hàng', h: 'doi-ban-hang' }, { t: 'Báo cáo chương trình', h: 'chuong-trinh/bao-cao' }] },
           { t: 'Hoa hồng', ch: [{ t: 'Theo người hưởng', h: 'hoa-hong' }, { t: 'Chi tiết từng đơn', h: 'hoa-hong/chi-tiet' }, { t: 'Đối soát cộng tác viên', h: 'doi-soat-ctv', mgr: true }] },
           { t: 'Báo cáo', ch: [{ t: 'Phễu và doanh số theo nhân viên', h: 'ban-hang/pheu' }, { t: 'Khách hàng theo giai đoạn', h: 'khach-hang/giai-doan' }, { t: 'Báo cáo viếng thăm', h: 'vieng-tham/bao-cao' }, { t: 'Điểm kẹt bán hàng', h: 'ban-hang/diem-ket' }, { t: 'Phân tích bán hàng', h: 'ban-hang/phan-tich' }, { t: 'Phân tích giá bán', h: 'ban-hang/gia' }, { t: 'Chi tiết đơn hàng', h: 'ban-hang/chi-tiet' }, { t: 'Phân tích hoa hồng', h: 'hoa-hong/chi-tiet' }] },
           { t: 'Cấu hình', ch: [{ t: 'Danh mục khách hàng', h: 'cau-hinh/danh-muc' }, { t: 'Chính sách công nợ', h: 'cau-hinh/cong-no', mgr: true }, { t: 'Chính sách chiết khấu', h: 'chiet-khau' }, { t: 'Chính sách hoa hồng', h: 'hoa-hong/chinh-sach', mgr: true }, { t: 'Cộng tác viên', h: 'hoa-hong/ctv', mgr: true }] }] },
@@ -136,7 +136,9 @@
     { t: 'Thu tiền', i: 'cash', run: () => D.paymentSheet?.({ direction: 'thu', quick: true }) },
     { t: 'Thêm khách', i: 'userplus', h: 'khach-hang/moi' },
     // Bản 9.5: tạo nhanh chiến dịch (chương trình bán hàng), form chia nhóm như Thêm khách; chỉ Quản lý tạo được
-    ...(D.isMgr() ? [{ t: 'Chiến dịch', i: 'target', h: 'chuong-trinh/moi' }] : [])
+    ...(D.isMgr() ? [{ t: 'Chiến dịch', i: 'target', h: 'chuong-trinh/moi' }] : []),
+    // Bản 1.1.7 (GY-1226-007): kế hoạch tách nhóm Đại lý / Dự án, nằm cạnh Chiến dịch
+    { t: 'Kế hoạch & hành động', i: 'chart', h: 'ke-hoach-hanh-dong' }
   ];
   const quickRun = q => { if (q.run) q.run(); else location.hash = '#/' + q.h; };
   D.quickSheet = () => {

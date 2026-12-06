@@ -9,6 +9,10 @@
   const PER = { nam: 'Năm', quy: 'Quý', thang: 'Tháng', tuan: 'Tuần' };
   const LV = ['nam', 'quy', 'thang', 'tuan'];
   const SCOPE = { cong_ty: 'Công ty', nhom: 'Đội', nhan_vien: 'Nhân viên' };
+  // Bản 1.1.7 (GY-1226-007): nhóm khách của chỉ tiêu. Khách thuộc nhóm theo mã nhóm khách: DL... là Đại lý, DA... là Dự án
+  const SEG = { dai_ly: 'Đại lý', du_an: 'Dự án' };
+  const custSeg = c => { const g = String(c?.cust_group || '').trim().toUpperCase(); return g.startsWith('DL') ? 'dai_ly' : g.startsWith('DA') ? 'du_an' : ''; };
+  D.custSeg = custSeg;
   const DIM = { tong: 'Tổng doanh số', brand: 'Theo brand', categ: 'Theo danh mục sản phẩm', product: 'Theo sản phẩm', tinh: 'Theo tỉnh / thành', khach: 'Theo khách hàng' };
 
   // ---------- Ngày ----------
@@ -69,6 +73,7 @@
   // { rev, qty, orders, newc } của 1 chỉ tiêu trên khoảng ngày (mặc định đúng kỳ của nó)
   const actualOf = (g, from = g.date_from, to = g.date_to) => {
     let os = ordersFor(g, from, to);
+    if (g.cust_seg) os = os.filter(o => custSeg(custOf(o.partner_id)) === g.cust_seg);
     let rev = 0, qty = 0;
     if (['brand', 'categ', 'product'].includes(g.dim)) {
       const hit = lineHit(g);
@@ -86,7 +91,8 @@
 
   // ---------- Tên chỉ tiêu ----------
   const whoText = g => (g.scope === 'cong_ty' ? 'Công ty' : g.scope === 'nhom' ? 'Đội ' + teamName(g.team_id) : D.nameOf(g.profile_id));
-  const dimText = g => {
+  const dimText = g => (g.cust_seg && SEG[g.cust_seg] ? `Nhóm ${SEG[g.cust_seg]}: ` : '') + dimText0(g);
+  const dimText0 = g => {
     if (g.dim === 'tong') return 'Tổng doanh số';
     if (g.dim === 'brand') return 'Brand ' + ((S.brands || []).find(b => b.id === g.brand_id)?.name || '?');
     if (g.dim === 'categ') return 'Danh mục ' + (g.categ_id ? D.categFull(g.categ_id) : '?');
@@ -147,9 +153,9 @@
   }
 
   // Bảng trượt: tạo / sửa 1 chỉ tiêu
-  function goalSheet(g, { y } = {}) {
+  function goalSheet(g, { y, pre } = {}) {
     const isNew = !g, child = g && g.parent_id;
-    const r = g || { period_type: 'nam', scope: 'cong_ty', dim: 'tong', date_from: (y || D.today().slice(0, 4)) + '-01-01', province: '' };
+    const r = g || { period_type: 'nam', scope: 'cong_ty', dim: 'tong', date_from: (y || D.today().slice(0, 4)) + '-01-01', province: '', cust_seg: '', ...(pre || {}) };
     const y0 = r.date_from.slice(0, 4), m0 = Number(r.date_from.slice(5, 7));
     const sel = (name, opts, v, dis) => `<select name="${name}" ${dis ? 'disabled' : ''}>${opts.map(([k, l]) => `<option value="${esc(k)}" ${String(k) === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
     const m2o = (key, label, rel, val) => `<label class="field" data-show="${key}"><span>${label}</span><input type="hidden" name="${key}" value="${esc(val ?? '')}" data-rel="${rel}"><input class="m2o-txt" data-m2o-for="${key}" aria-label="${esc(label)}"></label>`;
@@ -168,6 +174,7 @@
       </div>
       <div class="g2f">
         <label class="field"><span>Chỉ tiêu cho</span>${sel('dim', Object.entries(DIM), r.dim, child)}</label>
+        <label class="field" data-show="seg"><span>Nhóm khách</span>${sel('cust_seg', [['', 'Mọi khách'], ['dai_ly', 'Đại lý (DLA, DLB, DLC...)'], ['du_an', 'Dự án (DA1, DA2, DA3...)']], r.cust_seg || '', child)}</label>
         ${m2o('brand_id', 'Brand', 'brands', r.brand_id)}${m2o('categ_id', 'Danh mục sản phẩm', 'product_categories', r.categ_id)}${m2o('product_id', 'Sản phẩm', 'products', r.product_id)}${m2o('province', 'Tỉnh / thành', 'provinces', r.province)}${m2o('customer_id', 'Khách hàng', 'customers', r.customer_id)}
       </div>
       <div class="g2f">
@@ -186,7 +193,7 @@
         $$('[data-m2o-for]', f).forEach(t => { const h = f[t.dataset.m2oFor]; D.m2oField(t, h, { rel: h.dataset.rel, noCreate: true }); });
         const sync = () => {
           const pt = f.period_type.value, sc = f.scope.value, dim = f.dim.value;
-          const show = { q: pt === 'quy', m: pt === 'thang', team_id: sc === 'nhom', profile_id: sc === 'nhan_vien', brand_id: dim === 'brand', categ_id: dim === 'categ', product_id: dim === 'product', province: dim === 'tinh', customer_id: dim === 'khach' };
+          const show = { q: pt === 'quy', m: pt === 'thang', team_id: sc === 'nhom', profile_id: sc === 'nhan_vien', brand_id: dim === 'brand', categ_id: dim === 'categ', product_id: dim === 'product', province: dim === 'tinh', customer_id: dim === 'khach', seg: dim !== 'khach' };
           $$('[data-show]', f).forEach(el => { el.hidden = !show[el.dataset.show]; });
           if (child || lock) { ['team_id', 'profile_id', 'brand_id', 'categ_id', 'product_id', 'province', 'customer_id'].forEach(k => { const t = $(`[data-m2o-for="${k}"]`, f); if (t) t.disabled = !!child; }); }
         };
@@ -207,14 +214,17 @@
           Object.assign(row, { scope: sc, team_id: sc === 'nhom' ? Number(v('team_id')) || null : null, profile_id: sc === 'nhan_vien' ? v('profile_id') : null,
             dim, brand_id: dim === 'brand' ? Number(v('brand_id')) || null : null, categ_id: dim === 'categ' ? Number(v('categ_id')) || null : null, product_id: dim === 'product' ? Number(v('product_id')) || null : null,
             province: dim === 'tinh' ? f.province.value : '', customer_id: dim === 'khach' ? Number(v('customer_id')) || null : null });
+          // Chỉ gửi nhóm khách khi có chọn (hoặc đang sửa chỉ tiêu đã có nhóm), để máy chủ chưa chạy SQL 19 vẫn giao chỉ tiêu thường được
+          const seg = dim === 'khach' ? '' : f.cust_seg.value;
+          if (seg || g?.cust_seg) row.cust_seg = seg;
           if (sc === 'nhom' && !row.team_id) { D.toast('Chọn đội', 'bad'); return false; }
           if (sc === 'nhan_vien' && !row.profile_id) { D.toast('Chọn nhân viên', 'bad'); return false; }
           if (dim !== 'tong' && !row[{ brand: 'brand_id', categ: 'categ_id', product: 'product_id', tinh: 'province', khach: 'customer_id' }[dim]]) { D.toast('Chọn ' + DIM[dim].replace('Theo ', ''), 'bad'); return false; }
         }
         if (!(row.revenue_target > 0) && !row.qty_target && !row.orders_target && !row.new_customers) { D.toast('Nhập doanh số hoặc ít nhất 1 chỉ tiêu', 'bad'); return false; }
-        if (isNew && (S.sales_goals || []).some(x => !x.parent_id && x.period_type === row.period_type && x.date_from === row.date_from && x.scope === row.scope && x.team_id === row.team_id && x.profile_id === row.profile_id && x.dim === row.dim && x.brand_id === row.brand_id && x.categ_id === row.categ_id && x.product_id === row.product_id && (x.province || '') === row.province && x.customer_id === row.customer_id)) { D.toast('Kỳ này đã giao chỉ tiêu giống vậy, bấm Sửa ở dòng đó', 'bad'); return false; }
+        if (isNew && (S.sales_goals || []).some(x => !x.parent_id && x.period_type === row.period_type && x.date_from === row.date_from && x.scope === row.scope && x.team_id === row.team_id && x.profile_id === row.profile_id && x.dim === row.dim && x.brand_id === row.brand_id && x.categ_id === row.categ_id && x.product_id === row.product_id && (x.province || '') === row.province && x.customer_id === row.customer_id && (x.cust_seg || '') === (row.cust_seg || ''))) { D.toast('Kỳ này đã giao chỉ tiêu giống vậy, bấm Sửa ở dòng đó', 'bad'); return false; }
         const ok = await D.attempt(() => D.Store.saveRow('sales_goals', row), isNew ? 'Đã giao chỉ tiêu' : 'Đã lưu');
-        if (ok) { if (isNew) { const st = D.filter('sp-goals', {}); st.y = row.date_from.slice(0, 4); st.open = null; } await D.refresh(true); D.route(); }
+        if (ok) { if (isNew && !pre) { const st = D.filter('sp-goals', {}); st.y = row.date_from.slice(0, 4); st.open = null; } await D.refresh(true); D.route(); }
         return ok;
       }
     });
@@ -243,7 +253,7 @@
           for (const x of exist) await D.Store.deleteRow('sales_goals', x.id);
           for (const x of p) {
             await D.Store.saveRow('sales_goals', { period_type: lv, date_from: x.date_from, date_to: x.date_to, parent_id: g.id, scope: g.scope, team_id: g.team_id || null, profile_id: g.profile_id || null,
-              dim: g.dim, brand_id: g.brand_id || null, categ_id: g.categ_id || null, product_id: g.product_id || null, province: g.province || '', customer_id: g.customer_id || null,
+              dim: g.dim, brand_id: g.brand_id || null, categ_id: g.categ_id || null, product_id: g.product_id || null, province: g.province || '', customer_id: g.customer_id || null, ...(g.cust_seg ? { cust_seg: g.cust_seg } : {}),
               revenue_target: x.revenue_target, qty_target: x.qty_target, orders_target: x.orders_target, new_customers: x.new_customers, note: '' });
           }
         }, `Đã chia thành ${num(p.length)} ${PER[lv].toLowerCase()}`);
@@ -364,7 +374,84 @@
     $$('[data-p]', el).forEach(x => { x.onclick = () => { st.p = x.dataset.p; teamSales(el, t); }; });
   }
 
+  // ================= Kế hoạch & Hành động (bản 1.1.7, GY-1226-007) =================
+  // Tách nhóm Đại lý (DLA, DLB, DLC) và nhóm Dự án (DA1, DA2, DA3): kế hoạch doanh số, khách mục tiêu, sản phẩm mục tiêu, tỉnh / thành mục tiêu.
+  // Số liệu lấy từ Giao doanh số (chỉ tiêu có nhóm khách, hoặc chỉ tiêu theo khách thuộc nhóm). Mỗi dòng có nút hành động ngay.
+  function planAction(v) {
+    D.nav = 'giao-doanh-so';
+    const st = D.filter('kh-hd', { seg: 'dai_ly', per: 'nam' });
+    const t = D.today(), y = Number(t.slice(0, 4)), m = Number(t.slice(5, 7)), q = Math.floor((m - 1) / 3) + 1;
+    const [a, b] = st.per === 'thang' ? [t.slice(0, 8) + '01', monthEnd(y, m)] : st.per === 'quy' ? [`${y}-${pad((q - 1) * 3 + 1)}-01`, monthEnd(y, q * 3)] : [`${y}-01-01`, `${y}-12-31`];
+    const perTxt = st.per === 'thang' ? `tháng ${m}/${y}` : st.per === 'quy' ? `quý ${q}/${y}` : `năm ${y}`;
+    const segOf = g => (g.dim === 'khach' ? custSeg(custOf(g.customer_id)) : g.cust_seg || '');
+    const gs = (S.sales_goals || []).filter(g => canSee(g) && g.period_type === st.per && g.date_from <= t && t <= g.date_to && segOf(g) === st.seg);
+    const mgr = D.isMgr(), seg = st.seg, segName = SEG[seg];
+    const groups = [...new Set([...(S.master_items || []).filter(x => x.kind === 'nhom_khach' && x.active !== false).map(x => x.name), ...S.customers.map(c => c.cust_group || '')])]
+      .filter(n => custSeg({ cust_group: n }) === seg).sort((x, z) => x.localeCompare(z, 'vi'));
+    const segCust = S.customers.filter(c => custSeg(c) === seg);
+    const os = ordersFor({ scope: 'cong_ty' }, a, b).filter(o => custSeg(custOf(o.partner_id)) === seg);
+    const revSeg = sum(os, goodsAmt);
+    const pctTxt = p => (p == null ? '-' : p + '%');
+    const prog = (g, act) => { const p = pctOf(act, Number(g.revenue_target)); return `<div class="khd-p ${tone(p, g)}">${bar(p, tone(p, g))}<b>${pctTxt(p)}</b></div>`; };
+    const who = g => (g.scope === 'cong_ty' ? '' : ` · ${esc(whoText(g))}`);
+    const addBtn = (pre, label) => (mgr ? `<button type="button" class="btn sm" data-add='${esc(JSON.stringify(pre))}'>${label}</button>` : '');
+    const card = (title, hint, inner, add) => `<section class="card khd-card"><div class="khd-h"><div><h2>${title}</h2><p class="small muted">${hint}</p></div>${add || ''}</div>${inner}</section>`;
+    const empty = txt => `<div class="khd-empty small muted">${txt}</div>`;
+
+    // 1. Kế hoạch doanh số
+    const tg = gs.filter(g => g.dim === 'tong');
+    const byGroup = groups.map(n => { const o2 = os.filter(o => custOf(o.partner_id)?.cust_group === n); return { n, rev: sum(o2, goodsAmt), buy: new Set(o2.map(o => o.partner_id)).size, all: segCust.filter(c => c.cust_group === n).length }; });
+    const sec1 = card('Kế hoạch doanh số', `Nhóm ${segName}, ${perTxt}. Thực đạt tính đơn đã chốt của khách trong nhóm, không tính phí ship.`,
+      (tg.length ? tg.map(g => { const act = actualOf(g).rev, tgt = Number(g.revenue_target), p = pctOf(act, tgt), left = tgt - act;
+        const exp = g.date_from <= t ? Math.min(1, days(g.date_from, t) / days(g.date_from, g.date_to)) : 0;
+        return `<div class="khd-big"><div><span class="small muted">Chỉ tiêu${who(g)}</span><b class="num">${money(tgt)}</b></div><div><span class="small muted">Thực đạt</span><b class="num">${money(act)}</b></div>
+          <div class="khd-wide">${bar(p, tone(p, g))} <b>${pctTxt(p)}</b> <span class="small muted">${left > 0 ? `còn thiếu ${D.short(left)}, theo tiến độ thời gian lẽ ra đạt ${Math.round(exp * 100)}%` : 'đã đạt chỉ tiêu'}</span></div></div>`; }).join('')
+        : `<div class="khd-big"><div><span class="small muted">Thực đạt ${perTxt}</span><b class="num">${money(revSeg)}</b></div><div><span class="small muted">Chỉ tiêu</span><b class="muted">Chưa giao</b></div></div>`)
+      + (byGroup.length ? `<div class="khd-grp">${byGroup.map(x => `<div><b>${esc(x.n)}</b><span class="num">${D.short(x.rev)}</span><span class="small muted">${num(x.buy)}/${num(x.all)} khách mua</span></div>`).join('')}</div>` : ''),
+      tg.length ? '' : addBtn({ period_type: st.per, dim: 'tong', cust_seg: seg }, '+ Giao kế hoạch'));
+
+    // 2. Khách mục tiêu: chậm nhất lên đầu, có nút Check-in / Tạo đơn
+    const kg = gs.filter(g => g.dim === 'khach').map(g => ({ g, c: custOf(g.customer_id), act: actualOf(g).rev })).filter(x => x.c)
+      .sort((x, z) => (pctOf(x.act, Number(x.g.revenue_target)) ?? 999) - (pctOf(z.act, Number(z.g.revenue_target)) ?? 999));
+    const sec2 = card('Khách mục tiêu', `Khách nhóm ${segName} được giao doanh số ${perTxt}. Khách chậm nhất ở trên.`,
+      kg.length ? `<div class="khd-list">${kg.map(({ g, c, act }) => `<div class="khd-row"><a class="khd-n" href="#/khach-hang/${c.id}"><b>${esc(c.name)}</b><span class="small muted">${esc([c.cust_group, c.province].filter(Boolean).join(' · '))}${who(g)}${act ? '' : ' · <span class="owe">chưa mua kỳ này</span>'}</span></a>
+          <div class="khd-v"><span class="num">${D.short(act)} / ${D.short(g.revenue_target)}</span>${prog(g, act)}</div>
+          <div class="khd-a">${D.checkInAt ? `<button type="button" class="btn sm" data-ci="${c.id}">${D.openVisit?.()?.customer_id === c.id ? 'Check-out' : 'Check-in'}</button>` : ''}<a class="btn sm tint" href="#/ban-hang/moi?doi_tac=${c.id}">Tạo đơn</a></div></div>`).join('')}</div>`
+        : empty(`Chưa có khách mục tiêu nhóm ${segName} cho ${perTxt}.`),
+      addBtn({ period_type: st.per, dim: 'khach' }, '+ Khách'));
+
+    // 3. Sản phẩm mục tiêu (sản phẩm, brand, danh mục)
+    const pg = gs.filter(g => ['product', 'brand', 'categ'].includes(g.dim));
+    const sec3 = card('Sản phẩm mục tiêu', `Sản phẩm, brand, danh mục cần đẩy bán cho nhóm ${segName}.`,
+      pg.length ? `<div class="khd-list">${pg.map(g => { const x = actualOf(g); return `<div class="khd-row"><div class="khd-n"><b>${esc(dimText0(g).replace(/^(Sản phẩm|Brand|Danh mục) /, ''))}</b><span class="small muted">${{ product: 'Sản phẩm', brand: 'Brand', categ: 'Danh mục' }[g.dim]}${who(g)}${g.qty_target ? ` · SL ${num(x.qty)} / ${num(g.qty_target)}` : ''}</span></div>
+          <div class="khd-v"><span class="num">${D.short(x.rev)} / ${D.short(g.revenue_target)}</span>${prog(g, x.rev)}</div>
+          <div class="khd-a">${g.dim === 'product' ? `<a class="btn sm" href="#/san-pham/${g.product_id}">Xem hàng</a>` : ''}</div></div>`; }).join('')}</div>`
+        : empty(`Chưa có sản phẩm mục tiêu nhóm ${segName} cho ${perTxt}.`),
+      addBtn({ period_type: st.per, dim: 'product', cust_seg: seg }, '+ Sản phẩm'));
+
+    // 4. Tỉnh / thành mục tiêu
+    const tgv = gs.filter(g => g.dim === 'tinh');
+    const sec4 = card('Tỉnh / thành mục tiêu', `Khu vực cần phủ cho nhóm ${segName}: doanh số và số khách đã mua trên số khách của nhóm ở tỉnh đó.`,
+      tgv.length ? `<div class="khd-list">${tgv.map(g => { const x = actualOf(g), cs = segCust.filter(c => c.province === g.province), buy = new Set(os.filter(o => custOf(o.partner_id)?.province === g.province).map(o => o.partner_id)).size;
+          return `<div class="khd-row"><div class="khd-n"><b>${esc(g.province)}</b><span class="small muted">${num(buy)}/${num(cs.length)} khách đã mua${who(g)}</span></div>
+          <div class="khd-v"><span class="num">${D.short(x.rev)} / ${D.short(g.revenue_target)}</span>${prog(g, x.rev)}</div><div class="khd-a"></div></div>`; }).join('')}</div>`
+        : empty(`Chưa có tỉnh / thành mục tiêu nhóm ${segName} cho ${perTxt}.`),
+      addBtn({ period_type: st.per, dim: 'tinh', cust_seg: seg }, '+ Tỉnh'));
+
+    v.innerHTML = `<div class="page-head"><div><h1>Kế hoạch & Hành động</h1><p class="sub">Kế hoạch bán tách riêng nhóm Đại lý và nhóm Dự án. Chỉ tiêu giao ở Giao doanh số, chọn Nhóm khách khi giao.</p></div>
+        <div class="acts"><a class="btn" href="#/giao-doanh-so">Giao doanh số</a></div></div>
+      <div class="sp-bar-top"><div class="seg" role="group" aria-label="Nhóm khách">${Object.entries(SEG).map(([k, l]) => `<button type="button" data-seg="${k}" aria-pressed="${seg === k}">${l}</button>`).join('')}</div>
+        <div class="seg" role="group" aria-label="Kỳ">${[['thang', 'Tháng này'], ['quy', 'Quý này'], ['nam', 'Năm nay']].map(([k, l]) => `<button type="button" data-per="${k}" aria-pressed="${st.per === k}">${l}</button>`).join('')}</div>
+        <span class="small muted">${groups.length ? esc(groups.join(', ')) : 'Chưa có nhóm khách ' + (seg === 'dai_ly' ? 'DL...' : 'DA...')} · ${num(segCust.length)} khách</span></div>
+      <div class="khd-grid">${sec1}${sec2}${sec3}${sec4}</div>`;
+    $$('[data-seg]', v).forEach(x => { x.onclick = () => { st.seg = x.dataset.seg; planAction(v); }; });
+    $$('[data-per]', v).forEach(x => { x.onclick = () => { st.per = x.dataset.per; planAction(v); }; });
+    $$('[data-add]', v).forEach(x => { x.onclick = () => { const pre = JSON.parse(x.dataset.add); const d0 = st.per === 'thang' ? `${y}-${pad(m)}-01` : st.per === 'quy' ? `${y}-${pad((q - 1) * 3 + 1)}-01` : `${y}-01-01`; goalSheet(null, { pre: { ...pre, date_from: d0 } }); }; });
+    $$('[data-ci]', v).forEach(x => { x.onclick = () => { const c = custOf(Number(x.dataset.ci)); if (c) D.checkInAt(c); }; });
+  }
+
   D.routes['doi-ban-hang'] = (v, [b]) => (b === 'moi' ? (D.isMgr() ? teamPage(v, null) : teams(v)) : b ? teamPage(v, Number(b)) : teams(v));
   D.routes['giao-doanh-so'] = v => goals(v);
+  D.routes['ke-hoach-hanh-dong'] = v => planAction(v);
   D.goalActual = actualOf;
 })();

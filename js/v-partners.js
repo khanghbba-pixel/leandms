@@ -131,7 +131,7 @@
           { key: 'created', label: 'Ngày tạo', get: p => String(p.created_at || '').slice(0, 10), fmt: fmtDate, optional: 'hide' }] : []),
         ...(pc.kind === 'supplier' ? [{ key: 'tax', label: 'Mã số thuế', get: p => p.tax_code },
           { key: 'life', label: 'Vòng đời', get: p => D.SUP_LIFE[D.supLifeOf(p)].label, render: p => D.pill(D.SUP_LIFE[D.supLifeOf(p)].label, D.SUP_LIFE[D.supLifeOf(p)].c) }] : []),
-        { key: 'pscore', label: 'Điểm hồ sơ', get: p => D.profileScore(p, pc.kind).score, align: 'r', render: p => { const x = D.profileScore(p, pc.kind); return `<b style="color:${x.c}" title="${esc(x.label)}">${x.score}</b>`; } },
+        { key: 'pscore', label: 'Điểm hồ sơ', phoneHide: pc.kind === 'customer', get: p => D.profileScore(p, pc.kind).score, align: 'r', render: p => { const x = D.profileScore(p, pc.kind); return `<b style="color:${x.c}" title="${esc(x.label)}">${x.score}</b>`; } },
         { key: 'docs', label: 'Số chứng từ', get: p => docsOf(p).length, align: 'r', fmt: num },
         { key: 'last', label: 'Giao dịch gần nhất', get: lastOf, fmt: fmtDate },
         { key: 'debit', label: pc.buyLabel, get: p => R(p).debit, align: 'r', sum: true },
@@ -466,13 +466,13 @@
     const keep = (list, v) => (v && !list.includes(v) ? [v, ...list] : list);
     const defPl = S.pricelists.find(x => x.is_default);
     return [
-      { key: 'phone', label: 'Điện thoại', type: 'tel' },
+      { key: 'phone', label: 'Điện thoại', type: 'tel', req: true },
       { key: 'salesperson_id', label: 'Nhân viên phụ trách', type: 'select', ro: !D.isMgr(), options: [['', 'Chưa giao'], ...D.ownerOptions(p?.salesperson_id)] },
       { key: 'pricelist_id', label: 'Bảng giá', type: 'select', num: true, options: [['', `Mặc định${defPl ? ' (' + defPl.name + ')' : ''}`], ...S.pricelists.filter(x => x.active !== false || x.id === p?.pricelist_id).map(x => [x.id, x.name])] },
       { type: 'sec', key: '_chung', label: 'Thông tin chung' },
       { key: 'party_type', label: 'Loại hình', type: 'select', req: true, options: [['', 'Chọn loại hình'], ...Object.entries(D.PARTY_TYPE)] },
       { key: 'cust_group', label: 'Nhóm khách', type: 'm2o', rel: 'nhom_khach', req: true, placeholder: 'Chọn nhóm: DLA, DLB, LE...' },
-      { key: 'code', label: 'Mã khách', placeholder: p?.id ? '' : 'Để trống, app tự tạo, vd TGN_ANPHAT011226', ro: !!p?.id && !D.isMgr() },
+      { key: 'code', label: 'Mã khách', placeholder: p?.id ? '' : 'App tự tạo khi lưu, vd TGN_ANPHAT011226', ro: true },
       { key: 'contact_name', label: 'Người liên hệ', placeholder: 'Chủ cửa hàng, người đặt hàng' },
       { key: 'contact_phone', label: 'SĐT người liên hệ', type: 'tel' },
       { type: 'sec', key: '_dc', label: 'Địa chỉ', hint: 'Tỉnh mới theo sáp nhập 01/07/2025. Chọn tỉnh cũ thì app tự điền tỉnh mới.' },
@@ -540,8 +540,8 @@
           let tm = 0, seq = 0;
           const prev = () => { clearTimeout(tm); tm = setTimeout(async () => {
             const nm = form.name?.value.trim(), my = ++seq;
-            if (!nm) { cd.placeholder = 'Để trống, app tự tạo theo tỉnh và tên'; return; }
-            try { const x = await D.Store.custCodeSuggest(nm, form.province_old?.value || '', form.province?.value || ''); if (my === seq && x) cd.placeholder = `Để trống sẽ là ${x}`; } catch (e) { /* bỏ qua, mã vẫn tự tạo khi lưu */ }
+            if (!nm) { cd.placeholder = 'App tự tạo theo tỉnh và tên'; return; }
+            try { const x = await D.Store.custCodeSuggest(nm, form.province_old?.value || '', form.province?.value || ''); if (my === seq && x) cd.placeholder = `Sẽ là ${x}`; } catch (e) { /* bỏ qua, mã vẫn tự tạo khi lưu */ }
           }, 350); };
           ['name', 'province_old', 'province'].forEach(k => { form[k]?.addEventListener('input', prev); form[k]?.addEventListener('change', prev); });
         }

@@ -41,7 +41,7 @@
     sales_teams: ['name', 'leader_id', 'active', 'note'],
     sales_team_members: ['team_id', 'profile_id'],
     sales_goals: ['period_type', 'date_from', 'date_to', 'parent_id', 'scope', 'team_id', 'profile_id', 'dim', 'brand_id', 'categ_id', 'product_id', 'province', 'customer_id',
-      'revenue_target', 'qty_target', 'orders_target', 'new_customers', 'note'],
+      'revenue_target', 'qty_target', 'orders_target', 'new_customers', 'note', 'cust_seg'],
     suppliers: ['name', 'phone', 'email', 'address', 'tax_code', 'note'],
     products: ['sku', 'name', 'unit', 'price', 'cost', 'min_qty', 'active', 'tracking', 'brand_id', 'categ_id', 'image', 'invoice_name', 'category', 'warranty_months', 'kind'],
     product_categories: ['name', 'parent_id', 'note'],
@@ -1023,9 +1023,10 @@
         const okDim = g.dim === 'tong' || (g.dim === 'brand' && g.brand_id) || (g.dim === 'categ' && g.categ_id) || (g.dim === 'product' && g.product_id) || (g.dim === 'tinh' && g.province) || (g.dim === 'khach' && g.customer_id);
         if (!okScope || !okDim || !g.date_from || !g.date_to || g.date_to < g.date_from || !['nam', 'quy', 'thang', 'tuan'].includes(g.period_type)) throw new Error('Chỉ tiêu thiếu thông tin: chọn đúng đội / nhân viên và nhóm sản phẩm / tỉnh / khách theo loại chỉ tiêu');
         if (Number(g.revenue_target || 0) < 0) throw new Error('Doanh số không âm');
-        if (!cur) { r.scope ||= 'cong_ty'; r.dim ||= 'tong'; r.province ||= ''; r.revenue_target ??= 0; }
+        if (!cur) { r.scope ||= 'cong_ty'; r.dim ||= 'tong'; r.province ||= ''; r.cust_seg ||= ''; r.revenue_target ??= 0; }
+        if (g.cust_seg && !['dai_ly', 'du_an'].includes(g.cust_seg)) throw new Error('Nhóm khách không hợp lệ');
         // Như goal_to_payroll: chỉ tiêu tháng tổng của nhân viên sang trang KPI lương (tháng chưa chốt, không đè số Quản lý nhập tay)
-        if (g.period_type === 'thang' && g.scope === 'nhan_vien' && g.dim === 'tong') {
+        if (g.period_type === 'thang' && g.scope === 'nhan_vien' && g.dim === 'tong' && !g.cust_seg) {
           const m = String(g.date_from).slice(0, 7);
           if (!db.payroll_runs.some(x => x.month === m)) {
             const st = db.sales_targets.find(x => x.profile_id === g.profile_id && x.month === m), v = Number(g.revenue_target || 0);

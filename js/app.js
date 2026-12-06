@@ -239,7 +239,7 @@
     const two = parts.slice(0, 2).join('/');
     // Bản 9.1: màn chọn khách check-in đã có nút trên từng thẻ, bỏ nút + nổi (che nút Check-in)
     // Màn cấu hình riêng (chỉ tiêu, chính sách, giao doanh số...): nút + nổi mở "Tạo nhanh" không đúng ngữ cảnh nên ẩn
-    document.body.classList.toggle('no-fab', ['vieng-tham/chon', 'luong-thuong/chi-tieu', 'luong-thuong/chinh-sach', 'giao-doanh-so', 'doi-ban-hang', 'cau-hinh/danh-muc', 'cau-hinh/cong-no'].includes(two) || page === 'giao-doanh-so' || page === 'doi-ban-hang');
+    document.body.classList.toggle('no-fab', ['vieng-tham/chon', 'luong-thuong/chi-tieu', 'luong-thuong/chinh-sach', 'giao-doanh-so', 'doi-ban-hang', 'cau-hinh/danh-muc', 'cau-hinh/cong-no'].includes(two) || page === 'giao-doanh-so' || page === 'doi-ban-hang' || page === 'ke-hoach-hanh-dong');
     markNav(qs && params.get('status') ? raw : ['kho', 'cong-no', 'hoa-hong', 'tong-quan', 'lien-he', 'ke-toan', 'hoat-dong'].includes(page) ? two : page);
     $$('.dd.open').forEach(x => x.classList.remove('open'));
     $('#modal').innerHTML = '';

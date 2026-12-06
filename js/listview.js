@@ -633,7 +633,7 @@
       const pc = vc[0] && /code|sku/.test(vc[0].key) ? vc.find(c => /^(partner|cust|customer|supplier|name)$/.test(c.key)) : null;
       const c0 = pc || vc[0];
       const amt = (cfg.phoneAmt && vc.find(c => c.key === cfg.phoneAmt)) || vc.find(c => c.sum) || vc.find(c => c.align === 'r' && c !== c0);
-      const rest = vc.filter(c => c !== c0 && c !== amt).sort((x, y) => (y.phone ? 1 : 0) - (x.phone ? 1 : 0)); // cột có phone: true lên thẻ điện thoại trước
+      const rest = vc.filter(c => c !== c0 && c !== amt && !c.phoneHide).sort((x, y) => (y.phone ? 1 : 0) - (x.phone ? 1 : 0)); // cột có phone: true lên thẻ điện thoại trước
       const lim = Math.max(st.phoneLim || 40, 40);
       $('.pager', host).innerHTML = '';
       const card = r => {
