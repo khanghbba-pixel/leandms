@@ -2457,3 +2457,13 @@ body.nocost .gm{display:none!important}
 .focus-ok div{display:flex;flex-direction:column;gap:2px}
 @media (max-width:640px){.focus-tag{display:none}.focus-n{min-width:38px;font-size:20px}}
 .home .focus{margin-bottom:16px}
+/* ===== Bản 9.3: nhóm phụ thu gọn trong form (bấm để mở) ===== */
+.fsec.fold{appearance:none;border:0;background:none;padding:10px 0 8px;margin:14px 0 0;border-top:.5px solid var(--line);cursor:pointer;text-align:left;font:inherit;font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.02em;min-height:44px}
+.fsec.fold .fold-h{display:flex;align-items:center;gap:10px;width:100%}
+.fsec.fold .fold-h::after{content:"";width:7px;height:7px;border-right:1.6px solid var(--muted);border-bottom:1.6px solid var(--muted);transform:rotate(45deg);margin-left:auto;transition:transform .15s;flex:none}
+.fsec.fold[aria-expanded="true"] .fold-h::after{transform:rotate(-135deg)}
+.fsec.fold .fold-sum{font-size:12px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted)}
+.fsec.fold[aria-expanded="true"] .fold-sum{display:none}
+.fsec.fold:hover{color:var(--ink)}
+.fsec.fold:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.frow.folded{display:none!important}

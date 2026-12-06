@@ -135,11 +135,11 @@
       { key: 'reward_amount', label: 'Số tiền giảm / thưởng', type: 'money', hideIf: kindIn(['giam_tien', 'tich_luy', 'trung_bay']) },
       { key: 'gift_product_id', label: 'Hàng tặng', type: 'm2o', rel: 'products', noCreate: true, hideIf: kindIn(['tang_hang']) },
       { key: 'gift_qty', label: 'Số lượng tặng', type: 'qty', hideIf: kindIn(['tang_hang']) },
-      { type: 'sec', key: '_dt', label: 'Đối tượng khách', hint: 'Để trống tất cả là mọi khách đều tham gia được. Chọn khách chỉ định thì chỉ những khách đó.' },
+      { type: 'sec', key: '_dt', label: 'Đối tượng khách', fold: true, hint: 'Để trống tất cả là mọi khách đều tham gia được. Chọn khách chỉ định thì chỉ những khách đó.' },
       { key: 'cust_groups', label: 'Nhóm khách', type: 'm2m', rel: 'nhom_khach', noCreate: true, wide: true },
       { key: 'provinces', label: 'Tỉnh / thành', type: 'm2m', rel: 'provinces', noCreate: true, wide: true },
       { key: 'customer_ids', label: 'Khách chỉ định', type: 'm2m', rel: 'customers', noCreate: true, wide: true },
-      { type: 'sec', key: '_ns', label: 'Ngân sách và mục tiêu' },
+      { type: 'sec', key: '_ns', label: 'Ngân sách và mục tiêu', fold: true },
       { key: 'budget', label: 'Ngân sách thưởng', type: 'money' },
       { key: 'target_revenue', label: 'Doanh số mục tiêu', type: 'money' },
       { key: 'note', label: 'Ghi chú nội bộ', type: 'textarea', wide: true }

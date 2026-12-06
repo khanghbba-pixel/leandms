@@ -820,12 +820,13 @@
         { key: 'sku', label: 'Mã sản phẩm', placeholder: 'SP011' }, { key: 'unit', label: 'Đơn vị tính' },
         { key: 'brand_id', label: 'Brand', type: 'select', num: true, options: [['', 'Chưa gắn brand'], ...S.brands.filter(b => b.active !== false || b.id === p?.brand_id).map(b => [b.id, b.name])] },
         { key: 'categ_id', label: 'Danh mục', type: 'select', num: true, options: [['', 'Chưa có danh mục'], ...D.categOptions()] },
-        { key: 'invoice_name', label: 'Tên trên toa', wide: true, placeholder: 'Tên in trên toa hàng, hoá đơn' },
         { key: 'price', label: 'Giá bán', type: 'money' },
         ...(D.canSeeMargin() ? [{ key: 'cost', label: used ? 'Giá vốn (tự tính)' : 'Giá vốn', type: 'money' }] : []),
+        { key: 'active', label: 'Trạng thái', type: 'check', checkLabel: 'Đang bán' },
+        { type: 'sec', key: '_them', label: 'Tên trên toa, tồn kho, bảo hành', fold: true },
+        { key: 'invoice_name', label: 'Tên trên toa', wide: true, placeholder: 'Tên in trên toa hàng, hoá đơn' },
         { key: 'min_qty', label: 'Tồn tối thiểu', type: 'qty', hideIf: r => r.kind === 'dich_vu' }, { key: 'tracking', label: 'Theo dõi', type: 'select', options: [['none', 'Không theo lô / số serial'], ['lot', 'Theo số lô / số serial']], hideIf: r => r.kind === 'dich_vu' },
-        { key: 'warranty_months', label: 'Bảo hành (tháng)', type: 'qty', placeholder: '0 = không bảo hành', hideIf: r => r.kind === 'dich_vu' },
-        { key: 'active', label: 'Trạng thái', type: 'check', checkLabel: 'Đang bán' }
+        { key: 'warranty_months', label: 'Bảo hành (tháng)', type: 'qty', placeholder: '0 = không bảo hành', hideIf: r => r.kind === 'dich_vu' }
       ],
       ...(renderTab ? { tabKey: 'product', tabs: svc ? [['price', 'Lịch sử giá'], ['chat', 'Trao đổi']] : [['stock', 'Tồn kho'], ['moves', `Nhập xuất <span class="c">${S.moves.filter(m => m.product_id === id).length}</span>`], ['price', 'Lịch sử giá'], ['chat', 'Trao đổi']], renderTab } : {}),
       onSave: vals => D.attempt(async () => { const sv = await D.Store.saveRow('products', { id, ...vals, cost: vals.cost ?? p?.cost ?? 0, ...(newImg !== null ? { image: newImg } : {}) }); await D.refresh(true); return sv; }),

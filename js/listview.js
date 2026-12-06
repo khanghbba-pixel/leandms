@@ -62,6 +62,12 @@
     const r = cfg.record || {};
     const dis = cfg.editable ? '' : 'disabled';
     const val = f => r[f.key] ?? (f.type === 'check' ? false : '');
+    // Bản 9.3: nhóm phụ thu gọn (sec.fold). Mặc định đóng, nhớ lần mở gần nhất theo form; đóng thì đầu nhóm ghi đã điền mấy ô.
+    const fkey = 'leandms-fold:' + (cfg.tabKey || cfg.crumbs?.[0]?.[0] || '') + ':';
+    const membersOf = sec => { const i = cfg.fields.indexOf(sec), out = []; for (let j = i + 1; j < cfg.fields.length && cfg.fields[j].type !== 'sec'; j++) out.push(cfg.fields[j]); return out; };
+    const filled = (f, v) => f.type !== 'check' && v != null && v !== '' && v !== 0 && !(Array.isArray(v) && !v.length) && !(f.type === 'select' && v === (f.options?.[0]?.[0] ?? ''));
+    const foldOpen = sec => { try { return localStorage.getItem(fkey + sec.key) === '1'; } catch (_) { return false; } };
+    const foldSum = (sec, o = r) => { const ms = membersOf(sec).filter(f => !(f.hideIf && f.hideIf(o))), n = ms.filter(f => filled(f, o[f.key])).length; return n ? `Đã điền ${n}/${ms.length}` : `${ms.length} ô, chưa điền`; };
     const input = f => {
       const v = val(f);
       // f.ro: trường chỉ xem (vd nhân viên xem người phụ trách khách nhưng không đổi được)
@@ -84,7 +90,16 @@
       <form class="card doc-sheet rec ${cfg.tabs && !cfg.isNew ? 'split-l' : ''} ${cfg.editable ? '' : 'ro'}" novalidate>
         <div class="rec-title">${cfg.avatar || ''}<input class="title-in" name="${cfg.titleKey}" value="${esc(r[cfg.titleKey] || '')}" placeholder="${esc(cfg.titleLabel)} *" aria-label="${esc(cfg.titleLabel)} (bắt buộc)" required aria-required="true" ${dis}></div>
         ${cfg.summary || ''}
-        <div class="fgrid">${cfg.fields.map(f => f.type === 'sec' ? `<div class="fsec">${esc(f.label)}${f.hint ? `<small>${esc(f.hint)}</small>` : ''}</div>` : `<label class="frow ${f.wide ? 'wide' : ''}" data-fk="${f.key}" ${f.hideIf && f.hideIf(r) ? 'hidden' : ''}><span>${esc(f.label)}${f.req ? '<i class="req" aria-hidden="true">*</i>' : ''}</span><span class="fval">${input(f)}</span></label>`).join('')}</div>
+        <div class="fgrid">${(() => { let sec = null; return cfg.fields.map(f => {
+          if (f.type === 'sec') {
+            sec = f.fold ? f : null;
+            if (!f.fold) return `<div class="fsec">${esc(f.label)}${f.hint ? `<small>${esc(f.hint)}</small>` : ''}</div>`;
+            const open = foldOpen(f);
+            return `<button type="button" class="fsec fold" data-fold="${f.key}" aria-expanded="${open}"><span class="fold-h"><span>${esc(f.label)}</span><small class="fold-sum">${esc(foldSum(f))}</small></span>${f.hint ? `<small class="fold-hint" ${open ? '' : 'hidden'}>${esc(f.hint)}</small>` : ''}</button>`;
+          }
+          const inF = sec ? `data-in="${sec.key}"` : '', shut = sec && !foldOpen(sec) ? ' folded' : '';
+          return `<label class="frow ${f.wide ? 'wide' : ''}${shut}" data-fk="${f.key}" ${inF} ${f.hideIf && f.hideIf(r) ? 'hidden' : ''}><span>${esc(f.label)}${f.req ? '<i class="req" aria-hidden="true">*</i>' : ''}</span><span class="fval">${input(f)}</span></label>`;
+        }).join(''); })()}</div>
       </form>
       ${cfg.tabs && !cfg.isNew ? `<div class="split-r"><nav class="ftabs" role="tablist">${cfg.tabs.map(([k, t]) => `<button type="button" data-tab="${k}">${t}</button>`).join('')}</nav>${cfg.tabs.map(([k]) => `<div class="card fpanel" data-panel="${k}" hidden></div>`).join('')}</div></div>` : ''}`;
     const form = $('form', host), bar = $('.savebar', host);
@@ -95,6 +110,15 @@
     // Thanh Thao tác dính trên đầu (điện thoại): hàng tab nằm ngay dưới, đo chiều cao thật vì nút có thể xuống 2 hàng
     const abar = $('.actbar', host); if (abar && window.ResizeObserver) { const setH = () => host.style.setProperty('--abh', abar.offsetHeight + 'px'); setH(); new ResizeObserver(setH).observe(abar); }
     form.addEventListener('input', e => { e.target.classList?.remove('invalid'); e.target.closest?.('.frow')?.classList.remove('invalid'); });
+    const setFold = (k, open) => {
+      const b = $(`[data-fold="${k}"]`, form); if (!b) return;
+      b.setAttribute('aria-expanded', String(open));
+      const h = $('.fold-hint', b); if (h) h.hidden = !open;
+      $$(`[data-in="${k}"]`, form).forEach(el => el.classList.toggle('folded', !open));
+      if (!open) { const sec = cfg.fields.find(f => f.key === k); $('.fold-sum', b).textContent = foldSum(sec, read()); }
+      try { open ? localStorage.setItem(fkey + k, '1') : localStorage.removeItem(fkey + k); } catch (_) {}
+    };
+    $$('[data-fold]', form).forEach(b => b.onclick = () => setFold(b.dataset.fold, b.getAttribute('aria-expanded') !== 'true'));
     // Ô ẩn / hiện theo giá trị ô khác (vd sản phẩm dịch vụ thì ẩn tồn tối thiểu, theo lô)
     if (cfg.fields.some(f => f.hideIf)) form.addEventListener('change', () => { const o = read(); cfg.fields.filter(f => f.hideIf).forEach(f => { const el = $(`[data-fk="${f.key}"]`, form); if (el) el.hidden = !!f.hideIf(o); }); });
     D.moneyBlur(form);
@@ -117,7 +141,7 @@
       if (!vals[cfg.titleKey]) { D.toast(`Nhập ${cfg.titleLabel.toLowerCase()}`, 'bad'); form[cfg.titleKey].classList.add('invalid'); form[cfg.titleKey].focus(); return false; }
       // Ô bắt buộc (f.req) còn trống: báo, tô đỏ, đưa con trỏ tới
       const miss = cfg.fields.find(f => f.req && f.type !== 'sec' && !(f.hideIf && f.hideIf(vals)) && (vals[f.key] == null || vals[f.key] === '' || (Array.isArray(vals[f.key]) && !vals[f.key].length)));
-      if (miss) { D.toast(`Nhập ${miss.label.toLowerCase()}`, 'bad'); const el = $(`[data-fk="${miss.key}"]`, form); el?.classList.add('invalid'); ($('[data-m2o],input:not([type=hidden]),select,textarea', el) || el)?.focus(); return false; }
+      if (miss) { D.toast(`Nhập ${miss.label.toLowerCase()}`, 'bad'); const el = $(`[data-fk="${miss.key}"]`, form); if (el?.dataset.in) setFold(el.dataset.in, true); el?.classList.add('invalid'); ($('[data-m2o],input:not([type=hidden]),select,textarea', el) || el)?.focus(); return false; }
       const saved = await cfg.onSave(vals);
       if (saved) { dirty = false; D.formGuard = null; }
       return saved;
