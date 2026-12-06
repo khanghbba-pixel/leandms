@@ -161,6 +161,7 @@
       <div class="app-main">
         ${D.Store.mode === 'demo' ? `<div class="demo-band"><div><b>${D.Store.dataset === 'ntk' ? 'Dữ liệu thật NTK (trên máy)' : 'Bản chạy thử'}</b> <span class="long">${D.Store.dataset === 'ntk' ? 'Nạp từ file Nhập - Bán - Tồn, chỉ lưu trên trình duyệt này, chưa lên Supabase.' : D.Store.dataset === 'empty' ? 'Chưa có dữ liệu: vào Cài đặt > Nhập dữ liệu từ Excel.' : 'Dữ liệu mẫu chỉ lưu trên trình duyệt này.'}</span> Đang đăng nhập: ${esc(S.me.full_name)} (${D.ROLE[S.me.role]}). <a href="#/tai-khoan">Đổi vai trò</a></div></div>` : ''}
         ${D.trialBand?.() || ''}
+        <nav class="msub" aria-label="Chức năng trong module" hidden></nav>
         <main id="view"></main>
       </div>
       <nav class="dock glass" aria-label="Điều hướng chính"></nav>
@@ -192,6 +193,39 @@
     const bg = $('.mburger');
     bg.hidden = !mod;
     bg.onclick = () => D.moreSheet(mod);
+    subBar(mod);
+  }
+  // Bản 1.1.13 (GY-1226-025, anh Hai): điện thoại không có thanh trên, nên vào một module (vd Kho vận) thì hiện hàng chức năng con
+  // (Phiếu nhập, Phiếu xuất...) ngay đầu trang; thanh dưới 5 mục vẫn cố định. Mục ít dùng (báo cáo, cấu hình) nằm trong nút "Thêm".
+  D.subTabs = mod => {
+    if (!mod) return [];
+    const out = [], skip = /^(Báo cáo|Cấu hình)$/;
+    let grp = 0;
+    for (const i of mod.menu) {
+      if (!i.ch) out.push(i);
+      else if (!skip.test(i.t) && grp++ === 0) out.push(...i.ch);
+    }
+    const seen = new Set();
+    return out.filter(i => !seen.has(i.h) && seen.add(i.h)).slice(0, 6);
+  };
+  function subBar(mod) {
+    const nav = $('.msub'); if (!nav) return;
+    const tabs = D.subTabs(mod);
+    nav.hidden = !tabs.length;
+    if (!tabs.length) { nav.innerHTML = ''; return; }
+    nav.innerHTML = `<div class="msub-in">${tabs.map(t => `<a href="#/${t.h}" data-sub="${esc(t.h)}">${esc(t.t)}</a>`).join('')}<button type="button" class="msub-more">Thêm${D.icon('down', 'chev')}</button></div>`;
+    $('.msub-more', nav).onclick = () => D.moreSheet(mod);
+    markSub();
+  }
+  // Sáng chức năng con đang xem: khớp đủ cả điều kiện lọc trước, rồi đường dẫn, rồi mục cha gần nhất
+  function markSub(key) {
+    const nav = $('.msub'); if (!nav || nav.hidden) return;
+    const raw = key || location.hash.replace(/^#\/?/, ''), path = raw.split('?')[0];
+    const as = $$('[data-sub]', nav);
+    const hit = as.find(a => a.dataset.sub === raw) || as.find(a => a.dataset.sub === path)
+      || as.filter(a => path.startsWith(a.dataset.sub.split('?')[0] + '/')).sort((x, y) => y.dataset.sub.length - x.dataset.sub.length)[0];
+    as.forEach(a => { a.classList.toggle('on', a === hit); if (a === hit) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    if (hit) { const box = $('.msub-in', nav); box.scrollLeft = Math.max(0, hit.offsetLeft - (box.clientWidth - hit.offsetWidth) / 2); }
   }
   // Thanh dưới (điện thoại, bản 8.6): 5 mục cố định; sáng mục khớp phần đầu đường dẫn, không khớp mục nào thì sáng "Khác"
   function markTab() {
@@ -257,6 +291,7 @@
       D.nav = null;
       await fn(v, parts.slice(1), params);
       if (D.nav) markNav(D.nav);
+      markSub();
       D.trailApply?.(true);
       D.recPager?.();
       D.systray?.();

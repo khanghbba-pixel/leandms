@@ -245,7 +245,7 @@
         <div class="seg" role="group" aria-label="Cách xem">${[['time', 'Theo thời gian'], ['doc', 'Theo từng đơn']].map(([k, t]) => `<button type="button" data-lv="${k}" aria-pressed="${f.view === k}">${t}</button>`).join('')}</div>
         <select data-lp aria-label="Kỳ">${Object.entries(PER).map(([k, [t]]) => `<option value="${k}" ${f.per === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
         ${f.per === 'tu' ? `<div class="lg-range"><label><span>Từ ngày</span><input type="date" data-lf value="${esc(from)}"></label><label><span>Đến ngày</span><input type="date" data-lt value="${esc(to)}"></label></div>` : ''}
-        <button type="button" class="btn sm" data-lprint>Xem bản in, xuất PDF</button>
+        ${cus ? `<div class="lg-print"><button type="button" class="btn sm" data-lpm="toa">In toa hàng</button><button type="button" class="btn sm" data-lpm="dc">In đối chiếu công nợ</button></div>` : '<button type="button" class="btn sm" data-lprint>Xem bản in, xuất PDF</button>'}
       </div>
       <div class="lg-kpi">
         <div><span class="k">Đầu kỳ</span><b>${from ? balTxt(open) : '<span class="muted">-</span>'}</b></div>
@@ -302,12 +302,9 @@
       const prow = rows.map(e => { r0 += e.debit - e.credit; return { date: e.date, code: e.code, text: e.kind === 'doc' ? `${cus ? 'Bán hàng' : 'Mua hàng'}, ${num(e.d.items.length)} mặt hàng` : e.x ? `${e.refund ? 'Hoàn tiền' : cus ? 'Thu tiền' : 'Trả tiền'}${e.doc ? ' ' + e.doc.code : ''}${D.METHOD[e.x.method] ? ' · ' + D.METHOD[e.x.method] : ''}` : plain(payText(e)), inc: e.debit, dec: e.credit, bal: r0 }; });
       D.ledgerPreview({ cus, partner: el._partner || {}, period: perTxt(), open, hasOpen: !!from, rows: prow, inc, dec, close });
     };
-    $('[data-lprint]', el).onclick = () => {
-      if (!cus) return doiChieu();
-      D.sheet({ title: 'Xem bản in, xuất PDF', sub: `Kỳ đang chọn: ${esc(perTxt())}. Muốn in toa 1 ngày thì chọn kỳ "Chọn từ ngày đến ngày" với cùng một ngày.`,
-        body: `<div class="qs-list">${[['toa', 'order', 'Toa hàng', 'Mọi đơn bán trong kỳ, kê từng mặt hàng, nợ cũ, đã thu, còn phải thu. Dùng giao kèm hàng mỗi ngày'], ['dc', 'wallet', 'Biên bản đối chiếu công nợ', 'Số dư đầu kỳ, phát sinh, số dư cuối kỳ, chữ ký hai bên. Dùng đối chiếu định kỳ (tháng, quý)']].map(([k, i, t, s]) => `<button type="button" class="qs-item" data-pm="${k}">${D.tic(i)}<span>${t}<small>${s}</small></span>${D.tic('chev', 'chev')}</button>`).join('')}</div>` });
-      $$('#modal [data-pm]').forEach(b => { b.onclick = () => { $('#modal').innerHTML = ''; b.dataset.pm === 'toa' ? toa() : doiChieu(); }; });
-    };
+    // Bản 1.1.13 (GY-1226-026, anh Hai: "cần mượt hơn, không để dưới cuối trang"): khách hàng có 2 nút in thẳng, không mở bảng chọn ở đáy màn hình
+    $$('[data-lpm]', el).forEach(b => { b.onclick = () => (b.dataset.lpm === 'toa' ? toa() : doiChieu()); });
+    const lp = $('[data-lprint]', el); if (lp) lp.onclick = () => doiChieu();
   }
 
   function detail(v, pc, id) {

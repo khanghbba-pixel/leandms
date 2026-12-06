@@ -2622,3 +2622,20 @@ tr.dr.is-trial>td:nth-child(2)::before,.ml-row.is-trial .ml-t::before,.kb-card.i
 .sp-segbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px}
 .pol-tbl .t-ck{width:72px!important}
 .pol-tbl .pol-ck small{margin-left:2px}
+
+/* Bản 1.1.13 (GY-1226-025): điện thoại, hàng chức năng con của module đang mở (Kho vận: Phiếu nhập, Phiếu xuất...), dính đầu trang khi cuộn */
+.msub{display:none}
+@media (max-width:899px){
+  .msub:not([hidden]){display:block;position:sticky;top:0;z-index:25;padding:calc(6px + env(safe-area-inset-top)) 0 6px;background:var(--bg)}
+  .msub-in{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:0 16px}
+  .msub-in::-webkit-scrollbar{display:none}
+  .msub a,.msub-more{flex:none;display:inline-flex;align-items:center;gap:2px;min-height:38px;padding:0 14px;border-radius:999px;border:0;background:var(--surface);box-shadow:0 0 0 .5px var(--line);color:var(--ink);text-decoration:none;font:500 14.5px/1 var(--font);white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .msub a.on{background:var(--accent);color:var(--on-accent);box-shadow:none;font-weight:600}
+  .msub-more{color:var(--muted)}
+  .msub-more .chev{width:16px;height:16px}
+  body.in-form .msub,body.print-page .msub{display:none!important}
+}
+/* Bản 1.1.13 (GY-1226-026): Sổ công nợ khách, 2 nút in nằm cạnh nhau, chia đôi bề ngang trên điện thoại */
+.lg-print{display:flex;gap:8px}
+@media (max-width:899px){.lg-print{width:100%}.lg-print .btn{flex:1;min-width:0}}
+@media (max-width:640px){.lg-print .btn{min-height:44px;justify-content:center}}
