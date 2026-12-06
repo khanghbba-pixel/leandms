@@ -2639,3 +2639,10 @@ tr.dr.is-trial>td:nth-child(2)::before,.ml-row.is-trial .ml-t::before,.kb-card.i
 .lg-print{display:flex;gap:8px}
 @media (max-width:899px){.lg-print{width:100%}.lg-print .btn{flex:1;min-width:0}}
 @media (max-width:640px){.lg-print .btn{min-height:44px;justify-content:center}}
+/* Bản 1.1.13 (GY-1226-027, ảnh iPhone anh Hai: khung Thị trường, ô ngày và nút Đóng/Lưu tràn ra ngoài màn hình):
+   iPhone vẽ ô ngày theo bề rộng riêng, bỏ qua width:100%, làm khay rộng hơn màn hình. Ép ô ngày co theo khung, khay không cho tràn ngang. */
+.sheet{overflow-x:hidden}
+.sheet .field,.sheet .form-grid>*{min-width:0}
+.sheet input[type=date],.sheet input[type=time],.sheet input[type=datetime-local]{-webkit-appearance:none;appearance:none;display:block;width:100%;max-width:100%;min-width:0;text-align:left}
+.sheet input[type=date]::-webkit-date-and-time-value{text-align:left}
+.sheet .foot{flex-wrap:wrap}
