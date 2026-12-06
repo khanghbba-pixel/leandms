@@ -362,6 +362,42 @@
     });
   }
 
+  // Bản 9.6.2: báo có bản mới, người dùng bấm "Cập nhật" là tải bản mới ngay (không phải tắt mở app nhiều lần).
+  // Số bản đang chạy lấy từ ?v= của chính file app.js; số bản mới đọc từ sw.js trên máy chủ (VERSION = 'leandms-x.y.z').
+  D.APP_VERSION = (() => { try { return new URL(document.querySelector('script[src*="js/app.js"]').src).searchParams.get('v') || ''; } catch (_) { return ''; } })();
+  const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
+  D.newVersion = null;
+  D.applyUpdate = async () => {
+    if (D.formGuard && D.formGuard.dirty() && !confirm('Đang có thay đổi chưa lưu. Cập nhật bây giờ sẽ mất phần chưa lưu. Vẫn cập nhật?')) return;
+    D.toast('Đang tải bản mới...');
+    try { const r = await navigator.serviceWorker?.getRegistration(); if (r) await r.update(); } catch (_) { /* vẫn xoá bộ nhớ đệm bên dưới */ }
+    try { const ks = await caches.keys(); await Promise.all(ks.filter(k => k.startsWith('leandms-')).map(k => caches.delete(k))); } catch (_) { /* bỏ qua */ }
+    location.reload();
+  };
+  D.updCard = () => (D.newVersion ? `<section class="card upd-card"><div><b>Đã có phiên bản mới ${esc(D.newVersion)}</b><p class="small muted">Máy bạn đang chạy bản ${esc(D.APP_VERSION)}. Bấm để cập nhật, mất vài giây.</p></div><button type="button" class="btn primary" data-upd>Cập nhật</button></section>` : '');
+  const showUpd = () => {
+    let bar = document.getElementById('upd-bar');
+    if (!bar) {
+      bar = document.createElement('div'); bar.id = 'upd-bar'; bar.className = 'upd-bar'; bar.setAttribute('role', 'status');
+      document.body.append(bar);
+    }
+    bar.innerHTML = `<span>Đã có phiên bản mới ${esc(D.newVersion)}</span><button type="button" class="btn primary" data-upd>Cập nhật</button>`;
+    bar.hidden = false;
+    if (document.body.classList.contains('at-home') && !document.querySelector('#view .upd-card')) document.getElementById('view')?.insertAdjacentHTML('afterbegin', D.updCard());
+  };
+  document.addEventListener('click', e => { if (e.target.closest('[data-upd]')) D.applyUpdate(); });
+  const checkVersion = async () => {
+    if (location.protocol !== 'https:' || !D.APP_VERSION) return;
+    try {
+      const t = await (await fetch('sw.js?chk=' + Date.now(), { cache: 'no-store' })).text();
+      const m = t.match(/leandms-(\d+(?:\.\d+)*)/);
+      if (m && verCmp(m[1], D.APP_VERSION) > 0) { D.newVersion = m[1]; showUpd(); }
+    } catch (_) { /* mất mạng thì thôi, lần sau kiểm tra lại */ }
+  };
+  window.addEventListener('load', () => setTimeout(checkVersion, 4000));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion(); });
+  setInterval(checkVersion, 15 * 60 * 1000);
+
   Object.assign(D, { route, shell, viewLogin, enter });
   document.addEventListener('DOMContentLoaded', boot);
 })();

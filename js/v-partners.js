@@ -28,6 +28,51 @@
     return { phone: c.ship_phone || c.phone || '', address: [chanh, addr].filter(Boolean).join(' · ') };
   };
 
+
+  // Bản 9.6.2: điểm hồ sơ khách hàng / NCC (0-100), trọng số theo mức cần cho bán hàng, giao hàng, thu nợ, xuất hoá đơn
+  const has = x => x != null && String(x).trim() !== '' && String(x).trim() !== '0';
+  const SCORE = {
+    customer: [
+      ['Điện thoại', 15, p => has(p.phone)],
+      ['Nhân viên phụ trách', 10, p => has(p.salesperson_id)],
+      ['Tỉnh / thành', 8, p => has(p.province) || has(p.province_old)],
+      ['Địa chỉ', 8, p => has(p.address)],
+      ['Vị trí cửa hàng (ghim bản đồ)', 8, p => p.lat != null],
+      ['Mã số thuế', 7, p => has(p.tax_code)],
+      ['Hạn mức nợ', 6, p => Number(p.debt_limit) > 0],
+      ['Hạn nợ (số ngày)', 6, p => p.debt_days != null && p.debt_days !== ''],
+      ['Loại hình', 5, p => has(p.party_type)],
+      ['Nhóm khách', 5, p => has(p.cust_group)],
+      ['Mục tiêu năm', 5, p => Number(D.custYearGoal?.(p.id)) > 0],
+      ['Người liên hệ', 5, p => has(p.contact_name)],
+      ['Email nhận hoá đơn', 4, p => has(p.bill_email) || has(p.email)],
+      ['Nguồn khách', 3, p => has(p.source)],
+      ['Website hoặc mạng xã hội', 3, p => [p.website, p.facebook, p.tiktok, p.youtube].some(has)],
+      ['Ngày sinh', 2, p => has(p.birth_date)]
+    ],
+    supplier: [
+      ['Điện thoại', 30, p => has(p.phone)],
+      ['Mã số thuế', 25, p => has(p.tax_code)],
+      ['Địa chỉ', 20, p => has(p.address)],
+      ['Email', 15, p => has(p.email)],
+      ['Ghi chú (người liên hệ, điều kiện mua)', 10, p => has(p.note)]
+    ]
+  };
+  const GRADE = [[80, 'Đầy đủ', 'var(--good)'], [50, 'Khá', 'var(--warn)'], [0, 'Còn thiếu', 'var(--bad)']];
+  D.profileScore = (p, kind = 'customer') => {
+    const rows = SCORE[kind] || SCORE.customer, max = rows.reduce((a, r) => a + r[1], 0);
+    const missing = rows.filter(r => { try { return !r[2](p); } catch (_) { return true; } }).map(([label, w]) => ({ label, w }));
+    const score = Math.round((max - missing.reduce((a, m) => a + m.w, 0)) / max * 100);
+    const [, label, c] = GRADE.find(g => score >= g[0]);
+    return { score, label, c, missing };
+  };
+  D.profileScoreHtml = (p, kind) => {
+    const x = D.profileScore(p, kind);
+    return `<details class="pscore" style="--c:${x.c}"><summary><span class="ps-h"><span class="k">Điểm hồ sơ</span><b>${x.score}<small>/100</small></b><span class="ps-l">${x.label}</span></span>
+      <span class="ps-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${x.score}"><i style="width:${x.score}%"></i></span></summary>
+      ${x.missing.length ? `<p class="small muted">Điền thêm để tăng điểm:</p><ul class="ps-miss">${x.missing.map(m => `<li><span>${esc(m.label)}</span><b>+${m.w}</b></li>`).join('')}</ul>` : '<p class="small muted">Hồ sơ đã đủ thông tin.</p>'}</details>`;
+  };
+
   function list(v, pc) {
     const led = () => D.calc.ledger(pc.kind);
     const cfg = pc.doc;
@@ -86,6 +131,7 @@
           { key: 'created', label: 'Ngày tạo', get: p => String(p.created_at || '').slice(0, 10), fmt: fmtDate, optional: 'hide' }] : []),
         ...(pc.kind === 'supplier' ? [{ key: 'tax', label: 'Mã số thuế', get: p => p.tax_code },
           { key: 'life', label: 'Vòng đời', get: p => D.SUP_LIFE[D.supLifeOf(p)].label, render: p => D.pill(D.SUP_LIFE[D.supLifeOf(p)].label, D.SUP_LIFE[D.supLifeOf(p)].c) }] : []),
+        { key: 'pscore', label: 'Điểm hồ sơ', get: p => D.profileScore(p, pc.kind).score, align: 'r', render: p => { const x = D.profileScore(p, pc.kind); return `<b style="color:${x.c}" title="${esc(x.label)}">${x.score}</b>`; } },
         { key: 'docs', label: 'Số chứng từ', get: p => docsOf(p).length, align: 'r', fmt: num },
         { key: 'last', label: 'Giao dịch gần nhất', get: lastOf, fmt: fmtDate },
         { key: 'debit', label: pc.buyLabel, get: p => R(p).debit, align: 'r', sum: true },
@@ -98,7 +144,8 @@
       phoneAmt: 'balance',
       ...(pc.kind === 'customer' ? { phoneLine: p => { const g = D.custYearGoal(p.id), tr = x => num(Math.round(Number(x) / 1e5) / 10) + ' tr';
         const no = '<span class="muted" title="chưa đặt">-</span>';
-        return [`Mục tiêu năm <b>${g ? tr(g) : no}</b>`, `Hạn mức <b>${p.debt_limit ? tr(p.debt_limit) : no}</b>`, `Hạn nợ <b>${p.debt_days != null && p.debt_days !== '' ? num(p.debt_days) + ' ngày' : no}</b>`].join(' · '); } } : {}),
+        const ps = D.profileScore(p, 'customer');
+        return [`Hồ sơ <b style="color:${ps.c}">${ps.score}</b>`, `Mục tiêu năm <b>${g ? tr(g) : no}</b>`, `Hạn mức <b>${p.debt_limit ? tr(p.debt_limit) : no}</b>`, `Hạn nợ <b>${p.debt_days != null && p.debt_days !== '' ? num(p.debt_days) + ' ngày' : no}</b>`].join(' · '); } } : {}),
       staff: { of: p => p.salesperson_id, group: pc.kind === 'customer' ? 'Nhân viên phụ trách' : 'Người phụ trách' },
       searchFields: [{ key: 'name', label: 'Tên', get: p => p.name }, { key: 'phone', label: 'Điện thoại', get: p => [p.phone, p.contact_phone, p.ship_phone].filter(Boolean) },
         ...(pc.kind === 'customer' ? [{ key: 'code', label: 'Mã khách', get: p => p.code || '' }, { key: 'prov', label: 'Tỉnh (mới hoặc cũ)', get: p => [p.province, p.province_old].filter(Boolean) }, { key: 'contact', label: 'Người liên hệ', get: p => p.contact_name || '' }, { key: 'chanh', label: 'Chành xe', get: p => p.chanh_name || '' }] : []),
@@ -111,6 +158,8 @@
         { key: 'none', group: 'Giao dịch', label: 'Chưa giao dịch', fn: p => !docsOf(p).length },
         { key: 'recent', group: 'Gần đây', label: 'Mua trong 30 ngày', fn: p => lastOf(p) && D.daysSince(lastOf(p)) < 30 },
         { key: 'nomst', group: 'Hồ sơ', label: 'Chưa có mã số thuế', fn: p => !String(p.tax_code || '').trim() },
+        { key: 'ps:du', group: 'Hồ sơ', label: 'Điểm hồ sơ từ 80 (đầy đủ)', fn: p => D.profileScore(p, pc.kind).score >= 80 },
+        { key: 'ps:thieu', group: 'Hồ sơ', label: 'Điểm hồ sơ dưới 50 (còn thiếu)', fn: p => D.profileScore(p, pc.kind).score < 50 },
         ...(pc.kind === 'customer' ? [{ key: 'own:me', group: 'Phụ trách', label: 'Khách tôi phụ trách', fn: p => p.salesperson_id === S.me.id },
           { key: 'own:none', group: 'Phụ trách', label: 'Chưa giao nhân viên', fn: p => !p.salesperson_id },
           { key: 'loc:none', group: 'Phụ trách', label: 'Chưa ghim vị trí cửa hàng', fn: p => p.lat == null },
@@ -275,7 +324,7 @@
         <div><span class="k">${pc.buyLabel}</span><b>${money(r.debit)}</b></div>
         <div><span class="k">${pc.kind === 'customer' ? 'Đã thu' : 'Đã trả'}</span><b>${money(r.credit)}</b></div>
         <div><span class="k">${r.balance >= 0 ? pc.debtLabel : 'Trả trước'}</span><b class="${r.balance > 0 ? 'owe' : ''}">${money(Math.abs(r.balance))}</b></div>
-        <div><span class="k">Năm nay</span><b>${money(sum(r.docs.filter(d => d.order_date.startsWith(thisYear)), 'total'))}</b></div></div>`;
+        <div><span class="k">Năm nay</span><b>${money(sum(r.docs.filter(d => d.order_date.startsWith(thisYear)), 'total'))}</b></div></div>` + D.profileScoreHtml(p, pc.kind);
     const renderTab = (k, el) => {
       if (pc.kind === 'customer' && D.c360Render?.(k, el, p)) return;
       if (k === 'c360') { if (pc.kind === 'customer') c360(el, p, r); else s360(el, p, r); return; }

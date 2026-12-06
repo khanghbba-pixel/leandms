@@ -1,7 +1,7 @@
 // Service worker của LeanDMS: lưu sẵn giao diện (HTML, CSS, JS, biểu tượng) để mở nhanh và cài như app.
 // KHÔNG lưu dữ liệu nghiệp vụ: mọi yêu cầu tới Supabase đi thẳng ra mạng (dữ liệu cá nhân của khách không nằm trong bộ nhớ đệm).
 // Đổi VERSION mỗi lần phát hành để máy người dùng tải bản mới.
-const VERSION = 'leandms-9.6.1';
+const VERSION = 'leandms-9.6.2';
 // Giao diện cố định; file CSS / JS lấy từ index.html lúc cài (đúng số ?v=, không phải ghi tay)
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 const shellFromIndex = async () => {
@@ -29,7 +29,8 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   const same = url.origin === self.location.origin;
-  if (!same && !CDN.includes(url.origin)) return; // Supabase và mọi nơi khác: không can thiệp
+  if (!same && !CDN.includes(url.origin)) return;
+  if (same && url.searchParams.has('chk')) return; // kiểm tra bản mới (js/app.js): đi thẳng ra mạng, không lưu // Supabase và mọi nơi khác: không can thiệp
   // Mở trang: trả ngay bản đã lưu (mở app tức thì, không chờ mạng), đồng thời tải bản mới về để lần mở sau dùng.
   // Khi phát hành bản mới (đổi VERSION), service worker mới tự cài rồi trang tự tải lại (xem js/app.js).
   // Chỉ trang app (./ hoặc ./index.html) mới trả bản đã lưu; trang khác cùng tên miền (vd landing/) đi thẳng ra mạng

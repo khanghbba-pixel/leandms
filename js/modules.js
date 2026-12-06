@@ -204,7 +204,7 @@
     const mine = S.orders.filter(o => D.isMgr() || o.created_by === S.me.id || D.salesOf?.(o) === S.me.id)
       .slice().sort((a, b) => String(b.order_date).localeCompare(String(a.order_date)) || b.id - a.id).slice(0, 5);
     const day = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric' });
-    v.innerHTML = `<div class="home">
+    v.innerHTML = `${D.updCard ? D.updCard() : ''}<div class="home">
       <div class="home-head"><div><p class="small">${esc(day.charAt(0).toUpperCase() + day.slice(1))}</p><h1>${h < 11 ? 'Chào buổi sáng' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối'}, ${esc(String(S.me.full_name).split(' ').slice(-1)[0])}</h1></div>
         <div class="home-acts"><a class="home-link" href="landing/" target="_blank" rel="noopener" title="Sản phẩm Yamasu và chính sách tuyển Sales (mở tab mới)">Trang tuyển Sales ↗</a>
           <a class="home-ic" href="#/hoat-dong" aria-label="Hoạt động của tôi${al.due ? `: ${al.due} cần làm` : ''}">${D.tic('clock')}${al.due ? `<span class="st-n">${al.due}</span>` : ''}</a>
