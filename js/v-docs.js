@@ -392,12 +392,19 @@
         const on = out && !(document.activeElement && row.contains(document.activeElement));
         pin.hidden = !on; document.body.classList.toggle('pin-on', on);
       };
-      const io = new IntersectionObserver(([e]) => { out = !e.isIntersecting && (e.boundingClientRect.top < 0 || !row.offsetParent); /* cuộn qua, hoặc đang ở tab khác trên điện thoại */ draw(); }, { threshold: 0 });
+      // Bản 9.6.3 (GY-1226-004): ô khách nằm dưới thanh Thao tác + hàng tab dính ở đầu (điện thoại) cũng tính là đã cuộn qua.
+      // Đo phần bị che lúc thanh tên khách chưa hiện rồi giữ lại, vì khi hiện thì thanh Thao tác thôi dính (tránh nhấp nháy).
+      let cover = 0;
+      const measure = () => { let b = 0; document.querySelectorAll('.actbar, .ftabs').forEach(el => { const ps = getComputedStyle(el).position; if (ps !== 'sticky' && ps !== 'fixed') return; const r = el.getBoundingClientRect(); if (r.top < 120 && r.bottom > b && r.bottom < innerHeight / 2) b = r.bottom; }); return b; };
+      const check = () => { if (!pin.isConnected) return; if (!document.body.classList.contains('pin-on')) cover = measure(); const r = row.getBoundingClientRect(); out = !row.offsetParent /* đang ở tab khác trên điện thoại */ || r.bottom < cover + 4 || r.bottom < 0; draw(); };
+      let raf = 0; const onScroll = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; check(); }); };
+      const io = new IntersectionObserver(check, { threshold: [0, 1] });
       io.observe(row);
+      window.addEventListener('scroll', onScroll, { passive: true });
       f.addEventListener('input', e => { if (e.target === f.partner_name || e.target === f.phone) draw(); });
       f.addEventListener('change', draw);
       pin.onclick = () => { row.scrollIntoView({ block: 'center' }); };
-      const stop = new MutationObserver(() => { if (!pin.isConnected || !row.isConnected) { io.disconnect(); stop.disconnect(); pin.remove(); document.body.classList.remove('pin-on'); } });
+      const stop = new MutationObserver(() => { if (!pin.isConnected || !row.isConnected) { io.disconnect(); stop.disconnect(); window.removeEventListener('scroll', onScroll); pin.remove(); document.body.classList.remove('pin-on'); } });
       stop.observe(v, { childList: true });
       draw();
     }
