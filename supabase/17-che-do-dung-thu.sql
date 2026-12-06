@@ -10,7 +10,8 @@
 -- 4. Hàm máy chủ (security definer) đổi chủ sang vai trò leandms_app không vượt RLS, nên tồn kho, công nợ, hoa hồng,
 --    bot Telegram, Mini App... tự bỏ qua dòng dùng thử, không phải sửa từng hàm.
 -- 5. Bảng cài đặt, người dùng, khoá kỳ, liên kết Telegram: đang dùng thử thì không ghi được.
--- 6. public.clear_trial(): xoá dữ liệu dùng thử của mình (Quản lý: của mọi người).
+-- 6. public.clear_trial(): xoá dữ liệu dùng thử của mình (Quản lý: của mọi người). Lúc dọn, dòng thật vẫn bị chặn:
+--    dòng thật nào trỏ tới dòng thử (khoá ngoại xoá dây chuyền) thì dòng thử đó được giữ lại và báo "còn lại".
 --
 -- File SQL viết sau file này: tạo bảng hay hàm security definer mới thì cuối file gọi lại  select public.trial_setup();
 
@@ -44,16 +45,19 @@ alter default privileges in schema public grant execute on functions to leandms_
 --   allow: đang dùng thử, sửa dòng thật mà chỉ đổi các cột này thì cho ghi
 create or replace function public.trial_guard() returns trigger language plpgsql set search_path = public as $$
 declare v_mode text := coalesce(tg_argv[0], ''); v_cols text[] := '{}'; i int;
+  v_clean boolean := coalesce(current_setting('app.trial_all', true), '') = 'on';
 begin
-  if coalesce(current_setting('app.trial_all', true), '') = 'on' then
-    return case when tg_op = 'DELETE' then old else new end;
-  end if;
+  -- Đang dọn dữ liệu thử (clear_trial): dòng thử thì cho qua; dòng thật vẫn bị chặn như lúc dùng thử,
+  -- để khoá ngoại xoá dây chuyền hay trigger phụ không chạm được dữ liệu thật.
   if tg_op = 'INSERT' then
-    new.is_trial := public.in_trial();
+    new.is_trial := v_clean or public.in_trial();
     new.trial_by := case when new.is_trial then auth.uid() end;
     return new;
   end if;
-  if public.in_trial() and not old.is_trial then
+  if v_clean and old.is_trial then
+    return case when tg_op = 'DELETE' then old else new end;
+  end if;
+  if (public.in_trial() or v_clean) and not old.is_trial then
     if tg_op = 'UPDATE' and v_mode in ('skip', 'allow') then
       for i in 1 .. tg_nargs - 1 loop v_cols := v_cols || tg_argv[i]; end loop;
       if (to_jsonb(new) - v_cols) = (to_jsonb(old) - v_cols) then

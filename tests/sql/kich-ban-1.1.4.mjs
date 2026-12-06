@@ -119,5 +119,20 @@ console.log('8. Phiên thường làm như cũ');
 await setSt(S1, 'order', so.id, 'da_xac_nhan'); await setSt(S1, 'order', so.id, 'dang_giao');
 ok(await onhand(P1.id) === 8, 'giao đơn thật: tồn còn 8');
 
+console.log('9. Dọn dữ liệu thử không chạm dữ liệu thật');
+const PT = (await one(M, `insert into public.products (sku, name, unit, price) values ('T1','Máy thử','cái',1) returning id`, [], T)).id;
+// Dòng thật trỏ tới sản phẩm thử (khoá ngoại xoá dây chuyền): cố tình dựng bằng quyền quản trị
+const mv = (await db.query(`insert into public.stock_moves (product_id, product_name, qty, kind) values ($1, 'Máy thử', 1, 'dieu_chinh') returning id, is_trial`, [PT])).rows[0];
+ok(mv.is_trial === false, 'dựng được dòng thật trỏ tới sản phẩm thử');
+const c3 = await rpc(M, 'clear_trial(true)', []);
+const mvLeft = (await db.query(`select count(*)::int n from public.stock_moves where id = $1`, [mv.id])).rows[0].n;
+ok(mvLeft === 1 && Number(c3.left) > 0, 'dòng thật không bị xoá dây chuyền, sản phẩm thử được báo còn lại', c3);
+const e11 = await err(M, `select public.clear_trial(true)`);
+ok(!e11, 'dọn lại không lỗi', e11);
+await db.query(`delete from public.stock_moves where id = $1`, [mv.id]);
+const c4 = await rpc(M, 'clear_trial(true)', []);
+ok(Number(c4.left) === 0, 'gỡ dòng thật trỏ sai rồi thì dọn hết', c4);
+ok(await onhand(P1.id) === 8, 'tồn thật vẫn 8');
+
 console.log(`\nKết quả: ${pass} đạt, ${fail} hỏng`);
 process.exit(fail ? 1 : 0);
