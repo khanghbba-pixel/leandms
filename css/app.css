@@ -2467,3 +2467,6 @@ body.nocost .gm{display:none!important}
 .fsec.fold:hover{color:var(--ink)}
 .fsec.fold:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
 .frow.folded{display:none!important}
+/* Bản 9.5: 5 nút thao tác nhanh (thêm Chiến dịch): máy tính 5 cột, điện thoại nút thứ 5 trải hết hàng */
+.quick:has(>.qa:nth-child(5)){grid-template-columns:repeat(5,minmax(0,1fr))}
+@media (max-width:900px){.quick:has(>.qa:nth-child(5)){grid-template-columns:repeat(2,minmax(0,1fr))}.quick>.qa:nth-child(5):last-child{grid-column:1/-1}}

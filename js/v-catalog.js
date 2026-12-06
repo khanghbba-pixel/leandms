@@ -477,7 +477,7 @@
   }
 
   function importPage(v) {
-    if (!D.isMgr()) return D.go('');
+    if (!D.canSettings()) return D.go('');
     D.nav = 'nhap-du-lieu';
     let wb = null, plan = null;
     const opt = D.filter('imp', { paid: false, vatInCost: true, brandMap: {} });

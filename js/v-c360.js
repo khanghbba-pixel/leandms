@@ -62,14 +62,16 @@
         <div><span class="k">Brand đang bán</span><b>${Object.keys(brand).length ? Object.keys(brand).map(esc).join(', ') : '<span class="muted">Chưa ghi</span>'}</b></div>
         <div><span class="k">Sản lượng ước / tháng</span><b>${Object.keys(byUnit).length ? Object.entries(byUnit).map(([u, q]) => `${qtyTxt(Math.round(q * 10) / 10)} ${esc(u)}`).join(' · ') : '<span class="muted">Chưa ghi số lượng</span>'}</b><small>${val ? 'khoảng ' + money(Math.round(val)) + ' / tháng' : ''}</small></div>
       </div>` : ''}
-      ${rows.length ? `<div class="list mk-list">${rows.map(m => `<button type="button" class="item mk-it" data-mk="${m.id}">
-          <span class="main"><b>${esc([m.product_name, m.brand_name].filter(Boolean).join(' · ') || m.supplier_name)}</b>
-            <span>${esc([m.supplier_name ? nccTxt(m.supplier_name) : '', m.qty != null && m.qty !== '' ? `${qtyTxt(m.qty)} ${m.unit || ''}/${PERIOD[m.period] || 'tháng'}`.replace(' /', '/') : '', m.share_pct != null && m.share_pct !== '' ? `chiếm ${num(m.share_pct)}%` : ''].filter(Boolean).join(' · '))}</span>
-            <span class="small">${fmtDate(m.seen_date)} · ${esc(D.nameOf(m.created_by))}${m.note ? ' · ' + esc(m.note) : ''}</span></span>
-          <span class="side">${m.price != null && m.price !== '' ? `<b>${money(m.price)}</b>` : ''}</span></button>`).join('')}</div>`
+      ${rows.length ? `<div class="sp-wrap"><table class="lines mk-tbl no-card"><thead><tr><th>Sản phẩm</th><th>Brand</th><th>Nhà cung cấp</th><th class="r">Sản lượng</th><th class="r">Chiếm</th><th class="r">Giá</th><th>Ngày, người ghi</th><th>Ghi chú</th></tr></thead><tbody>
+        ${rows.map(m => `<tr data-mk="${m.id}" tabindex="0" role="button" aria-label="Mở ghi nhận ${esc(m.product_name || m.brand_name || m.supplier_name || '')}">
+          <td><b>${esc(m.product_name || '')}</b></td><td>${esc(m.brand_name || '')}</td><td>${esc(m.supplier_name ? nccTxt(m.supplier_name) : '')}</td>
+          <td class="r">${m.qty != null && m.qty !== '' ? esc(`${qtyTxt(m.qty)} ${m.unit || ''}/${PERIOD[m.period] || 'tháng'}`.replace(' /', '/')) : ''}</td>
+          <td class="r">${m.share_pct != null && m.share_pct !== '' ? num(m.share_pct) + '%' : ''}</td>
+          <td class="r">${m.price != null && m.price !== '' ? money(m.price) : ''}</td>
+          <td>${fmtDate(m.seen_date)}<small>${esc(D.nameOf(m.created_by))}</small></td><td>${esc(m.note || '')}</td></tr>`).join('')}</tbody></table></div>`
         : `<div class="mk-empty">${D.empty('Chưa có ghi nhận thị trường')}<p class="small muted">Ví dụ: khách lấy loa JBL của NCC Minh Phát, bán khoảng 20 cái mỗi tháng, giá 1.200.000 ₫.</p></div>`}`;
     $('[data-mknew]', el).onclick = () => marketSheet(c, null, () => marketTab(el, c));
-    $$('[data-mk]', el).forEach(b => { b.onclick = () => marketSheet(c, rows.find(m => m.id === Number(b.dataset.mk)), () => marketTab(el, c)); });
+    $$('[data-mk]', el).forEach(b => { b.onclick = () => marketSheet(c, rows.find(m => m.id === Number(b.dataset.mk)), () => marketTab(el, c)); b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.click(); } }; });
   }
 
   function marketSheet(c, m, after) {

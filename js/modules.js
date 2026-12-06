@@ -61,10 +61,11 @@
       { k: 'bh', t: 'Bảo hành', g: 'shield', c: '#0e7490', home: 'bao-hanh', pages: ['bao-hanh'],
         menu: [{ t: 'Phiếu bảo hành', h: 'bao-hanh' }, { t: 'Theo trạng thái (Kanban)', h: 'bao-hanh/kanban' }, { t: 'Tra cứu bảo hành', h: 'bao-hanh/tra-cuu' }, { t: 'Báo cáo', ch: [{ t: 'Phân tích bảo hành', h: 'bao-hanh/phan-tich' }] }] },
       { k: 'cd', t: 'Cài đặt', g: 'settings', c: '#5f6368', home: 'tai-khoan', pages: ['tai-khoan', 'thanh-vien', 'nhap-du-lieu', 'nhat-ky'],
-        menu: [{ t: 'Tài khoản', h: 'tai-khoan' }, { t: 'Thành viên', h: 'thanh-vien', mgr: true }, { t: 'Nhật ký hệ thống', h: 'nhat-ky', mgr: true }, { t: 'Nhập dữ liệu từ Excel', h: 'nhap-du-lieu', mgr: true }] }
+        menu: [{ t: 'Tài khoản', h: 'tai-khoan' }, { t: 'Thành viên', h: 'thanh-vien', mgr: true, set: true }, { t: 'Nhật ký hệ thống', h: 'nhat-ky', mgr: true, set: true }, { t: 'Nhập dữ liệu từ Excel', h: 'nhap-du-lieu', mgr: true, set: true }] }
     ];
     const gmOk = D.canSeeMargin();
-    const ok = x => (mgr || !x.mgr) && (gmOk || !x.gm);   // gm: mục lợi nhuận, chỉ tài khoản có cờ Xem lợi nhuận
+    const setOk = D.canSettings();
+    const ok = x => (mgr || !x.mgr) && (gmOk || !x.gm) && (setOk || !x.set);   // set: mục Cài đặt, Quản lý có cờ no_settings không thấy   // gm: mục lợi nhuận, chỉ tài khoản có cờ Xem lợi nhuận
     return mods.filter(ok).map(m => ({ ...m, menu: m.menu.filter(ok).map(i => (i.ch ? { ...i, ch: i.ch.filter(ok) } : i)) }));
   };
   D.moduleOf = page => D.MODULES().find(m => m.pages.includes(page)) || null;
@@ -132,7 +133,9 @@
     { t: 'Tạo đơn bán', i: 'order', h: 'ban-hang/moi' },
     { t: 'Check-in khách', i: 'pin', h: 'vieng-tham/chon' },
     { t: 'Thu tiền', i: 'cash', run: () => D.paymentSheet?.({ direction: 'thu', quick: true }) },
-    { t: 'Thêm khách', i: 'userplus', h: 'khach-hang/moi' }
+    { t: 'Thêm khách', i: 'userplus', h: 'khach-hang/moi' },
+    // Bản 9.5: tạo nhanh chiến dịch (chương trình bán hàng), form chia nhóm như Thêm khách; chỉ Quản lý tạo được
+    ...(D.isMgr() ? [{ t: 'Chiến dịch', i: 'target', h: 'chuong-trinh/moi' }] : [])
   ];
   const quickRun = q => { if (q.run) q.run(); else location.hash = '#/' + q.h; };
   D.quickSheet = () => {

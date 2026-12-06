@@ -26,7 +26,7 @@
   const idleUi = v => v.isConnected && location.hash.replace(/^#\/?/, '').split('?')[0] === 'thanh-vien' && !$('#modal').innerHTML.trim()
     && !(document.activeElement && v.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) && !v.querySelector('tr.sel');
   async function members(v) {
-    if (!D.isMgr()) return D.go('ban-hang');
+    if (!D.canSettings()) return D.go('tai-khoan');
     const cnt = id => S.orders.filter(o => D.salesOf(o) === id).length;
     if (Date.now() - loginsAt > 60000) fetchLogins().then(ch => { if (ch && idleUi(v)) members(v); });
     if (Date.now() - tglAt > 60000) fetchTg().then(ch => { if (ch && idleUi(v)) members(v); });
@@ -150,7 +150,7 @@
       <div class="grid g2">
         <div class="card"><div style="display:flex;gap:14px;align-items:center;margin-bottom:16px"><span class="avatar lg">${esc(D.initials(S.me.full_name))}</span>
           <div><h2 style="margin:0">${esc(S.me.full_name)}</h2><span class="muted">${esc(D.loginName(S.me.email))} · ${D.ROLE[S.me.role]}</span></div></div>
-          <div class="actbar"><button class="btn" id="name">Sửa họ tên</button>${D.isMgr() ? '<a class="btn" href="#/thanh-vien">Thành viên</a><button class="btn" id="co">Thông tin công ty</button>' : ''}<button class="btn danger" id="out">Đăng xuất</button></div></div>
+          <div class="actbar"><button class="btn" id="name">Sửa họ tên</button>${D.canSettings() ? '<a class="btn" href="#/thanh-vien">Thành viên</a><button class="btn" id="co">Thông tin công ty</button>' : ''}<button class="btn danger" id="out">Đăng xuất</button></div></div>
         <div class="card"><h2>Bảo mật</h2>
           <dl class="kv"><dt>Lần đăng nhập</dt><dd>${S.me.last_sign_in_at ? D.fmtDT(S.me.last_sign_in_at) : 'Không rõ'}</dd>
             <dt>Ghi nhớ</dt><dd>${(() => { try { return localStorage.getItem('leandms-remember') !== '0'; } catch (_) { return true; } })() ? 'Có, trên máy này' : 'Không, đóng trình duyệt là đăng xuất'}</dd>
@@ -301,7 +301,7 @@
   let audRows = [], audMore = false, audAt = 0;
   const AUD_PAGE = 500;
   async function auditPage(v) {
-    if (!D.isMgr()) return D.go('tai-khoan');
+    if (!D.canSettings()) return D.go('tai-khoan');
     D.nav = 'nhat-ky';
     v.innerHTML = `<div class="page-head"><div><h1>Nhật ký hệ thống</h1><p class="sub">Ai làm gì, lúc nào, đổi gì. Hệ thống tự ghi, không ai sửa hay xoá từng dòng được. Chỉ Quản lý thấy trang này.</p></div></div><div id="aud"><p class="muted">Đang tải nhật ký</p></div>`;
     // Đã tải trước đó: hiện ngay, lấy dòng mới ở nền rồi vẽ lại nếu có thay đổi và người dùng không đang thao tác

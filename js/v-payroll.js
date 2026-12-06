@@ -15,13 +15,16 @@
     kpi_total: 3000000, kpi_mode: 'ty_le', over_rate: 40,
     visit_per_day: 8, new_dealers: 3, new_min_order: 5000000, rebuy_share: 50, rebuy_min_order: 10000000,
     weights: { tiep_can: 15, mo_moi: 15, tai_mua: 20, doanh_so: 40, cap_nhat: 10 },
-    day_bands: [15, 25, 29],
-    tiers: [{ max_ck: 15, rates: [3, 2, 1, 0] }, { max_ck: 18, rates: [2, 1.5, 1, 0] }, { max_ck: 23, rates: [1, 1, 1, 0] }],
+    day_bands: [15, 29, 60],
+    tiers: [{ max_ck: 15, rates: [3, 2, 0, -1] }, { max_ck: 18, rates: [2, 1.5, 0, -0.5] }, { max_ck: 23, rates: [1, 1, 0, -0.3] }],
     vat_pct: 0, hold_pct: 50, overdue_days: 30,
     visit_radius_m: 10 // bản 8.7: check-in phải cách vị trí cửa hàng tối đa chừng này (cộng sai số GPS, tối đa 50 m)
   };
+  // Bản 9.5: chính sách đã lưu còn đúng bộ bậc cũ (15, 25, 29) thì đổi sang bộ bậc mới; Quản lý đã tự sửa số thì giữ nguyên
+  const OLD_BANDS = '[15,25,29]', OLD_TIERS = '[{"max_ck":15,"rates":[3,2,1,0]},{"max_ck":18,"rates":[2,1.5,1,0]},{"max_ck":23,"rates":[1,1,1,0]}]';
   const policy = () => {
-    const p = S.settings?.sales_policy || {};
+    let p = S.settings?.sales_policy || {};
+    if (JSON.stringify(p.day_bands) === OLD_BANDS && (!p.tiers || JSON.stringify(p.tiers) === OLD_TIERS)) p = { ...p, day_bands: DEFAULT_POLICY.day_bands, tiers: DEFAULT_POLICY.tiers };
     return { ...DEFAULT_POLICY, ...p, weights: { ...DEFAULT_POLICY.weights, ...(p.weights || {}) }, day_bands: p.day_bands || DEFAULT_POLICY.day_bands, tiers: p.tiers || DEFAULT_POLICY.tiers };
   };
   D.salesPolicy = policy;
@@ -370,14 +373,14 @@
       const returned = ctx.ret.has(c.order.id);
       const rate = returned || !tier ? 0 : Number(tier.rates[band(d)] || 0);
       const baseAmt = c.amount / (1 + Number(P.vat_pct || 0) / 100);
-      const why = returned ? 'Đơn bị trả hàng' : !tier ? `CK ${D.num(Math.round(ck * 10) / 10)}% vượt mức cao nhất` : band(d) === 3 ? `Thu sau ${num(d)} ngày` : '';
+      const why = returned ? 'Đơn bị trả hàng' : !tier ? `CK ${D.num(Math.round(ck * 10) / 10)}% vượt mức cao nhất` : rate < 0 ? `Thu sau ${num(d)} ngày: trừ thưởng` : rate === 0 && band(d) >= 2 ? `Thu sau ${num(d)} ngày` : '';
       return { code: c.order.code, oid: c.order.id, partner: c.order.partner_name, date: c.date, delivered: dv || '', days: d, ck, amount: c.amount, base: Math.round(baseAmt), rate, bonus: Math.round(baseAmt * rate / 100), why };
     });
     const prod = sum(prodLines, 'bonus');
     // Nợ quá hạn của khách do Sales này bán (tính từ ngày giao hàng)
     const overdue = my.filter(o => (ctx.col.leftAt(o.id, end) > 0) && ctx.deliv[o.id] && dayDiff(ctx.deliv[o.id], end) >= P.overdue_days)
       .map(o => ({ code: o.code, oid: o.id, partner: o.partner_name, left: ctx.col.leftAt(o.id, end), days: dayDiff(ctx.deliv[o.id], end) }));
-    const held = overdue.length ? Math.round(prod * P.hold_pct / 100) : 0;
+    const held = overdue.length && prod > 0 ? Math.round(prod * P.hold_pct / 100) : 0;
     const prevHeld = sum((S.payroll_runs || []).filter(r => r.month < m), r => sum((r.lines || []).filter(l => l.profile_id === pid), l => Number(l.held || 0) - Number(l.released || 0)));
     const released = !overdue.length && prevHeld > 0 ? prevHeld : 0;
     const baseSalary = t.base_salary != null && t.base_salary !== '' ? Number(t.base_salary) : P.base_salary;
@@ -569,7 +572,7 @@
     const W = P.weights, B = P.day_bands;
     const inp = (n, val, ph = '') => `<input name="${n}" class="money" inputmode="numeric" value="${esc(D.fmtMoneyInput(val))}" placeholder="${esc(ph)}" ${dis}>`;
     const pct = (n, val) => `<input name="${n}" class="money qty" inputmode="decimal" value="${esc(String(val).replace('.', ','))}" ${dis}>`;
-    const bandHead = [`1 - ${B[0]} ngày`, `${B[0] + 1} - ${B[1]} ngày`, `${B[1] + 1} - ${B[2]} ngày`, `Trên ${B[2]} ngày`];
+    const bandHead = [`1 - ${B[0]} ngày`, `${B[0] + 1} - ${B[1]} ngày`, `${B[1] + 1} - ${B[2]} ngày`, `Từ ${B[2] + 1} ngày`];
     v.innerHTML = `<div class="page-head"><div><h1>Chính sách lương thưởng Sales</h1><p class="sub">Tài liệu nội bộ cho nhân viên đã trúng tuyển. ${mgr ? 'Quản lý sửa số ở đây, bảng lương các tháng chưa chốt tự tính lại.' : 'Mọi thắc mắc liên hệ Quản lý.'}</p></div></div>
       <form id="pol" class="pol ${mgr ? '' : 'ro'}" novalidate>
         <div class="card"><h2>1. Lương cơ bản và phụ cấp</h2><div class="form-grid">
@@ -601,7 +604,7 @@
             <label class="field"><span>Tạm giữ lương năng suất (%)</span>${pct('hold_pct', P.hold_pct)}</label></div>
           <ul class="pol-notes"><li>Tính trên tiền thực thu trước VAT của từng đơn hàng, số ngày đếm từ ngày giao hàng (phiếu xuất kho hoàn tất) tới ngày thu. Thu càng nhanh, thưởng càng cao.</li>
             <li>Mức chiết khấu là chiết khấu thực tế của đơn so với đơn giá niêm yết; đơn có chiết khấu cao hơn mức cuối bảng thì không có thưởng năng suất.</li>
-            <li>Không áp dụng cho đơn hàng bị trả lại hoặc tiền thu sau ${num(B[2])} ngày.</li>
+            <li>Không áp dụng cho đơn hàng bị trả lại. Số âm ở bảng trên là mức trừ: tiền thu từ ngày thứ ${num(B[2] + 1)} trở đi bị trừ vào thưởng năng suất theo tỷ lệ đó.</li>
             <li>Nếu phát sinh nợ ≥ ${num(P.overdue_days)} ngày: tạm giữ tối đa ${num(P.hold_pct)}% lương năng suất; hoàn trả vào kỳ lương kế tiếp sau khi Sales thu hồi hết nợ ≥ ${num(P.overdue_days)} ngày thuộc khách hàng mình quản lý.</li></ul></div>
         <div class="card"><h2>4. Điều kiện và chính sách chung</h2><ul class="pol-notes">
           <li>Hoàn thành KPI được giao.</li><li>Tuân thủ chính sách giá.</li><li>Không bán sai khu vực, khách hàng được phân công.</li><li>Báo cáo CRM đầy đủ, đúng hạn (viếng thăm, hoạt động, đơn hàng trên app).</li>
@@ -616,7 +619,7 @@
     f.onsubmit = async e => {
       e.preventDefault();
       const bands = f.day_bands.value.split(/[,;\s]+/).map(Number).filter(x => x > 0);
-      if (bands.length !== 3 || !(bands[0] < bands[1] && bands[1] < bands[2])) return D.toast('Mốc khoảng ngày cần 3 số tăng dần, ví dụ 15, 25, 29', 'bad');
+      if (bands.length !== 3 || !(bands[0] < bands[1] && bands[1] < bands[2])) return D.toast('Mốc khoảng ngày cần 3 số tăng dần, ví dụ 15, 29, 60', 'bad');
       const weights = { tiep_can: q('w_tiep_can'), mo_moi: q('w_mo_moi'), tai_mua: q('w_tai_mua'), doanh_so: q('w_doanh_so'), cap_nhat: q('w_cap_nhat') };
       const tw = Object.values(weights).reduce((s, x) => s + x, 0);
       if (Math.abs(tw - 100) > 0.001) return D.toast(`Tổng tỷ trọng KPI phải bằng 100% (đang ${D.num(tw)}%)`, 'bad');
