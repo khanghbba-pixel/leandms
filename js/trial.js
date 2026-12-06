@@ -6,12 +6,19 @@
   const { $, esc, num } = D;
   const on = () => D.Store?.mode === 'supabase' && !!D.Store.trial;
   D.inTrial = on;
+  // Bản 1.1.5: Quản lý bật dùng thử cho 1 người (app_settings.trial_force = [id...]), áp trên mọi máy người đó đăng nhập.
+  // Máy được bật theo cách này ghi dấu leandms-trial-by = 'ql' để khi Quản lý bỏ chọn thì tự tắt (giữ dữ liệu thử).
+  const BY_K = 'leandms-trial-by';
+  const forcedIds = () => (Array.isArray(D.S?.settings?.trial_force) ? D.S.settings.trial_force.map(String) : []);
+  const forced = () => D.Store?.mode === 'supabase' && !!D.S?.me && forcedIds().includes(String(D.S.me.id));
+  D.trialForced = forced;
+  D.trialForcedIds = forcedIds;
 
   // Dải trên cùng khi đang dùng thử
   D.trialBand = () => (on() ? `<div class="trial-band" role="status"><div>
       <span class="trial-dot" aria-hidden="true"></span><b>Đang dùng thử</b>
       <span class="long">Mọi thứ bạn tạo được đánh dấu "Thử", không vào báo cáo và bị ẩn khi tắt. Dữ liệu thật chỉ xem, không sửa được.</span>
-      <button type="button" class="btn sm" data-trial-off>Tắt dùng thử</button></div></div>` : '');
+      ${forced() ? '<span class="small">Quản lý bật cho bạn</span>' : '<button type="button" class="btn sm" data-trial-off>Tắt dùng thử</button>'}</div></div>` : '');
 
   // Cảnh báo trên form bản ghi thật
   D.trialRealNote = (rec, what = 'chứng từ') => (on() && rec && !rec.is_trial
@@ -29,6 +36,7 @@
   }
 
   async function turnOff() {
+    if (forced()) { D.toast('Quản lý đang bật dùng thử cho tài khoản của bạn. Nhờ Quản lý tắt trong Thành viên.', 'bad'); return; }
     let st = { mine: 0, all: 0 };
     try { st = await D.Store.trialStats(); } catch (e) { D.toast(e.message, 'bad'); }
     const mine = Number(st.mine) || 0, all = Number(st.all) || 0, mgr = D.isMgr();
@@ -62,14 +70,25 @@
       <p class="muted" style="margin-top:0">${on()
         ? 'Đang bật trên máy này. Dữ liệu bạn tạo được đánh dấu "Thử", không vào báo cáo. Dữ liệu thật chỉ xem.'
         : 'Tập dùng app trên dữ liệu thật mà không sợ làm sai: thấy đơn, khách, tồn kho thật nhưng chỉ xem; đơn, phiếu tạo ra được đánh dấu "Thử", tắt là ẩn, xoá được.'}</p>
-      <div class="actbar"><button type="button" class="btn ${on() ? '' : 'tint'}" data-trial-toggle>${on() ? 'Tắt dùng thử' : 'Bật dùng thử'}</button></div></div>`);
+      ${forced() ? '<p class="small" style="margin:0">Quản lý đang bật dùng thử cho tài khoản này, trên mọi máy bạn đăng nhập.</p>' : `<div class="actbar"><button type="button" class="btn ${on() ? '' : 'tint'}" data-trial-toggle>${on() ? 'Tắt dùng thử' : 'Bật dùng thử'}</button></div>`}</div>`);
 
   document.addEventListener('click', e => {
     if (e.target.closest('[data-trial-off]')) turnOff();
     else if (e.target.closest('[data-trial-toggle]')) D.trialToggle();
   });
   let checked = false;
+  let autoTried = false;
+  const byMgr = () => { try { return localStorage.getItem(BY_K) === 'ql'; } catch (_) { return false; } };
+  const setBy = v => { try { if (v) localStorage.setItem(BY_K, 'ql'); else localStorage.removeItem(BY_K); } catch (_) { /* bỏ qua */ } };
   const mark = () => {
+    // Quản lý bật cho mình mà máy này chưa bật: bật (chỉ khi máy chủ đã có chế độ dùng thử) rồi tải lại
+    if (!autoTried && forced() && !on()) {
+      autoTried = true;
+      D.Store.trialStats().then(() => { D.Store.setTrial(true); setBy(true); location.reload(); }).catch(() => { /* máy chủ chưa chạy SQL 17: giữ nguyên */ });
+    } else if (!autoTried && on() && !forced() && byMgr() && D.S?.me) {
+      // Quản lý đã bỏ chọn: tắt, dữ liệu thử giữ lại (ẩn)
+      autoTried = true; D.Store.setTrial(false); setBy(false); location.reload(); return;
+    }
     document.body.classList.toggle('trial-on', on());
     // Đang bật mà máy chủ không nhận chế độ dùng thử: tắt ngay, tránh ghi nhầm vào dữ liệu thật
     if (on() && !checked) {

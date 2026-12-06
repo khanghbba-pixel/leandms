@@ -1,5 +1,5 @@
 // Lương thưởng Sales (theo "Chính sách lương thưởng Sales" của NTK):
-// - Viếng thăm đại lý: check-in có GPS + ảnh + kết quả làm việc (không cần check-out), làm căn cứ KPI "Đại lý tiếp cận" và ngày công tính phụ cấp
+// - Viếng thăm đại lý: check-in có GPS + ảnh + kết quả làm việc, rời đi thì check-out (bản 1.1.5; KPI chỉ cần check-in hợp lệ), làm căn cứ KPI "Đại lý tiếp cận" và ngày công tính phụ cấp
 // - Chỉ tiêu tháng từng Sales, KPI tháng 5 tiêu chí (tổng 3.000.000đ), thưởng vượt doanh số (không giới hạn)
 // - Thưởng năng suất theo tiền thực thu trước VAT × mức chiết khấu khách × thời gian thu tiền (tính từ ngày giao hàng)
 // - Nợ quá hạn ≥ 30 ngày: tạm giữ 50% thưởng năng suất, hoàn trả kỳ sau khi đã thu hết
@@ -104,7 +104,46 @@
     inp.click();
   });
 
+  // Bản 1.1.5 (ticket GY-1226-005): check-in phải có check-out. Lượt đang mở = lượt hôm nay của mình chưa check-out
+  // (lượt các ngày trước, thời chỉ check-in, bỏ qua). Đang dùng thử thì chỉ tính lượt dùng thử vì lượt thật không sửa được.
+  const openVisit = () => visits().filter(x => x.profile_id === S.me?.id && !x.check_out_at && x.visit_date === today() && (!D.inTrial?.() || x.is_trial))
+    .sort((a, b) => String(b.check_in_at).localeCompare(String(a.check_in_at)))[0] || null;
+  const hm = t => (t ? new Date(t).toTimeString().slice(0, 5) : '');
+  const durTxt = (a, b) => { const m = Math.max(0, Math.round((new Date(b || Date.now()) - new Date(a)) / 60000)); return m < 60 ? `${m} phút` : `${Math.floor(m / 60)} giờ${m % 60 ? ' ' + (m % 60) + ' phút' : ''}`; };
+  function checkOutSheet(x, then) {
+    let pos = null;
+    D.sheet({
+      title: 'Check-out', sub: `${esc(x.partner_name)} · vào lúc ${esc(hm(x.check_in_at))}, đã ở ${esc(durTxt(x.check_in_at))}`, submit: 'Check-out',
+      body: `<div class="form-grid">
+        <div class="field wide"><span>Vị trí GPS lúc rời đi</span><div class="img-row"><span id="ogps" class="small muted">Đang lấy vị trí...</span><button type="button" class="btn sm" id="oloc">Lấy lại</button></div><p class="small muted" style="margin:6px 0 0">Không lấy được vị trí vẫn check-out được.</p></div>
+        <div class="field wide"><span>Kết quả làm việc</span><div class="vr-chips">${Object.entries(RESULT).map(([k, t]) => `<label class="chip"><input type="radio" name="res" value="${k}" ${x.result === k ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div></div>
+        <label class="field wide"><span>Ghi chú</span><textarea name="note" rows="2" placeholder="Nội dung trao đổi, nhu cầu, hẹn ngày...">${esc(x.note || '')}</textarea></label></div>`,
+      onOpen: form => {
+        const loc = async () => { const b = $('#oloc', form); b.disabled = true; $('#ogps', form).textContent = 'Đang lấy vị trí...'; try { pos = await getPos(); $('#ogps', form).innerHTML = `<a href="${mapUrl(pos.lat, pos.lng)}" target="_blank" rel="noopener">${pos.lat}, ${pos.lng}</a> · sai số ${num(pos.acc)} m`; } catch (e) { $('#ogps', form).textContent = e.message; } finally { b.disabled = false; } };
+        $('#oloc', form).onclick = loc; loc();
+      },
+      onSubmit: async form => {
+        const row = { id: x.id, check_out_at: new Date().toISOString(), result: form.res.value || x.result || null, note: form.note.value.trim() };
+        if (pos) Object.assign(row, { out_lat: pos.lat, out_lng: pos.lng });
+        const ok = await D.attempt(() => D.Store.saveRow('sales_visits', row), 'Đã check-out ' + x.partner_name);
+        if (!ok) return false;
+        await D.refresh(true); D.systray?.();
+        if (then) setTimeout(then, 0); else D.route();
+        return true;
+      }
+    });
+  }
+  const openBar = () => { const o = openVisit(); return o ? `<div class="vs-on"><span class="vs-dot" aria-hidden="true"></span><span class="vs-t"><span class="small">Đang check-in từ ${esc(hm(o.check_in_at))}</span><b>${esc(o.partner_name)}</b></span><button type="button" class="btn primary" data-vout>Check-out</button></div>` : ''; };
+  const bindOpenBar = v => $$('[data-vout]', v).forEach(b => { b.onclick = () => { const o = openVisit(); if (o) checkOutSheet(o); }; });
+  // Nút trên khách / trang chủ: đang ở khách này thì check-out, còn lại thì check-in
+  const visitAct = c => { const o = openVisit(); if (o && c && o.customer_id === c.id) checkOutSheet(o); else checkInSheet(c); };
   function checkInSheet(presetCustomer) {
+    const open = openVisit();
+    if (open) {
+      D.confirm(`Bạn đang ở ${open.partner_name}`, `Check-in từ ${hm(open.check_in_at)}. Check-out ở đây trước rồi mới check-in khách khác.`, 'Check-out', false)
+        .then(ok => { if (ok) checkOutSheet(open, () => checkInSheet(presetCustomer)); });
+      return;
+    }
     let cust = presetCustomer || null, photo = '', pos = null;
     D.sheet({
       title: 'Check-in đại lý', submit: 'Check-in',
@@ -147,9 +186,12 @@
       body: `<div class="vs-sheet">${x.photo ? `<img src="${esc(x.photo)}" alt="Ảnh tại đại lý" class="vs-photo">` : '<p class="muted">Không có ảnh</p>'}
         <div class="list">
           <div class="item static"><span class="main"><b>Check-in ${esc(fmtDT(x.check_in_at))}</b><span>${x.in_lat != null ? `<a href="${mapUrl(x.in_lat, x.in_lng)}" target="_blank" rel="noopener">Xem vị trí trên bản đồ</a> · sai số ${num(x.in_acc || 0)} m${x.dist_m != null ? ` · cách cửa hàng ${num(Math.round(x.dist_m))} m` : ''}` : 'Không có GPS'}</span></span></div>
+          ${x.check_out_at ? `<div class="item static"><span class="main"><b>Check-out ${esc(fmtDT(x.check_out_at))}</b><span>Ở ${esc(durTxt(x.check_in_at, x.check_out_at))}${x.out_lat != null ? ` · <a href="${mapUrl(x.out_lat, x.out_lng)}" target="_blank" rel="noopener">Vị trí lúc rời đi</a>` : ''}</span></span></div>`
+            : openVisit()?.id === x.id ? `<div class="item static"><span class="main"><b>Đang ở đây, ${esc(durTxt(x.check_in_at))}</b><span><button type="button" class="btn primary sm" id="vout">Check-out</button></span></span></div>` : ''}
         </div>
         <p style="margin:10px 0 0">${D.pill(st.label, st.c)} ${x.result ? D.pill(resultLabel(x), x.result === 'co_don' || x.result === 'thu_tien' ? 'var(--good)' : 'var(--gray)') : ''}</p>${x.note ? `<p class="small" style="margin-top:8px">${esc(x.note)}</p>` : ''}
         ${x.customer_id ? `<p class="small" style="margin-top:8px"><a href="#/khach-hang/${x.customer_id}">Mở hồ sơ khách</a></p>` : ''}</div>`,
+      onOpen: form => { const b = $('#vout', form); if (b) b.onclick = () => { $('#modal').innerHTML = ''; checkOutSheet(x); }; },
       danger: mgr ? { label: 'Xoá', run: async () => { if (!(await D.confirm('Xoá lượt viếng thăm?', 'KPI tiếp cận và ngày công sẽ tính lại.', 'Xoá'))) return false; const ok = await D.attempt(() => D.Store.deleteRow('sales_visits', x.id), 'Đã xoá'); if (ok) { await D.refresh(true); D.route(); } return ok; } } : null
     });
   }
@@ -159,23 +201,26 @@
     const mgr = D.isMgr(), me = S.me.id, P = policy();
     const todayMine = visits().filter(x => x.profile_id === me && x.visit_date === today());
     const okToday = new Set(todayMine.filter(visitValid).map(x => x.customer_id || x.partner_name)).size;
-    v.innerHTML = `<div class="page-head"><div><h1>Viếng thăm đại lý</h1><p class="sub">Check-in khi tới đại lý: chụp ảnh, lấy GPS, chọn kết quả làm việc. Lượt có đủ GPS và ảnh mới tính KPI "Đại lý tiếp cận"; ngày có viếng thăm là ngày công tính phụ cấp.</p></div></div>
+    v.innerHTML = `<div class="page-head"><div><h1>Viếng thăm đại lý</h1><p class="sub">Check-in khi tới đại lý: chụp ảnh, lấy GPS, chọn kết quả làm việc. Rời đi thì bấm Check-out. Lượt có đủ GPS và ảnh mới tính KPI "Đại lý tiếp cận"; ngày có viếng thăm là ngày công tính phụ cấp.</p></div></div>
       <div class="card vs-today">
-        <div><span class="small">Hôm nay</span><b>${num(okToday)} / ${num(P.visit_per_day)} đại lý</b></div><button type="button" class="btn primary lg" id="vin">Check-in đại lý</button>
+        <div><span class="small">Hôm nay</span><b>${num(okToday)} / ${num(P.visit_per_day)} đại lý</b></div>${openBar()}<button type="button" class="btn primary lg" id="vin" ${openVisit() ? 'hidden' : ''}>Check-in đại lý</button>
       </div><div id="lv"></div>`;
     const bi = $('#vin', v); if (bi) bi.onclick = () => D.go('vieng-tham/chon');
+    bindOpenBar(v);
     D.listView($('#lv', v), {
       key: 'visits', title: 'Viếng thăm',
       rows: () => (mgr ? visits() : visits().filter(x => x.profile_id === me)),
       defaultFilters: ['m:cur'],
       defaultOrder: (a, b) => String(b.check_in_at).localeCompare(String(a.check_in_at)),
       onRow: x => visitSheet(x),
-      card: x => `<div class="ct-card">${x.photo ? `<img class="thumb ct-av" src="${esc(x.photo)}" alt="" width="56" height="56" loading="lazy">` : D.thumb('', x.partner_name, 56, 'ct-av')}<div class="ct-b"><b class="ct-n">${esc(x.partner_name)}</b><span class="small">${esc(fmtDT(x.check_in_at))}${mgr ? ' · ' + esc(nameOf(x.profile_id)) : ''}</span><span class="ct-tags">${D.pill(visitState(x).label, visitState(x).c)}</span></div></div>`,
+      card: x => `<div class="ct-card">${x.photo ? `<img class="thumb ct-av" src="${esc(x.photo)}" alt="" width="56" height="56" loading="lazy">` : D.thumb('', x.partner_name, 56, 'ct-av')}<div class="ct-b"><b class="ct-n">${esc(x.partner_name)}</b><span class="small">${esc(fmtDT(x.check_in_at))}${x.check_out_at ? ' → ' + esc(hm(x.check_out_at)) : ''}${mgr ? ' · ' + esc(nameOf(x.profile_id)) : ''}</span><span class="ct-tags">${D.pill(visitState(x).label, visitState(x).c)}</span></div></div>`,
       columns: [
         { key: 'date', label: 'Ngày', get: x => x.visit_date, fmt: fmtDate, required: true },
         ...(mgr ? [{ key: 'who', label: 'Sales', get: x => nameOf(x.profile_id) }] : []),
         { key: 'cust', label: 'Đại lý', get: x => x.partner_name, render: x => `<b>${esc(x.partner_name)}</b>`, cls: 'clip' },
         { key: 'in', label: 'Giờ check-in', get: x => (x.check_in_at ? new Date(x.check_in_at).toTimeString().slice(0, 5) : '') },
+        { key: 'out', label: 'Giờ check-out', get: x => hm(x.check_out_at), render: x => (x.check_out_at ? esc(hm(x.check_out_at)) : openVisit()?.id === x.id ? D.pill('Đang ở', 'var(--accent)') : '<span class="muted">-</span>') },
+        { key: 'dur', label: 'Thời gian ở', get: x => (x.check_out_at ? Math.round((new Date(x.check_out_at) - new Date(x.check_in_at)) / 60000) : null), align: 'r', render: x => (x.check_out_at ? esc(durTxt(x.check_in_at, x.check_out_at)) : '<span class="muted">-</span>'), optional: 'hide' },
         { key: 'gps', label: 'GPS', get: x => (x.in_lat != null ? 'Có' : 'Không'), render: x => (x.in_lat != null ? `<a href="${mapUrl(x.in_lat, x.in_lng)}" target="_blank" rel="noopener">Bản đồ</a>` : '<span class="muted">Không</span>') },
         { key: 'dist', label: 'Cách cửa hàng', get: x => (x.dist_m != null ? Number(x.dist_m) : null), align: 'r', render: x => (x.dist_m != null ? `${num(Math.round(x.dist_m))} m` : '<span class="muted">-</span>'), optional: 'hide' },
         { key: 'photo', label: 'Ảnh', get: x => (x.photo ? 'Có' : 'Không'), render: x => (x.photo ? `<img class="thumb" src="${esc(x.photo)}" alt="" width="28" height="28" loading="lazy">` : '<span class="muted">Không</span>') },
@@ -208,6 +253,7 @@
     const lastV = {}; visits().forEach(x => { if (x.customer_id && (!lastV[x.customer_id] || x.check_in_at > lastV[x.customer_id].check_in_at)) lastV[x.customer_id] = x; });
     v.innerHTML = `<div class="page-head"><div><h1>Check-in khách hàng</h1><p class="sub">Chọn khách để check-in. Check-in phải đứng tại cửa hàng (cách vị trí đã ghim tối đa ${num(policy().visit_radius_m ?? 10)} m cộng sai số GPS). Bấm Bản đồ để mở Google Maps.</p></div>
         <div class="acts"><a class="btn" href="#/vieng-tham/bao-cao">Báo cáo viếng thăm</a></div></div>
+      ${openVisit() ? `<div class="card vs-open">${openBar()}</div>` : ''}
       <div class="pk-bar">${D.searchBox('pq', 'Tìm tên, số điện thoại, địa chỉ', st.q)}
         <div class="seg" role="group" aria-label="Lọc khách">${[['cua_toi', 'Khách của tôi'], ['gan', 'Gần tôi'], ['tat_ca', 'Tất cả']].map(([k, t]) => `<button type="button" data-t="${k}" aria-pressed="${st.tab === k}">${t}</button>`).join('')}</div></div>
       <div id="pkl" class="pk-list"></div>`;
@@ -222,11 +268,12 @@
       $('#pkl', v).innerHTML = list.length ? list.map(c => { const lv = lastV[c.id], d = dist(c); return `<div class="pk-card">
           <div class="pk-main"><b>${esc(c.name)}</b><span class="small">${esc(custAddr(c) || 'Chưa có địa chỉ')}${c.phone ? ' · ' + esc(c.phone) : ''}</span>
             <span class="small muted">${lv ? `Ghé gần nhất ${esc(fmtDate(lv.visit_date))} · ${esc(nameOf(lv.profile_id))}${lv.result ? ' · ' + esc(RESULT[lv.result] || '') : ''}` : 'Chưa ghé lần nào'}${d != null ? ` · cách ${kmTxt(d)}` : ''}</span></div>
-          <div class="pk-acts"><button type="button" class="btn primary" data-ci="${c.id}">Check-in</button>
+          <div class="pk-acts">${openVisit()?.customer_id === c.id ? '<button type="button" class="btn primary" data-co="1">Check-out</button>' : `<button type="button" class="btn primary" data-ci="${c.id}">Check-in</button>`}
             <a class="btn" href="${esc(mapOf(c))}" target="_blank" rel="noopener">Bản đồ</a><a class="btn" href="${esc(dirOf(c))}" target="_blank" rel="noopener">Chỉ đường</a>${c.phone ? `<a class="btn" href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ''))}">Gọi</a>` : ''}</div></div>`; }).join('')
         + (cs.length > 60 ? `<p class="small muted" style="margin:8px 4px">Đang hiện 60 / ${num(cs.length)} khách, gõ tên để tìm.</p>` : '')
         : `<div class="card">${D.empty(st.tab === 'cua_toi' && !st.q ? 'Chưa có khách của bạn' : 'Không tìm thấy khách', st.tab === 'cua_toi' && !st.q ? 'Khách bạn phụ trách, đã bán hoặc đã ghé sẽ hiện ở đây. Chọn "Tất cả" để tìm mọi khách.' : '')}</div>`;
       $$('[data-ci]', v).forEach(b => { b.onclick = () => checkInSheet(S.customers.find(c => c.id === Number(b.dataset.ci))); });
+      $$('[data-co]', v).forEach(b => { b.onclick = () => { const o = openVisit(); if (o) checkOutSheet(o); }; });
     };
     $('#pq', v).oninput = e => { st.q = e.target.value; draw(); };
     $$('[data-t]', v).forEach(b => { b.onclick = async () => {
@@ -234,6 +281,7 @@
       if (st.tab === 'gan' && !here) { try { here = await getPos(); } catch (e) { D.toast(e.message, 'bad'); } }
       draw();
     }; });
+    bindOpenBar(v);
     if (st.tab === 'gan') getPos().then(p => { here = p; draw(); }).catch(() => draw()); else draw();
   }
 
@@ -259,6 +307,8 @@
         { key: 'cust', label: 'Đại lý', get: x => x.partner_name, render: x => `<b>${esc(x.partner_name)}</b>`, cls: 'clip' },
         { key: 'prov', label: 'Tỉnh / thành', get: x => custOf(x)?.province || '', optional: 'hide' },
         { key: 'in', label: 'Giờ check-in', get: x => (x.check_in_at ? new Date(x.check_in_at).toTimeString().slice(0, 5) : '') },
+        { key: 'out', label: 'Giờ check-out', get: x => hm(x.check_out_at), render: x => (x.check_out_at ? esc(hm(x.check_out_at)) : openVisit()?.id === x.id ? D.pill('Đang ở', 'var(--accent)') : '<span class="muted">-</span>') },
+        { key: 'dur', label: 'Thời gian ở', get: x => (x.check_out_at ? Math.round((new Date(x.check_out_at) - new Date(x.check_in_at)) / 60000) : null), align: 'r', render: x => (x.check_out_at ? esc(durTxt(x.check_in_at, x.check_out_at)) : '<span class="muted">-</span>'), optional: 'hide' },
         { key: 'n', label: 'Lượt ghé', get: () => 1, align: 'r', fmt: num, sum: true, optional: 'hide' },
         { key: 'ok', label: 'Lượt hợp lệ', get: x => (visitValid(x) ? 1 : 0), align: 'r', fmt: num, sum: true },
         { key: 'result', label: 'Kết quả', get: resultLabel },
@@ -646,7 +696,9 @@
     const xs = visits().filter(x => x.customer_id === cid).sort((a, b) => String(b.check_in_at).localeCompare(String(a.check_in_at)));
     return { n90: xs.filter(x => D.daysSince(x.visit_date) <= 90).length, last: xs[0] || null };
   };
-  D.checkInAt = c => checkInSheet(c);
+  D.checkInAt = c => visitAct(c);
+  D.openVisit = openVisit;
+  D.checkOut = () => { const o = openVisit(); if (o) checkOutSheet(o); else checkInSheet(); };
 
   // Bản 8.7: ghim vị trí cửa hàng (đứng tại cửa hàng lấy GPS, hoặc dán toạ độ / link Google Maps)
   const parseLatLng = t => { const m = String(t || '').match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/); if (!m) return null; const lat = Number(m[1]), lng = Number(m[2]); return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null; };

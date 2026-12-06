@@ -131,7 +131,8 @@
   // Thao tác nhanh: nút + nổi trên điện thoại, hàng nút trên Trang chủ
   D.QUICK = () => [
     { t: 'Tạo đơn bán', i: 'order', h: 'ban-hang/moi' },
-    { t: 'Check-in khách', i: 'pin', h: 'vieng-tham/chon' },
+    // Bản 1.1.5 (GY-1226-005): đang ở khách nào thì ô này thành "Đang ở <khách>", bấm là check-out
+    ...[(o => (o ? { t: 'Check-out', sub: 'Đang ở ' + o.partner_name, i: 'pin', run: () => D.checkOut(), on: true } : { t: 'Check-in khách', i: 'pin', h: 'vieng-tham/chon' }))(D.openVisit?.())],
     { t: 'Thu tiền', i: 'cash', run: () => D.paymentSheet?.({ direction: 'thu', quick: true }) },
     { t: 'Thêm khách', i: 'userplus', h: 'khach-hang/moi' },
     // Bản 9.5: tạo nhanh chiến dịch (chương trình bán hàng), form chia nhóm như Thêm khách; chỉ Quản lý tạo được
@@ -139,7 +140,7 @@
   ];
   const quickRun = q => { if (q.run) q.run(); else location.hash = '#/' + q.h; };
   D.quickSheet = () => {
-    D.sheet({ title: 'Tạo nhanh', body: `<div class="qs-list">${D.QUICK().map((q, i) => `<button type="button" class="qs-item" data-q="${i}">${D.tic(q.i)}<span>${esc(q.t)}</span>${D.tic('chev', 'chev')}</button>`).join('')}</div>` });
+    D.sheet({ title: 'Tạo nhanh', body: `<div class="qs-list">${D.QUICK().map((q, i) => `<button type="button" class="qs-item${q.on ? ' on' : ''}" data-q="${i}">${D.tic(q.i)}<span>${esc(q.t)}${q.sub ? `<small>${esc(q.sub)}</small>` : ''}</span>${D.tic('chev', 'chev')}</button>`).join('')}</div>` });
     $$('#modal [data-q]').forEach(b => { b.onclick = () => { $('#modal').innerHTML = ''; quickRun(D.QUICK()[+b.dataset.q]); }; });
   };
   // Bảng "Thêm": menu của module đang mở + mọi ứng dụng + tiện ích ít dùng
@@ -210,7 +211,7 @@
           <a class="home-ic" href="#/hoat-dong" aria-label="Hoạt động của tôi${al.due ? `: ${al.due} cần làm` : ''}">${D.tic('clock')}${al.due ? `<span class="st-n">${al.due}</span>` : ''}</a>
           <a class="home-ic" href="#/hop-thu" aria-label="Thông báo${al.unread ? `: ${al.unread} chưa đọc` : ''}">${D.tic('bell')}${al.unread ? `<span class="st-n">${al.unread}</span>` : ''}</a>
           <a class="home-ic av" href="#/tai-khoan" aria-label="Tài khoản"><span class="avatar">${esc(D.initials(S.me.full_name))}</span></a></div></div>
-      <div class="quick">${D.QUICK().map((q, i) => `<button type="button" class="qa" data-q="${i}">${D.tic(q.i)}<span>${esc(q.t)}</span></button>`).join('')}</div>
+      <div class="quick">${D.QUICK().map((q, i) => `<button type="button" class="qa${q.on ? ' on' : ''}" data-q="${i}">${D.tic(q.i)}${q.sub ? `<span class="qa-t"><small>${esc(q.sub)}</small><span>${esc(q.t)}</span></span>` : `<span>${esc(q.t)}</span>`}</button>`).join('')}</div>
       ${focusCard()}
       ${monthTiles()}
       <div class="home-cols home-cols-1">

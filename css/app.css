@@ -2570,3 +2570,18 @@ tr.dr.is-trial>td:nth-child(2)::before,.ml-row.is-trial .ml-t::before,.kb-card.i
 .kb-card.is-trial::before{float:right;margin:0 0 4px 6px}
 @media (max-width:899px){.trial-band{margin-top:10px}.trial-band>div{padding:8px 10px 8px 12px;font-size:13px;gap:8px}.trial-band .long{display:none}}
 @media print{.trial-band,.trial-note{display:none}}
+
+/* Bản 1.1.5: check-out (GY-1226-005) */
+.qa.on{box-shadow:inset 0 0 0 1.5px var(--good)}
+.qa.on .tic{color:var(--good)}
+.qa-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.qa-t>small{font:500 12px/1.25 var(--font);color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.qa-t>span{color:var(--good)}
+.qs-item>span>small{display:block;font:500 12px/1.3 var(--font);color:var(--muted)}
+.qs-item.on .tic:first-child{color:var(--good)}
+.vs-on{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
+.vs-dot{width:10px;height:10px;border-radius:50%;background:var(--good);flex:none;box-shadow:0 0 0 4px color-mix(in srgb,var(--good) 20%,transparent)}
+.vs-t{display:flex;flex-direction:column;min-width:0;flex:1}
+.vs-t>b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vs-open{padding:12px 16px;margin:0 0 12px}
+.vs-today>.vs-on{flex-direction:row}

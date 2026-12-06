@@ -69,7 +69,7 @@
       columns: [
         { key: 'name', label: 'Họ tên', get: p => p.full_name, render: p => `<span class="who"><span class="avatar sm" style="${p.active ? '' : 'background:var(--gray)'}">${esc(D.initials(p.full_name))}</span><b>${esc(p.full_name)}${p.id === S.me.id ? ' (bạn)' : ''}</b></span>`, required: true },
         { key: 'email', label: 'Tên đăng nhập', get: p => D.loginName(p.email) },
-        { key: 'role', label: 'Vai trò', get: p => D.ROLE[p.role], render: p => D.pill(D.ROLE[p.role], p.role === 'quan_ly' ? 'var(--accent)' : 'var(--gray)') + (D.canSeeMargin() && p.see_margin && p.role === 'quan_ly' ? ' ' + D.pill('Xem lợi nhuận', 'var(--good)') : '') + (p.no_settings && p.role === 'quan_ly' ? ' ' + D.pill('Không vào Cài đặt', 'var(--gray)') : '') },
+        { key: 'role', label: 'Vai trò', get: p => D.ROLE[p.role], render: p => D.pill(D.ROLE[p.role], p.role === 'quan_ly' ? 'var(--accent)' : 'var(--gray)') + (D.canSeeMargin() && p.see_margin && p.role === 'quan_ly' ? ' ' + D.pill('Xem lợi nhuận', 'var(--good)') : '') + (p.no_settings && p.role === 'quan_ly' ? ' ' + D.pill('Không vào Cài đặt', 'var(--gray)') : '') + (D.trialForcedIds?.().includes(String(p.id)) ? ' ' + D.pill('Dùng thử', 'var(--warn)') : '') },
         { key: 'active', label: 'Trạng thái', get: p => (p.active ? 'Đang dùng' : 'Đã khoá'), render: p => D.pill(p.active ? 'Đang dùng' : 'Đã khoá', p.active ? 'var(--good)' : 'var(--bad)') },
         { key: 'orders', label: 'Đơn đã bán', get: p => cnt(p.id), align: 'r', fmt: D.num },
         { key: 'login', label: 'Đăng nhập gần nhất', get: p => logins[p.id] || '', render: p => (logins[p.id] ? D.fmtDT(logins[p.id]) : `<span class="muted">${loginsAt ? 'Chưa đăng nhập' : 'Đang lấy...'}</span>`) },
@@ -118,6 +118,7 @@
         <label class="check" style="align-self:end;padding-bottom:10px"><input type="checkbox" name="active" ${p.active ? 'checked' : ''} ${self ? 'disabled' : ''}> Đang hoạt động</label>
         ${D.canSeeMargin() && !self ? `<label class="check wide"><input type="checkbox" name="see_margin" ${p.see_margin ? 'checked' : ''}> Xem lợi nhuận: giá vốn, lãi gộp, biên lợi nhuận, lời lỗ, giá trị tồn kho (chỉ có tác dụng với Quản lý)</label>` : ''}
         ${!self ? `<label class="check wide"><input type="checkbox" name="no_settings" ${p.no_settings ? 'checked' : ''}> Không có quyền Cài đặt: vẫn làm mọi việc của Quản lý nhưng không vào Thành viên, Nhật ký hệ thống, Nhập dữ liệu, Thông tin công ty (chỉ có tác dụng với Quản lý)</label>` : ''}
+        ${!self && D.Store.mode === 'supabase' ? `<label class="check wide"><input type="checkbox" name="trial_force" ${D.trialForcedIds?.().includes(String(p.id)) ? 'checked' : ''}> Bật chế độ dùng thử cho người này: mọi máy họ đăng nhập đều ở chế độ dùng thử, họ không tự tắt được. Bỏ chọn thì máy họ tự tắt, dữ liệu thử được giữ (ẩn).</label>` : ''}
         <div class="wide tg-row"><span class="small">Telegram</span> ${tgl[p.id] ? `<b>${esc(tgName(tgl[p.id]))}</b> <span class="small">liên kết ${esc(D.fmtDT(tgl[p.id].linked_at))}</span> <button type="button" class="btn danger sm" id="tgun">Huỷ liên kết</button>` : `<span class="muted">${tglOk ? 'Chưa liên kết' : 'Chưa bật bot'}</span>`}</div>
         ${self ? '<p class="small wide" style="margin:0">Không tự đổi vai trò hay khoá chính mình, để luôn còn ít nhất 1 Quản lý. Đổi mật khẩu của bạn ở Tài khoản.</p>' : `<div class="wide"><button type="button" class="btn tint sm" id="resetpw">Cấp mật khẩu tạm mới</button><p class="small" style="margin:6px 0 0">Dùng khi người này quên mật khẩu. Mật khẩu cũ hết hiệu lực ngay, họ phải đổi mật khẩu khi đăng nhập lại.</p></div>`}</div>`,
       onOpen: form => {
@@ -137,6 +138,13 @@
         if (form.no_settings && (!!p.no_settings) !== form.no_settings.checked) row.no_settings = form.no_settings.checked;
         if (!row.full_name) { D.toast('Nhập họ tên', 'bad'); return false; }
         if (!(await D.attempt(() => D.Store.saveProfile(row)))) return false;
+        if (form.trial_force) {
+          const ids = D.trialForcedIds?.() || [], has = ids.includes(String(p.id));
+          if (has !== form.trial_force.checked) {
+            const next = form.trial_force.checked ? [...ids, String(p.id)] : ids.filter(x => x !== String(p.id));
+            if (!(await D.attempt(() => D.Store.saveSetting('trial_force', next)))) return false;
+          }
+        }
         D.toast('Đã lưu', 'good');
         await D.refresh(true);
         if (self) { S.me = await D.Store.me(); D.shell(); D.route(); } else members(v);
