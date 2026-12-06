@@ -47,17 +47,26 @@
   };
 
   // ---- Khung in ----
-  const fire = () => {
+  const fire = name => {
     document.body.classList.add('printing');
-    const done = () => { document.body.classList.remove('printing', 'print-page'); document.getElementById('print-root')?.remove(); window.removeEventListener('afterprint', done); };
+    const t0 = document.title; if (name) document.title = name;
+    const done = () => { document.title = t0; document.body.classList.remove('printing', 'print-page'); document.getElementById('print-root')?.remove(); window.removeEventListener('afterprint', done); };
     window.addEventListener('afterprint', done);
     setTimeout(() => window.print(), 60);
   };
-  D.printHtml = html => {
+  D.printHtml = (html, name) => {
     document.getElementById('print-root')?.remove();
     const root = document.createElement('div'); root.id = 'print-root'; root.innerHTML = `<div class="pr">${html}</div>`;
-    document.body.appendChild(root); fire();
+    document.body.appendChild(root); fire(name);
   };
+  // Bản 1.1.15 (GY-1226-028, anh Hai: "thiếu xuất pdf"): khung xem trước có 2 nút riêng In và Xuất PDF; Xuất PDF đặt sẵn tên file theo loại, khách, kỳ
+  const pdfName = (kind, o) => [kind, o.partner?.name, o.period].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120);
+  const preview = (title, kind, o, html) => D.sheet({ title, sub: `${esc(o.partner?.name || '')} · ${esc(o.period)}`, wide: true, submit: 'Xuất PDF',
+    body: `<div class="pr-paper"><div class="pr">${html}</div></div><p class="small muted">Xuất PDF: trên máy tính chọn "Lưu dưới dạng PDF"; trên iPhone bấm nút Chia sẻ rồi chọn Lưu vào Tệp hoặc gửi Zalo. In: chọn máy in như thường.</p>`,
+    onOpen: f => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = 'In';
+      b.onclick = () => { f.closest('#modal').innerHTML = ''; setTimeout(() => D.printHtml(html), 250); };
+      f.querySelector('.foot button[type=submit]').before(b); },
+    onSubmit: () => { setTimeout(() => D.printHtml(html, pdfName(kind, o)), 250); return true; } });
   // In nguyên trang báo cáo đang mở (ẩn menu, nút bấm; thêm đầu trang công ty)
   D.printPage = title => {
     document.getElementById('print-root')?.remove();
@@ -154,18 +163,8 @@
       <p class="pr-words">Bằng chữ: <i>${esc(D.moneyWords(Math.abs(o.close)))}</i></p>
       ${signs(['Khách hàng', 'Người giao hàng', 'Người lập'])}${foot()}`;
   };
-  D.toaPreview = o => {
-    const html = D.toaHtml(o);
-    D.sheet({ title: 'Xem trước toa hàng', sub: `${esc(o.partner?.name || '')} · ${esc(o.period)}`, wide: true, submit: 'In / Lưu PDF',
-      body: `<div class="pr-paper"><div class="pr">${html}</div></div><p class="small muted">Bấm In / Lưu PDF. Trên iPhone chọn Chia sẻ hoặc Lưu vào Tệp để có file PDF, trên máy tính chọn "Lưu dưới dạng PDF".</p>`,
-      onSubmit: () => { setTimeout(() => D.printHtml(html), 250); return true; } });
-  };
-  D.ledgerPreview = o => {
-    const html = D.ledgerHtml(o);
-    D.sheet({ title: 'Xem trước bản đối chiếu công nợ', sub: `${esc(o.partner?.name || '')} · ${esc(o.period)}`, wide: true, submit: 'In / Lưu PDF',
-      body: `<div class="pr-paper"><div class="pr">${html}</div></div><p class="small muted">Bấm In / Lưu PDF. Trên iPhone chọn Chia sẻ hoặc Lưu vào Tệp để có file PDF, trên máy tính chọn "Lưu dưới dạng PDF".</p>`,
-      onSubmit: () => { setTimeout(() => D.printHtml(html), 250); return true; } });
-  };
+  D.toaPreview = o => preview('Xem trước toa hàng', 'Toa hang', o, D.toaHtml(o));
+  D.ledgerPreview = o => preview('Xem trước bản đối chiếu công nợ', 'Doi chieu cong no', o, D.ledgerHtml(o));
 
   // ---- Phiếu nhập / xuất / chuyển kho ----
   D.printPicking = p => {

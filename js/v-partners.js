@@ -245,7 +245,7 @@
         <div class="seg" role="group" aria-label="Cách xem">${[['time', 'Theo thời gian'], ['doc', 'Theo từng đơn']].map(([k, t]) => `<button type="button" data-lv="${k}" aria-pressed="${f.view === k}">${t}</button>`).join('')}</div>
         <select data-lp aria-label="Kỳ">${Object.entries(PER).map(([k, [t]]) => `<option value="${k}" ${f.per === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
         ${f.per === 'tu' ? `<div class="lg-range"><label><span>Từ ngày</span><input type="date" data-lf value="${esc(from)}"></label><label><span>Đến ngày</span><input type="date" data-lt value="${esc(to)}"></label></div>` : ''}
-        ${cus ? `<div class="lg-print"><button type="button" class="btn sm" data-lpm="toa">In toa hàng</button><button type="button" class="btn sm" data-lpm="dc">In đối chiếu công nợ</button></div>` : '<button type="button" class="btn sm" data-lprint>Xem bản in, xuất PDF</button>'}
+        ${cus ? `<div class="lg-print"><button type="button" class="btn sm" data-lpm="toa">Toa hàng: in, PDF</button><button type="button" class="btn sm" data-lpm="dc">Đối chiếu: in, PDF</button></div>` : '<button type="button" class="btn sm" data-lprint>Xem bản in, xuất PDF</button>'}
       </div>
       <div class="lg-kpi">
         <div><span class="k">Đầu kỳ</span><b>${from ? balTxt(open) : '<span class="muted">-</span>'}</b></div>
