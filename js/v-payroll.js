@@ -140,7 +140,7 @@
   function checkInSheet(presetCustomer) {
     const open = openVisit();
     if (open) {
-      D.confirm(`Bạn đang ở ${open.partner_name}`, `Check-in từ ${hm(open.check_in_at)}. Check-out ở đây trước rồi mới check-in khách khác.`, 'Check-out', false)
+      D.confirm(`Bạn đang ở ${esc(open.partner_name)}`, `Check-in từ ${hm(open.check_in_at)}. Check-out ở đây trước rồi mới check-in khách khác.`, 'Check-out', false)
         .then(ok => { if (ok) checkOutSheet(open, () => checkInSheet(presetCustomer)); });
       return;
     }
