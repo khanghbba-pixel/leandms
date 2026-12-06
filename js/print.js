@@ -102,6 +102,28 @@
       ${signs(thu ? ['Khách hàng', 'Người giao hàng', 'Người lập'] : ['Nhà cung cấp', 'Người nhận hàng', 'Người lập'])}${foot()}`);
   };
 
+  // ---- Sổ công nợ / đối chiếu công nợ (bản 9.6, góp ý anh Thái: xem toa trước rồi xuất PDF) ----
+  // o: { cus, partner, period, open, hasOpen, rows: [{ date, code, kind, text, inc, dec, bal }], inc, dec, close }
+  D.ledgerHtml = o => {
+    const p = o.partner || {}, bal = b => (b < 0 ? '(' + money(-b) + ')' : money(b));
+    return `${head()}
+      <div class="pr-top">${party(o.cus ? 'Khách hàng' : 'Nhà cung cấp', p.name, [p.address, p.phone && 'Điện thoại: ' + p.phone, p.tax_code && 'Mã số thuế: ' + p.tax_code])}
+        <div class="pr-doc"><h1>ĐỐI CHIẾU CÔNG NỢ</h1><b>${esc(o.period)}</b></div></div>
+      <table class="pr-tbl"><thead><tr><th>Ngày</th><th>Chứng từ</th><th>Nội dung</th><th class="r">Tăng nợ</th><th class="r">Giảm nợ</th><th class="r">Còn nợ</th></tr></thead>
+        <tbody>${o.hasOpen ? `<tr><td></td><td></td><td><b>Số dư đầu kỳ</b></td><td></td><td></td><td class="r"><b>${bal(o.open)}</b></td></tr>` : ''}
+        ${o.rows.map(r => `<tr><td>${fmtDate(r.date)}</td><td>${esc(r.code)}</td><td>${esc(r.text)}</td><td class="r">${r.inc ? money(r.inc) : ''}</td><td class="r">${r.dec ? money(r.dec) : ''}</td><td class="r">${bal(r.bal)}</td></tr>`).join('') || '<tr><td colspan="6">Không có phát sinh trong kỳ.</td></tr>'}
+        <tr class="pr-sumrow"><td colspan="3"><b>Cộng phát sinh</b></td><td class="r"><b>${money(o.inc)}</b></td><td class="r"><b>${money(o.dec)}</b></td><td class="r"><b>${bal(o.close)}</b></td></tr></tbody></table>
+      <p class="pr-words">${o.close > 0 ? (o.cus ? 'Khách còn nợ' : 'Mình còn nợ') : o.close < 0 ? (o.cus ? 'Khách trả trước' : 'Mình trả trước') : 'Đã hết nợ'}${o.close ? `: <b>${money(Math.abs(o.close))}</b>. Bằng chữ: <i>${esc(D.moneyWords(Math.abs(o.close)))}</i>` : ''}</p>
+      <p class="pr-words">Số trong ngoặc là tiền trả trước. Nếu có sai lệch, đề nghị ${o.cus ? 'Quý khách' : 'Quý công ty'} báo lại trong 7 ngày kể từ ngày nhận bản đối chiếu.</p>
+      ${signs([o.cus ? 'Khách hàng' : 'Nhà cung cấp', 'Người lập', 'Kế toán'])}${foot()}`;
+  };
+  D.ledgerPreview = o => {
+    const html = D.ledgerHtml(o);
+    D.sheet({ title: 'Xem trước bản đối chiếu công nợ', sub: `${esc(o.partner?.name || '')} · ${esc(o.period)}`, wide: true, submit: 'In / Lưu PDF',
+      body: `<div class="pr-paper"><div class="pr">${html}</div></div><p class="small muted">Bấm In / Lưu PDF. Trên iPhone chọn Chia sẻ hoặc Lưu vào Tệp để có file PDF, trên máy tính chọn "Lưu dưới dạng PDF".</p>`,
+      onSubmit: () => { setTimeout(() => D.printHtml(html), 250); return true; } });
+  };
+
   // ---- Phiếu nhập / xuất / chuyển kho ----
   D.printPicking = p => {
     const title = p.type === 'nhap' ? 'PHIẾU NHẬP KHO' : p.type === 'xuat' ? 'PHIẾU XUẤT KHO' : 'PHIẾU CHUYỂN KHO';

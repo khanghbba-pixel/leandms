@@ -2470,3 +2470,24 @@ body.nocost .gm{display:none!important}
 /* Bản 9.5: 5 nút thao tác nhanh (thêm Chiến dịch): máy tính 5 cột, điện thoại nút thứ 5 trải hết hàng */
 .quick:has(>.qa:nth-child(5)){grid-template-columns:repeat(5,minmax(0,1fr))}
 @media (max-width:900px){.quick:has(>.qa:nth-child(5)){grid-template-columns:repeat(2,minmax(0,1fr))}.quick>.qa:nth-child(5):last-child{grid-column:1/-1}}
+/* Bản 9.6: dòng thông tin thêm trên thẻ khách (mục tiêu năm, hạn mức, hạn nợ) */
+.ml-line{flex:0 0 100%;font-size:13px;color:var(--text-2,var(--muted));line-height:1.4}
+.ml-row:has(>.ml-line){flex-wrap:wrap;row-gap:6px}
+/* Bản 9.6: bảng thưởng năng suất: ô số và dấu % luôn cùng hàng, cột chiết khấu dính trái khi vuốt ngang */
+.pol-tbl .sfx{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.pol-tbl .sfx i{font-style:normal;color:var(--muted)}
+.pol-tbl .sfx input{width:64px!important;min-width:0;text-align:right}
+.pol-tbl td.pol-ck{white-space:nowrap}
+@media (max-width:640px){.pol-tbl td.pol-ck,.pol-tbl thead th:first-child{position:sticky;left:0;z-index:1;background:var(--surface)}.pol-tbl th{white-space:nowrap}}
+/* Bản 9.6: thanh dưới và nút nổi bám đúng đáy màn hình kể cả khi iPhone tính sai vùng layout sau khi đóng bàn phím (--dockfix do core.js đo) */
+@media (max-width:899px){nav.dock,.fab,.tl-fab{translate:0 var(--dockfix,0px)}}
+/* Bản 9.6: sổ công nợ chọn khoảng ngày, xem trước bản đối chiếu */
+.lg-ctl{flex-wrap:wrap}
+.lg-range{display:flex;gap:8px;flex-wrap:wrap}
+.lg-range label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
+.lg-range input{min-height:40px}
+.pr-paper{background:#fff;color:#111;border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;max-height:60vh}
+.pr-paper .pr{min-width:560px}
+@media (max-width:640px){.lg-ctl [data-lprint]{width:100%;justify-content:center;min-height:44px}.lg-range{width:100%}.lg-range label{flex:1}}
+.np-list{display:flex;flex-wrap:wrap;gap:8px 20px}
+.ml-line b{font-weight:600;color:var(--ink)}

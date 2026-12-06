@@ -46,7 +46,9 @@
   // Ngày tính: tháng đang chạy thì tính tới hôm nay, tháng cũ thì tới cuối tháng
   const asOf = m => (m === curMonth() ? today() : monthEnd(m));
   const mapUrl = (lat, lng) => `https://www.google.com/maps?q=${lat},${lng}`;
-  const salesList = () => S.profiles.filter(p => p.active !== false);
+  // Bản 9.6: người không tính lương (CTV ăn chia lợi nhuận, vd An và anh Thái nhỏ) đặt ở Chính sách lương thưởng
+  const noPay = () => new Set((S.settings?.sales_policy?.no_payroll || []).map(String));
+  const salesList = () => S.profiles.filter(p => p.active !== false && !noPay().has(String(p.id)));
   const nameOf = id => D.nameOf(id);
 
   // ================= Viếng thăm =================
@@ -400,7 +402,7 @@
   D.salesPayCalc = (pid, m) => calc(pid, m, makeCtx());
   const runOf = m => (S.payroll_runs || []).find(r => r.month === m) || null;
   // Người có trong bảng lương tháng: có chỉ tiêu tháng đó
-  const payPeople = m => targets().filter(t => t.month === m).map(t => t.profile_id).filter((x, i, a) => a.indexOf(x) === i);
+  const payPeople = m => targets().filter(t => t.month === m && !noPay().has(String(t.profile_id))).map(t => t.profile_id).filter((x, i, a) => a.indexOf(x) === i);
 
   // ================= Trang KPI tháng =================
   const monthPicker = (st, onChange) => `<span class="dates"><input type="month" id="mon" value="${esc(st.m)}" aria-label="Tháng"></span>`;
@@ -432,7 +434,7 @@
     if (!D.isMgr()) return D.go('luong-thuong/kpi');
     const st = D.filter('lt-kpi', { m: curMonth() }), P = policy();
     const run = runOf(st.m), locked = !!run;
-    const rows = targets().filter(t => t.month === st.m);
+    const rows = targets().filter(t => t.month === st.m && !noPay().has(String(t.profile_id)));
     const rowHtml = t => `<tr data-pid="${esc(t.profile_id)}" data-id="${t.id || ''}">
       <td><b>${esc(nameOf(t.profile_id))}</b></td>
       <td><input class="rt money" inputmode="numeric" value="${D.fmtMoneyInput(t.revenue_target)}" placeholder="0" ${locked ? 'disabled' : ''}></td>
@@ -594,8 +596,8 @@
           </tbody></table></div>
           <p class="small" style="margin:8px 0 0">Hoàn thành 100% KPI tháng = nhận đủ ${money(P.kpi_total)}. Vượt doanh số: thưởng = tỷ lệ vượt × ${pct('over_rate', P.over_rate)}% × ${money(P.kpi_total)} (không giới hạn).</p></div>
         <div class="card"><h2>3. Thưởng năng suất (tiền thực thu trước VAT)</h2>
-          <div class="sp-wrap"><table class="lines pol-tbl"><thead><tr><th>Chiết khấu khách hàng</th>${bandHead.map(h => `<th class="r">${esc(h)}</th>`).join('')}</tr></thead><tbody>
-            ${P.tiers.map((t, i) => `<tr><td>Đại lý CK ≤ ${pct('ck_' + i, t.max_ck)}%</td>${t.rates.map((r, j) => `<td>${pct(`r_${i}_${j}`, r)}%</td>`).join('')}</tr>`).join('')}
+          <div class="sp-wrap"><table class="lines pol-tbl"><thead><tr><th>Chiết khấu đại lý</th>${bandHead.map(h => `<th class="r">${esc(h)}</th>`).join('')}</tr></thead><tbody>
+            ${P.tiers.map((t, i) => `<tr><td class="pol-ck"><span class="sfx">CK ≤ ${pct('ck_' + i, t.max_ck)}<i>%</i></span></td>${t.rates.map((r, j) => `<td><span class="sfx">${pct(`r_${i}_${j}`, r).replace('inputmode="decimal"', 'inputmode="text" aria-label="Tỷ lệ thưởng, số âm là trừ"')}<i>%</i></span></td>`).join('')}</tr>`).join('')}
           </tbody></table></div>
           <div class="form-grid" style="margin-top:10px">
             <label class="field"><span>Mốc khoảng ngày thu (ngày)</span><input name="day_bands" value="${esc(B.join(', '))}" ${dis}></label>
@@ -606,6 +608,8 @@
             <li>Mức chiết khấu là chiết khấu thực tế của đơn so với đơn giá niêm yết; đơn có chiết khấu cao hơn mức cuối bảng thì không có thưởng năng suất.</li>
             <li>Không áp dụng cho đơn hàng bị trả lại. Số âm ở bảng trên là mức trừ: tiền thu từ ngày thứ ${num(B[2] + 1)} trở đi bị trừ vào thưởng năng suất theo tỷ lệ đó.</li>
             <li>Nếu phát sinh nợ ≥ ${num(P.overdue_days)} ngày: tạm giữ tối đa ${num(P.hold_pct)}% lương năng suất; hoàn trả vào kỳ lương kế tiếp sau khi Sales thu hồi hết nợ ≥ ${num(P.overdue_days)} ngày thuộc khách hàng mình quản lý.</li></ul></div>
+        <div class="card"><h2>Người không tính lương</h2><p class="small" style="margin:0 0 8px">Người được tick không có trong Chỉ tiêu tháng và Bảng lương (vd cộng tác viên chỉ ăn chia lợi nhuận). Lương trả 1 lần vào cuối tháng.</p>
+          <div class="np-list">${S.profiles.filter(p => p.active !== false).map(p => `<label class="check"><input type="checkbox" name="np" value="${esc(p.id)}" ${(P.no_payroll || []).map(String).includes(String(p.id)) ? 'checked' : ''} ${dis}> ${esc(D.nameOf(p.id))}</label>`).join('')}</div></div>
         <div class="card"><h2>4. Điều kiện và chính sách chung</h2><ul class="pol-notes">
           <li>Hoàn thành KPI được giao.</li><li>Tuân thủ chính sách giá.</li><li>Không bán sai khu vực, khách hàng được phân công.</li><li>Báo cáo CRM đầy đủ, đúng hạn (viếng thăm, hoạt động, đơn hàng trên app).</li>
           <li>Không phát sinh công nợ quá hạn do lỗi quản lý.</li><li>Tuân thủ nội quy, quy trình của nhà phân phối.</li></ul>
@@ -627,7 +631,7 @@
       if (tiers.some((t, i) => i && t.max_ck <= tiers[i - 1].max_ck)) return D.toast('Mức chiết khấu phải tăng dần', 'bad');
       const np = { base_salary: m('base_salary'), meal_per_day: m('meal_per_day'), fuel_per_day: m('fuel_per_day'), allowance_note: f.allowance_note.value.trim(), kpi_total: m('kpi_total'), kpi_mode: f.kpi_mode.value, over_rate: q('over_rate'),
         visit_per_day: q('visit_per_day'), new_dealers: q('new_dealers'), new_min_order: m('new_min_order'), rebuy_share: q('rebuy_share'), rebuy_min_order: m('rebuy_min_order'),
-        weights, day_bands: bands, tiers, vat_pct: q('vat_pct'), hold_pct: Math.min(100, q('hold_pct')), overdue_days: q('overdue_days'), visit_radius_m: Math.max(1, q('visit_radius_m') || 10) };
+        weights, day_bands: bands, tiers, vat_pct: q('vat_pct'), hold_pct: Math.min(100, q('hold_pct')), overdue_days: q('overdue_days'), visit_radius_m: Math.max(1, q('visit_radius_m') || 10), no_payroll: Array.from(f.querySelectorAll('input[name=np]:checked')).map(x => x.value) };
       const ok = await D.attempt(() => D.Store.saveSetting('sales_policy', np), 'Đã lưu chính sách');
       if (ok) { await D.refresh(true); D.route(); }
     };

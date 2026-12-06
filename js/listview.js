@@ -140,7 +140,7 @@
       const vals = read();
       if (!vals[cfg.titleKey]) { D.toast(`Nhập ${cfg.titleLabel.toLowerCase()}`, 'bad'); form[cfg.titleKey].classList.add('invalid'); form[cfg.titleKey].focus(); return false; }
       // Ô bắt buộc (f.req) còn trống: báo, tô đỏ, đưa con trỏ tới
-      const miss = cfg.fields.find(f => f.req && f.type !== 'sec' && !(f.hideIf && f.hideIf(vals)) && (vals[f.key] == null || vals[f.key] === '' || (Array.isArray(vals[f.key]) && !vals[f.key].length)));
+      const miss = cfg.fields.find(f => f.req && f.type !== 'sec' && !(f.hideIf && f.hideIf(vals)) && (vals[f.key] == null || vals[f.key] === '' || (f.type === 'money' && !Number(vals[f.key])) || (Array.isArray(vals[f.key]) && !vals[f.key].length)));
       if (miss) { D.toast(`Nhập ${miss.label.toLowerCase()}`, 'bad'); const el = $(`[data-fk="${miss.key}"]`, form); if (el?.dataset.in) setFold(el.dataset.in, true); el?.classList.add('invalid'); ($('[data-m2o],input:not([type=hidden]),select,textarea', el) || el)?.focus(); return false; }
       const saved = await cfg.onSave(vals);
       if (saved) { dirty = false; D.formGuard = null; }
@@ -614,7 +614,7 @@
         const sub = cfg.phoneSub ? cfg.phoneSub(r) || '' : '';
         return `<div class="ml-row ${cfg.rowClass ? cfg.rowClass(r) : ''}" ${href ? `data-href="${esc(href)}"` : cfg.onRow ? `data-ri="${lastRows.indexOf(r)}"` : ''} tabindex="0" role="${href || cfg.onRow ? 'link' : 'listitem'}">
           <div class="ml-main"><div class="ml-t">${cellHtml(c0, r)}</div>${meta.length ? `<div class="ml-m">${meta.join('<i>·</i>')}</div>` : ''}</div>
-          <div class="ml-side">${amt ? `${cfg.phoneAmt ? `<small class="ml-al">${esc(amt.label)}</small>` : ''}<b class="num">${cellHtml(amt, r)}</b>` : ''}${sub ? `<span class="ml-sub">${sub}</span>` : ''}</div>${pills.length ? `<div class="ml-tags">${pills.join('')}</div>` : ''}</div>`;
+          <div class="ml-side">${amt ? `${cfg.phoneAmt ? `<small class="ml-al">${esc(amt.label)}</small>` : ''}<b class="num">${cellHtml(amt, r)}</b>` : ''}${sub ? `<span class="ml-sub">${sub}</span>` : ''}</div>${pills.length ? `<div class="ml-tags">${pills.join('')}</div>` : ''}${cfg.phoneLine ? `<div class="ml-line">${cfg.phoneLine(r)}</div>` : ''}</div>`;
       };
       const body = $('.lv-body', host);
       body.innerHTML = rows.length ? `<div class="ml">${rows.slice(0, lim).map(card).join('')}</div>${rows.length > lim ? `<button type="button" class="btn ml-more" data-more>Xem thêm ${num(Math.min(40, rows.length - lim))} / còn ${num(rows.length - lim)}</button>` : ''}`

@@ -11,7 +11,7 @@ import { BOOT } from './harness.mjs';
 const root = fileURLToPath(new URL('../../supabase', import.meta.url));
 const db = new PGlite();
 await db.exec(BOOT);
-for (const f of ['01-tao-bang.sql', '02-ban-7.0.sql', '03-telegram.sql', '04-telegram-app.sql', '05-telegram-thongbao.sql', '06-giao-hoa-don-ctv.sql', '07-telegram-thao-tac.sql']) await db.exec(readFileSync(root + '/' + f, 'utf8'));
+for (const f of ['01-tao-bang.sql', '02-ban-7.0.sql', '03-telegram.sql', '04-telegram-app.sql', '05-telegram-thongbao.sql', '06-giao-hoa-don-ctv.sql', '07-telegram-thao-tac.sql', '15-gop-nhom-telegram.sql']) await db.exec(readFileSync(root + '/' + f, 'utf8'));
 
 let pass = 0, fail = 0;
 const ok = (cond, name, extra = '') => { if (cond) { pass++; console.log('  ĐẠT  ' + name); } else { fail++; console.log('  HỎNG ' + name + ' ' + (typeof extra === 'string' ? extra : JSON.stringify(extra))); } };
@@ -393,6 +393,32 @@ await post('?task=cron', {}, C);
 r = await say(C1, '/start taodon');
 ok(last(r).reply_markup?.inline_keyboard?.[0]?.[0]?.web_app?.url === 'https://app.test/telegram-app.html?go=new', '/start taodon: nút mở thẳng màn tạo đơn', last(r));
 fakeNow = at('15:00');
+
+console.log('8e. Gộp group Việc vào group Bản tin (chủ đề Việc cần bấm)');
+ok((await db.query(`select public.tg_merged() m`)).rows[0].m === false, 'chưa gộp: tg_merged = false, vẫn 4 chủ đề');
+cs = await inGroup(NEWS, '/nhomviec', CM, true);
+ok((await db.query(`select public.tg_merged() m`)).rows[0].m === true, 'Quản lý gõ /nhomviec trong group Bản tin: đã gộp');
+const vt = cs.find(c => c.method === 'createForumTopic');
+ok(vt?.body.chat_id === NEWS && vt.body.name === 'Việc cần bấm', 'gộp: bot tạo chủ đề Việc cần bấm', vt?.body);
+const vthr = Number((await db.query(`select value from public.tg_config where key = 'topic_viec'`)).rows[0]?.value);
+const vm = cs.find(c => c.method === 'sendMessage' && /^\[Việc\]/.test(c.body.text))?.body;
+ok(vthr && vm?.message_thread_id === vthr && /XML/.test(vm.text) && vm.reply_markup?.inline_keyboard?.[0]?.[0]?.url === 'https://t.me/leandms_bot?start=taodon' && cs.some(c => c.method === 'pinChatMessage' && c.body.chat_id === NEWS), 'tin giới thiệu Việc nằm trong chủ đề mới, có nút Tạo đơn, được ghim', vm);
+cs = await inGroup(NEWS, '/nhomviec', CM, true);
+ok(!cs.some(c => c.method === 'createForumTopic'), 'gõ lại /nhomviec: không tạo trùng chủ đề');
+cs = await inGroup(NEWS, '/bantin', CM, true);
+ok(!cs.some(c => c.method === 'createForumTopic') && /5 chủ đề đã sẵn sàng/.test(cs.find(c => c.method === 'sendMessage')?.body.text), 'gõ lại /bantin sau khi gộp: 5 chủ đề, không tạo trùng', cs.find(c => c.method === 'sendMessage')?.body.text);
+const o6 = await rpc(S1, 'save_doc($1, $2::jsonb, $3::jsonb)', ['order', J({ partner_id: KC, partner_name: 'Cường' }), J([{ product_id: P1, product_name: 'Máy bơm A', qty: 1, price: 100000, discount: 35 }])]);
+const ap6 = (await db.query(`select chat_id, message_thread_id, topic, urgent from public.tg_outbox where dedupe_key like 'duyet:' || $1 || ':%'`, [o6.id])).rows;
+ok(ap6.length === 1 && ap6[0].chat_id == NEWS && Number(ap6[0].message_thread_id) === vthr && ap6[0].urgent, 'đã gộp: tin [Duyệt] vào chủ đề Việc cần bấm của group chung, gấp', ap6);
+await db.query(`select public.tg_enqueue($1::jsonb)`, [J([{ chat_id: NEWS, body: '[Hoá đơn] thử', dedupe_key: 'inv-test-gop' }])]);
+const iv = (await db.query(`select message_thread_id from public.tg_outbox where dedupe_key = 'inv-test-gop'`)).rows[0];
+ok(Number(iv?.message_thread_id) === vthr, 'tin [Hoá đơn] (không ghi chủ đề) cũng vào chủ đề Việc cần bấm', iv);
+await db.query(`select public.tg_enqueue($1::jsonb)`, [J([{ chat_id: NEWS, body: 'tin doanh số', dedupe_key: 'ds-test-gop', topic: 'doanh_so' }])]);
+ok(Number((await db.query(`select message_thread_id t from public.tg_outbox where dedupe_key = 'ds-test-gop'`)).rows[0].t) === thr.topic_doanh_so, 'tin có chủ đề riêng (Doanh số) vẫn vào đúng chủ đề của nó');
+calls.length = 0;
+await post('', { update_id: ++uid, message: { message_id: uid, message_thread_id: vthr, caption: 'DN9999', chat: { id: NEWS, type: 'supergroup', is_forum: true }, from: { id: CM },
+  document: { file_id: 'f-gop', file_name: 'hd.txt', mime_type: 'text/plain' } } }, HOOK);
+ok(!calls.some(c => c.method === 'getFile'), 'file không phải hoá đơn trong group chung: bot bỏ qua');
 
 console.log('9. Huỷ liên kết');
 r = await say(C1, '/huylienket');

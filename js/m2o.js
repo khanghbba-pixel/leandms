@@ -307,7 +307,7 @@
       searchFields: [{ key: 'name', label: 'Tên', get: p => p.name }, { key: 'phone', label: 'Điện thoại', get: p => p.phone }, { key: 'address', label: 'Địa chỉ', get: p => p.address }],
       filters: [
         { key: 'debt', group: 'Công nợ', label: kind === 'customer' ? 'Còn nợ' : 'Mình còn nợ', fn: p => R(p).balance > 0 },
-        { key: 'over', group: 'Công nợ', label: 'Nợ quá 30 ngày', fn: p => R(p).aging[1] + R(p).aging[2] + R(p).aging[3] > 0 },
+        { key: 'over', group: 'Công nợ', get label() { return 'Nợ ' + D.agingLateTxt(); }, fn: p => D.agingLate(R(p)) > 0 },
         { key: 'act', group: 'Giao dịch', label: 'Có giao dịch', fn: p => docsOf(p).length > 0 },
         { key: 'recent', group: 'Giao dịch', label: 'Giao dịch trong 30 ngày', fn: p => lastOf(p) && D.daysSince(lastOf(p)) < 30 }
       ],

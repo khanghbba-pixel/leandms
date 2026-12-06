@@ -14,10 +14,10 @@
     const live = Object.values(led).filter(r => r.balance > 0);
     const total = sum(live, 'balance');
     const buckets = [0, 1, 2, 3].map(i => sum(live, r => r.aging[i]));
-    const overdue = buckets[1] + buckets[2] + buckets[3];
+    const overdue = buckets[2] + buckets[3];
     const prepaid = -sum(Object.values(led).filter(r => r.balance < 0), 'balance');
     const canPay = cust || D.isMgr();
-    const ageOf = p => { const a = R(p).aging; return R(p).balance <= 0 ? 'Hết nợ' : a[3] ? 'Trên 90 ngày' : a[2] ? '61 - 90 ngày' : a[1] ? '31 - 60 ngày' : 'Trong hạn (0 - 30)'; };
+    const ageOf = p => { const a = R(p).aging; return R(p).balance <= 0 ? 'Hết nợ' : a[3] ? D.AGING[3] : a[2] ? D.AGING[2] : a[1] ? D.AGING[1] : D.AGING[0]; };
     v.innerHTML = `${D.subnav(D.SUB.no, cust ? 'cong-no' : 'cong-no/phai-tra')}
       <div class="page-head"><div><h1>${cust ? 'Phải thu khách hàng' : 'Phải trả nhà cung cấp'}</h1><p class="sub">${cust ? 'Nợ phát sinh khi báo giá được xác nhận thành đơn bán, giảm khi lập phiếu thu. Tuổi nợ tính từ ngày đơn, tiền thu trừ vào đơn cũ nhất trước.' : 'Nợ phát sinh khi nhận hàng vào kho, giảm khi lập phiếu chi.'}</p></div></div>
       <div id="lv"></div>`;
@@ -26,8 +26,8 @@
       actions: canPay ? `<button type="button" class="btn primary" data-newpay>${cust ? 'Phiếu thu' : 'Phiếu chi'}</button>` : '',
       above: `<div class="kpis">
           <div class="kpi hero"><div class="k">${cust ? 'Tổng phải thu' : 'Tổng phải trả'}</div><div class="v">${money(total)}</div><div class="d">${live.length} ${cust ? 'khách' : 'nhà cung cấp'} còn nợ</div></div>
-          <div class="kpi ${overdue > 0 ? 'warnk' : ''}"><div class="k">Quá 30 ngày</div><div class="v">${money(overdue)}</div><div class="d">${D.pct(overdue, total)} tổng nợ</div></div>
-          <div class="kpi"><div class="k">Trên 90 ngày</div><div class="v">${money(buckets[3])}</div><div class="d">${buckets[3] ? 'Nên nhắc nợ ngay' : 'Không có'}</div></div>
+          <div class="kpi ${overdue > 0 ? 'warnk' : ''}"><div class="k">Nợ ${D.agingLateTxt()}</div><div class="v">${money(overdue)}</div><div class="d">${D.pct(overdue, total)} tổng nợ</div></div>
+          <div class="kpi"><div class="k">Nợ ${D.agingBadTxt()}</div><div class="v">${money(buckets[3])}</div><div class="d">${buckets[3] ? 'Nên nhắc nợ ngay' : 'Không có'}</div></div>
           <div class="kpi"><div class="k">${cust ? 'Khách trả trước' : 'Đã ứng trước NCC'}</div><div class="v">${money(prepaid)}</div><div class="d">trừ vào đơn sau</div></div>
         </div>
         <div class="card"><h2>Tuổi nợ</h2>${D.chart.hbars(D.AGING.map((t, i) => ({ name: t, value: buckets[i], sub: D.pct(buckets[i], total), color: `var(--age-${i + 1})` })), { empty: 'Không còn công nợ' })}</div>`,
@@ -50,14 +50,14 @@
       searchFields: [{ key: 'name', label: 'Tên', get: p => p.name }, { key: 'phone', label: 'Điện thoại', get: p => p.phone }],
       filters: [
         { key: 'owe', group: 'Công nợ', label: 'Còn nợ', fn: p => R(p).balance > 0 },
-        { key: 'over', group: 'Công nợ', label: 'Quá 30 ngày', fn: p => R(p).aging[1] + R(p).aging[2] + R(p).aging[3] > 0 },
-        { key: 'o90', group: 'Công nợ', label: 'Trên 90 ngày', fn: p => R(p).aging[3] > 0 },
+        { key: 'over', group: 'Công nợ', get label() { return 'Nợ ' + D.agingLateTxt(); }, fn: p => D.agingLate(R(p)) > 0 },
+        { key: 'o90', group: 'Công nợ', get label() { return 'Nợ ' + D.agingBadTxt(); }, fn: p => R(p).aging[3] > 0 },
         { key: 'pre', group: 'Công nợ', label: cust ? 'Trả trước' : 'Đã ứng trước', fn: p => R(p).balance < 0 },
         ...(cust ? [{ key: 'own:me', group: 'Phụ trách', label: 'Khách tôi phụ trách', fn: p => p.salesperson_id === S.me.id }, { key: 'own:none', group: 'Phụ trách', label: 'Chưa giao nhân viên', fn: p => !p.salesperson_id }] : [])
       ],
       groupBys: [...(cust ? [{ key: 'owner', label: 'Nhân viên phụ trách', get: p => D.ownerName(p) || 'Chưa giao' }] : []), { key: 'age', label: 'Tuổi nợ lâu nhất', get: ageOf }, { key: 'by', label: 'Người tạo', get: p => D.nameOf(p.created_by) }],
       pivotRow: 'age', pivotMeasure: 'balance',
-      extraSheets: rows => [[cust ? 'Phải thu' : 'Phải trả', rows.map(p => ({ [cust ? 'Khách hàng' : 'Nhà cung cấp']: p.name, 'SĐT': p.phone, 'Phát sinh': R(p).debit, [cust ? 'Đã thu' : 'Đã trả']: R(p).credit, ...(cust ? { 'Phụ trách': D.ownerName(p) || 'Chưa giao' } : {}), '0 - 30 ngày': R(p).aging[0], '31 - 60 ngày': R(p).aging[1], '61 - 90 ngày': R(p).aging[2], 'Trên 90 ngày': R(p).aging[3], 'Còn nợ': R(p).balance }))]]
+      extraSheets: rows => [[cust ? 'Phải thu' : 'Phải trả', rows.map(p => ({ [cust ? 'Khách hàng' : 'Nhà cung cấp']: p.name, 'SĐT': p.phone, 'Phát sinh': R(p).debit, [cust ? 'Đã thu' : 'Đã trả']: R(p).credit, ...(cust ? { 'Phụ trách': D.ownerName(p) || 'Chưa giao' } : {}), ...Object.fromEntries(D.AGING.map((t, i) => [t, R(p).aging[i]])), 'Còn nợ': R(p).balance }))]]
     });
     $('#lv', v).addEventListener('click', e => {
       const b = e.target.closest('[data-pay]');
@@ -81,7 +81,7 @@
     S.profiles.filter(x => x.active !== false).forEach(x => { groups[x.id] ||= { id: x.id, pid: x.id, name: x.full_name, custs: [], bal: 0, a: [0, 0, 0, 0] }; });
     let rows = Object.values(groups);
     if (!mgr) rows = rows.filter(g => g.pid === me);
-    const total = sum(rows, 'bal'), over = sum(rows, g => g.a[1] + g.a[2] + g.a[3]);
+    const total = sum(rows, 'bal'), over = sum(rows, g => g.a[2] + g.a[3]);
     const unassigned = S.customers.filter(p => !p.salesperson_id);
     const lastSales = p => { const o = S.orders.filter(x => x.partner_id === p.id && x.status !== 'huy').sort((a, b) => String(b.order_date).localeCompare(String(a.order_date)) || b.id - a.id)[0]; return o ? D.salesOf(o) : null; };
     const suggest = unassigned.map(p => ({ p, sp: lastSales(p) })).filter(x => x.sp && S.profiles.some(y => y.id === x.sp && y.active !== false));
@@ -94,22 +94,22 @@
       key: 'debt-staff', title: 'Công nợ theo nhân viên', phoneAmt: 'bal', phoneMeta: ['n', 'over'],
       above: `<div class="kpis">
           <div class="kpi hero"><div class="k">Tổng phải thu</div><div class="v">${money(total)}</div><div class="d">${num(sum(rows, g => g.custs.length))} khách còn nợ</div></div>
-          <div class="kpi ${over > 0 ? 'warnk' : ''}"><div class="k">Quá 30 ngày</div><div class="v">${money(over)}</div><div class="d">${D.pct(over, total)} tổng nợ</div></div></div>`,
+          <div class="kpi ${over > 0 ? 'warnk' : ''}"><div class="k">Nợ ${D.agingLateTxt()}</div><div class="v">${money(over)}</div><div class="d">${D.pct(over, total)} tổng nợ</div></div></div>`,
       rows: () => rows,
       defaultOrder: (a, b) => (a.pid ? 0 : 1) - (b.pid ? 0 : 1) || b.bal - a.bal,
       onRow: g => staffSheet(g, R),
-      card: g => `<div class="ct-card"><span class="avatar ct-av">${esc(D.initials(g.name))}</span><div class="ct-b"><b class="ct-n">${esc(g.name)}</b><span class="ct-tags">${g.bal > 0 ? D.pill('Còn nợ ' + D.short(g.bal), g.a[1] + g.a[2] + g.a[3] > 0 ? 'var(--bad)' : 'var(--warn)') : D.pill('Không có nợ', 'var(--good)')}</span><span class="small">${num(g.custs.length)} khách còn nợ${g.a[1] + g.a[2] + g.a[3] > 0 ? ' · quá 30 ngày ' + D.short(g.a[1] + g.a[2] + g.a[3]) : ''}</span></div></div>`,
+      card: g => `<div class="ct-card"><span class="avatar ct-av">${esc(D.initials(g.name))}</span><div class="ct-b"><b class="ct-n">${esc(g.name)}</b><span class="ct-tags">${g.bal > 0 ? D.pill('Còn nợ ' + D.short(g.bal), g.a[2] + g.a[3] > 0 ? 'var(--bad)' : 'var(--warn)') : D.pill('Không có nợ', 'var(--good)')}</span><span class="small">${num(g.custs.length)} khách còn nợ${g.a[2] + g.a[3] > 0 ? ' · nợ ' + D.agingLateTxt() + ' ' + D.short(g.a[2] + g.a[3]) : ''}</span></div></div>`,
       columns: [
         { key: 'name', label: 'Nhân viên', get: g => g.name, render: g => (g.pid ? `<b>${esc(g.name)}</b>` : `<b class="muted">${esc(g.name)}</b>`), required: true },
         { key: 'n', label: 'Khách còn nợ', get: g => g.custs.length, align: 'r', fmt: num, sum: true },
         ...D.AGING.map((t, i) => ({ key: 'a' + i, label: t, get: g => g.a[i], align: 'r', sum: true, render: g => (g.a[i] ? `<span class="${i ? 'owe' : ''}">${money(g.a[i])}</span>` : '<span class="muted">-</span>') })),
-        { key: 'over', label: 'Quá 30 ngày', get: g => g.a[1] + g.a[2] + g.a[3], align: 'r', optional: 'hide', render: g => (g.a[1] + g.a[2] + g.a[3] ? `<span class="owe">${money(g.a[1] + g.a[2] + g.a[3])}</span>` : '<span class="muted">0 ₫</span>') },
+        { key: 'over', get label() { return 'Nợ ' + D.agingLateTxt(); }, get: g => g.a[2] + g.a[3], align: 'r', optional: 'hide', render: g => (g.a[2] + g.a[3] ? `<span class="owe">${money(g.a[2] + g.a[3])}</span>` : '<span class="muted">0 ₫</span>') },
         { key: 'bal', label: 'Còn nợ', get: g => g.bal, align: 'r', sum: true, metaSum: true, render: g => (g.bal ? `<b>${money(g.bal)}</b>` : '<span class="muted">0 ₫</span>') }
       ],
       searchFields: [{ key: 'name', label: 'Nhân viên', get: g => g.name }],
-      filters: [{ key: 'owe', group: 'Công nợ', label: 'Còn nợ', fn: g => g.bal > 0 }, { key: 'over', group: 'Công nợ', label: 'Có nợ quá 30 ngày', fn: g => g.a[1] + g.a[2] + g.a[3] > 0 }],
-      extraSheets: () => [['Theo nhân viên', rows.map(g => ({ 'Nhân viên': g.name, 'Khách còn nợ': g.custs.length, '0 - 30 ngày': g.a[0], '31 - 60 ngày': g.a[1], '61 - 90 ngày': g.a[2], 'Trên 90 ngày': g.a[3], 'Còn nợ': g.bal }))],
-        ['Chi tiết khách', rows.flatMap(g => g.custs.map(p => ({ 'Nhân viên': g.name, 'Khách hàng': p.name, 'SĐT': p.phone, '0 - 30 ngày': R(p).aging[0], '31 - 60 ngày': R(p).aging[1], '61 - 90 ngày': R(p).aging[2], 'Trên 90 ngày': R(p).aging[3], 'Còn nợ': R(p).balance })))]]
+      filters: [{ key: 'owe', group: 'Công nợ', label: 'Còn nợ', fn: g => g.bal > 0 }, { key: 'over', group: 'Công nợ', get label() { return 'Có nợ ' + D.agingLateTxt(); }, fn: g => g.a[2] + g.a[3] > 0 }],
+      extraSheets: () => [['Theo nhân viên', rows.map(g => ({ 'Nhân viên': g.name, 'Khách còn nợ': g.custs.length, ...Object.fromEntries(D.AGING.map((t, i) => [t, g.a[i]])), 'Còn nợ': g.bal }))],
+        ['Chi tiết khách', rows.flatMap(g => g.custs.map(p => ({ 'Nhân viên': g.name, 'Khách hàng': p.name, 'SĐT': p.phone, ...Object.fromEntries(D.AGING.map((t, i) => [t, R(p).aging[i]])), 'Còn nợ': R(p).balance })))]]
     });
     const ao = $('#autoown', v);
     if (ao) ao.onclick = async () => {
@@ -123,7 +123,7 @@
     const cs = g.custs.slice().sort((a, b) => R(b).balance - R(a).balance);
     D.sheet({
       title: g.name, sub: `${num(cs.length)} khách còn nợ · ${money(g.bal)}`,
-      body: cs.length ? `<div class="list">${cs.map(p => { const a = R(p).aging, od = a[1] + a[2] + a[3]; return `<a class="item" href="#/khach-hang/${p.id}"><span class="main"><b>${esc(p.name)}</b><span>${esc(p.phone || '')}${od ? ` · <b class="owe">quá 30 ngày ${money(od)}</b>` : ' · trong hạn'}</span></span><span class="side"><b>${money(R(p).balance)}</b></span></a>`; }).join('')}</div>`
+      body: cs.length ? `<div class="list">${cs.map(p => { const a = R(p).aging, od = a[2] + a[3]; return `<a class="item" href="#/khach-hang/${p.id}"><span class="main"><b>${esc(p.name)}</b><span>${esc(p.phone || '')}${od ? ` · <b class="owe">nợ ${D.agingLateTxt()} ${money(od)}</b>` : ' · trong hạn'}</span></span><span class="side"><b>${money(R(p).balance)}</b></span></a>`; }).join('')}</div>`
         : '<p class="muted">Không có khách còn nợ.</p>'
     });
   }

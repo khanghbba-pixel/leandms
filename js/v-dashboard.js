@@ -131,7 +131,7 @@
       [S.orders.filter(o => o.help_reason).length, 'đơn nhân viên cần hỗ trợ', '#/ban-hang/diem-ket', true],
       [S.orders.filter(o => o.approval_state === 'can_duyet').length, 'đơn chờ duyệt giá', '#/ban-hang/giai-doan', true],
       [(S.warranty_claims || []).filter(x => !['da_tra', 'tu_choi', 'huy'].includes(x.status)).length, 'phiếu bảo hành đang xử lý', '#/bao-hanh'],
-      [sum(recv, r => r.aging[3]), 'nợ khách quá 90 ngày', '#/cong-no', true, true]
+      [sum(recv, r => r.aging[3]), 'nợ khách ' + D.agingBadTxt(), '#/cong-no', true, true]
     ].filter(x => Number(x[0]) > 0);
     // Dữ liệu thật: chỉ 1 người bán, chưa có phiếu thu chi... thì thay biểu đồ trống bằng góc nhìn có số liệu
     const people = D.salesByPerson(c.inP).filter(x => x.quotes);
@@ -147,7 +147,7 @@
       (o.items || []).forEach(i => { const b = D.brandOf(S.products.find(x => x.id === i.product_id))?.name || 'Khác'; byBrand[b] = (byBrand[b] || 0) + D.lineAmt(i); const cg = D.categLabel(i.product_id); byCateg[cg] = (byCateg[cg] || 0) + D.lineAmt(i); });
     });
     const life = Object.entries(D.LIFE).map(([k, x]) => ({ name: x.label, value: S.customers.filter(cu => D.lifecycleOf(cu) === k).length, color: x.c, href: '#/khach-hang/vong-doi' })).filter(x => x.value);
-    const agingRows = ['Trong 30 ngày', '31 - 60 ngày', '61 - 90 ngày', 'Trên 90 ngày'].map((n, i) => ({ name: n, value: sum(recv, r => r.aging[i]), color: i === 3 ? 'var(--bad)' : i === 2 ? 'var(--orange)' : 'var(--series-1)', href: '#/cong-no' }));
+    const agingRows = D.AGING.map((n, i) => ({ name: n, value: sum(recv, r => r.aging[i]), color: i === 3 ? 'var(--bad)' : i === 2 ? 'var(--orange)' : 'var(--series-1)', href: '#/cong-no' }));
     const hb = (o, n = 6) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([name, value]) => ({ name, value }));
     return `${todo.length ? `<div class="todo">${todo.map(([n, t, h, w, m]) => `<a href="${h}" class="${w ? 'warn' : ''}"><b>${m ? D.short(n) : num(n)}</b><span>${t}</span></a>`).join('')}</div>` : ''}
       <div class="kpis k6">
@@ -322,7 +322,7 @@
     const collected = sum(pays.filter(x => x.direction === 'thu' && x.category !== 'thu_khac'), 'amount');
     return `<div class="kpis k6">
         ${kpi('Phải thu khách', money(rt), `${recv.length} khách còn nợ`, 'hero')}
-        ${kpi('Quá 30 ngày', money(aging[1] + aging[2] + aging[3]), D.pct(aging[1] + aging[2] + aging[3], rt) + ' tổng nợ', aging[1] + aging[2] + aging[3] ? 'warnk' : '')}
+        ${kpi('Nợ ' + D.agingLateTxt(), money(aging[2] + aging[3]), D.pct(aging[2] + aging[3], rt) + ' tổng nợ', aging[2] + aging[3] ? 'warnk' : '')}
         ${kpi('Tỷ lệ thu tiền', D.pct(collected, billed), `thu ${D.short(collected)} / bán ${D.short(billed)} trong kỳ`)}
         ${kpi('Phải trả NCC', money(sum(payb, 'balance')), `${payb.length} nhà cung cấp`)}
         ${kpi('Tiền thu vào', money(tin), `${pays.filter(x => x.direction === 'thu').length} phiếu thu`)}
@@ -331,7 +331,7 @@
       ${card('Dòng tiền', '<div id="ch1"></div>', { link: '#/cong-no/phieu', linkText: 'Phiếu thu chi' })}
       <div class="grid g2" style="margin-top:16px">
         ${card('Tuổi nợ phải thu', D.chart.hbars(D.AGING.map((t, i) => ({ name: t, value: aging[i], sub: D.pct(aging[i], rt), color: `var(--age-${i + 1})` })), { empty: 'Không còn công nợ' }), { link: '#/cong-no' })}
-        ${card('Khách nợ nhiều nhất', D.chart.hbars(recv.slice().sort((a, b) => b.balance - a.balance).slice(0, 8).map(r => ({ name: S.customers.find(x => x.id === r.id)?.name || '', value: r.balance, sub: r.aging[3] ? `quá 90 ngày ${D.short(r.aging[3])}` : r.aging[1] + r.aging[2] ? `quá 30 ngày ${D.short(r.aging[1] + r.aging[2])}` : 'trong hạn', href: `#/khach-hang/${r.id}`, color: 'var(--age-3)' })), { empty: 'Không có' }))}
+        ${card('Khách nợ nhiều nhất', D.chart.hbars(recv.slice().sort((a, b) => b.balance - a.balance).slice(0, 8).map(r => ({ name: S.customers.find(x => x.id === r.id)?.name || '', value: r.balance, sub: r.aging[3] ? `${D.agingBadTxt()} ${D.short(r.aging[3])}` : r.aging[2] ? `${D.agingLateTxt()} ${D.short(r.aging[2])}` : 'trong hạn', href: `#/khach-hang/${r.id}`, color: 'var(--age-3)' })), { empty: 'Không có' }))}
         ${card('Phải trả theo nhà cung cấp', D.chart.hbars(payb.sort((a, b) => b.balance - a.balance).map(r => ({ name: S.suppliers.find(x => x.id === r.id)?.name || '', value: r.balance, href: `#/nha-cung-cap/${r.id}`, color: 'var(--series-3)' })), { empty: 'Không nợ nhà cung cấp' }), { link: '#/cong-no/phai-tra' })}
         ${card('Thu chi theo nhóm', D.chart.hbars(Object.entries(pays.reduce((a, x) => { const k = x.direction + ':' + (x.category || ''); a[k] = (a[k] || 0) + Number(x.amount); return a; }, {})).map(([k, v]) => { const [d, cat] = k.split(':'); return { name: (d === 'thu' ? 'Thu: ' : 'Chi: ') + (D.CAT[d][cat] || cat), value: v, color: d === 'thu' ? 'var(--series-1)' : 'var(--series-2)' }; }).sort((a, b) => b.value - a.value), { empty: 'Không có phiếu trong kỳ' }))}
       </div>` + charts(() => D.chart.bars($('#ch1'), { data: cash, series: [{ key: 'thu', label: 'Thu', color: 'var(--series-1)' }, { key: 'chi', label: 'Chi', color: 'var(--series-2)' }] }));

@@ -437,7 +437,7 @@
     // Tài khoản bị khoá trong lúc đang mở app: đăng xuất ở lần tải lại kế tiếp
     const me = S.me && S.profiles.find(p => p.id === S.me.id);
     if (S.me && me && me.active === false) { S.f = {}; await D.Store.signOut().catch(() => {}); return; }
-    if (me) S.me = { ...S.me, role: me.role, see_margin: !!me.see_margin };
+    if (me) S.me = { ...S.me, role: me.role, see_margin: !!me.see_margin, no_settings: !!me.no_settings };
     if (S.me && S.me.role !== 'quan_ly') D.scopeStaff();
     document.body.classList.toggle('nocost', !D.canSeeMargin());
   };
@@ -504,7 +504,7 @@
         r.docs.slice().sort((a, b) => a.order_date.localeCompare(b.order_date)).forEach(d => {
           const use = Math.min(pool, d.total); pool -= use;
           const left = d.total - use;
-          if (left > 0) { const a = daysSince(d.order_date); r.aging[a <= 30 ? 0 : a <= 60 ? 1 : a <= 90 ? 2 : 3] += left; }
+          if (left > 0) { const a = daysSince(d.order_date), B = D.agingBands(); r.aging[a <= B[0] ? 0 : a <= B[1] ? 1 : a <= B[2] ? 2 : 3] += left; }
         });
       });
       return out;
@@ -514,7 +514,16 @@
     orderCost: o => sum(o.items || [], i => Number(i.qty) * Number(i.unit_cost || 0)),
     orderRevenue: o => Number(o.total)
   };
-  D.AGING = ['0 - 30 ngày', '31 - 60 ngày', '61 - 90 ngày', 'Trên 90 ngày'];
+  // Bản 9.6 (góp ý anh Thái): nhóm tuổi nợ theo đúng mốc ngày thu của thưởng năng suất (Chính sách lương thưởng, mặc định 15, 29, 60)
+  //   aging[0] 1-15, aging[1] 16-29, aging[2] 30-60 (quá hạn), aging[3] từ 61 ngày (trừ thưởng)
+  D.agingBands = () => {
+    const b = S.settings?.sales_policy?.day_bands;
+    return Array.isArray(b) && b.length === 3 && b.every((x, i) => Number(x) > (i ? Number(b[i - 1]) : 0)) && JSON.stringify(b) !== '[15,25,29]' ? b.map(Number) : [15, 29, 60];
+  };
+  Object.defineProperty(D, 'AGING', { configurable: true, get: () => { const B = D.agingBands(); return [`1 - ${B[0]} ngày`, `${B[0] + 1} - ${B[1]} ngày`, `${B[1] + 1} - ${B[2]} ngày`, `Từ ${B[2] + 1} ngày`]; } });
+  D.agingLate = r => r.aging[2] + r.aging[3];   // nợ từ mốc thứ 2 trở đi (mặc định từ 30 ngày)
+  D.agingLateTxt = () => `từ ${D.agingBands()[1] + 1} ngày`;
+  D.agingBadTxt = () => `từ ${D.agingBands()[2] + 1} ngày`;
 
   // ---------- Thông báo ----------
   D.toast = (msg, kind = '') => {
@@ -872,10 +881,18 @@ window.DMS.tabIntoView = b => { const bar = b.parentElement; if (!bar || bar.scr
       const kb = touch.matches ? Math.max(0, Math.round(window.innerHeight - vv0.height - vv0.offsetTop)) : 0;
       const de = document.documentElement.style;
       de.setProperty('--kb', (kb > 80 ? kb : 0) + 'px'); de.setProperty('--vvh', Math.round(vv0.height) + 'px');
+      // Bản 9.6 (ảnh anh Thái: thanh dưới "lơ lửng giữa trang"): sau khi bàn phím đóng, iPhone có lúc giữ vùng layout ngắn hơn màn hình
+      // nên các lớp position:fixed bottom:0 bị treo giữa trang. Đo độ lệch giữa đáy vùng nhìn thấy và đáy layout rồi dời thanh dưới, nút nổi xuống đúng đáy.
+      const gap = Math.round(vv0.offsetTop + vv0.height - window.innerHeight);
+      de.setProperty('--dockfix', (touch.matches && kb <= 80 && Math.abs((vv0.scale || 1) - 1) < 0.01 && gap > 2 ? gap : 0) + 'px');
       const a = document.activeElement;
       if (kb > 80 && isText(a) && a.closest('.sheet, .tl-panel')) setTimeout(() => a.scrollIntoView({ block: 'nearest' }), 30);
     };
     const req = () => { if (!raf) raf = requestAnimationFrame(upd); };
     vv0.addEventListener('resize', req); vv0.addEventListener('scroll', req);
+    window.addEventListener('resize', req); window.addEventListener('scroll', req, { passive: true }); window.addEventListener('orientationchange', req);
+    document.addEventListener('visibilitychange', req);
+    // Bàn phím vừa đóng: nhắc iPhone tính lại vùng layout (cuộn tại chỗ), rồi đo lại
+    document.addEventListener('focusout', () => setTimeout(() => { if (!isText(document.activeElement)) { window.scrollTo(window.scrollX, window.scrollY); req(); setTimeout(req, 350); } }, 150));
   }
 })();

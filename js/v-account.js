@@ -17,7 +17,7 @@
     const mgr = D.isMgr();
     const cl = D.calc.ledger('customer'), sl = D.calc.ledger('supplier');
     const recv = sum(Object.values(cl).filter(r => r.balance > 0), 'balance');
-    const recvOver = sum(Object.values(cl), r => (r.balance > 0 ? r.aging[1] + r.aging[2] + r.aging[3] : 0));
+    const recvOver = sum(Object.values(cl), r => (r.balance > 0 ? D.agingLate(r) : 0));
     const pay = sum(Object.values(sl).filter(r => r.balance > 0), 'balance');
     const unpaidOrders = S.orders.filter(o => D.DOCS.order.counted.includes(o.status) && D.calc.payState(D.DOCS.order, o).left > 0);
     const unpaidPurch = S.purchases.filter(o => D.DOCS.purchase.counted.includes(o.status) && D.calc.payState(D.DOCS.purchase, o).left > 0);
@@ -35,7 +35,7 @@
       <div class="jr-grid">
         ${card('Bán hàng (phải thu)', 'var(--series-1)', '', [
           ['Phải thu khách hàng', money(recv), '', '#/cong-no'],
-          ['Quá hạn trên 30 ngày', money(recvOver), recvOver ? 'owe' : '', '#/cong-no'],
+          ['Nợ ' + D.agingLateTxt(), money(recvOver), recvOver ? 'owe' : '', '#/cong-no'],
           [`${num(unpaidOrders.length)} đơn bán chưa thu đủ`, money(sum(unpaidOrders, o => D.calc.payState(D.DOCS.order, o).left)), '', '#/ban-hang']
         ], '<button type="button" class="btn sm primary" data-pay="thu">Phiếu thu</button><a class="btn sm" href="#/cong-no/phieu?loai=thu">Xem phiếu thu</a>')}
         ${mgr ? card('Mua hàng (phải trả)', 'var(--warn)', '', [

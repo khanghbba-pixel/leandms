@@ -97,7 +97,7 @@ async function salesMsg(chat: number, period: L.Period, scope: "me" | "all", rol
 
 // ---------- Webhook ----------
 type Msg = {
-  message_id: number; text?: string; caption?: string; chat: { id: number; type: string; is_forum?: boolean };
+  message_id: number; message_thread_id?: number; text?: string; caption?: string; chat: { id: number; type: string; is_forum?: boolean };
   from?: { id: number; username?: string; is_bot?: boolean }; reply_to_message?: { text?: string };
   document?: { file_id: string; file_name?: string; mime_type?: string; file_size?: number };
 };
@@ -106,7 +106,7 @@ type Msg = {
 // Bot tải file, đọc XML, tìm đề nghị xuất hoá đơn khớp (mã DN ghi kèm, hoặc MST + số tiền), lưu vào kho riêng tư "hddt", gắn vào đơn.
 async function onInvoiceFile(m: Msg, kind: "xml" | "pdf") {
   const chat = m.chat.id, doc = m.document!;
-  const reply = (html: string) => tg("sendMessage", { chat_id: chat, text: html, parse_mode: "HTML", reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true }, link_preview_options: { is_disabled: true } });
+  const reply = (html: string) => tg("sendMessage", { chat_id: chat, ...(m.message_thread_id ? { message_thread_id: m.message_thread_id } : {}), text: html, parse_mode: "HTML", reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true }, link_preview_options: { is_disabled: true } });
   if ((doc.file_size ?? 0) > 10 * 1024 * 1024) { await reply("File quá 10 MB, bot không nhận."); return; }
   const f = await tg("getFile", { file_id: doc.file_id });
   const fp = (f.result as { file_path?: string } | undefined)?.file_path;
@@ -154,7 +154,7 @@ async function onMessage(m: Msg) {
     if ((intent.k === "news" || intent.k === "work") && m.from) {
       const ok = await rpc<boolean>("tg_set_group_kind", { p_actor: m.from.id, p_group: chat, p_kind: intent.k });
       if (!ok) { await send(chat, "Chỉ Quản lý đã liên kết tài khoản mới đặt được group."); return; }
-      if (intent.k === "news") await setupNews(m.chat); else await setupWork(chat);
+      if (intent.k === "news") await setupNews(m.chat); else await setupWork(m.chat);
     }
     return;
   }
@@ -197,7 +197,7 @@ async function onMessage(m: Msg) {
     case "stockMenu": await send(chat, L.STOCK_MENU, L.stockKb(APP())); return;
     case "stock": case "debt": case "sold": await send(chat, (await lookup(intent.k, chat, intent.q, who.role)).html, kb); return;
     case "group": case "news": case "work":
-      await send(chat, "Gõ lệnh này trong group: /bantin cho group Bản tin (bật Chủ đề trước), /nhomviec cho group Việc. Thêm bot vào group và cho quyền quản trị trước.", kb); return;
+      await send(chat, "Gõ lệnh này trong group: /bantin cho group Bản tin (bật Chủ đề trước), /nhomviec cho group Việc. Muốn gộp thành 1 group: gõ /bantin rồi /nhomviec trong cùng group đó, bot tạo thêm chủ đề \"Việc cần bấm\". Thêm bot vào group và cho quyền quản trị trước.", kb); return;
     case "unlink":
       await rpc("tg_unbind", { p_chat: chat });
       await send(chat, "Đã huỷ liên kết. Muốn dùng lại thì tạo mã mới trong LeanDMS.", { remove_keyboard: true });
@@ -282,14 +282,31 @@ async function setupNews(c: { id: number; is_forum?: boolean }) {
   }
   await send(c.id, failed.length
     ? `Đã đặt group Bản tin. Chưa tạo được chủ đề: ${failed.join(", ")}. Cho bot quyền quản trị "Quản lý chủ đề" rồi gõ lại /bantin.`
-    : `Đã đặt group này làm group Bản tin${made.length ? `, tạo ${made.length} chủ đề: ${made.join(", ")}` : ", 4 chủ đề đã sẵn sàng"}. Tin thường gom vào 1 tin "Hôm nay" mỗi chủ đề, chỉ kêu lúc 9h30, 17h30 và khi có cảnh báo.`);
+    : `Đã đặt group này làm group Bản tin${made.length ? `, tạo ${made.length} chủ đề: ${made.join(", ")}` : `, ${topics.length} chủ đề đã sẵn sàng`}. Tin thường gom vào 1 tin "Hôm nay" mỗi chủ đề, chỉ kêu lúc 9h30, 17h30 và khi có cảnh báo.`);
 }
 
-// Group Việc: tin cần bấm (duyệt giá, hoá đơn) vào đây; ghim 1 tin có nút mở biểu mẫu tạo đơn
-async function setupWork(chat: number) {
+// Group Việc: tin cần bấm (duyệt giá, hoá đơn) vào đây; ghim 1 tin có nút mở biểu mẫu tạo đơn.
+// Bản 9.6: gõ /nhomviec trong chính group Bản tin (đã bật Chủ đề) = gộp 2 group: việc cần bấm vào chủ đề "Việc cần bấm".
+async function setupWork(c: { id: number; is_forum?: boolean }) {
+  const chat = c.id;
+  let thread: number | undefined;
+  if (c.is_forum && await rpc<boolean>("tg_merged", {}).catch(() => false)) {
+    const topics = await rpc<{ key: string; name: string; color: number; thread: number | null }[]>("tg_topics", {});
+    const t = topics.find((x) => x.key === "viec");
+    if (t?.thread) thread = t.thread;
+    else if (t) {
+      const r = await tg("createForumTopic", { chat_id: chat, name: t.name, icon_color: t.color });
+      const id = (r.result as { message_thread_id?: number } | undefined)?.message_thread_id;
+      if (r.ok && id) { await rpc("tg_set_topic", { p_topic: "viec", p_thread: id }); thread = id; }
+      else { await send(chat, `Chưa tạo được chủ đề "${t.name}". Cho bot quyền quản trị "Quản lý chủ đề" rồi gõ lại /nhomviec. Tạm thời việc cần bấm vẫn gửi vào group này.`); }
+    }
+  }
   const name = await botUsername();
-  const r = await send(chat, "[Việc] Group này nhận việc cần bấm: [Duyệt] giá vượt hạn mức, [Hoá đơn] cần xuất. Bấm xong tin tự ghi \"Đã xử lý\", nên nhìn là biết còn việc nào treo.\nTạo đơn: bấm nút dưới, biểu mẫu mở trong chat riêng với bot.",
-    name ? { inline_keyboard: [[{ text: "Tạo đơn", url: `https://t.me/${name}?start=taodon` }]] } : undefined);
+  const intro = thread
+    ? "[Việc] Chủ đề này nhận việc cần bấm: [Duyệt] giá vượt hạn mức, [Hoá đơn] cần xuất. Bấm xong tin tự ghi \"Đã xử lý\", nên nhìn là biết còn việc nào treo.\nKế toán gửi file XML (kèm PDF) hoá đơn vào đây, bot tự gắn vào đơn.\nTạo đơn: bấm nút dưới, biểu mẫu mở trong chat riêng với bot."
+    : "[Việc] Group này nhận việc cần bấm: [Duyệt] giá vượt hạn mức, [Hoá đơn] cần xuất. Bấm xong tin tự ghi \"Đã xử lý\", nên nhìn là biết còn việc nào treo.\nTạo đơn: bấm nút dưới, biểu mẫu mở trong chat riêng với bot.";
+  const r = await tg("sendMessage", { chat_id: chat, ...(thread ? { message_thread_id: thread } : {}), text: intro, parse_mode: "HTML", link_preview_options: { is_disabled: true },
+    ...(name ? { reply_markup: { inline_keyboard: [[{ text: "Tạo đơn", url: `https://t.me/${name}?start=taodon` }]] } } : {}) });
   const id = (r.result as { message_id?: number } | undefined)?.message_id;
   if (r.ok && id) await tg("pinChatMessage", { chat_id: chat, message_id: id, disable_notification: true });
 }

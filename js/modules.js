@@ -78,9 +78,9 @@
       bh: (S.warranty_claims || []).filter(c => D.claimOverdue?.(c)).length,
       mua: S.purchases.filter(o => o.status === 'da_dat' && o.expected_date && o.expected_date < D.today()).length,
       kho: S.pickings.filter(k => k.status === 'san_sang').length,
-      kt: Object.values(D.calc.ledger('customer')).filter(r => r.aging[1] + r.aging[2] + r.aging[3] > 0).length
+      kt: Object.values(D.calc.ledger('customer')).filter(r => D.agingLate(r) > 0).length
     };
-    const tip = { cv: 'việc đến hạn và tin chưa đọc', ban: 'báo giá chờ xác nhận', mua: 'đơn mua trễ hẹn', kho: 'phiếu kho chờ xử lý', kt: 'khách nợ quá hạn trên 30 ngày', bh: 'phiếu bảo hành quá hạn xử lý' };
+    const tip = { cv: 'việc đến hạn và tin chưa đọc', ban: 'báo giá chờ xác nhận', mua: 'đơn mua trễ hẹn', kho: 'phiếu kho chờ xử lý', kt: `khách nợ ${D.agingLateTxt()}`, bh: 'phiếu bảo hành quá hạn xử lý' };
     return { n, tip };
   };
 
@@ -160,8 +160,8 @@
     const mgr = D.isMgr(), me = S.me.id, out = [];
     const add = (sev, tab, n, t, sub, h) => { if (n > 0) out.push({ sev, tab, n, t, sub, h }); };
     const ledger = Object.values(D.calc.ledger('customer'));
-    const late = ledger.filter(r => r.aging[1] + r.aging[2] + r.aging[3] > 0);
-    add('bad', 'kh', late.length, 'khách nợ quá hạn trên 30 ngày', 'cần thu ' + D.short(D.sum(late, r => r.aging[1] + r.aging[2] + r.aging[3])), 'cong-no');
+    const late = ledger.filter(r => D.agingLate(r) > 0);
+    add('bad', 'kh', late.length, `khách nợ ${D.agingLateTxt()}`, 'cần thu ' + D.short(D.sum(late, r => D.agingLate(r))), 'cong-no');
     const myActs = (S.activities || []).filter(a => a.user_id === me);
     add('bad', '', myActs.filter(a => D.actState(a) === 'overdue').length, 'việc đã trễ hạn', 'của bạn', 'hoat-dong');
     const stuck = S.orders.filter(o => D.isOverdue && D.isOverdue(o));
@@ -310,7 +310,7 @@
   D.leafIcon = leafIcon;
   const tile = (h, t, m) => `<a class="kh-it" href="#/${esc(h)}">${leafIcon(h, m, 40)}<span>${esc(/^Tổng (quan|hợp)$/.test(t) ? m.t : t)}</span></a>`;
   // Bản 9.2 (góp ý anh Hai 06/12): gom báo cáo theo nhóm nghiệp vụ, mở/đóng từng nhóm, nhớ nhóm đang mở
-  const REP_GRP = [['ban', 'Bán hàng', ['ban', 'lt', 'lh']], ['kt', 'Kế toán', ['kt']], ['kho', 'Kho vận', ['kho']], ['mua', 'Mua hàng', ['mua']], ['khac', 'Công việc, bảo hành', ['cv', 'bh', 'dash']]];
+  const REP_GRP = [['ban', 'Bán hàng', ['ban', 'lt', 'lh']], ['kt', 'Kế toán', ['kt']], ['kho', 'Kho vận', ['kho']], ['mua', 'Mua hàng', ['mua']], ['khac', 'Dịch vụ sau bán hàng', ['cv', 'bh', 'dash']]];
   const repGroups = reps => {
     const out = REP_GRP.map(([k, t, ms]) => ({ k, t, l: reps.filter(x => ms.includes(x.m.k)) }));
     const rest = reps.filter(x => !REP_GRP.some(g => g[2].includes(x.m.k)));

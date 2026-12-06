@@ -350,7 +350,7 @@
       { k: 'pk', n: S.pickings.filter(k => k.status === 'san_sang').length, t: 'phiếu kho chờ xử lý', href: '#/kho/phieu-xuat', c: 'var(--series-2)', act: 'Xử lý phiếu kho đang chờ' },
       { k: 'kk', n: S.counts.filter(c => c.status === 'nhap').length, t: 'phiếu kiểm kê chưa áp dụng', href: '#/kho/kiem-ke', c: 'var(--series-2)', act: 'Hoàn tất kiểm kê' },
       { k: 'mh', n: S.purchases.filter(o => o.status === 'da_dat' && o.expected_date && o.expected_date < D.today()).length, t: 'đơn mua trễ hẹn nhận hàng', href: '#/mua-hang', c: 'var(--warn)', act: 'Hỏi NCC lịch giao hàng' },
-      { k: 'no', n: Object.values(D.calc.ledger('customer')).filter(r => r.aging[1] + r.aging[2] + r.aging[3] > 0).length, t: 'khách nợ quá 30 ngày', href: '#/cong-no', c: 'var(--bad)', act: 'Nhắc khách thanh toán công nợ' },
+      { k: 'no', n: Object.values(D.calc.ledger('customer')).filter(r => D.agingLate(r) > 0).length, t: 'khách nợ ' + D.agingLateTxt(), href: '#/cong-no', c: 'var(--bad)', act: 'Nhắc khách thanh toán công nợ' },
       { k: 'ton', n: S.products.filter(p => p.active && D.calc.qty(p.id) <= Number(p.min_qty || 0)).length, t: 'sản phẩm dưới tồn tối thiểu', href: '#/san-pham', c: 'var(--warn)', act: 'Đặt thêm hàng sắp hết' },
       ...(mgr ? [
         { k: 'hh', n: eligible.length, t: 'dòng hoa hồng đủ điều kiện chưa chi', href: '#/hoa-hong', c: 'var(--series-3)', act: 'Chi hoa hồng kỳ này' },

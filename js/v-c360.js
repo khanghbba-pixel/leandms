@@ -42,76 +42,109 @@
   };
 
   // ================= Thị trường =================
+  // Bản 9.6 (góp ý anh Thái): 1 lần ghi nhận = 1 NCC + danh sách sản phẩm chủ lực theo thứ tự, mỗi dòng có giá net đang mua và sản lượng.
+  // Lưu mỗi sản phẩm 1 dòng customer_markets; các dòng cùng khách, NCC, ngày, người ghi là 1 lần ghi nhận (không cần đổi bảng). Bỏ Brand khỏi màn hình.
+  const gkey = m => [m.supplier_name || '', m.seen_date || '', m.created_by || ''].join('|');
+  const groupsOf = rows => {
+    const g = new Map();
+    rows.forEach(m => { const k = gkey(m); if (!g.has(k)) g.set(k, []); g.get(k).push(m); });
+    return [...g.values()].map(list => list.sort((x, y) => x.id - y.id));
+  };
+  const qtyCell = m => (m.qty != null && m.qty !== '' ? `${qtyTxt(m.qty)} ${m.unit || ''}/${PERIOD[m.period] || 'tháng'}`.replace(' /', '/') : '');
   function marketTab(el, c) {
     const rows = markets(c);
-    const sup = {}, brand = {};
-    rows.forEach(m => {
-      if (m.supplier_name) sup[m.supplier_name] = Math.max(sup[m.supplier_name] || 0, Number(m.share_pct) || 0);
-      if (m.brand_name) brand[m.brand_name] = (brand[m.brand_name] || 0) + 1;
-    });
+    const sup = {};
+    rows.forEach(m => { if (m.supplier_name) sup[m.supplier_name] = Math.max(sup[m.supplier_name] || 0, Number(m.share_pct) || 0); });
     // Sản lượng ước theo tháng: mỗi sản phẩm lấy ghi nhận mới nhất, quy về tháng
     const latest = {};
-    rows.forEach(m => { const k = [m.supplier_name, m.brand_name, m.product_name].join('|').toLowerCase(); if (!latest[k]) latest[k] = m; });
+    rows.forEach(m => { const k = [m.supplier_name, m.product_name].join('|').toLowerCase(); if (!latest[k]) latest[k] = m; });
     const est = Object.values(latest).filter(m => m.qty != null && m.qty !== '');
     const byUnit = {}; let val = 0;
     est.forEach(m => { const q = Number(m.qty) * (PER_MONTH[m.period] || 1); const u = m.unit || 'đơn vị'; byUnit[u] = (byUnit[u] || 0) + q; if (m.price != null && m.price !== '') val += q * Number(m.price); });
-    el.innerHTML = `<div class="mk-head"><div><h2>Thị trường của khách</h2><p class="small">Khách đang lấy hàng của ai, brand nào, bán chạy gì và bao nhiêu. Sales ghi khi đi thị trường.</p></div>
+    const groups = groupsOf(rows);
+    el.innerHTML = `<div class="mk-head"><div><h2>Thị trường của khách</h2><p class="small">Khách đang lấy hàng của NCC nào, sản phẩm nào bán chạy, giá net bao nhiêu. Sales ghi khi đi thị trường.</p></div>
         <button type="button" class="btn primary" data-mknew>+ Ghi nhận</button></div>
       ${rows.length ? `<div class="c360-kpi mk-sum">
         <div><span class="k">Đang lấy hàng của</span><b>${Object.keys(sup).length ? Object.entries(sup).map(([n, p]) => esc(n) + (p ? ` <small>${num(p)}%</small>` : '')).join(', ') : '<span class="muted">Chưa ghi</span>'}</b></div>
-        <div><span class="k">Brand đang bán</span><b>${Object.keys(brand).length ? Object.keys(brand).map(esc).join(', ') : '<span class="muted">Chưa ghi</span>'}</b></div>
+        <div><span class="k">Sản phẩm chủ lực</span><b>${num(Object.keys(latest).length)} sản phẩm</b></div>
         <div><span class="k">Sản lượng ước / tháng</span><b>${Object.keys(byUnit).length ? Object.entries(byUnit).map(([u, q]) => `${qtyTxt(Math.round(q * 10) / 10)} ${esc(u)}`).join(' · ') : '<span class="muted">Chưa ghi số lượng</span>'}</b><small>${val ? 'khoảng ' + money(Math.round(val)) + ' / tháng' : ''}</small></div>
       </div>` : ''}
-      ${rows.length ? `<div class="sp-wrap"><table class="lines mk-tbl no-card"><thead><tr><th>Sản phẩm</th><th>Brand</th><th>Nhà cung cấp</th><th class="r">Sản lượng</th><th class="r">Chiếm</th><th class="r">Giá</th><th>Ngày, người ghi</th><th>Ghi chú</th></tr></thead><tbody>
-        ${rows.map(m => `<tr data-mk="${m.id}" tabindex="0" role="button" aria-label="Mở ghi nhận ${esc(m.product_name || m.brand_name || m.supplier_name || '')}">
-          <td><b>${esc(m.product_name || '')}</b></td><td>${esc(m.brand_name || '')}</td><td>${esc(m.supplier_name ? nccTxt(m.supplier_name) : '')}</td>
-          <td class="r">${m.qty != null && m.qty !== '' ? esc(`${qtyTxt(m.qty)} ${m.unit || ''}/${PERIOD[m.period] || 'tháng'}`.replace(' /', '/')) : ''}</td>
-          <td class="r">${m.share_pct != null && m.share_pct !== '' ? num(m.share_pct) + '%' : ''}</td>
+      ${rows.length ? `<div class="sp-wrap"><table class="lines mk-tbl no-card"><thead><tr><th>Nhà cung cấp</th><th>Sản phẩm chủ lực</th><th class="r">Giá net đang mua</th><th class="r">Sản lượng</th><th class="r">Chiếm</th><th>Ngày, người ghi</th><th>Ghi chú</th></tr></thead>
+        ${groups.map(list => { const h = list[0], n = list.length; return `<tbody class="mk-g">${list.map((m, i) => `<tr data-mk="${m.id}" tabindex="0" role="button" aria-label="Mở ghi nhận ${esc(h.supplier_name || m.product_name || '')}">
+          ${i ? '' : `<td rowspan="${n}"><b>${esc(h.supplier_name ? nccTxt(h.supplier_name) : 'Chưa ghi NCC')}</b></td>`}
+          <td><span class="mk-no">${i + 1}.</span> ${esc(m.product_name || '')}</td>
           <td class="r">${m.price != null && m.price !== '' ? money(m.price) : ''}</td>
-          <td>${fmtDate(m.seen_date)}<small>${esc(D.nameOf(m.created_by))}</small></td><td>${esc(m.note || '')}</td></tr>`).join('')}</tbody></table></div>`
-        : `<div class="mk-empty">${D.empty('Chưa có ghi nhận thị trường')}<p class="small muted">Ví dụ: khách lấy loa JBL của NCC Minh Phát, bán khoảng 20 cái mỗi tháng, giá 1.200.000 ₫.</p></div>`}`;
+          <td class="r">${esc(qtyCell(m))}</td>
+          ${i ? '' : `<td class="r" rowspan="${n}">${h.share_pct != null && h.share_pct !== '' ? num(h.share_pct) + '%' : ''}</td><td rowspan="${n}">${fmtDate(h.seen_date)}<small>${esc(D.nameOf(h.created_by))}</small></td><td rowspan="${n}">${esc(h.note || '')}</td>`}</tr>`).join('')}</tbody>`; }).join('')}</table></div>`
+        : `<div class="mk-empty">${D.empty('Chưa có ghi nhận thị trường')}<p class="small muted">Ví dụ: khách lấy hàng của NCC Minh Phát, bán chạy máy khoan pin 20V khoảng 20 cái mỗi tháng, giá net 1.200.000 ₫.</p></div>`}`;
     $('[data-mknew]', el).onclick = () => marketSheet(c, null, () => marketTab(el, c));
-    $$('[data-mk]', el).forEach(b => { b.onclick = () => marketSheet(c, rows.find(m => m.id === Number(b.dataset.mk)), () => marketTab(el, c)); b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.click(); } }; });
+    $$('[data-mk]', el).forEach(b => {
+      b.onclick = () => { const m = rows.find(x => x.id === Number(b.dataset.mk)); marketSheet(c, rows.filter(x => gkey(x) === gkey(m)).sort((x, y) => x.id - y.id), () => marketTab(el, c)); };
+      b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.click(); } };
+    });
   }
 
-  function marketSheet(c, m, after) {
-    const isNew = !m, can = isNew || mine(m), dis = can ? '' : 'disabled';
-    const dl = (id, list) => `<datalist id="${id}">${[...new Set(list.filter(Boolean))].map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
+  // list: các dòng của 1 lần ghi nhận (null = ghi mới)
+  function marketSheet(c, list, after) {
+    const isNew = !list || !list.length, h = isNew ? null : list[0];
+    const can = isNew || list.every(mine), dis = can ? '' : 'disabled';
     const all = S.customer_markets || [];
+    const dl = (id, xs) => `<datalist id="${id}">${[...new Set(xs.filter(Boolean))].map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
+    const line = (m = {}) => `<tr class="mk-ln" data-id="${m.id || ''}">
+        <td class="mk-no"></td>
+        <td><input name="p" list="mk-pr" value="${esc(m.product_name || '')}" placeholder="vd Máy khoan pin 20V" aria-label="Sản phẩm chủ lực" ${dis}></td>
+        <td><input name="g" class="money" inputmode="numeric" value="${D.fmtMoneyInput(m.price ?? '')}" placeholder="Giá net đang mua" aria-label="Giá net đang mua" ${dis}></td>
+        <td><input name="q" inputmode="decimal" value="${esc(m.qty != null ? qtyTxt(m.qty) : '')}" placeholder="Sản lượng" aria-label="Sản lượng" ${dis}></td>
+        <td><input name="u" list="mk-u" value="${esc(m.unit || '')}" placeholder="Đơn vị: cái" aria-label="Đơn vị" ${dis}></td>
+        <td><select name="k" aria-label="Mỗi" ${dis}>${Object.entries(PERIOD).map(([k, t]) => `<option value="${k}" ${(m.period || 'thang') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
+        <td>${can ? '<button type="button" class="btn sm ghost mk-del" aria-label="Bỏ dòng này">×</button>' : ''}</td></tr>`;
     D.sheet({
-      title: isNew ? 'Ghi nhận thị trường' : 'Thị trường: ' + (m.product_name || m.brand_name || m.supplier_name),
-      sub: isNew ? esc(c.name) : `${esc(D.nameOf(m.created_by))} ghi ${fmtDate(m.seen_date)}${can ? '' : '. Chỉ người ghi hoặc Quản lý sửa được.'}`,
+      title: isNew ? 'Ghi nhận thị trường' : 'Thị trường: ' + (h.supplier_name ? nccTxt(h.supplier_name) : 'chưa ghi NCC'),
+      sub: isNew ? esc(c.name) : `${esc(D.nameOf(h.created_by))} ghi ${fmtDate(h.seen_date)}${can ? '' : '. Chỉ người ghi hoặc Quản lý sửa được.'}`,
       submit: can ? 'Lưu' : 'Đóng',
+      wide: true,
       body: `<div class="form-grid">
-        <label class="field wide"><span>NCC khách đang lấy hàng</span><input name="supplier_name" list="mk-sup" value="${esc(m?.supplier_name || '')}" placeholder="Có thể là đối thủ hoặc chính mình" ${dis}>${dl('mk-sup', all.map(x => x.supplier_name))}</label>
-        <label class="field"><span>Brand</span><input name="brand_name" list="mk-br" value="${esc(m?.brand_name || '')}" ${dis}>${dl('mk-br', [...all.map(x => x.brand_name), ...(S.brands || []).map(b => b.name)])}</label>
-        <label class="field"><span>Sản phẩm chủ lực</span><input name="product_name" value="${esc(m?.product_name || '')}" ${dis}></label>
-        <label class="field"><span>Giá khách đang mua</span><input name="price" class="money" inputmode="numeric" value="${D.fmtMoneyInput(m?.price ?? '')}" placeholder="0" ${dis}></label>
-        <label class="field"><span>Tỉ trọng trong cửa hàng (%)</span><input name="share_pct" inputmode="decimal" value="${esc(m?.share_pct ?? '')}" placeholder="vd 40" ${dis}></label>
-        <label class="field"><span>Số lượng</span><input name="qty" inputmode="decimal" value="${esc(m?.qty != null ? qtyTxt(m.qty) : '')}" ${dis}></label>
-        <label class="field"><span>Đơn vị</span><input name="unit" value="${esc(m?.unit || '')}" placeholder="cái, bộ, thùng" ${dis}></label>
-        <label class="field"><span>Mỗi</span><select name="period" ${dis}>${Object.entries(PERIOD).map(([k, t]) => `<option value="${k}" ${(m?.period || 'thang') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-        <label class="field"><span>Ngày ghi nhận</span><input name="seen_date" type="date" value="${esc(m?.seen_date || D.today())}" ${dis}></label>
-        <label class="field wide"><span>Ghi chú</span><textarea name="note" rows="2" ${dis}>${esc(m?.note || '')}</textarea></label></div>`,
-      onOpen: form => D.moneyBlur?.(form),
+        <label class="field wide"><span>NCC khách đang lấy hàng</span><input name="supplier_name" list="mk-sup" value="${esc(h?.supplier_name || '')}" placeholder="Có thể là đối thủ hoặc chính mình" ${dis}>${dl('mk-sup', all.map(x => x.supplier_name))}</label>
+        <div class="field wide"><span>Sản phẩm kinh doanh chủ lực <small class="muted">bán chạy nhất ghi trước</small></span>
+          <div class="sp-wrap mk-ed"><table class="lines mk-edt no-card"><thead><tr><th>#</th><th>Sản phẩm</th><th class="r">Giá net đang mua</th><th class="r">Sản lượng</th><th>Đơn vị</th><th>Mỗi</th><th></th></tr></thead>
+            <tbody>${(isNew ? [{}] : list).map(line).join('')}</tbody></table></div>
+          ${can ? '<button type="button" class="btn sm mk-add">+ Thêm sản phẩm</button>' : ''}
+          ${dl('mk-pr', [...all.map(x => x.product_name), ...(S.products || []).map(p => p.name)])}${dl('mk-u', ['cái', 'bộ', 'thùng', 'hộp', 'chiếc', ...all.map(x => x.unit)])}</div>
+        <label class="field"><span>Tỉ trọng NCC này trong cửa hàng (%)</span><input name="share_pct" inputmode="decimal" value="${esc(h?.share_pct ?? '')}" placeholder="vd 40" ${dis}></label>
+        <label class="field"><span>Ngày ghi nhận</span><input name="seen_date" type="date" value="${esc(h?.seen_date || D.today())}" ${dis}></label>
+        <label class="field wide"><span>Ghi chú</span><textarea name="note" rows="2" ${dis}>${esc(h?.note || '')}</textarea></label></div>`,
+      onOpen: form => {
+        D.moneyBlur?.(form);
+        const tb = $('.mk-edt tbody', form);
+        const renum = () => $$('.mk-ln', tb).forEach((r, i) => { $('.mk-no', r).textContent = i + 1; });
+        const wire = r => { const d = $('.mk-del', r); if (d) d.onclick = () => { if ($$('.mk-ln', tb).length > 1) r.remove(); else $$('input', r).forEach(x => { x.value = ''; }); renum(); }; };
+        $$('.mk-ln', tb).forEach(wire); renum();
+        const add = $('.mk-add', form);
+        if (add) add.onclick = () => { tb.insertAdjacentHTML('beforeend', line()); const r = tb.lastElementChild; wire(r); renum(); D.moneyBlur?.(r); $('input', r).focus(); };
+      },
       danger: !isNew && can ? { label: 'Xoá', run: async () => {
-        if (!(await D.confirm('Xoá ghi nhận này?', 'Không lấy lại được.', 'Xoá'))) return false;
-        const ok = await D.attempt(() => D.Store.deleteRow('customer_markets', m.id), 'Đã xoá');
+        if (!(await D.confirm('Xoá lần ghi nhận này?', `Xoá ${list.length} dòng sản phẩm. Không lấy lại được.`, 'Xoá'))) return false;
+        const ok = await D.attempt(async () => { for (const m of list) await D.Store.deleteRow('customer_markets', m.id); }, 'Đã xoá');
         if (ok) { await D.refresh(true); after?.(); }
         return ok;
       } } : null,
       onSubmit: async form => {
         if (!can) return true;
         const n = x => { const s = String(x || '').trim().replace(',', '.'); return s === '' ? null : Number(s); };
-        const row = {
-          id: m?.id, customer_id: c.id, supplier_name: form.supplier_name.value.trim(), brand_name: form.brand_name.value.trim(), product_name: form.product_name.value.trim(),
-          price: form.price.value.trim() ? D.parseMoney(form.price.value) : null, qty: n(form.qty.value), unit: form.unit.value.trim(), period: form.period.value,
-          share_pct: n(form.share_pct.value), seen_date: form.seen_date.value || D.today(), note: form.note.value.trim()
-        };
-        if (!(row.supplier_name + row.brand_name + row.product_name)) { D.toast('Ghi ít nhất NCC, brand hoặc sản phẩm', 'bad'); form.supplier_name.focus(); return false; }
-        if ([row.qty, row.share_pct].some(x => x != null && !Number.isFinite(x))) { D.toast('Số lượng, tỉ trọng phải là số', 'bad'); return false; }
-        if (row.share_pct != null && (row.share_pct < 0 || row.share_pct > 100)) { D.toast('Tỉ trọng từ 0 tới 100%', 'bad'); form.share_pct.focus(); return false; }
-        const ok = await D.attempt(() => D.Store.saveRow('customer_markets', row), isNew ? 'Đã ghi nhận' : 'Đã lưu');
+        const head = { customer_id: c.id, supplier_name: form.supplier_name.value.trim(), brand_name: '', share_pct: n(form.share_pct.value), seen_date: form.seen_date.value || D.today(), note: form.note.value.trim() };
+        const lines = $$('.mk-ln', form).map(r => ({ id: Number(r.dataset.id) || undefined, product_name: $('[name=p]', r).value.trim(), price: $('[name=g]', r).value.trim() ? D.parseMoney($('[name=g]', r).value) : null, qty: n($('[name=q]', r).value), unit: $('[name=u]', r).value.trim(), period: $('[name=k]', r).value }))
+          .filter(l => l.product_name || l.price != null || l.qty != null);
+        if (!head.supplier_name && !lines.some(l => l.product_name)) { D.toast('Ghi ít nhất NCC hoặc 1 sản phẩm', 'bad'); form.supplier_name.focus(); return false; }
+        if ([head.share_pct, ...lines.map(l => l.qty)].some(x => x != null && !Number.isFinite(x))) { D.toast('Sản lượng, tỉ trọng phải là số', 'bad'); return false; }
+        if (head.share_pct != null && (head.share_pct < 0 || head.share_pct > 100)) { D.toast('Tỉ trọng từ 0 tới 100%', 'bad'); form.share_pct.focus(); return false; }
+        const keep = new Set(lines.map(l => l.id).filter(Boolean));
+        const ok = await D.attempt(async () => {
+          // Dòng chưa có sản phẩm thì vẫn lưu NCC (1 dòng) để không mất ghi nhận
+          const out = lines.length ? lines : [{ id: list?.[0]?.id, product_name: '', price: null, qty: null, unit: '', period: 'thang' }];
+          if (!lines.length && out[0].id) keep.add(out[0].id);
+          for (const l of out) await D.Store.saveRow('customer_markets', { ...head, ...l, id: l.id });
+          for (const m of list || []) if (!keep.has(m.id)) await D.Store.deleteRow('customer_markets', m.id);
+        }, isNew ? 'Đã ghi nhận' : 'Đã lưu');
         if (!ok) return false;
         await D.refresh(true); after?.();
         return true;

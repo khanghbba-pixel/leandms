@@ -245,6 +245,7 @@
       async saveProfile(p) {
         const upd = { full_name: p.full_name, role: p.role, active: p.active };
         if ('see_margin' in p) upd.see_margin = !!p.see_margin;   // bản 9.2: cột có sau SQL 13
+        if ('no_settings' in p) upd.no_settings = !!p.no_settings;   // bản 9.6: cột có sau SQL 14
         return chk(await sb.from('profiles').update(upd).eq('id', p.id).select().single());
       },
       createMember: m => callFn({ action: 'tao', ...m }),
@@ -1087,7 +1088,7 @@
       setPassword: { post: () => audPush('doi_mat_khau') },
       saveRow: { pre: (t, row) => (row.id ? audRow(t, row.id) : null), post: (b, r, t) => { if (!AUD_SKIP.has(t)) audSaved(t, b, r); } },
       deleteRow: { pre: (t, id) => audRow(t, id), post: (b, r, t, id) => { if (!AUD_SKIP.has(t)) audPush('xoa', t, id, audLabel(b)); } },
-      saveProfile: { pre: p => audRow('profiles', p.id), post: (b, r, p) => audSaved('profiles', b, audRow('profiles', p.id), ['full_name', 'role', 'active', 'see_margin']) },
+      saveProfile: { pre: p => audRow('profiles', p.id), post: (b, r, p) => audSaved('profiles', b, audRow('profiles', p.id), ['full_name', 'role', 'active', 'see_margin', 'no_settings']) },
       createMember: { post: (b, r, m) => audPush('tao', 'profiles', null, m.full_name || m.email || '') },
       resetMemberPassword: { post: (b, r, id) => audPush('dat_lai_mat_khau', 'profiles', null, audLabel(audRow('profiles', id))) },
       saveDoc: { pre: (type, head) => (head.id ? audDoc(type, head.id) : null), post: (b, r, type) => {
@@ -1243,6 +1244,7 @@
         if (!left) throw new Error('Cần ít nhất 1 Quản lý đang hoạt động');
         Object.assign(cur, { full_name: p.full_name, role: p.role, active: p.active });
         if ('see_margin' in p) { if (!me().see_margin) throw new Error('Chỉ người đang có quyền Xem lợi nhuận mới bật, tắt quyền này'); cur.see_margin = !!p.see_margin; }
+        if ('no_settings' in p) { if (me().no_settings) throw new Error('Tài khoản của bạn không có quyền Cài đặt'); cur.no_settings = !!p.no_settings; }
         save(); return delay(cur);
       },
       async createMember(m) {
@@ -1692,7 +1694,12 @@
     if (!x) return 'KH';
     if (['TPHCM', 'HCM', 'HOCHIMINH', 'TPHOCHIMINH', 'THANHPHOHOCHIMINH'].includes(x.replace(/[^A-Z0-9]/g, ''))) return 'HCM';
     x = x.replace(/^\s*(THANH PHO\s+|TP\.?\s*)/, '').replace(/[^A-Z0-9]+/g, ' ').trim();
-    return x.split(' ').filter(Boolean).map(w => w[0]).join('') || 'KH';
+    // Bản 9.6 (anh Thái chốt): chữ đầu của từ thứ nhất + chữ đầu và chữ cuối của từ thứ 2 trở đi; vần cuối NG, NH, CH lấy chữ đầu của vần
+    //   Tiền Giang = T + G + N = TGN, Cần Thơ = CTO, Long An = LAN. Tỉnh 1 từ: chữ đầu + chữ cuối
+    const last = w => (w.length > 2 && /(NG|NH|CH)$/.test(w) ? w[w.length - 2] : w[w.length - 1]);
+    const ws = x.split(' ').filter(Boolean);
+    if (!ws.length) return 'KH';
+    return ws.length === 1 ? ws[0][0] + (ws[0].length > 1 ? last(ws[0]) : '') : ws[0][0] + ws.slice(1).map(w => w[0] + (w.length > 1 ? last(w) : '')).join('');
   }
   function custCodeName(name) {
     let x = String(name || ''); const i = x.indexOf(' - '); if (i >= 0) x = x.slice(0, i);
