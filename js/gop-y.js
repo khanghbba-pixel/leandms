@@ -282,7 +282,8 @@
       pin.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px)`;
     }
     if (draft) {
-      const p = draft.el && draft.el.isConnected ? (() => { const r = draft.el.getBoundingClientRect(); return { x: r.left + draft.a.fx * r.width, y: r.top + draft.a.fy * r.height }; })() : { x: draft.x, y: draft.y };
+      // Phần tử đang bị ẩn (vd thanh dưới ẩn khi bàn phím mở): giữ ghim ở đúng chỗ đã chạm, không nhảy về góc màn hình
+      const p = visible(draft.el) ? (() => { const r = draft.el.getBoundingClientRect(); return { x: r.left + draft.a.fx * r.width, y: r.top + draft.a.fy * r.height }; })() : { x: draft.x, y: draft.y };
       let pin = layer.querySelector('[data-pin="new"]');
       if (!pin) { pin = doc.createElement('span'); pin.className = 'gy-pin new'; pin.dataset.pin = 'new'; pin.textContent = '+'; layer.appendChild(pin); }
       pin.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px)`; seen.add('new');
@@ -293,9 +294,12 @@
     hb.hidden = !hidden; hb.textContent = hidden ? `${hidden} góp ý ở khung đang đóng` : '';
   }
   function outline(el) {
-    if (!el || !el.isConnected) { box.hidden = true; return; }
+    if (!visible(el)) { box.hidden = true; return; }
     const r = el.getBoundingClientRect();
-    Object.assign(box.style, { transform: `translate(${r.left - 3}px, ${r.top - 3}px)`, width: r.width + 6 + 'px', height: r.height + 6 + 'px' });
+    // Khung không được thò ra ngoài màn hình (phần tử rộng hết màn như thanh dưới): thò ra có thể làm iPhone thu nhỏ cả trang
+    const x1 = Math.max(0, r.left - 3), y1 = Math.max(0, r.top - 3), x2 = Math.min(innerWidth, r.right + 3), y2 = Math.min(innerHeight, r.bottom + 3);
+    if (x2 - x1 < 4 || y2 - y1 < 4) { box.hidden = true; return; }
+    Object.assign(box.style, { transform: `translate(${x1}px, ${y1}px)`, width: x2 - x1 + 'px', height: y2 - y1 + 'px' });
     box.hidden = false;
   }
 

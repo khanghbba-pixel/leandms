@@ -29,7 +29,7 @@ body.gy-on .gy-root *{-webkit-user-select:text;user-select:text}
 .gy-pin[hidden]{display:none}
 .gy-pin.cur{box-shadow:0 0 0 4px var(--accent-soft),0 3px 10px rgba(0,0,0,.3);z-index:1}
 .gy-pin.new{background:var(--bad);pointer-events:none;font-size:18px;line-height:25px}
-.gy-box{position:fixed;left:0;top:0;z-index:79;border:2px solid var(--accent);border-radius:8px;background:rgba(0,122,255,.06);pointer-events:none;transition:transform .08s,width .08s,height .08s}
+.gy-box{box-sizing:border-box;position:fixed;left:0;top:0;z-index:79;border:2px solid var(--accent);border-radius:8px;background:rgba(0,122,255,.06);pointer-events:none;transition:transform .08s,width .08s,height .08s}
 .gy-box[hidden]{display:none}
 
 /* Khung soạn / đọc góp ý */
