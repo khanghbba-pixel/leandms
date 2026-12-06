@@ -2609,6 +2609,13 @@ tr.dr.is-trial>td:nth-child(2)::before,.ml-row.is-trial .ml-t::before,.kb-card.i
   .pr-paper .pr-ledger td:nth-child(4){min-width:70px}
   .pr-paper .pr-ledger th{white-space:normal;vertical-align:bottom}
   .pr-paper .pr-tbl.pr-ledger{width:100%}
+  /* Bản 1.1.12 (GY-1226-023): toa hàng cũng vừa màn: ẩn STT, mã hàng; tên hàng xuống dòng */
+  .pr-paper .pr:has(.pr-toa){min-width:0;font-size:12px}
+  .pr-paper .pr-tbl.pr-toa{width:100%}
+  .pr-paper .pr-toa th,.pr-paper .pr-toa td{padding:4px 3px;font-size:11px}
+  .pr-paper .pr-toa th:nth-child(-n+2),.pr-paper .pr-toa tr:not(.pr-sumrow):not(.pr-x) td:nth-child(-n+2),.pr-paper .pr-toa .pr-cs{display:none}
+  .pr-paper .pr-toa td:nth-child(3){white-space:normal;min-width:80px}
+  .pr-paper .pr-top{flex-wrap:wrap}
 }
 
 /* Bản 1.1.10 (GY-1226-017): ô CK nhận 20+5 */

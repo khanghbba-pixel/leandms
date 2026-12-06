@@ -290,12 +290,23 @@
     const lf = $('[data-lf]', el), lt = $('[data-lt]', el);
     if (lf) lf.onchange = () => { f.from = lf.value; if (f.to && f.from > f.to) f.to = f.from; ledgerTab(el, pc, cfg, entries); };
     if (lt) lt.onchange = () => { f.to = lt.value; if (f.from && f.to < f.from) f.from = f.to; ledgerTab(el, pc, cfg, entries); };
-    $('[data-lprint]', el).onclick = () => {
+    // Bản 1.1.12 (GY-1226-023): khách có 2 chế độ in: Toa hàng (đơn bán trong kỳ, chọn 1 ngày là toa hàng ngày) và Biên bản đối chiếu công nợ định kỳ
+    const perTxt = () => (from && from === to ? `Ngày ${fmtDate(from)}` : from || to ? `${from ? fmtDate(from) : 'đầu'} - ${fmtDate(to || today)}` : `Đến ngày ${fmtDate(today)}`);
+    const toa = () => {
+      const docs = entries.filter(e => e.kind === 'doc' && inP(e)).map(e => e.d).sort((a, b) => String(a.order_date).localeCompare(String(b.order_date)) || a.id - b.id);
+      D.toaPreview({ partner: el._partner || {}, period: perTxt(), open: from ? open : 0, docs, paid: dec - sum(rows.filter(e => e.kind === 'pay' && e.refund), 'debit'), close });
+    };
+    const doiChieu = () => {
       let r0 = open;
       const plain = h => String(h).replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
       const prow = rows.map(e => { r0 += e.debit - e.credit; return { date: e.date, code: e.code, text: e.kind === 'doc' ? `${cus ? 'Bán hàng' : 'Mua hàng'}, ${num(e.d.items.length)} mặt hàng` : e.x ? `${e.refund ? 'Hoàn tiền' : cus ? 'Thu tiền' : 'Trả tiền'}${e.doc ? ' ' + e.doc.code : ''}${D.METHOD[e.x.method] ? ' · ' + D.METHOD[e.x.method] : ''}` : plain(payText(e)), inc: e.debit, dec: e.credit, bal: r0 }; });
-      const per = from || to ? `${from ? fmtDate(from) : 'đầu'} - ${fmtDate(to || today)}` : `Đến ngày ${fmtDate(today)}`;
-      D.ledgerPreview({ cus, partner: el._partner || {}, period: per, open, hasOpen: !!from, rows: prow, inc, dec, close });
+      D.ledgerPreview({ cus, partner: el._partner || {}, period: perTxt(), open, hasOpen: !!from, rows: prow, inc, dec, close });
+    };
+    $('[data-lprint]', el).onclick = () => {
+      if (!cus) return doiChieu();
+      D.sheet({ title: 'Xem bản in, xuất PDF', sub: `Kỳ đang chọn: ${esc(perTxt())}. Muốn in toa 1 ngày thì chọn kỳ "Chọn từ ngày đến ngày" với cùng một ngày.`,
+        body: `<div class="qs-list">${[['toa', 'order', 'Toa hàng', 'Mọi đơn bán trong kỳ, kê từng mặt hàng, nợ cũ, đã thu, còn phải thu. Dùng giao kèm hàng mỗi ngày'], ['dc', 'wallet', 'Biên bản đối chiếu công nợ', 'Số dư đầu kỳ, phát sinh, số dư cuối kỳ, chữ ký hai bên. Dùng đối chiếu định kỳ (tháng, quý)']].map(([k, i, t, s]) => `<button type="button" class="qs-item" data-pm="${k}">${D.tic(i)}<span>${t}<small>${s}</small></span>${D.tic('chev', 'chev')}</button>`).join('')}</div>` });
+      $$('#modal [data-pm]').forEach(b => { b.onclick = () => { $('#modal').innerHTML = ''; b.dataset.pm === 'toa' ? toa() : doiChieu(); }; });
     };
   }
 

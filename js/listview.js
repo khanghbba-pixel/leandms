@@ -132,6 +132,8 @@
         const el = form[f.key];
         if (f.type === 'm2m') { try { o[f.key] = JSON.parse(el.value || '[]'); } catch (_) { o[f.key] = []; } return; }
         if (f.type === 'm2o') { const rel = D.relOf(f); o[f.key] = el.value === '' ? null : rel.byName ? el.value : Number(el.value) || el.value; return; }
+        // Bản 1.1.12 (GY-1226-021): ô ngày để trống gửi null, gửi chuỗi rỗng thì máy chủ báo invalid input syntax for type date
+        if (f.type === 'date') { o[f.key] = el.value || null; return; }
         o[f.key] = f.type === 'check' ? el.checked : f.type === 'money' ? D.parseMoney(el.value) : f.type === 'qty' ? D.parseQty(el.value) : f.num || f.type === 'int' ? (el.value ? Number(el.value) : null) : el.value.trim();
       });
       return o;

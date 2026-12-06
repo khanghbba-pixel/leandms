@@ -130,6 +130,36 @@
       <p class="pr-words">Nếu có sai lệch, đề nghị ${o.cus ? 'Quý khách' : 'Quý công ty'} báo lại trong 7 ngày kể từ ngày nhận biên bản. Quá hạn trên, hai bên coi như đã xác nhận số liệu.</p>
       <div class="pr-sign">${['ĐẠI DIỆN BÊN A', 'ĐẠI DIỆN BÊN B'].map(n => `<div><b>${n}</b><span>(Ký, ghi rõ họ tên, đóng dấu)</span></div>`).join('')}</div>${foot()}`;
   };
+  // Bản 1.1.12 (GY-1226-023): Toa hàng: mọi đơn bán trong kỳ (chọn 1 ngày là toa hàng ngày), mỗi đơn kê từng dòng hàng,
+  // cuối toa: tiền hàng trong kỳ, nợ cũ trước kỳ, đã thu trong kỳ, còn phải thu. o: { partner, period, open, docs: [đơn], paid, close }
+  D.toaHtml = o => {
+    const p = o.partner || {};
+    const tot = (k, v, cls = '') => `<div class="${cls}"><span>${esc(k)}</span><b>${money(v)}</b></div>`;
+    const goods = o.docs.reduce((s, d) => s + Number(d.total), 0);
+    let n = 0;
+    const body = o.docs.map(d => {
+      const its = (d.items || []).slice().sort((a, b) => (a.line_no || 0) - (b.line_no || 0));
+      const extra = [Number(d.discount) ? ['Chiết khấu đơn', -Number(d.discount)] : null, Number(d.shipping_fee) ? ['Phí vận chuyển', Number(d.shipping_fee)] : null, Number(d.vat_amount) ? ['Thuế GTGT', Number(d.vat_amount)] : null].filter(Boolean);
+      return `<tr class="pr-sumrow"><td colspan="2" class="pr-cs"></td><td colspan="4"><b>${esc(d.code)}</b> · ${fmtDate(d.order_date)}${D.nameOf(D.salesOf(d)) ? ' · NVBH ' + esc(D.nameOf(D.salesOf(d))) : ''}</td><td class="r"><b>${num(d.total)}</b></td></tr>`
+        + its.map(i => `<tr><td class="c">${++n}</td><td>${esc(skuOf(i.product_id))}</td><td>${esc(i.product_name)}</td><td class="c">${esc(i.unit || '')}</td><td class="r">${num(i.qty)}</td><td class="r">${num(Math.round(D.lineAmt(i) / (Number(i.qty) || 1)))}</td><td class="r">${num(D.lineAmt(i))}</td></tr>`).join('')
+        + extra.map(([k, v]) => `<tr class="pr-x"><td colspan="2" class="pr-cs"></td><td colspan="4">${esc(k)}</td><td class="r">${num(v)}</td></tr>`).join('');
+    }).join('');
+    return `${head()}
+      <div class="pr-top">${party('Khách hàng', p.name, [p.address, p.phone && 'Điện thoại: ' + p.phone, p.tax_code && 'Mã số thuế: ' + p.tax_code])}
+        <div class="pr-doc"><h1>TOA HÀNG</h1><b>${esc(o.period)}</b></div></div>
+      <table class="pr-tbl pr-toa"><thead><tr><th class="c">STT</th><th>Mã hàng</th><th>Tên hàng</th><th class="c">ĐVT</th><th class="r">SL</th><th class="r">Đơn giá</th><th class="r">Thành tiền</th></tr></thead>
+        <tbody>${body || '<tr><td colspan="7">Không có đơn bán trong kỳ.</td></tr>'}</tbody></table>
+      <div class="pr-bot"><div class="pr-note"><p>${num(o.docs.length)} đơn, ${num(n)} dòng hàng. Đơn giá đã trừ chiết khấu dòng.</p></div>
+        <div class="pr-tot">${tot('Tiền hàng trong kỳ', goods)}${tot('Nợ cũ trước kỳ', o.open)}${tot('Cộng', goods + o.open)}${o.paid ? tot('Đã thu trong kỳ', -o.paid) : ''}${tot(o.close >= 0 ? 'Còn phải thu' : 'Khách trả trước', Math.abs(o.close), 'sum')}</div></div>
+      <p class="pr-words">Bằng chữ: <i>${esc(D.moneyWords(Math.abs(o.close)))}</i></p>
+      ${signs(['Khách hàng', 'Người giao hàng', 'Người lập'])}${foot()}`;
+  };
+  D.toaPreview = o => {
+    const html = D.toaHtml(o);
+    D.sheet({ title: 'Xem trước toa hàng', sub: `${esc(o.partner?.name || '')} · ${esc(o.period)}`, wide: true, submit: 'In / Lưu PDF',
+      body: `<div class="pr-paper"><div class="pr">${html}</div></div><p class="small muted">Bấm In / Lưu PDF. Trên iPhone chọn Chia sẻ hoặc Lưu vào Tệp để có file PDF, trên máy tính chọn "Lưu dưới dạng PDF".</p>`,
+      onSubmit: () => { setTimeout(() => D.printHtml(html), 250); return true; } });
+  };
   D.ledgerPreview = o => {
     const html = D.ledgerHtml(o);
     D.sheet({ title: 'Xem trước bản đối chiếu công nợ', sub: `${esc(o.partner?.name || '')} · ${esc(o.period)}`, wide: true, submit: 'In / Lưu PDF',
