@@ -216,39 +216,72 @@
     market: { t: 'Thị trường', i: 'chart', c: 'var(--orange)' }, act: { t: 'Hoạt động', i: 'clock', c: 'var(--s-moi)' },
     note: { t: 'Ghi chú', i: 'inbox', c: 'var(--muted)' }, life: { t: 'Vòng đời', i: 'tag', c: 'var(--indigo)' }, prog: { t: 'Chương trình', i: 'coins', c: 'var(--orange)' }
   };
+  // Bản 1.1.2: mỗi mục có tiêu đề (t, đã escape), số tiền (amt), chuỗi giai đoạn (stg), dòng phụ (sub), ghi chú (note)
   function timelineItems(c) {
     const out = [];
-    const add = (k, at, by, text, href = '') => { if (at) out.push({ k, at: String(at), by, text, href }); };
+    const add = (k, at, by, t, o = {}) => { if (at) out.push({ k, at: String(at), by, t, ...o }); };
+    const code = s => (s ? ` <b>${esc(s)}</b>` : '');
     const ords = S.orders.filter(o => o.partner_id === c.id), oid = new Set(ords.map(o => o.id));
-    ords.forEach(o => add('order', o.created_at || o.order_date, o.created_by, `Tạo ${o.status === 'moi' ? 'báo giá' : 'đơn'} ${o.code} · ${money(o.total)}`, '#/ban-hang/' + o.id));
-    (S.order_stages || []).filter(x => oid.has(x.doc_id) && x.stage !== 'bao_gia').forEach(x => { const o = ords.find(y => y.id === x.doc_id); add('order', x.at, x.by, `${o.code} sang ${D.STAGES?.[x.stage]?.label || x.stage}`, '#/ban-hang/' + o.id); });
-    S.payments.filter(p => p.customer_id === c.id).forEach(p => add('pay', p.created_at || p.pay_date, p.created_by, `${p.direction === 'thu' ? 'Thu' : 'Hoàn'} ${money(p.amount)}${p.code ? ' · ' + p.code : ''}${p.method ? ' · ' + (D.METHOD[p.method] || '') : ''}`, '#/cong-no/phieu?loai=thu'));
-    (S.sales_visits || []).filter(x => x.customer_id === c.id).forEach(x => add('visit', x.check_in_at || x.visit_date, x.profile_id, `Check-in${x.result ? ': ' + (D.VISIT_RESULT?.[x.result] || x.result) : ''}${x.note ? ' · ' + x.note : ''}`, '#/vieng-tham'));
-    (S.customer_photos || []).filter(p => p.customer_id === c.id).forEach(p => add('photo', p.taken_at || p.created_at, p.created_by, `Chụp ảnh ${(D.PHOTO_KIND[p.kind] || '').toLowerCase()}${p.note ? ' · ' + p.note : ''}`));
-    markets(c).forEach(m => add('market', m.created_at || m.seen_date, m.created_by, `Ghi thị trường: ${[m.product_name, m.brand_name, m.supplier_name ? nccTxt(m.supplier_name) : ''].filter(Boolean).join(' · ')}`));
-    (S.activities || []).filter(a => a.model === 'customer' && a.res_id === c.id).forEach(a => add('act', a.created_at || a.due_date, a.created_by || a.user_id, `Lên lịch ${(D.ACT?.[a.type]?.label || 'việc').toLowerCase()}${a.summary ? ': ' + a.summary : ''} · hạn ${fmtDate(a.due_date)} · giao ${D.nameOf(a.user_id)}`));
+    ords.forEach(o => add('order', o.created_at || o.order_date, o.created_by, `Tạo ${o.status === 'moi' ? 'báo giá' : 'đơn'}${code(o.code)}`, { amt: o.total, href: '#/ban-hang/' + o.id }));
+    (S.order_stages || []).filter(x => oid.has(x.doc_id) && x.stage !== 'bao_gia').forEach(x => { const o = ords.find(y => y.id === x.doc_id); add('order', x.at, x.by, `Đơn${code(o.code)}`, { stg: [x.stage], oid: o.id, href: '#/ban-hang/' + o.id }); });
+    S.payments.filter(p => p.customer_id === c.id).forEach(p => add('pay', p.created_at || p.pay_date, p.created_by, `${p.direction === 'thu' ? 'Thu tiền' : 'Hoàn tiền'}${code(p.code)}`, { amt: p.amount, sign: p.direction === 'thu' ? '+' : '-', sub: p.method ? D.METHOD[p.method] || '' : '', href: '#/cong-no/phieu?loai=thu' }));
+    (S.sales_visits || []).filter(x => x.customer_id === c.id).forEach(x => add('visit', x.check_in_at || x.visit_date, x.profile_id, `Check-in${x.result ? ': ' + esc(D.VISIT_RESULT?.[x.result] || x.result) : ''}`, { note: x.note, href: '#/vieng-tham' }));
+    (S.customer_photos || []).filter(p => p.customer_id === c.id).forEach(p => add('photo', p.taken_at || p.created_at, p.created_by, `Chụp ảnh ${esc((D.PHOTO_KIND[p.kind] || '').toLowerCase())}`, { note: p.note }));
+    markets(c).forEach(m => add('market', m.created_at || m.seen_date, m.created_by, `Ghi thị trường: ${esc([m.product_name, m.brand_name, m.supplier_name ? nccTxt(m.supplier_name) : ''].filter(Boolean).join(' · '))}`));
+    (S.activities || []).filter(a => a.model === 'customer' && a.res_id === c.id).forEach(a => add('act', a.created_at || a.due_date, a.created_by || a.user_id, `Lên lịch ${esc((D.ACT?.[a.type]?.label || 'việc').toLowerCase())}${a.summary ? ': ' + esc(a.summary) : ''}`, { sub: `Hạn ${fmtDate(a.due_date)} · giao ${D.nameOf(a.user_id)}` }));
     (S.messages || []).filter(m => m.model === 'customer' && m.res_id === c.id).forEach(m => {
-      if (m.kind === 'activity_done') { const v = m.values?.[0] || {}; add('act', m.created_at, m.author_id, `Đã xong ${(D.ACT?.[v.label]?.label || 'hoạt động').toLowerCase()}${v.new ? ': ' + v.new : ''}${m.body ? ' · ' + m.body : ''}`); }
-      else if ((m.kind === 'note' || m.kind === 'comment') && m.body) add('note', m.created_at, m.author_id, String(m.body).replace(/<[^>]*>/g, ''));
+      if (m.kind === 'activity_done') { const v = m.values?.[0] || {}; add('act', m.created_at, m.author_id, `Đã xong ${esc((D.ACT?.[v.label]?.label || 'hoạt động').toLowerCase())}${v.new ? ': ' + esc(v.new) : ''}`, { note: m.body }); }
+      else if ((m.kind === 'note' || m.kind === 'comment') && m.body) add('note', m.created_at, m.author_id, 'Ghi chú', { note: String(m.body).replace(/<[^>]*>/g, '') });
     });
-    (S.customer_stages || []).filter(x => x.customer_id === c.id).forEach(x => add('life', x.at, x.by, `Vòng đời: ${D.LIFE?.[x.state]?.label || x.state}${x.note ? ' · ' + x.note : ''}`));
-    (S.program_joins || []).filter(j => j.customer_id === c.id).forEach(j => { const p = (S.sales_programs || []).find(x => x.id === j.program_id); add('prog', j.created_at || j.join_date, j.profile_id || j.created_by, `Tham gia ${p ? p.name : 'chương trình'}${Number(j.sales_amount) ? ' · ' + money(j.sales_amount) : ''}`, p ? '#/chuong-trinh/' + p.id : ''); });
-    return out.sort((a, b) => b.at.localeCompare(a.at));
+    (S.customer_stages || []).filter(x => x.customer_id === c.id).forEach(x => add('life', x.at, x.by, `Vòng đời: <b>${esc(D.LIFE?.[x.state]?.label || x.state)}</b>`, { sub: x.note || '' }));
+    (S.program_joins || []).filter(j => j.customer_id === c.id).forEach(j => { const p = (S.sales_programs || []).find(x => x.id === j.program_id); add('prog', j.created_at || j.join_date, j.profile_id || j.created_by, `Tham gia ${p ? '<b>' + esc(p.name) + '</b>' : 'chương trình'}`, { amt: Number(j.sales_amount) || 0, href: p ? '#/chuong-trinh/' + p.id : '' }); });
+    out.sort((a, b) => b.at.localeCompare(a.at));
+    // Gộp các bước chuyển giai đoạn của cùng một đơn trong cùng ngày thành một dòng: Đã chốt › Đã xuất kho › Đã giao
+    const res = [];
+    for (const x of out) {
+      const p = res[res.length - 1];
+      if (x.stg && p && p.stg && p.oid === x.oid && p.at.slice(0, 10) === x.at.slice(0, 10)) { p.stg.unshift(x.stg[0]); continue; }
+      res.push(x.stg ? { ...x, stg: [...x.stg] } : x);
+    }
+    return res;
   }
+
+  const WD = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+  const dayN = s => Math.round(Date.parse(s.slice(0, 10) + 'T00:00:00Z') / 864e5);
+  const ago = s => { const n = dayN(D.today()) - dayN(s); return n <= 0 ? 'Hôm nay' : n === 1 ? 'Hôm qua' : n < 30 ? n + ' ngày trước' : n < 365 ? Math.floor(n / 30) + ' tháng trước' : Math.floor(n / 365) + ' năm trước'; };
+  const hhmm = s => (s.length > 10 ? new Date(s).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '');
 
   function timelineTab(el, c) {
     const all = timelineItems(c), k = el._tk || '';
-    const list = (k ? all.filter(x => x.k === k) : all).slice(0, el._tn || 60);
+    const pool = k ? all.filter(x => x.k === k) : all, list = pool.slice(0, el._tn || 60);
     const has = Object.keys(TL).filter(x => all.some(y => y.k === x));
+    const n30 = all.filter(x => dayN(D.today()) - dayN(x.at) <= 30).length, first = all[all.length - 1];
+    const sum = all.length ? `<div class="ctl-sum">
+        <div><span>Giao dịch đầu</span><b>${esc(fmtDate(first.at.slice(0, 10)))}</b><small>${esc(ago(first.at))}</small></div>
+        <div><span>Gần nhất</span><b>${esc(ago(all[0].at))}</b><small>${esc(TL[all[0].k].t)}</small></div>
+        <div><span>30 ngày qua</span><b class="num">${num(n30)}</b><small>sự kiện</small></div>
+      </div>` : '';
     let last = '';
-    el.innerHTML = `<h2>Timeline</h2>
-      ${has.length > 1 ? `<div class="c3-chips tl-chips" role="group" aria-label="Lọc loại"><button type="button" class="chip" data-tk="" aria-pressed="${!k}">Tất cả</button>${has.map(x => `<button type="button" class="chip" data-tk="${x}" aria-pressed="${k === x}">${esc(TL[x].t)} ${num(all.filter(y => y.k === x).length)}</button>`).join('')}</div>` : ''}
-      ${list.length ? `<ol class="c-tl">${list.map(x => {
-        const day = x.at.slice(0, 10), sep = day !== last ? `<li class="tl-day"><span>${day === D.today() ? 'Hôm nay' : fmtDate(day)}</span></li>` : '';
+    const rows = list.map(x => {
+      const day = x.at.slice(0, 10);
+      let head = '';
+      if (day !== last) {
+        const gap = last ? dayN(last) - dayN(day) : 0;
+        if (gap > 14) head += `<li class="ctl-gap"><span>Không có tương tác ${num(gap)} ngày</span></li>`;
+        const rel = ago(day), wd = WD[new Date(day + 'T00:00:00').getDay()];
+        head += `<li class="ctl-day"><b>${esc(rel === 'Hôm nay' || rel === 'Hôm qua' ? rel : wd)}</b><span>${esc(fmtDate(day))}</span></li>`;
         last = day;
-        const body = `<span class="c-tl-ic" style="--c:${TL[x.k].c}">${D.icon(TL[x.k].i)}</span><span class="c-tl-b"><span class="c-tl-t">${esc(x.text)}</span><span class="small">${esc(TL[x.k].t)} · ${esc(D.nameOf(x.by))}${x.at.length > 10 ? ' · ' + esc(new Date(x.at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })) : ''}</span></span>`;
-        return `${sep}<li>${x.href ? `<a class="c-tl-it" href="${esc(x.href)}">${body}</a>` : `<div class="c-tl-it">${body}</div>`}</li>`;
-      }).join('')}</ol>${(k ? all.filter(x => x.k === k) : all).length > list.length ? '<button type="button" class="btn ml-more" data-tlmore>Xem thêm</button>' : ''}` : D.empty('Chưa có gì')}`;
+      }
+      const tl = TL[x.k];
+      const stg = x.stg ? `<span class="ctl-stg">${x.stg.map(s => `<span class="ctl-pill" style="--c:${D.STAGES?.[s]?.c || 'var(--gray)'}">${esc(D.STAGES?.[s]?.label || s)}</span>`).join('<span class="ctl-arr" aria-hidden="true">›</span>')}</span>` : '';
+      const sub = [tl.t, D.nameOf(x.by), x.sub].filter(Boolean).map(esc).join(' · ');
+      const amt = x.amt ? `<b class="num ctl-amt${x.sign === '+' ? ' plus' : ''}">${x.sign || ''}${esc(money(x.amt))}</b>` : '';
+      const inner = `<span class="ctl-main"><span class="ctl-t"><span>${x.t}</span>${stg}</span>${x.note ? `<span class="ctl-note">${esc(x.note)}</span>` : ''}<span class="ctl-sub">${sub}</span></span><span class="ctl-r">${amt}<time>${esc(hhmm(x.at))}</time></span>`;
+      return `${head}<li class="ctl-it" style="--c:${tl.c}"><span class="ctl-ic">${D.icon(tl.i)}</span>${x.href ? `<a class="ctl-card" href="${esc(x.href)}">${inner}</a>` : `<div class="ctl-card">${inner}</div>`}</li>`;
+    }).join('');
+    el.innerHTML = `<div class="ctl-wrap"><h2>Timeline</h2>${sum}
+      ${has.length > 1 ? `<div class="c3-chips tl-chips" role="group" aria-label="Lọc loại"><button type="button" class="chip" data-tk="" aria-pressed="${!k}">Tất cả <span class="c">${num(all.length)}</span></button>${has.map(x => `<button type="button" class="chip" data-tk="${x}" aria-pressed="${k === x}">${esc(TL[x].t)} <span class="c">${num(all.filter(y => y.k === x).length)}</span></button>`).join('')}</div>` : ''}
+      ${list.length ? `<ol class="ctl">${rows}</ol>${pool.length > list.length ? `<button type="button" class="btn ml-more" data-tlmore>Xem thêm (còn ${num(pool.length - list.length)})</button>` : ''}` : D.empty('Chưa có gì')}</div>`;
     $$('[data-tk]', el).forEach(b => { b.onclick = () => { el._tk = b.dataset.tk; el._tn = 60; timelineTab(el, c); }; });
     const mb = $('[data-tlmore]', el); if (mb) mb.onclick = () => { el._tn = (el._tn || 60) + 60; timelineTab(el, c); };
   }
