@@ -103,6 +103,7 @@
     if (/program_joins_(order|cust)_uq/i.test(m)) return 'Đã gắn vào chương trình này rồi';
     if (/customer_markets_check/i.test(m)) return 'Ghi ít nhất NCC, brand hoặc sản phẩm';
     if (/customer_markets_period_check/i.test(m) || /pay_days/i.test(m)) return 'Máy chủ chưa cập nhật cho kỳ "lần", "ngày" và Số ngày thanh toán (SQL 20). Tạm chọn tuần, tháng, quý, năm và để trống Số ngày thanh toán.';
+    if (/cust_seg/i.test(m)) return 'Máy chủ chưa cập nhật cho nhóm khách Đại lý / Dự án (SQL 19). Tạm giao kế hoạch cho Mọi khách.';
     if (/sales_goals_check/i.test(m)) return 'Chỉ tiêu thiếu thông tin: chọn đúng đội / nhân viên và nhóm sản phẩm / tỉnh / khách theo loại chỉ tiêu';
     return m;
   }
@@ -160,9 +161,12 @@
     const TABLES = ['profiles', 'customers', 'suppliers', 'products', 'orders', 'order_items', 'purchases', 'purchase_items', 'pickings', 'picking_items', 'stock_counts', 'count_items', 'stock_moves', 'payments', 'period_closings', 'doc_history', 'discount_rules', 'agents', 'commission_plans', 'order_commissions', 'app_settings', 'locations', 'picking_ops'];
     return {
       mode: 'supabase', pendingAuthType,
+      client: sb,   // bản 1.1.16: js/gop-y.js dùng chung kết nối (bảng feedback, kho ảnh gop-y)
       trial,
       setTrial(on) { try { if (on) localStorage.setItem(TRIAL_K, '1'); else localStorage.removeItem(TRIAL_K); } catch (_) { /* bỏ qua */ } },
       async trialStats() { return chk(await sb.rpc('trial_stats')); },
+      // Bản 1.1.16 (GY-1226-029): máy chủ đã có cột này chưa (SQL mới chạy chưa). Chưa có thì màn hình ẩn lựa chọn cần cột đó, không để người dùng bấm rồi mới báo lỗi
+      hasCol: (() => { const c = {}; return async (t, col) => { const k = t + '.' + col; if (!(k in c)) { const r = await sb.from(t).select(col).limit(1); c[k] = !(r.error && /column|schema cache|42703/i.test(`${r.error.message} ${r.error.code}`)); } return c[k]; }; })(),
       async clearTrial(all = false) { return chk(await sb.rpc('clear_trial', { p_all: !!all })); },
       async user() { const { data } = await sb.auth.getSession(); return data.session?.user || null; },
       onAuth(cb) { sb.auth.onAuthStateChange(ev => cb(ev)); },
@@ -1155,6 +1159,7 @@
 
     const api = {
       mode: 'demo', pendingAuthType: null, dataset: DATASET,
+      async hasCol() { return true; },
       demoUsers: () => clone(db.profiles.filter(p => p.active)),
       resetDemo() { fresh(); },
       async user() { return me() ? { id: uid, email: me().email } : null; },

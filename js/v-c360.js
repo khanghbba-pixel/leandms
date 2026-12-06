@@ -87,6 +87,9 @@
 
   // list: các dòng của 1 lần ghi nhận (null = ghi mới)
   function marketSheet(c, list, after) {
+    // Bản 1.1.16 (GY-1226-029): máy chủ chưa chạy SQL 20 thì ẩn kỳ "lần", "ngày" và khoá ô Số ngày thanh toán, khỏi bấm rồi mới báo lỗi
+    if (D.cap20 === undefined && D.Store.hasCol) { D.Store.hasCol('customer_markets', 'pay_days').then(v => { D.cap20 = v; marketSheet(c, list, after); }).catch(() => { D.cap20 = true; marketSheet(c, list, after); }); return; }
+    const per = D.cap20 === false ? Object.fromEntries(Object.entries(PERIOD).filter(([k]) => !['lan', 'ngay'].includes(k))) : PERIOD;
     const isNew = !list || !list.length, h = isNew ? null : list[0];
     const can = isNew || list.every(mine), dis = can ? '' : 'disabled';
     const all = S.customer_markets || [];
@@ -96,7 +99,7 @@
         <div class="mk-l1"><b class="mk-no"></b><input name="p" list="mk-pr" value="${esc(m.product_name || '')}" placeholder="Tên sản phẩm, vd Máy khoan pin 20V" aria-label="Sản phẩm chủ lực" ${dis}>${can ? '<button type="button" class="btn sm ghost mk-del" aria-label="Bỏ sản phẩm này">×</button>' : ''}</div>
         <div class="mk-l2">
           <label class="mk-f"><span>Giá net đang mua</span><input name="g" class="money" inputmode="numeric" value="${D.fmtMoneyInput(m.price ?? '')}" placeholder="vd 1.200.000" ${dis}></label>
-          <div class="mk-f"><span>Sản lượng</span><div class="mk-q"><input name="q" inputmode="decimal" value="${esc(m.qty != null ? qtyTxt(m.qty) : '')}" placeholder="vd 20" aria-label="Sản lượng" ${dis}><input name="u" list="mk-u" value="${esc(m.unit || '')}" placeholder="cái" aria-label="Đơn vị" ${dis}><span class="mk-sl">mỗi</span><select name="k" aria-label="Mỗi" ${dis}>${Object.entries(PERIOD).map(([k, t]) => `<option value="${k}" ${(m.period || 'thang') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
+          <div class="mk-f"><span>Sản lượng</span><div class="mk-q"><input name="q" inputmode="decimal" value="${esc(m.qty != null ? qtyTxt(m.qty) : '')}" placeholder="vd 20" aria-label="Sản lượng" ${dis}><input name="u" list="mk-u" value="${esc(m.unit || '')}" placeholder="cái" aria-label="Đơn vị" ${dis}><span class="mk-sl">mỗi</span><select name="k" aria-label="Mỗi" ${dis}>${Object.entries(m.period && !per[m.period] ? { ...per, [m.period]: PERIOD[m.period] } : per).map(([k, t]) => `<option value="${k}" ${(m.period || 'thang') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
         </div></div>`;
     D.sheet({
       title: isNew ? 'Ghi nhận thị trường' : 'Thị trường: ' + (h.supplier_name ? nccTxt(h.supplier_name) : 'chưa ghi NCC'),
@@ -107,7 +110,7 @@
         <div class="mk-step wide">1. Nhà cung cấp</div>
         <label class="field wide"><span>NCC khách đang lấy hàng</span><input name="supplier_name" list="mk-sup" value="${esc(h?.supplier_name || '')}" placeholder="Có thể là đối thủ hoặc chính mình" ${dis}>${dl('mk-sup', all.map(x => x.supplier_name))}</label>
         <label class="field"><span>Tỉ trọng NCC này trong cửa hàng (%)</span><input name="share_pct" inputmode="decimal" value="${esc(h?.share_pct ?? '')}" placeholder="vd 40" ${dis}></label>
-        <label class="field"><span>Số ngày thanh toán</span><input name="pay_days" inputmode="numeric" value="${esc(h?.pay_days ?? '')}" placeholder="NCC cho khách nợ bao nhiêu ngày, vd 30" ${dis}></label>
+        <label class="field"><span>Số ngày thanh toán</span><input name="pay_days" inputmode="numeric" value="${esc(h?.pay_days ?? '')}" placeholder="${D.cap20 === false ? 'Chờ cập nhật máy chủ' : 'NCC cho khách nợ bao nhiêu ngày, vd 30'}" ${D.cap20 === false ? 'disabled' : dis}></label>
         <div class="mk-step wide">2. Sản phẩm kinh doanh chủ lực <small class="muted">bán chạy nhất ghi trước</small></div>
         <div class="field wide"><div class="mk-lines">${(isNew ? [{}] : list).map(line).join('')}</div>
           ${can ? '<button type="button" class="btn sm mk-add">+ Thêm sản phẩm</button>' : ''}

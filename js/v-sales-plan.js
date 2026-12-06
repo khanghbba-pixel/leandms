@@ -155,6 +155,9 @@
 
   // Bảng trượt: tạo / sửa 1 chỉ tiêu
   function goalSheet(g, { y, pre } = {}) {
+    // Bản 1.1.16: máy chủ chưa chạy SQL 19 thì chưa chia được theo nhóm Đại lý / Dự án: ẩn ô Nhóm khách, giao cho Mọi khách
+    if (D.cap19 === undefined && D.Store.hasCol) { D.Store.hasCol('sales_goals', 'cust_seg').then(v => { D.cap19 = v; goalSheet(g, { y, pre }); }).catch(() => { D.cap19 = true; goalSheet(g, { y, pre }); }); return; }
+    if (D.cap19 === false && pre?.cust_seg) { pre = { ...pre, cust_seg: '' }; D.toast('Máy chủ chưa cập nhật nhóm Đại lý / Dự án (SQL 19): kế hoạch này giao cho Mọi khách', 'bad'); }
     const isNew = !g, child = g && g.parent_id;
     const r = g || { period_type: 'nam', scope: 'cong_ty', dim: 'tong', date_from: (y || D.today().slice(0, 4)) + '-01-01', province: '', cust_seg: '', ...(pre || {}) };
     const y0 = r.date_from.slice(0, 4), m0 = Number(r.date_from.slice(5, 7));
@@ -175,7 +178,7 @@
       </div>
       <div class="g2f">
         <label class="field"><span>Chỉ tiêu cho</span>${sel('dim', Object.entries(DIM), r.dim, child)}</label>
-        <label class="field" data-show="seg"><span>Nhóm khách</span>${sel('cust_seg', [['', 'Mọi khách'], ['dai_ly', 'Đại lý (DLA, DLB, DLC...)'], ['du_an', 'Dự án (DA1, DA2, DA3...)']], r.cust_seg || '', child)}</label>
+        <label class="field" data-show="seg" ${D.cap19 === false ? 'hidden' : ''}><span>Nhóm khách</span>${sel('cust_seg', [['', 'Mọi khách'], ['dai_ly', 'Đại lý (DLA, DLB, DLC...)'], ['du_an', 'Dự án (DA1, DA2, DA3...)']], r.cust_seg || '', child)}</label>
         ${m2o('brand_id', 'Brand', 'brands', r.brand_id)}${m2o('categ_id', 'Danh mục sản phẩm', 'product_categories', r.categ_id)}${m2o('product_id', 'Sản phẩm', 'products', r.product_id)}${m2o('province', 'Tỉnh / thành', 'provinces', r.province)}${m2o('customer_id', 'Khách hàng', 'customers', r.customer_id)}
       </div>
       <div class="g2f">
@@ -195,6 +198,7 @@
         const sync = () => {
           const pt = f.period_type.value, sc = f.scope.value, dim = f.dim.value;
           const show = { q: pt === 'quy', m: pt === 'thang', team_id: sc === 'nhom', profile_id: sc === 'nhan_vien', brand_id: dim === 'brand', categ_id: dim === 'categ', product_id: dim === 'product', province: dim === 'tinh', customer_id: dim === 'khach', seg: dim !== 'khach' };
+          if (D.cap19 === false) show.seg = false;   // bản 1.1.16: chưa chạy SQL 19 thì không chia nhóm khách
           $$('[data-show]', f).forEach(el => { el.hidden = !show[el.dataset.show]; });
           if (child || lock) { ['team_id', 'profile_id', 'brand_id', 'categ_id', 'product_id', 'province', 'customer_id'].forEach(k => { const t = $(`[data-m2o-for="${k}"]`, f); if (t) t.disabled = !!child; }); }
         };
