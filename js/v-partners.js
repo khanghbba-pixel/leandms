@@ -294,7 +294,10 @@
     const perTxt = () => (from && from === to ? `Ngày ${fmtDate(from)}` : from || to ? `${from ? fmtDate(from) : 'đầu'} - ${fmtDate(to || today)}` : `Đến ngày ${fmtDate(today)}`);
     const toa = () => {
       const docs = entries.filter(e => e.kind === 'doc' && inP(e)).map(e => e.d).sort((a, b) => String(a.order_date).localeCompare(String(b.order_date)) || a.id - b.id);
-      D.toaPreview({ partner: el._partner || {}, period: perTxt(), open: from ? open : 0, docs, paid: dec - sum(rows.filter(e => e.kind === 'pay' && e.refund), 'debit'), close });
+      // 1.1.22 (GY-1226-039): toa ghi kỳ dạng "dd/mm/yyyy đến dd/mm/yyyy" (không chọn từ ngày thì lấy ngày đơn sớm nhất)
+      const f0 = from || docs[0]?.order_date || today, t0 = to || today;
+      const per = f0 === t0 ? `Ngày ${fmtDate(f0)}` : `${fmtDate(f0)} đến ${fmtDate(t0)}`;
+      D.toaPreview({ partner: el._partner || {}, period: per, open: from ? open : 0, docs, paid: dec - sum(rows.filter(e => e.kind === 'pay' && e.refund), 'debit'), close });
     };
     const doiChieu = () => {
       let r0 = open;

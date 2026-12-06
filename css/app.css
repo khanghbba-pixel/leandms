@@ -2084,6 +2084,8 @@ nav.dock a{position:relative}
 .pr-party span{display:block;color:#444;font-size:12px}
 .pr-party b{display:block;font-size:15px;margin:1px 0}
 .pr-doc{text-align:right}
+.pr-toa-h{text-align:center;margin:0 0 12px}.pr-toa-h h1{font-size:22px;margin:0;letter-spacing:.04em}.pr-toa-h b{display:block;font-size:14px;font-weight:600;margin-top:2px}
+.pr-pt{margin:-6px 0 10px;color:#9a9a9a;font-size:11px}
 .pr-doc h1,.pr-title{font-size:20px;margin:0;letter-spacing:.02em}
 .pr-doc b{font-size:15px}
 .pr-sub{color:#444;font-size:12px;margin:2px 0 12px}

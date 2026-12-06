@@ -146,7 +146,7 @@
     const p = o.partner || {};
     const tot = (k, v, cls = '') => `<div class="${cls}"><span>${esc(k)}</span><b>${money(v)}</b></div>`;
     const goods = o.docs.reduce((s, d) => s + Number(d.total), 0);
-    // 1.1.18 (GY-1226-034): NVBH không ghi trong từng đơn của toa, gom 1 dòng ở phần khách hàng
+    // 1.1.18 (GY-1226-034): NVBH không ghi trong từng đơn của toa, gom 1 dòng. 1.1.22 (GY-1226-039): đổi thành "Phụ trách", chữ nhỏ mờ; tiêu đề TOA HÀNG canh giữa
     const nv = [...new Set(o.docs.map(d => D.nameOf(D.salesOf(d))).filter(Boolean))].join(', ');
     let n = 0;
     const body = o.docs.map(d => {
@@ -157,8 +157,9 @@
         + extra.map(([k, v]) => `<tr class="pr-x"><td colspan="2" class="pr-cs"></td><td colspan="4">${esc(k)}</td><td class="r">${num(v)}</td></tr>`).join('');
     }).join('');
     return `${head()}
-      <div class="pr-top">${party('Khách hàng', p.name, [p.address, p.phone && 'Điện thoại: ' + p.phone, p.tax_code && 'Mã số thuế: ' + p.tax_code, nv && 'Nhân viên bán hàng: ' + nv])}
-        <div class="pr-doc"><h1>TOA HÀNG</h1><b>${esc(o.period)}</b></div></div>
+      <div class="pr-toa-h"><h1>TOA HÀNG</h1><b>${esc(o.period)}</b></div>
+      <div class="pr-top">${party('Khách hàng', p.name, [p.address, p.phone && 'Điện thoại: ' + p.phone, p.tax_code && 'Mã số thuế: ' + p.tax_code])}</div>
+      ${nv ? `<p class="pr-pt">Phụ trách: ${esc(nv)}</p>` : ''}
       <table class="pr-tbl pr-toa"><thead><tr><th class="c">STT</th><th>Mã hàng</th><th>Tên hàng</th><th class="c">ĐVT</th><th class="r">SL</th><th class="r">Đơn giá</th><th class="r">Thành tiền</th></tr></thead>
         <tbody>${body || '<tr><td colspan="7">Không có đơn bán trong kỳ.</td></tr>'}</tbody></table>
       <div class="pr-bot"><div class="pr-note"><p>${num(o.docs.length)} đơn, ${num(n)} dòng hàng. Đơn giá đã trừ chiết khấu dòng.</p></div>
