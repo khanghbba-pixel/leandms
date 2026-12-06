@@ -364,6 +364,7 @@
 
   // Bản 9.6.2: báo có bản mới, người dùng bấm "Cập nhật" là tải bản mới ngay (không phải tắt mở app nhiều lần).
   // Số bản đang chạy lấy từ ?v= của chính file app.js; số bản mới đọc từ sw.js trên máy chủ (VERSION = 'leandms-x.y.z').
+  // Từ bản 1.1.0 (06/12/2026) đánh số lại: 9.x cũ coi là giai đoạn 1.0. Số trên máy chủ khác số đang chạy là có bản mới, không so lớn nhỏ.
   D.APP_VERSION = (() => { try { return new URL(document.querySelector('script[src*="js/app.js"]').src).searchParams.get('v') || ''; } catch (_) { return ''; } })();
   const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
   D.newVersion = null;
@@ -390,8 +391,8 @@
     if (location.protocol !== 'https:' || !D.APP_VERSION) return;
     try {
       const t = await (await fetch('sw.js?chk=' + Date.now(), { cache: 'no-store' })).text();
-      const m = t.match(/leandms-(\d+(?:\.\d+)*)/);
-      if (m && verCmp(m[1], D.APP_VERSION) > 0) { D.newVersion = m[1]; showUpd(); }
+      const m = t.match(/VERSION\s*=\s*'leandms-(\d+(?:\.\d+)*)'/);
+      if (m && verCmp(m[1], D.APP_VERSION) !== 0) { D.newVersion = m[1]; showUpd(); }
     } catch (_) { /* mất mạng thì thôi, lần sau kiểm tra lại */ }
   };
   window.addEventListener('load', () => setTimeout(checkVersion, 4000));
