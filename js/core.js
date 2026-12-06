@@ -471,6 +471,15 @@
     reset() { memo = {}; },
     onHand: () => once('onHand', () => { const m = {}; S.moves.forEach(x => { m[x.product_id] = (m[x.product_id] || 0) + Number(x.qty); }); return m; }),
     qty: pid => Math.round((D.calc.onHand()[pid] || 0) * 100) / 100,
+    // Bản 9.6.1 (góp ý GY-1226-003): khả dụng đặt = tồn hiện tại trừ hàng đã chốt đơn đang chờ xuất (phiếu xuất sẵn sàng), cùng cách tính ô Dự báo
+    pendOut: () => once('pendOut', () => { const m = {}; (S.pickings || []).filter(k => k.type === 'xuat' && k.status === 'san_sang').forEach(k => (k.items || []).forEach(i => { if (i.product_id) m[i.product_id] = (m[i.product_id] || 0) + Number(i.qty || 0); })); return m; }),
+    avail: pid => Math.round((D.calc.qty(pid) - (D.calc.pendOut()[pid] || 0)) * 100) / 100,
+    // Tồn theo vị trí (gộp lô), chỉ vị trí còn hàng, nhiều nhất trước
+    locs: pid => (once('locs', () => {
+      const m = {};
+      D.quants().forEach(q => { const r = (m[q.product_id] = m[q.product_id] || {}); r[q.location_id] = (r[q.location_id] || 0) + q.qty; });
+      return Object.fromEntries(Object.entries(m).map(([k, r]) => [k, Object.entries(r).map(([l, q]) => ({ location_id: +l, qty: Math.round(q * 100) / 100 })).filter(x => x.qty > 1e-9).sort((a, b) => b.qty - a.qty)]));
+    })[pid] || []),
     // Giá trị tồn hiện tại (bản 7.0, mọi màn dùng chung): số lượng × giá vốn bình quân hiện tại, như định giá AVCO của Odoo.
     // Không cắt tồn âm về 0 (tồn âm hiện giá trị âm để dễ phát hiện); dịch vụ không có giá trị tồn
     value: (pid, qty) => { const p = typeof pid === 'object' ? pid : S.products.find(x => x.id === pid); return !p || D.isService(p) ? 0 : Math.round(Number(qty) * Number(p.cost || 0)); },

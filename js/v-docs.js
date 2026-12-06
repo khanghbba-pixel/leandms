@@ -97,7 +97,7 @@
         ...statusFilters, ...payFilters,
         thu ? { key: 'mine', group: 'Nhân viên bán hàng', label: 'Đơn tôi bán', fn: o => D.salesOf(o) === S.me.id } : { key: 'mine', group: 'Người tạo', label: 'Đơn mua của tôi', fn: o => o.created_by === S.me.id },
         ...(thu ? [...D.STAGE_ORDER.concat('huy').map(k => ({ key: 'sg:' + k, group: 'Giai đoạn', label: D.STAGES[k].label, fn: o => D.stageOf(o) === k })),
-          { key: 'late', group: 'Cần chú ý', label: 'Quá hạn giai đoạn', fn: D.isOverdue }, { key: 'help', group: 'Cần chú ý', label: 'Cần hỗ trợ', fn: o => !!o.help_reason }, { key: 'apv', group: 'Cần chú ý', label: 'Chờ duyệt giá', fn: o => o.approval_state === 'can_duyet' },
+          { key: 'late', group: 'Cần làm', label: 'Quá hạn giai đoạn', fn: D.isOverdue }, { key: 'help', group: 'Cần làm', label: 'Cần hỗ trợ', fn: o => !!o.help_reason }, { key: 'apv', group: 'Cần làm', label: 'Chờ duyệt giá', fn: o => o.approval_state === 'can_duyet' },
           { key: 'disc', group: 'Chiết khấu', label: 'Có chiết khấu', fn: o => discVal(o) > 0 }] : [{ key: 'late', group: 'Trễ hẹn', label: 'Trễ hẹn nhận hàng', fn: o => o.status === 'da_dat' && o.expected_date && o.expected_date < today() }]),
         ...D.dateFilters(o => o.order_date)
       ],

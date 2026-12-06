@@ -12,6 +12,8 @@
     return { label: 'Còn hàng', c: 'var(--good)', k: 'con' };
   };
   D.stockState = stockState;
+  // Bản 9.6.1 (GY-1226-003): dòng vị trí còn tồn trên thẻ, vd "KHO 6 · CH1 4"
+  const locLine = p => D.calc.locs(p.id).map(x => `${esc(D.locName(x.location_id))} <b>${num(x.qty)}</b>`).join(' · ');
   const srcHref = pk => (pk.src_type === 'order' ? `#/ban-hang/${pk.src_id}` : pk.src_type === 'purchase' ? `#/mua-hang/${pk.src_id}` : '');
   const moveRef = m => (m.picking_id ? `#/kho/phieu/${m.picking_id}` : m.count_id ? `#/kho/kiem-ke/${m.count_id}` : '');
   const pickPill = pk => D.pill(D.PICK[pk.status].label, D.PICK[pk.status].c);
@@ -693,7 +695,9 @@
       defaultFilters: ['act:1'],
       defaultOrder: (a, b) => a.name.localeCompare(b.name, 'vi'),
       rowHref: p => `#/san-pham/${p.id}`,
-      card: p => { const st = stockState(p), q = D.calc.qty(p.id); return `<div class="ct-card">${D.thumb(p.image, p.name, 56, 'ct-av')}<div class="ct-b"><b class="ct-n">${esc(p.name)}</b><span class="small">[${esc(p.sku)}] · ${esc(p.unit)}</span><span class="ct-tags">${D.pill(st.label, st.c)}${p.active ? '' : D.pill('Ngừng bán', 'var(--gray)')}</span><span class="small ct-foot">Giá ${money(p.price)}${D.isService(p) ? ' · dịch vụ' : ` · tồn <b>${num(q)}</b>`}</span></div></div>`; },
+      phoneAmt: 'qty',
+      phoneLine: p => (D.isService(p) ? '' : `Khả dụng đặt <b class="${D.calc.avail(p.id) < 0 ? 'owe' : ''}">${num(D.calc.avail(p.id))}</b>${locLine(p) ? ` <i>·</i> Còn ở: ${locLine(p)}` : ''}`),
+      card: p => { const st = stockState(p), q = D.calc.qty(p.id); return `<div class="ct-card">${D.thumb(p.image, p.name, 56, 'ct-av')}<div class="ct-b"><b class="ct-n">${esc(p.name)}</b><span class="small">[${esc(p.sku)}] · ${esc(p.unit)}</span><span class="ct-tags">${D.pill(st.label, st.c)}${p.active ? '' : D.pill('Ngừng bán', 'var(--gray)')}</span><span class="small ct-foot">Giá ${money(p.price)}${D.isService(p) ? ' · dịch vụ' : ` · tồn <b>${num(q)}</b> · khả dụng đặt <b>${num(D.calc.avail(p.id))}</b>`}</span>${!D.isService(p) && locLine(p) ? `<span class="small ct-foot">Còn ở: ${locLine(p)}</span>` : ''}</div></div>`; },
       columns: [
         { key: 'sku', label: 'Mã', get: p => p.sku, render: p => `<b>${esc(p.sku)}</b>` },
         { key: 'name', label: 'Tên sản phẩm', get: p => p.name, required: true, render: p => `<span class="who">${D.thumb(p.image, p.name, 28)}<span>${esc(p.name)}</span></span>` },
@@ -706,6 +710,8 @@
         { key: 'price', label: 'Giá bán', get: p => Number(p.price), align: 'r', fmt: money },
         ...(D.canSeeMargin() ? [{ key: 'cost', label: 'Giá vốn', get: p => Number(p.cost), align: 'r', fmt: money, cls: 'muted' }, { key: 'margin', label: 'Biên lãi', get: p => (p.price ? Math.round((p.price - p.cost) / p.price * 1000) / 10 : 0), align: 'r', fmt: n => String(n).replace('.', ',') + '%', optional: 'hide' }] : []),
         { key: 'qty', label: 'Tồn', get: p => (D.isService(p) ? 0 : D.calc.qty(p.id)), align: 'r', sum: true, fmt: num, render: p => (D.isService(p) ? '<span class="muted">-</span>' : `<b class="${D.calc.qty(p.id) < 0 ? 'owe' : ''}">${num(D.calc.qty(p.id))}</b>`) },
+        { key: 'avail', label: 'Khả dụng đặt', get: p => (D.isService(p) ? 0 : D.calc.avail(p.id)), align: 'r', fmt: num, render: p => (D.isService(p) ? '<span class="muted">-</span>' : `<b class="${D.calc.avail(p.id) < 0 ? 'owe' : ''}">${num(D.calc.avail(p.id))}</b>`) },
+        { key: 'locs', label: 'Vị trí còn tồn', get: p => D.calc.locs(p.id).map(x => D.locName(x.location_id) + ' ' + num(x.qty)).join(', '), render: p => (D.isService(p) ? '' : locLine(p)), optional: 'hide', cls: 'clip' },
         { key: 'min', label: 'Tối thiểu', get: p => Number(p.min_qty), align: 'r', fmt: num, cls: 'muted', render: p => (D.isService(p) ? '' : num(p.min_qty)) },
         ...(D.isMgr() ? [{ key: 'value', label: 'Giá trị tồn', get: p => D.calc.value(p, D.calc.qty(p.id)), align: 'r', sum: true, metaSum: true }] : []),
         { key: 'sold', label: 'Bán 30 ngày', get: p => sold30[p.id] || 0, align: 'r', fmt: num },
@@ -787,6 +793,7 @@
       const pendOut = sum(S.pickings.filter(k => k.type === 'xuat' && k.status === 'san_sang').flatMap(k => k.items.filter(i => i.product_id === id)), 'qty');
       summary = svc ? `<div class="smart col"><div><span class="k">Loại</span><b>Dịch vụ</b><small class="muted">không có tồn kho, không vào phiếu kho</small></div>${mgr ? `<div><span class="k">Doanh số</span><b>${money(rev)}</b><small class="muted">${num(sales.length)} lần bán</small></div>` : ''}</div>` : `<div class="smart col">
         <div><span class="k">Tồn hiện tại · ${esc(st.label)}</span><b>${num(q)} ${esc(p.unit)}</b></div>
+        <div><span class="k">Khả dụng đặt</span><b>${num(q - pendOut)}</b><small class="muted">${D.calc.locs(id).map(x => esc(D.locName(x.location_id)) + ' ' + num(x.qty)).join(' · ') || 'chưa có vị trí còn hàng'}</small></div>
         <div><span class="k">Dự báo</span><b>${num(q - pendOut + pendIn)}</b><small class="muted">chờ xuất ${num(pendOut)} · chờ nhập ${num(pendIn)}</small></div>
         <div class="cc"><span class="k">Giá trị tồn</span><b>${money(D.calc.value(p, q))}</b></div>
         ${mgr ? `<div><span class="k">Doanh số</span><b>${money(rev)}</b>${D.canSeeMargin() ? `<small class="muted">lãi gộp ${money(rev - cogs)}</small>` : ''}</div>` : ''}

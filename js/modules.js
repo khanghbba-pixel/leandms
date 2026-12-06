@@ -189,7 +189,7 @@
     const it = D.focusItems();
     const nBad = it.filter(x => x.sev === 'bad').length;
     if (!it.length) return `<section class="card home-card focus ok"><div class="focus-ok">${D.tic('check')}<div><b>Không có việc gấp</b><span class="small">Mọi đơn, công nợ, phiếu kho đều đúng hạn.</span></div></div></section>`;
-    return `<section class="card home-card focus ${nBad ? 'has-bad' : ''}"><div class="card-head"><h2>Cần chú ý</h2>${nBad ? `<span class="focus-chip">${nBad} việc gấp</span>` : ''}</div>
+    return `<section class="card home-card focus ${nBad ? 'has-bad' : ''}"><div class="card-head"><h2>Cần làm</h2>${nBad ? `<span class="focus-chip">${nBad} việc gấp</span>` : ''}</div>
       <div class="focus-list">${it.map(x => `<a href="#/${esc(x.h)}" class="focus-row ${x.sev}"><span class="focus-n num">${x.n > 999 ? '999+' : D.num(x.n)}</span><span class="focus-t"><b>${esc(x.t)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span><span class="focus-tag">${SEV[x.sev][0]}</span>${D.tic('chev', 'chev')}</a>`).join('')}</div></section>`;
   };
   D.focusCard = focusCard;
