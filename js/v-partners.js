@@ -330,7 +330,9 @@
       if (k === 'c360') { if (pc.kind === 'customer') c360(el, p, r); else s360(el, p, r); return; }
       if (k === 'chat') { D.chatter(el, pc.kind, id, p.name); return; }
       if (k === 'docs') {
-        el.innerHTML = docs.length ? `<div class="list">${docs.map(d => { const ps = D.calc.payState(cfg, d); return `<a class="item" href="#/${cfg.route}/${d.id}"><span class="main"><b>${esc(d.code)} <span class="dt">· ${fmtDate(d.order_date)}</span></b><span class="clamp2">${d.items.length > 1 ? `<i class="n">${d.items.length} mặt hàng:</i> ` : ''}${esc(d.items.map(i => i.product_name).join(', '))}</span></span><span class="side"><b>${money(d.total)}</b><small class="pills">${D.statusPill(cfg, d.status)} ${ps ? D.pill(ps.label, ps.c) : ''}</small></span></a>`; }).join('')}</div>` : D.empty('Chưa có chứng từ');
+        const dueDays = Number(p.debt_days) > 0 ? Number(p.debt_days) : D.agingBands()[1];
+        const nqh = (d, ps) => { if (pc.kind !== 'customer' || !ps || ps.left <= 0 || !cfg.counted.includes(d.status)) return 0; const n = D.daysSince(d.order_date) - dueDays; return n > 0 ? n : 0; };
+        el.innerHTML = docs.length ? `<div class="list">${docs.map(d => { const ps = D.calc.payState(cfg, d), q = nqh(d, ps); return `<a class="item doc-row" href="#/${cfg.route}/${d.id}"><span class="main"><b>${esc(d.code)} <span class="dt">· ${fmtDate(d.order_date)}</span></b><span class="clamp2">${d.items.length > 1 ? `<i class="n">${d.items.length} mặt hàng:</i> ` : ''}${esc(d.items.map(i => i.product_name).join(', '))}</span><span class="pills-row">${D.statusPill(cfg, d.status)}${ps ? D.pill(ps.label, ps.c) : ''}${q ? D.pill('NQH ' + num(q) + ' ngày', 'var(--bad)') : ''}</span></span><span class="side"><b>${money(d.total)}</b></span></a>`; }).join('')}</div>${pc.kind === 'customer' ? `<p class="small muted">NQH: nợ quá hạn, tính từ ngày đơn quá ${num(dueDays)} ngày được nợ${Number(p.debt_days) > 0 ? '' : ' (khách chưa đặt số ngày được nợ, dùng mốc chung)'} mà chưa thu đủ.</p>` : ''}` : D.empty('Chưa có chứng từ');
       } else if (k === 'ledger') {
         el._partner = p; ledgerTab(el, pc, cfg, entries);
       } else {
@@ -395,9 +397,9 @@
         ${D.visitSummary ? (() => { const vs = D.visitSummary(c.id); return `<div><span class="k">Viếng thăm 90 ngày</span><b>${num(vs.n90)} lượt</b><small>${vs.last ? 'gần nhất ' + fmtDate(vs.last.visit_date) + ' · ' + esc(D.nameOf(vs.last.profile_id)) : 'chưa có'}</small></div>`; })() : ''}
       </div>
       <h3>Doanh số 12 tháng</h3><div id="c360ch"></div>
+      <div class="c360-todo"><h3>Việc cần làm (${num(acts.length)})</h3>${acts.length ? `<div class="list">${acts.slice(0, 8).map(a => `<div class="item static"><span class="main"><b>${esc(a.summary || D.ACT?.[a.type]?.label || '')}</b><span>${esc(D.nameOf(a.user_id))} · hạn ${fmtDate(a.due_date)}</span></span></div>`).join('')}</div>` : '<p class="muted">Không có việc mở.</p>'}</div>
       <div class="c360-grid">
         <div><h3>Đơn đang mở (${num(open.length)})</h3>${open.length ? `<div class="list">${open.map(o => { const k = D.stageOf(o); return `<a class="item" href="#/ban-hang/${o.id}"><span class="main"><b>${esc(o.code)} · ${money(o.total)}</b><span>${D.STAGES[k].label} ${num(D.stageDays(o))} ngày${D.isOverdue(o) ? ' · <b class="owe">quá hạn</b>' : ''}${o.help_reason ? ' · <b class="owe">cần hỗ trợ</b>' : ''}</span></span><span class="side">${D.pill(D.STAGES[k].label, D.STAGES[k].c)}</span></a>`; }).join('')}</div>` : '<p class="muted">Không có đơn đang mở.</p>'}</div>
-        <div><h3>Việc cần làm (${num(acts.length)})</h3>${acts.length ? `<div class="list">${acts.slice(0, 8).map(a => `<div class="item static"><span class="main"><b>${esc(a.summary || D.ACT?.[a.type]?.label || '')}</b><span>${esc(D.nameOf(a.user_id))} · hạn ${fmtDate(a.due_date)}</span></span></div>`).join('')}</div>` : '<p class="muted">Không có việc mở.</p>'}</div>
         <div><h3>Sản phẩm mua nhiều</h3>${D.chart.hbars(Object.values(prod).sort((a, b) => b.v - a.v).slice(0, 6).map(x => ({ name: x.name, value: x.v, sub: num(x.q), href: x.id ? '#/san-pham/' + x.id : '' })), { empty: 'Chưa mua' })}</div>
         <div><h3>Theo danh mục</h3>${D.chart.hbars(Object.entries(categ).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([n, v2]) => ({ name: n, value: v2, color: 'var(--series-3)' })), { empty: 'Chưa mua' })}<h3>Theo brand</h3>${D.chart.hbars(Object.entries(brand).sort((a, b) => b[1] - a[1]).map(([n, v2]) => ({ name: n, value: v2, color: 'var(--indigo)' })), { empty: 'Chưa mua' })}</div>
       </div>
@@ -454,6 +456,8 @@
 
   // Bản 9.6: mục tiêu doanh số năm của khách nằm ở Giao doanh số (sales_goals: cấp công ty, theo khách, kỳ năm)
   const yearGoal = (cid, y = new Date().getFullYear()) => (S.sales_goals || []).find(g => g.dim === 'khach' && g.customer_id === cid && g.period_type === 'nam' && g.scope === 'cong_ty' && String(g.date_from).startsWith(String(y)));
+  // Bản 1.1.8 (GY-1226-010): doanh số năm trước của khách = tổng đơn bán đã ghi nhận trong năm trước
+  const lastYearRev = cid => { const y = String(new Date().getFullYear() - 1); return sum(S.orders.filter(o => o.partner_id === cid && D.DOCS.order.counted.includes(o.status) && String(o.order_date).startsWith(y)), 'total'); };
   D.custYearGoal = cid => { const g = yearGoal(cid); return g ? Number(g.revenue_target) || 0 : null; };
   const saveYearGoal = async (cid, v) => {
     const y = new Date().getFullYear(), g = yearGoal(cid, y);
@@ -467,14 +471,13 @@
     const defPl = S.pricelists.find(x => x.is_default);
     return [
       { key: 'phone', label: 'Điện thoại', type: 'tel', req: true },
+      { key: 'contact_name', label: 'Người liên hệ', placeholder: 'Chủ cửa hàng, người đặt hàng' },
       { key: 'salesperson_id', label: 'Nhân viên phụ trách', type: 'select', ro: !D.isMgr(), options: [['', 'Chưa giao'], ...D.ownerOptions(p?.salesperson_id)] },
       { key: 'pricelist_id', label: 'Bảng giá', type: 'select', num: true, options: [['', `Mặc định${defPl ? ' (' + defPl.name + ')' : ''}`], ...S.pricelists.filter(x => x.active !== false || x.id === p?.pricelist_id).map(x => [x.id, x.name])] },
       { type: 'sec', key: '_chung', label: 'Thông tin chung' },
       { key: 'party_type', label: 'Loại hình', type: 'select', req: true, options: [['', 'Chọn loại hình'], ...Object.entries(D.PARTY_TYPE)] },
       { key: 'cust_group', label: 'Nhóm khách', type: 'm2o', rel: 'nhom_khach', req: true, placeholder: 'Chọn nhóm: DLA, DLB, LE...' },
       { key: 'code', label: 'Mã khách', placeholder: p?.id ? '' : 'App tự tạo khi lưu, vd TGN_ANPHAT011226', ro: true },
-      { key: 'contact_name', label: 'Người liên hệ', placeholder: 'Chủ cửa hàng, người đặt hàng' },
-      { key: 'contact_phone', label: 'SĐT người liên hệ', type: 'tel' },
       { type: 'sec', key: '_dc', label: 'Địa chỉ', hint: 'Tỉnh mới theo sáp nhập 01/07/2025. Chọn tỉnh cũ thì app tự điền tỉnh mới.' },
       { key: 'address', label: 'Số nhà, đường', wide: true },
       { key: 'ward', label: 'Phường / xã' },
@@ -483,7 +486,8 @@
       { type: 'sec', key: '_gc', label: 'Ghi chú' },
       { key: 'note', label: 'Ghi chú', type: 'textarea', wide: true, placeholder: 'Giờ nhận hàng, thói quen đặt hàng, lưu ý khi giao...' },
       { type: 'sec', key: '_cn', label: 'Mục tiêu và công nợ', hint: 'Hạn mức nợ và số ngày được nợ bắt buộc nhập.' },
-      { key: '_goal', label: `Mục tiêu doanh số năm ${new Date().getFullYear()}`, type: 'money', ro: !D.isMgr() },
+      { key: '_lastyr', label: `Doanh số năm trước (${new Date().getFullYear() - 1})`, type: 'money', ro: true },
+      { key: '_goal', label: `Mục tiêu năm nay (${new Date().getFullYear()})`, type: 'money', ro: !D.isMgr() },
       { key: 'debt_limit', label: 'Hạn mức nợ', type: 'money', req: D.isMgr(), ro: !D.isMgr() },
       { key: 'debt_days', label: 'Số ngày được nợ', type: 'int', req: true, placeholder: 'vd 30' },
       { key: 'bank_account', label: 'Số tài khoản' }, { key: 'bank_name', label: 'Ngân hàng' },
@@ -510,7 +514,7 @@
     const isNew = !p;
     D.recordForm(host, {
       crumbs: [[`#/${pc.route}`, pc.title]], titleKey: 'name', titleLabel: pc.kind === 'customer' ? 'Tên khách hàng' : 'Tên nhà cung cấp',
-      record: pc.kind === 'customer' ? { ...(p || { salesperson_id: S.me.id }), _goal: p ? D.custYearGoal(p.id) ?? '' : '' } : p || {}, isNew, editable: true, actions, ...extra,
+      record: pc.kind === 'customer' ? { ...(p || { salesperson_id: S.me.id }), _goal: p ? D.custYearGoal(p.id) ?? '' : '', _lastyr: p ? lastYearRev(p.id) : 0 } : p || {}, isNew, editable: true, actions, ...extra,
       avatar: `<span class="avatar lg" style="background:${pc.kind === 'customer' ? 'var(--indigo)' : 'var(--series-3)'}">${esc(D.initials(p?.name || '?'))}</span>`,
       fields: pc.kind === 'customer' ? custFields(p) : [
         { key: 'phone', label: 'Điện thoại', type: 'tel' }, { key: 'email', label: 'Email', type: 'email' },
@@ -550,7 +554,7 @@
         if ('salesperson_id' in vals) { vals.salesperson_id = vals.salesperson_id || null; if (!D.isMgr()) delete vals.salesperson_id; }
         if ('debt_limit' in vals) { vals.debt_limit = Number(vals.debt_limit) > 0 ? Number(vals.debt_limit) : null; if (!D.isMgr()) delete vals.debt_limit; }
         if ('debt_days' in vals && vals.debt_days != null && !Number.isFinite(vals.debt_days)) vals.debt_days = null;
-        const goal = '_goal' in vals ? Number(vals._goal) || 0 : null; delete vals._goal;
+        const goal = '_goal' in vals ? Number(vals._goal) || 0 : null; delete vals._goal; delete vals._lastyr;
         const sv = await D.Store.saveRow(pc.table, { id: p?.id, tax_code: '', ...vals });
         if (goal != null && D.isMgr() && sv?.id) await saveYearGoal(sv.id, goal);
         await D.refresh(true); return sv;

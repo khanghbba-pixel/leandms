@@ -2585,3 +2585,8 @@ tr.dr.is-trial>td:nth-child(2)::before,.ml-row.is-trial .ml-t::before,.kb-card.i
 .vs-t>b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vs-open{padding:12px 16px;margin:0 0 12px}
 .vs-today>.vs-on{flex-direction:row}
+
+/* Bản 1.1.8 (GY-1226-012): trạng thái đơn trong tab Đơn bán của khách nằm một hàng ngang */
+.list .main .pills-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+/* GY-1226-011: Việc cần làm ngay dưới biểu đồ doanh số 12 tháng */
+.c360-todo{margin:4px 0 12px}
