@@ -930,8 +930,10 @@ window.DMS.tabIntoView = b => { const bar = b.parentElement; if (!bar || bar.scr
       // Bản 9.6 (ảnh anh Thái: thanh dưới "lơ lửng giữa trang"): sau khi bàn phím đóng, iPhone có lúc giữ vùng layout ngắn hơn màn hình
       // nên các lớp position:fixed bottom:0 bị treo giữa trang. Đo độ lệch giữa đáy vùng nhìn thấy và đáy layout rồi dời thanh dưới, nút nổi xuống đúng đáy.
       const gap = Math.round(vv0.offsetTop + vv0.height - window.innerHeight);
-      de.setProperty('--dockfix', (touch.matches && kb <= 80 && Math.abs((vv0.scale || 1) - 1) < 0.01 && gap > 2 ? gap : 0) + 'px');
-      const a = document.activeElement;
+      // Bản 1.1.21 (GY-1226-038, iOS 26): chiều ngược lại, đáy layout nằm DƯỚI đáy màn hình (offsetTop không về 0 sau khi đóng bàn phím)
+      // nên thanh dưới bị đẩy tụt, chỉ còn lộ nửa icon. Lệch âm cũng dời lên, miễn là bàn phím không thật sự đang mở.
+      const a = document.activeElement, kbOpen = kb > 80 && isText(a);
+      de.setProperty('--dockfix', (touch.matches && !kbOpen && Math.abs((vv0.scale || 1) - 1) < 0.01 && Math.abs(gap) > 2 ? gap : 0) + 'px');
       if (kb > 80 && isText(a) && a.closest('.sheet, .tl-panel')) setTimeout(() => a.scrollIntoView({ block: 'nearest' }), 30);
     };
     const req = () => { if (!raf) raf = requestAnimationFrame(upd); };
