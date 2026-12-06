@@ -32,5 +32,16 @@ begin
   return new;
 end $$;
 
+-- ===== Quản lý bật dùng thử cho từng người (app_settings.trial_force = ["<id>", ...]) =====
+-- App tự bật trên máy người đó; máy chủ cũng coi họ là đang dùng thử dù yêu cầu không kèm header,
+-- nên xoá cài đặt trên máy cũng không ghi được vào dữ liệu thật. app_settings chỉ Quản lý ghi được (như cũ).
+create or replace function public.in_trial() returns boolean language sql stable set search_path = public as $$
+  select coalesce((nullif(current_setting('request.headers', true), '')::json ->> 'x-leandms-trial') = '1', false)
+      or (auth.uid() is not null and exists (
+            select 1 from public.app_settings s, jsonb_array_elements_text(case when jsonb_typeof(s.value) = 'array' then s.value else '[]'::jsonb end) v
+            where s.key = 'trial_force' and v = auth.uid()::text))
+$$;
+grant execute on function public.in_trial() to anon, authenticated, service_role;
+
 -- Quy tắc từ bản 1.1.4: file SQL mới tạo bảng hoặc hàm security definer thì gọi lại ở cuối
 select public.trial_setup();
