@@ -2590,3 +2590,23 @@ tr.dr.is-trial>td:nth-child(2)::before,.ml-row.is-trial .ml-t::before,.kb-card.i
 .list .main .pills-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 /* GY-1226-011: Việc cần làm ngay dưới biểu đồ doanh số 12 tháng */
 .c360-todo{margin:4px 0 12px}
+
+/* Bản 1.1.8 (GY-1226-013): biên bản đối chiếu công nợ kiểu AMIS */
+.pr-title{text-align:center;margin:10px 0 12px}
+.pr-title h1{margin:0 0 4px;font-size:20px;letter-spacing:.02em}
+.pr-title span{font-weight:600}
+.pr-sides{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:6px 0 10px}
+.pr-side{display:flex;flex-direction:column;gap:2px;font-size:12.5px}
+.pr-side-h{font-weight:700;text-transform:uppercase;font-size:11.5px}
+.pr-ledger td:nth-child(4){white-space:normal}
+/* Xem trước trên điện thoại: biên bản vừa bề ngang màn, không phải kéo ngang (bản in giấy giữ nguyên) */
+@media (max-width:640px){
+  .pr-paper .pr:has(.pr-ledger){min-width:0;font-size:12px}
+  .pr-paper .pr-sides{grid-template-columns:1fr;gap:10px}
+  .pr-paper .pr-title h1{font-size:16px}
+  .pr-paper .pr-ledger th,.pr-paper .pr-ledger td{padding:4px 3px;font-size:11px}
+  .pr-paper .pr-ledger th:first-child,.pr-paper .pr-ledger td:first-child{display:none}
+  .pr-paper .pr-ledger td:nth-child(4){min-width:70px}
+  .pr-paper .pr-ledger th{white-space:normal;vertical-align:bottom}
+  .pr-paper .pr-tbl.pr-ledger{width:100%}
+}

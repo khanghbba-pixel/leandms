@@ -104,18 +104,31 @@
 
   // ---- Sổ công nợ / đối chiếu công nợ (bản 9.6, góp ý anh Thái: xem toa trước rồi xuất PDF) ----
   // o: { cus, partner, period, open, hasOpen, rows: [{ date, code, kind, text, inc, dec, bal }], inc, dec, close }
+  // Bản 1.1.8 (GY-1226-013): bố cục biên bản đối chiếu công nợ như AMIS: Bên A (bên bán), Bên B (bên mua), số dư đầu kỳ,
+  // phát sinh trong kỳ (mỗi đơn, mỗi lần thu trả 1 dòng ngắn), số dư cuối kỳ, kết luận bằng chữ, chữ ký đại diện hai bên.
   D.ledgerHtml = o => {
-    const p = o.partner || {}, bal = b => (b < 0 ? '(' + money(-b) + ')' : money(b));
+    const p = o.partner || {}, c = D.company(), now = new Date();
+    const side = (lab, name, addr, phone, tax) => `<div class="pr-side"><span class="pr-side-h">${esc(lab)}</span><b>${esc(name || '')}</b>
+      ${addr ? `<span>Địa chỉ: ${esc(addr)}</span>` : ''}${phone ? `<span>Điện thoại: ${esc(phone)}</span>` : ''}${tax ? `<span>Mã số thuế: ${esc(tax)}</span>` : ''}
+      <span>Đại diện: ..............................</span><span>Chức vụ: ..............................</span></div>`;
+    const me = ['Bên A (bên bán)', c.name, c.address, c.phone, c.tax], them = ['Bên B (bên mua)', p.name, p.address, p.phone, p.tax_code];
+    const [A, Bn] = o.cus ? [me, them] : [['Bên A (bên bán)', p.name, p.address, p.phone, p.tax_code], ['Bên B (bên mua)', c.name, c.address, c.phone, c.tax]];
+    const amt = x => (x ? num(x) : '');
+    const end = o.close > 0 ? `Bên B còn phải thanh toán cho Bên A: <b>${money(o.close)}</b>` : o.close < 0 ? `Bên A còn phải trả lại (hoặc trừ vào lần mua sau) cho Bên B: <b>${money(-o.close)}</b>` : 'Hai bên không còn công nợ';
     return `${head()}
-      <div class="pr-top">${party(o.cus ? 'Khách hàng' : 'Nhà cung cấp', p.name, [p.address, p.phone && 'Điện thoại: ' + p.phone, p.tax_code && 'Mã số thuế: ' + p.tax_code])}
-        <div class="pr-doc"><h1>ĐỐI CHIẾU CÔNG NỢ</h1><b>${esc(o.period)}</b></div></div>
-      <table class="pr-tbl"><thead><tr><th>Ngày</th><th>Chứng từ</th><th>Nội dung</th><th class="r">Tăng nợ</th><th class="r">Giảm nợ</th><th class="r">Còn nợ</th></tr></thead>
-        <tbody>${o.hasOpen ? `<tr><td></td><td></td><td><b>Số dư đầu kỳ</b></td><td></td><td></td><td class="r"><b>${bal(o.open)}</b></td></tr>` : ''}
-        ${o.rows.map(r => `<tr><td>${fmtDate(r.date)}</td><td>${esc(r.code)}</td><td>${esc(r.text)}</td><td class="r">${r.inc ? money(r.inc) : ''}</td><td class="r">${r.dec ? money(r.dec) : ''}</td><td class="r">${bal(r.bal)}</td></tr>`).join('') || '<tr><td colspan="6">Không có phát sinh trong kỳ.</td></tr>'}
-        <tr class="pr-sumrow"><td colspan="3"><b>Cộng phát sinh</b></td><td class="r"><b>${money(o.inc)}</b></td><td class="r"><b>${money(o.dec)}</b></td><td class="r"><b>${bal(o.close)}</b></td></tr></tbody></table>
-      <p class="pr-words">${o.close > 0 ? (o.cus ? 'Khách còn nợ' : 'Mình còn nợ') : o.close < 0 ? (o.cus ? 'Khách trả trước' : 'Mình trả trước') : 'Đã hết nợ'}${o.close ? `: <b>${money(Math.abs(o.close))}</b>. Bằng chữ: <i>${esc(D.moneyWords(Math.abs(o.close)))}</i>` : ''}</p>
-      <p class="pr-words">Số trong ngoặc là tiền trả trước. Nếu có sai lệch, đề nghị ${o.cus ? 'Quý khách' : 'Quý công ty'} báo lại trong 7 ngày kể từ ngày nhận bản đối chiếu.</p>
-      ${signs([o.cus ? 'Khách hàng' : 'Nhà cung cấp', 'Người lập', 'Kế toán'])}${foot()}`;
+      <div class="pr-title"><h1>BIÊN BẢN ĐỐI CHIẾU CÔNG NỢ</h1><span>${esc(o.period)}</span></div>
+      <p class="pr-words">Hôm nay, ngày ${now.getDate()} tháng ${now.getMonth() + 1} năm ${now.getFullYear()}, chúng tôi gồm:</p>
+      <div class="pr-sides">${side(...A)}${side(...Bn)}</div>
+      <p class="pr-words">Cùng thống nhất đối chiếu công nợ như sau:</p>
+      <p class="pr-words"><b>1. Số dư đầu kỳ:</b> ${money(o.hasOpen ? o.open : 0)}</p>
+      <p class="pr-words"><b>2. Phát sinh trong kỳ:</b></p>
+      <table class="pr-tbl pr-ledger"><thead><tr><th class="c">STT</th><th>Ngày</th><th>Số chứng từ</th><th>Diễn giải</th><th class="r">Phát sinh nợ (đ)</th><th class="r">Đã thanh toán (đ)</th></tr></thead>
+        <tbody>${o.rows.map((r, i) => `<tr><td class="c">${i + 1}</td><td>${fmtDate(r.date)}</td><td>${esc(r.code)}</td><td>${esc(r.text)}</td><td class="r">${amt(r.inc)}</td><td class="r">${amt(r.dec)}</td></tr>`).join('') || '<tr><td colspan="6">Không có phát sinh trong kỳ.</td></tr>'}
+        <tr class="pr-sumrow"><td></td><td colspan="3"><b>Cộng phát sinh</b></td><td class="r"><b>${num(o.inc)}</b></td><td class="r"><b>${num(o.dec)}</b></td></tr></tbody></table>
+      <p class="pr-words"><b>3. Số dư cuối kỳ:</b> ${money(o.close)}</p>
+      <p class="pr-words"><b>Kết luận:</b> ${end}${o.close ? `. Bằng chữ: <i>${esc(D.moneyWords(Math.abs(o.close)))}</i>` : ''}.</p>
+      <p class="pr-words">Nếu có sai lệch, đề nghị ${o.cus ? 'Quý khách' : 'Quý công ty'} báo lại trong 7 ngày kể từ ngày nhận biên bản. Quá hạn trên, hai bên coi như đã xác nhận số liệu.</p>
+      <div class="pr-sign">${['ĐẠI DIỆN BÊN A', 'ĐẠI DIỆN BÊN B'].map(n => `<div><b>${n}</b><span>(Ký, ghi rõ họ tên, đóng dấu)</span></div>`).join('')}</div>${foot()}`;
   };
   D.ledgerPreview = o => {
     const html = D.ledgerHtml(o);

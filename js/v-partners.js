@@ -293,7 +293,7 @@
     $('[data-lprint]', el).onclick = () => {
       let r0 = open;
       const plain = h => String(h).replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
-      const prow = rows.map(e => { r0 += e.debit - e.credit; return { date: e.date, code: e.code, text: e.kind === 'doc' ? items(e.d) : plain(payText(e)), inc: e.debit, dec: e.credit, bal: r0 }; });
+      const prow = rows.map(e => { r0 += e.debit - e.credit; return { date: e.date, code: e.code, text: e.kind === 'doc' ? `${cus ? 'Bán hàng' : 'Mua hàng'}, ${num(e.d.items.length)} mặt hàng` : e.x ? `${e.refund ? 'Hoàn tiền' : cus ? 'Thu tiền' : 'Trả tiền'}${e.doc ? ' ' + e.doc.code : ''}${D.METHOD[e.x.method] ? ' · ' + D.METHOD[e.x.method] : ''}` : plain(payText(e)), inc: e.debit, dec: e.credit, bal: r0 }; });
       const per = from || to ? `${from ? fmtDate(from) : 'đầu'} - ${fmtDate(to || today)}` : `Đến ngày ${fmtDate(today)}`;
       D.ledgerPreview({ cus, partner: el._partner || {}, period: per, open, hasOpen: !!from, rows: prow, inc, dec, close });
     };

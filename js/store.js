@@ -33,7 +33,7 @@
       'tiktok', 'facebook', 'youtube'], // bản 9.1 (supabase/12-ma-khach-loai-hinh.sql)
     // Bản 9.0 (supabase/11-ke-hoach-ban-hang.sql)
     master_items: ['kind', 'name', 'seq', 'active', 'data', 'note'],
-    customer_markets: ['customer_id', 'supplier_name', 'brand_name', 'product_name', 'price', 'qty', 'unit', 'period', 'share_pct', 'seen_date', 'note'],
+    customer_markets: ['customer_id', 'supplier_name', 'brand_name', 'product_name', 'price', 'qty', 'unit', 'period', 'share_pct', 'pay_days', 'seen_date', 'note'],
     customer_photos: ['customer_id', 'photo', 'kind', 'taken_at', 'note'],
     sales_programs: ['code', 'name', 'kind', 'state', 'from_date', 'to_date', 'apply', 'brand_id', 'categ_id', 'product_id', 'min_qty', 'min_amount', 'reward_percent', 'reward_amount',
       'gift_product_id', 'gift_qty', 'cust_groups', 'provinces', 'customer_ids', 'budget', 'target_revenue', 'description', 'note'],
@@ -102,6 +102,7 @@
     if (/sales_teams_name_uq/i.test(m)) return 'Tên đội đã có';
     if (/program_joins_(order|cust)_uq/i.test(m)) return 'Đã gắn vào chương trình này rồi';
     if (/customer_markets_check/i.test(m)) return 'Ghi ít nhất NCC, brand hoặc sản phẩm';
+    if (/customer_markets_period_check/i.test(m) || /pay_days/i.test(m)) return 'Máy chủ chưa cập nhật cho kỳ "lần", "ngày" và Số ngày thanh toán (SQL 20). Tạm chọn tuần, tháng, quý, năm và để trống Số ngày thanh toán.';
     if (/sales_goals_check/i.test(m)) return 'Chỉ tiêu thiếu thông tin: chọn đúng đội / nhân viên và nhóm sản phẩm / tỉnh / khách theo loại chỉ tiêu';
     return m;
   }
