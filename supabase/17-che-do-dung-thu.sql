@@ -112,6 +112,9 @@ begin
     nt := nt + 1;
   end loop;
   -- Hàm máy chủ chạy bằng leandms_app (chịu RLS). Giữ nguyên chủ cũ: hàm đụng vault / auth.users, và hàm cài đặt này.
+  -- Đổi chủ hàm đòi chủ mới có quyền CREATE trên schema (lỗi 42501 trên Supabase vì postgres không phải superuser):
+  -- cấp tạm trong lúc đổi chủ rồi thu lại ngay, để leandms_app không tự tạo được đối tượng mới.
+  execute 'grant create on schema public to leandms_app';
   for r in select p.oid::regprocedure f from pg_proc p
            where p.pronamespace = 'public'::regnamespace and p.prosecdef and p.proowner <> 'leandms_app'::regrole
              and p.proname not in ('handle_new_user', 'tg_vault_cron_secret', 'trial_setup')
@@ -119,6 +122,7 @@ begin
     execute format('alter function %s owner to leandms_app', r.f);
     nf := nf + 1;
   end loop;
+  execute 'revoke create on schema public from leandms_app';
   return format('%s bảng có đánh dấu dùng thử, %s hàm đổi chủ', nt, nf);
 end $$;
 revoke execute on function public.trial_setup() from public, anon, authenticated;
