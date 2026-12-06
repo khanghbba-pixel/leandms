@@ -8,6 +8,7 @@ window.DMS_CONFIG = {
   appSubtitle: 'Bán hàng, kho, công nợ',
   loginDomain: 'dolthai.local', // tên đăng nhập ngắn được lưu thành <tên>@dolthai.local
   telegramBot: 'leandms_ntk_bot', // username bot Telegram (không có @), không phải bí mật. Điền 'leandms_ntk_bot' khi bot đã nối vào project thật (đợt 2)
+  vapidPublicKey: 'BGZS0YjiKOIzJH-1tOmKs-nB19P70N7oenz5xZTQ3A5RNJVEsRXw2bbQb3hTYjpbbQYpRXntsB9aYQyXhMB23Ng', // khoá công khai Web Push (1.1.24), không phải bí mật
   supabaseUrl: 'https://seqagrlkabpgmbdrewvw.supabase.co',
   supabaseKey: 'sb_publishable_fSZsh7JHUA51vl0t75wyCQ_4duWP3dQ'
 };

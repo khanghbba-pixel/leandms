@@ -1,7 +1,7 @@
 // Service worker của LeanDMS: lưu sẵn giao diện (HTML, CSS, JS, biểu tượng) để mở nhanh và cài như app.
 // KHÔNG lưu dữ liệu nghiệp vụ: mọi yêu cầu tới Supabase đi thẳng ra mạng (dữ liệu cá nhân của khách không nằm trong bộ nhớ đệm).
 // Đổi VERSION mỗi lần phát hành để máy người dùng tải bản mới.
-const VERSION = 'leandms-1.1.23';
+const VERSION = 'leandms-1.1.24';
 // Giao diện cố định; file CSS / JS lấy từ index.html lúc cài (đúng số ?v=, không phải ghi tay)
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 const shellFromIndex = async () => {
@@ -56,5 +56,33 @@ self.addEventListener('fetch', e => {
     });
     if (hit) { if (same) e.waitUntil(net.catch(() => null)); return hit; }
     return net;
+  })());
+});
+
+// ===== Thông báo đẩy (1.1.24) =====
+// Máy chủ (hàm day-thong-bao) gửi {title, body, url, tag, unread}. Hiện thông báo, gắn số chưa đọc lên biểu tượng app,
+// báo các tab đang mở tải lại dữ liệu. Bấm vào thông báo: mở đúng chứng từ (tab đang mở thì chuyển tới, chưa mở thì mở mới).
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil((async () => {
+    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    list.forEach(c => c.postMessage({ type: 'leandms-notif', id: d.id }));
+    if (typeof d.unread === 'number' && self.navigator.setAppBadge) self.navigator.setAppBadge(d.unread).catch(() => {});
+    await self.registration.showNotification(d.title || 'LeanDMS', {
+      body: d.body || '', tag: d.tag || undefined, data: { url: d.url || '#/hop-thu', id: d.id },
+      icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', renotify: !!d.tag
+    });
+  })());
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const hash = (e.notification.data && e.notification.data.url) || '#/hop-thu';
+  const target = new URL('./', self.location).href + hash;
+  e.waitUntil((async () => {
+    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const c = list.find(x => x.url.startsWith(new URL('./', self.location).href));
+    if (c) { c.postMessage({ type: 'leandms-open', hash, id: e.notification.data && e.notification.data.id }); return c.focus(); }
+    return self.clients.openWindow(target);
   })());
 });

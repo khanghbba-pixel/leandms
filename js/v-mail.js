@@ -18,7 +18,12 @@
     clock: '<circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" />',
     bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20.5a2 2 0 0 0 4 0" />',
     people: '<circle cx="9" cy="9" r="3" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0" /><path d="M15.5 6.5a3 3 0 0 1 0 5.5M17.5 14.5a5 5 0 0 1 3 4.5" />',
-    check: '<path d="m5 12.5 4.5 4.5L19 7.5" />'
+    check: '<path d="m5 12.5 4.5 4.5L19 7.5" />',
+    cart: '<path d="M3 4h2l2.2 10.5h10.6L20 7H6.3" /><circle cx="9" cy="19" r="1.4" /><circle cx="17" cy="19" r="1.4" />',
+    chat: '<path d="M4 5h16v11H9.5L5 19.5V16H4z" /><path d="M8 9.5h8M8 12.5h5" />',
+    money: '<rect x="3" y="6" width="18" height="12" rx="2" /><circle cx="12" cy="12" r="2.6" /><path d="M6.5 9.5v5M17.5 9.5v5" />',
+    bulb: '<path d="M9 17h6M10 20.5h4M12 3.5a5.5 5.5 0 0 0-3.2 10c.7.5 1.2 1.3 1.2 2.1V16h4v-.4c0-.8.5-1.6 1.2-2.1A5.5 5.5 0 0 0 12 3.5z" />',
+    phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5" /><path d="M11 18.5h2" />'
   };
   const svg = (k, cls = '') => `<svg class="mi ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SV[k] || ''}</svg>`;
   D.mailIcon = svg;
@@ -279,6 +284,7 @@
 
   // ---------- Biểu tượng trên thanh trên cùng ----------
   D.systray = () => {
+    if (D.pushSync) D.pushSync();
     const box = $('.systray'); if (!box || !S.me) return;
     const my = (S.activities || []).filter(a => a.user_id === S.me.id);
     const due = my.filter(a => D.actState(a) !== 'planned').length;
@@ -456,46 +462,166 @@
     }, true);
   }
 
-  // ---------- Hộp thư ----------
+  // ---------- Thông báo (1.1.24): theo chủ đề, nhóm theo ngày, đẩy lên điện thoại ----------
+  const TOPICS = {
+    viec: { t: 'Việc của tôi', d: 'Giao việc cho bạn, nhắc tên bạn, duyệt giá, báo xong việc bạn giao', ic: 'check', c: '#c2410c' },
+    don_hang: { t: 'Đơn hàng', d: 'Đơn của cả công ty: chốt đơn, xuất kho, đã giao, huỷ', ic: 'cart', c: '#0a84ff', mgr: true },
+    gop_y: { t: 'Góp ý', d: 'Góp ý mới, đổi trạng thái, trả lời trong góp ý', ic: 'bulb', c: '#b8860b' },
+    thu_chi: { t: 'Thu chi', d: 'Phiếu thu, phiếu chi mới', ic: 'money', c: '#1f9d55', mgr: true },
+    theo_doi: { t: 'Chứng từ theo dõi', d: 'Tin nhắn, thay đổi trên chứng từ bạn tạo hoặc theo dõi', ic: 'chat', c: '#5b4fc9' },
+    he_thong: { t: 'Hệ thống', d: '', ic: 'bell', c: '#6e6e73', hide: true }
+  };
+  D.NOTIF_TOPICS = TOPICS;
+  D.MODELS.feedback = { label: 'Góp ý', href: 'gop-y/' };
+  const topicOf = n => n.topic || (['activity', 'activity_done', 'note'].includes(n.kind) ? 'viec' : n.model === 'feedback' ? 'gop_y' : n.model === 'payment' ? 'thu_chi' : 'theo_doi');
+  D.notifTopic = topicOf;
+  const notifHref = n => (n.model === 'payment' ? '#/cong-no/phieu?loai=thu' : D.resHref(n.model, n.res_id) || '#/hop-thu');
+  D.notifHref = notifHref;
+  const prefDefault = t => !(TOPICS[t]?.mgr) || S.me?.role === 'quan_ly';
+  const isDemo = () => D.Store?.mode === 'demo';
+  const pushOk = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const isIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const keyBytes = k => { const t = k.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((k.length + 3) % 4); return Uint8Array.from(atob(t), c => c.charCodeAt(0)); };
+  const deviceName = () => {
+    const u = navigator.userAgent;
+    const os = /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) || isIOS() ? 'iPad' : /Android/.test(u) ? 'Android' : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : 'Máy khác';
+    const br = /Edg\//.test(u) ? 'Edge' : /CriOS|Chrome\//.test(u) ? 'Chrome' : /FxiOS|Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : '';
+    return os + (standalone() ? ' · app' : br ? ' · ' + br : '');
+  };
+  const pushSub = async () => { if (!pushOk()) return null; const r = await navigator.serviceWorker.getRegistration(); return r ? r.pushManager.getSubscription() : null; };
+  // Bật nhận trên máy này. Hỏi quyền ngay trong lúc bấm (iPhone đòi vậy), sau đó mới đăng ký.
+  D.pushEnable = async () => {
+    if (isDemo()) throw new Error('Bản chạy thử không gửi thông báo đẩy. Mở app thật để bật.');
+    if (!pushOk()) throw new Error(isIOS() && !standalone() ? 'Trên iPhone, thêm LeanDMS vào Màn hình chính rồi mở từ biểu tượng đó để bật thông báo' : 'Trình duyệt này không hỗ trợ thông báo đẩy');
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') throw new Error(perm === 'denied' ? 'Bạn đã chặn thông báo. Mở Cài đặt của máy, chọn LeanDMS (hoặc trình duyệt), bật Thông báo rồi thử lại' : 'Chưa cho phép thông báo');
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(window.DMS_CONFIG.vapidPublicKey) });
+    await D.Store.pushSubscribe(sub.toJSON(), deviceName());
+    return sub;
+  };
+  D.pushDisable = async () => { const sub = await pushSub(); if (!sub) return; await D.Store.pushUnsubscribe(sub.endpoint).catch(() => {}); await sub.unsubscribe().catch(() => {}); };
+  // Mở app: máy đã cho phép thì gắn lại máy với người đang đăng nhập (đổi tài khoản trên cùng máy), và cập nhật số trên biểu tượng
+  let synced = false;
+  D.pushSync = async () => {
+    const n = (S.notifications || []).filter(x => !x.read).length;
+    if (navigator.setAppBadge) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
+    if (synced || isDemo() || !S.me || !pushOk() || Notification.permission !== 'granted') return;
+    synced = true;
+    try { const sub = await pushSub(); if (sub) await D.Store.pushSubscribe(sub.toJSON(), deviceName()); } catch (_) { /* SQL 24 chưa chạy hoặc mất mạng: bỏ qua */ }
+  };
+  if ('serviceWorker' in navigator && !D._swNotif) {
+    D._swNotif = true;
+    navigator.serviceWorker.addEventListener('message', e => {
+      const m = e.data || {};
+      if (m.type === 'leandms-notif') D.loadAll().then(() => { D.systray(); D.pushSync(); if (D.nav === 'hop-thu') D.route(); }).catch(() => {});
+      if (m.type === 'leandms-open') {
+        const go = () => { location.hash = m.hash || '#/hop-thu'; };
+        if (m.id) D.Store.markRead([m.id]).then(() => D.loadAll()).then(() => { D.systray(); D.pushSync(); go(); }, go); else go();
+      }
+    });
+  }
+
+  const dayLabel = d => { const n = dayDiff(d); return n === 0 ? 'Hôm nay' : n === -1 ? 'Hôm qua' : n > -7 ? 'Trong tuần' : 'Trước đó'; };
+  let ntTab = sessionStorage.getItem('nt-tab') || 'unread', ntMore = 60;
+  const itemHtml = n => {
+    const tp = TOPICS[topicOf(n)] || TOPICS.theo_doi, who = n.author_id && n.author_id !== S.me?.id ? D.nameOf(n.author_id) : '';
+    return `<a class="nt2 ${n.read ? '' : 'unread'}" href="${notifHref(n)}" data-nid="${n.id}">
+      <span class="nt2-ic" style="--c:${tp.c}">${svg(tp.ic)}</span>
+      <span class="nt2-c"><span class="nt2-h"><b>${esc(n.res_name || 'Việc chung')}</b><time>${ago(n.created_at)}</time></span>
+        <span class="nt2-t">${who ? `<span class="nt2-who">${esc(who)}:</span> ` : ''}${esc(D.notifText(n))}</span>
+        <span class="nt2-m">${esc(tp.t)}</span></span>
+      ${n.read ? '' : '<i class="nt2-dot" aria-label="Chưa đọc"></i>'}</a>`;
+  };
   function inbox(v) {
     D.nav = 'hop-thu';
-    v.innerHTML = '<div class="page-head"><div><h1>Hộp thư</h1><p class="sub">Thông báo khi chứng từ bạn theo dõi thay đổi, khi có người nhắc tên bạn, giao việc cho bạn hoặc báo xong việc bạn giao.</p></div></div><div id="lv"></div>';
-    D.listView($('#lv', v), {
-      key: 'inbox', title: 'Hộp thư',
-      actions: '<button type="button" class="btn" data-allread>Đánh dấu đã đọc hết</button>',
-      rows: () => S.notifications || [],
-      defaultOrder: (a, b) => b.created_at.localeCompare(a.created_at),
-      defaultFilters: ['unread'],
-      rowClass: n => (n.read ? '' : 'unread'),
-      onRow: n => { D.Store.markRead([n.id]).then(() => after(() => { const h = D.resHref(n.model, n.res_id); if (h) location.hash = h; else D.route(); })); },
-      bulk: [{ label: 'Đánh dấu đã đọc', only: n => !n.read, none: 'Các tin đã chọn đều đã đọc', run: async rs => { await D.attempt(() => D.Store.markRead(rs.map(n => n.id)), `Đã đọc ${rs.length} tin`); } }],
-      columns: [
-        { key: 'at', label: 'Lúc', get: n => n.created_at, render: n => `${n.read ? '' : '<i class="dot-unread" aria-label="Chưa đọc"></i>'}${fmtDT(n.created_at)}`, required: true },
-        { key: 'res', label: 'Chứng từ', get: n => n.res_name || 'Việc chung', render: n => `<b>${esc(n.res_name || 'Việc chung')}</b>` },
-        { key: 'kind', label: 'Loại', get: n => KIND[n.kind] || n.kind },
-        { key: 'from', label: 'Người gửi', get: n => D.nameOf(n.author_id) },
-        { key: 'text', label: 'Nội dung', get: n => D.notifText(n), cls: 'clip wide-clip' },
-        { key: 'read', label: 'Tình trạng', get: n => (n.read ? 'Đã đọc' : 'Chưa đọc'), optional: 'hide' }
-      ],
-      searchFields: [{ key: 'text', label: 'Nội dung', get: n => D.notifText(n) }, { key: 'res', label: 'Chứng từ', get: n => n.res_name }, { key: 'from', label: 'Người gửi', get: n => D.nameOf(n.author_id) }],
-      filters: [
-        { key: 'unread', group: 'Đọc', label: 'Chưa đọc', fn: n => !n.read },
-        { key: 'read', group: 'Đọc', label: 'Đã đọc', fn: n => n.read },
-        ...Object.entries(KIND).map(([k, t]) => ({ key: 'k:' + k, group: 'Loại', label: t, fn: n => n.kind === k })),
-        ...D.dateFilters(n => n.created_at.slice(0, 10))
-      ],
-      groupBys: [
-        { key: 'kind', label: 'Loại', get: n => KIND[n.kind] || n.kind },
-        { key: 'model', label: 'Loại chứng từ', get: n => (n.model ? D.MODELS[n.model]?.label : 'Việc chung') },
-        { key: 'from', label: 'Người gửi', get: n => D.nameOf(n.author_id) },
-        ...D.dateGroups('at', 'Ngày', n => n.created_at.slice(0, 10))
-      ],
-      pivotRow: 'kind'
+    const all = (S.notifications || []).slice().sort((a, b) => b.created_at.localeCompare(a.created_at));
+    const unread = all.filter(n => !n.read);
+    const tabs = [['unread', 'Chưa đọc', unread.length], ['all', 'Tất cả', 0],
+      ...Object.entries(TOPICS).filter(([k, t]) => !t.hide && all.some(n => topicOf(n) === k)).map(([k, t]) => [k, t.t, unread.filter(n => topicOf(n) === k).length])];
+    if (!tabs.some(t => t[0] === ntTab)) ntTab = 'unread';
+    const rows = ntTab === 'unread' ? unread : ntTab === 'all' ? all : all.filter(n => topicOf(n) === ntTab);
+    const shown = rows.slice(0, ntMore);
+    let last = '', list = '';
+    shown.forEach(n => { const g = dayLabel(n.created_at.slice(0, 10)); if (g !== last) { list += `<h3 class="nt2-day">${g}</h3>`; last = g; } list += itemHtml(n); });
+    v.innerHTML = `<div class="page-head"><div><h1>Thông báo</h1><p class="sub">${unread.length ? `${unread.length} tin chưa đọc` : 'Đã đọc hết'}</p></div>
+        <div class="nt2-acts">${unread.length ? '<button type="button" class="btn" data-allread>Đọc hết</button>' : ''}<a class="btn" href="#/hop-thu/cai-dat">${svg('remind')} Cài đặt</a></div></div>
+      <div id="nt-push"></div>
+      <div class="seg nt2-tabs" role="group" aria-label="Lọc thông báo">${tabs.map(([k, t, c]) => `<button type="button" data-tab="${k}" aria-pressed="${k === ntTab}">${esc(t)}${c ? `<span class="c">${c}</span>` : ''}</button>`).join('')}</div>
+      <section class="card nt2-list">${list || D.empty(ntTab === 'unread' ? 'Không có tin chưa đọc' : 'Chưa có thông báo', ntTab === 'unread' ? 'Bấm Tất cả để xem tin cũ.' : '')}
+        ${rows.length > ntMore ? `<button type="button" class="btn nt2-more" data-more>Xem thêm ${Math.min(60, rows.length - ntMore)} tin</button>` : ''}</section>`;
+    $$('[data-tab]', v).forEach(b => { b.onclick = () => { ntTab = b.dataset.tab; ntMore = 60; sessionStorage.setItem('nt-tab', ntTab); inbox(v); }; });
+    const more = $('[data-more]', v); if (more) more.onclick = () => { ntMore += 60; inbox(v); };
+    const ar = $('[data-allread]', v); if (ar) ar.onclick = async () => { if (await D.attempt(() => D.Store.markRead(null), 'Đã đánh dấu đọc hết')) after(() => { D.pushSync(); inbox(v); }); };
+    $('.nt2-list', v).addEventListener('click', e => {
+      const a = e.target.closest('a.nt2'); if (!a) return;
+      e.preventDefault();
+      const n = all.find(x => x.id === +a.dataset.nid), go = () => { const h = a.getAttribute('href'); if (location.hash === h) D.route(); else location.hash = h; };
+      if (!n || n.read) return go();
+      D.Store.markRead([n.id]).then(() => after(() => { D.pushSync(); go(); }), go);
     });
-    $('[data-allread]', v).onclick = async () => { if (await D.attempt(() => D.Store.markRead(null), 'Đã đánh dấu đọc hết')) after(); };
+    pushBanner($('#nt-push', v));
+  }
+  // Nhắc bật thông báo đẩy ở đầu trang (ẩn khi đã bật, đã chặn, hoặc đã bấm "Để sau")
+  async function pushBanner(host) {
+    if (isDemo() || localStorage.getItem('nt-push-later') === '1') return;
+    if (pushOk() && Notification.permission === 'denied') return;
+    if (pushOk() && await pushSub()) return;
+    if (!pushOk() && !isIOS()) return;
+    const ios = !pushOk() && isIOS();
+    host.innerHTML = `<div class="card nt2-ban"><span class="nt2-ic" style="--c:var(--accent)">${svg('phone')}</span><div><b>Nhận thông báo trên máy này</b>
+      <p class="small">${ios ? 'Trên iPhone: bấm nút Chia sẻ, chọn "Thêm vào MH chính", rồi mở LeanDMS từ biểu tượng đó để bật.' : 'Có đơn, góp ý, việc mới là điện thoại báo ngay, không cần mở app.'}</p></div>
+      <div class="nt2-ban-b">${ios ? '' : '<button type="button" class="btn primary" data-on>Bật</button>'}<button type="button" class="btn" data-later>Để sau</button></div></div>`;
+    const on = $('[data-on]', host); if (on) on.onclick = async () => { try { await D.pushEnable(); D.toast('Đã bật thông báo trên máy này'); host.innerHTML = ''; } catch (e) { D.toast(e.message || String(e), 'bad'); } };
+    $('[data-later]', host).onclick = () => { localStorage.setItem('nt-push-later', '1'); host.innerHTML = ''; };
+  }
+
+  async function settings(v) {
+    D.nav = 'hop-thu';
+    v.innerHTML = `<div class="bc"><a href="#/hop-thu">Thông báo</a><span>/</span><b>Cài đặt</b></div>
+      <div class="page-head"><div><h1>Cài đặt thông báo</h1><p class="sub">Chọn chủ đề muốn nhận, trong app và trên điện thoại. Mỗi người tự chọn cho mình.</p></div></div>
+      <section class="card" id="nt-dev"><div class="card-head"><h2>Trên máy này</h2></div><p class="small">Đang kiểm tra...</p></section>
+      <section class="card" id="nt-top"><div class="card-head"><h2>Chủ đề</h2></div><p class="small">Đang tải...</p></section>`;
+    device($('#nt-dev', v));
+    const prefs = await D.Store.notifyPrefs();
+    const box = $('#nt-top', v);
+    if (!prefs) { box.innerHTML = '<div class="card-head"><h2>Chủ đề</h2></div><p class="small">Máy chủ chưa cập nhật (SQL 24). Liên hệ Quản lý.</p>'; return; }
+    const get = (t, k) => { const r = prefs.find(x => x.topic === t); return r ? !!r[k] : prefDefault(t); };
+    box.innerHTML = `<div class="card-head"><h2>Chủ đề</h2></div>
+      <div class="nt2-prefs"><div class="nt2-ph"><span></span><span></span><span>Trong app</span><span>Điện thoại</span></div>
+      ${Object.entries(TOPICS).filter(([, t]) => !t.hide).map(([k, t]) => `<div class="nt2-pr" data-topic="${k}">
+        <span class="nt2-ic" style="--c:${t.c}">${svg(t.ic)}</span><span class="nt2-pt"><b>${esc(t.t)}</b><span class="small">${esc(t.d)}</span></span>
+        <label class="nt2-sw"><input type="checkbox" data-k="in_app" ${get(k, 'in_app') ? 'checked' : ''} aria-label="${esc(t.t)}: nhận trong app"><i></i></label>
+        <label class="nt2-sw"><input type="checkbox" data-k="push" ${get(k, 'in_app') && get(k, 'push') ? 'checked' : ''} ${get(k, 'in_app') ? '' : 'disabled'} aria-label="${esc(t.t)}: đẩy lên điện thoại"><i></i></label></div>`).join('')}</div>
+      <p class="small" style="margin:10px 0 0">Tắt "Trong app" thì không nhận tin chủ đề đó nữa. Đơn hàng và Thu chi mặc định chỉ bật cho Quản lý.</p>`;
+    box.addEventListener('change', async e => {
+      const row = e.target.closest('[data-topic]'); if (!row) return;
+      const a = $('[data-k="in_app"]', row), p = $('[data-k="push"]', row);
+      if (e.target === a) { p.disabled = !a.checked; if (!a.checked) p.checked = false; else p.checked = true; }
+      try { await D.Store.setNotifyPref(row.dataset.topic, a.checked, p.checked); prefs.splice(0, prefs.length, ...prefs.filter(x => x.topic !== row.dataset.topic), { topic: row.dataset.topic, in_app: a.checked, push: p.checked }); D.toast('Đã lưu'); }
+      catch (x) { D.toast(x.message || String(x), 'bad'); }
+    });
+  }
+  async function device(box) {
+    const head = '<div class="card-head"><h2>Trên máy này</h2></div>';
+    let st, btns = '';
+    if (isDemo()) st = 'Bản chạy thử không gửi thông báo đẩy.';
+    else if (!pushOk()) st = isIOS() && !standalone() ? 'Trên iPhone, thông báo đẩy chỉ chạy khi mở LeanDMS từ Màn hình chính. Bấm nút Chia sẻ của Safari, chọn "Thêm vào MH chính", mở app từ biểu tượng đó rồi quay lại trang này.' : 'Trình duyệt này không hỗ trợ thông báo đẩy. Dùng Chrome, Edge, Safari bản mới.';
+    else if (Notification.permission === 'denied') st = 'Bạn đã chặn thông báo cho LeanDMS. Mở Cài đặt của máy (hoặc biểu tượng ổ khoá trên thanh địa chỉ), bật Thông báo rồi tải lại trang.';
+    else if (await pushSub()) { st = `<b class="nt2-on">Đang nhận thông báo</b> trên ${esc(deviceName())}.`; btns = '<button type="button" class="btn" data-test>Gửi thử</button><button type="button" class="btn" data-off>Tắt trên máy này</button>'; }
+    else { st = 'Máy này chưa nhận thông báo đẩy.'; btns = '<button type="button" class="btn primary" data-on>Bật thông báo trên máy này</button>'; }
+    const devs = isDemo() ? [] : await D.Store.pushDevices();
+    box.innerHTML = `${head}<p>${st}</p>${btns ? `<div class="nt2-ban-b" style="margin-top:10px">${btns}</div>` : ''}
+      ${devs.length ? `<h3 class="nt2-day" style="margin-top:16px">Các máy của bạn đang nhận (${devs.length})</h3><ul class="nt2-devs">${devs.map(d => `<li>${svg('phone')}<span>${esc(d.device || 'Máy')}</span><span class="small">${d.last_ok_at ? 'Nhận lần cuối ' + ago(d.last_ok_at) : 'Bật ' + ago(d.created_at)}</span></li>`).join('')}</ul>` : ''}`;
+    const on = $('[data-on]', box), off = $('[data-off]', box), test = $('[data-test]', box);
+    if (on) on.onclick = async () => { on.disabled = true; try { await D.pushEnable(); D.toast('Đã bật thông báo trên máy này'); } catch (e) { D.toast(e.message || String(e), 'bad'); } device(box); };
+    if (off) off.onclick = async () => { await D.pushDisable(); D.toast('Đã tắt trên máy này'); device(box); };
+    if (test) test.onclick = async () => { test.disabled = true; if (await D.attempt(() => D.Store.pushTest(), 'Đã gửi, chờ vài giây')) setTimeout(() => { test.disabled = false; }, 3000); else test.disabled = false; };
   }
 
   D.routes.viec = v => todo(v);
   D.routes['hoat-dong'] = (v, parts, params) => (parts[0] === 'phan-tich' ? D.activityAnalysis(v) : activities(v, params));
-  D.routes['hop-thu'] = v => inbox(v);
+  D.routes['hop-thu'] = (v, parts) => (parts[0] === 'cai-dat' ? settings(v) : inbox(v));
 })();

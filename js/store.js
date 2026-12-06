@@ -359,6 +359,13 @@
         else chk(await sb.from('followers').delete().match({ model, res_id, profile_id: u }).select());
       },
       async markRead(ids) { const q = sb.from('notifications').update({ read: true }); chk(await (ids ? q.in('id', ids) : q.eq('read', false)).select()); },
+      // 1.1.24 (SQL 24): chọn chủ đề nhận, máy nhận thông báo đẩy
+      async notifyPrefs() { const r = await sb.from('notify_prefs').select('topic, in_app, push'); if (r.error) return null; return r.data; },
+      async setNotifyPref(topic, in_app, push) { chk(await sb.from('notify_prefs').upsert({ topic, in_app, push, updated_at: new Date().toISOString() }, { onConflict: 'profile_id,topic' }).select()); },
+      async pushDevices() { const r = await sb.from('push_subs').select('endpoint, device, created_at, last_ok_at'); return r.error ? [] : r.data; },
+      async pushSubscribe(sub, device) { const k = sub.keys || {}; chk(await sb.rpc('push_subscribe', { p_endpoint: sub.endpoint, p_p256dh: k.p256dh || '', p_auth: k.auth || '', p_device: device || '' })); },
+      async pushUnsubscribe(endpoint) { chk(await sb.rpc('push_unsubscribe', { p_endpoint: endpoint })); },
+      async pushTest() { chk(await sb.rpc('push_test')); },
       async reopenPeriod(id) { chk(await sb.from('period_closings').delete().eq('id', id).select().single()); },
 
       async exportAll() {
@@ -1718,6 +1725,12 @@
         save();
       },
       async markRead(ids) { need(true); db.notifications.forEach(n => { if (n.profile_id === uid && (!ids || ids.includes(n.id))) n.read = true; }); save(); },
+      async notifyPrefs() { return (db.notify_prefs || []).filter(x => x.profile_id === uid); },
+      async setNotifyPref(topic, in_app, push) { need(true); db.notify_prefs = (db.notify_prefs || []).filter(x => !(x.profile_id === uid && x.topic === topic)); db.notify_prefs.push({ profile_id: uid, topic, in_app, push }); save(); },
+      async pushDevices() { return []; },
+      async pushSubscribe() { throw new Error('Bản chạy thử không gửi thông báo đẩy. Mở app thật để bật.'); },
+      async pushUnsubscribe() {},
+      async pushTest() { throw new Error('Bản chạy thử không gửi thông báo đẩy.'); },
       async exportAll() { need(isMgr()); const { seq, version, ...rest } = db; return clone(rest); }
     };
     return audited(api);
