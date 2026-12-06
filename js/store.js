@@ -189,7 +189,16 @@
       async user() { const { data } = await sb.auth.getSession(); return data.session?.user || null; },
       onAuth(cb) { sb.auth.onAuthStateChange(ev => cb(ev)); },
       async signIn(email, password, remember = true) { setRemember(remember); chk(await sb.auth.signInWithPassword({ email: email.trim(), password })); this.logEvent('dang_nhap'); },
-      async signOut() { await this.logEvent('dang_xuat'); await sb.auth.signOut(); },
+      async signOut() {
+        await this.logEvent('dang_xuat');
+        // 1.1.24: máy dùng chung thì người sau không nhận thông báo của người trước
+        try {
+          const reg = 'serviceWorker' in navigator && await navigator.serviceWorker.getRegistration();
+          const sub = reg && reg.pushManager && await reg.pushManager.getSubscription();
+          if (sub) { await sb.rpc('push_unsubscribe', { p_endpoint: sub.endpoint }); await sub.unsubscribe(); }
+        } catch (_) { /* bỏ qua: vẫn đăng xuất */ }
+        await sb.auth.signOut();
+      },
       // ----- Nhật ký hệ thống: dòng thay đổi dữ liệu do trigger trong cơ sở dữ liệu ghi; ở đây chỉ đọc và ghi sự kiện giao diện -----
       async auditList({ limit = 500, before } = {}) { let q = sb.from('audit_log').select('*').order('id', { ascending: false }).limit(limit); if (before) q = q.lt('id', before); return chk(await q); },
       async logEvent(action, detail) { try { await sb.rpc('log_event', { p_action: action, p_detail: detail || null }); } catch (_) { /* chưa tạo bảng nhật ký thì bỏ qua, không chặn thao tác */ } },

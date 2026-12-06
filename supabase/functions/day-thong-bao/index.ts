@@ -55,6 +55,8 @@ Deno.serve(async (req) => {
   const { id } = await req.json().catch(() => ({ id: 0 }));
   const { data: n } = await db.from("notifications").select("*").eq("id", Number(id) || 0).maybeSingle<Notif>();
   if (!n || (n as unknown as { is_trial?: boolean }).is_trial) return Response.json({ sent: 0 });
+  const { data: me } = await db.from("profiles").select("active").eq("id", n.profile_id).maybeSingle();
+  if (!me?.active) return Response.json({ sent: 0 });
   const [{ data: subs }, { data: author }, { count }] = await Promise.all([
     db.from("push_subs").select("id, endpoint, p256dh, auth, fail_count").eq("profile_id", n.profile_id),
     n.author_id && n.author_id !== n.profile_id ? db.from("profiles").select("full_name").eq("id", n.author_id).maybeSingle() : Promise.resolve({ data: null }),

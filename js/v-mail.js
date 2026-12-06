@@ -477,7 +477,7 @@
   D.notifTopic = topicOf;
   const notifHref = n => (n.model === 'payment' ? '#/cong-no/phieu?loai=thu' : D.resHref(n.model, n.res_id) || '#/hop-thu');
   D.notifHref = notifHref;
-  const prefDefault = t => !(TOPICS[t]?.mgr) || S.me?.role === 'quan_ly';
+  const prefDefault = () => true;
   const isDemo = () => D.Store?.mode === 'demo';
   const pushOk = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const isIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -591,11 +591,11 @@
     const get = (t, k) => { const r = prefs.find(x => x.topic === t); return r ? !!r[k] : prefDefault(t); };
     box.innerHTML = `<div class="card-head"><h2>Chủ đề</h2></div>
       <div class="nt2-prefs"><div class="nt2-ph"><span></span><span></span><span>Trong app</span><span>Điện thoại</span></div>
-      ${Object.entries(TOPICS).filter(([, t]) => !t.hide).map(([k, t]) => `<div class="nt2-pr" data-topic="${k}">
+      ${Object.entries(TOPICS).filter(([, t]) => !t.hide && (!t.mgr || S.me?.role === 'quan_ly')).map(([k, t]) => `<div class="nt2-pr" data-topic="${k}">
         <span class="nt2-ic" style="--c:${t.c}">${svg(t.ic)}</span><span class="nt2-pt"><b>${esc(t.t)}</b><span class="small">${esc(t.d)}</span></span>
         <label class="nt2-sw"><input type="checkbox" data-k="in_app" ${get(k, 'in_app') ? 'checked' : ''} aria-label="${esc(t.t)}: nhận trong app"><i></i></label>
         <label class="nt2-sw"><input type="checkbox" data-k="push" ${get(k, 'in_app') && get(k, 'push') ? 'checked' : ''} ${get(k, 'in_app') ? '' : 'disabled'} aria-label="${esc(t.t)}: đẩy lên điện thoại"><i></i></label></div>`).join('')}</div>
-      <p class="small" style="margin:10px 0 0">Tắt "Trong app" thì không nhận tin chủ đề đó nữa. Đơn hàng và Thu chi mặc định chỉ bật cho Quản lý.</p>`;
+      <p class="small" style="margin:10px 0 0">Tắt "Trong app" thì không nhận tin chủ đề đó nữa.${S.me?.role === 'quan_ly' ? ' Đơn hàng và Thu chi chỉ Quản lý nhận.' : ''}</p>`;
     box.addEventListener('change', async e => {
       const row = e.target.closest('[data-topic]'); if (!row) return;
       const a = $('[data-k="in_app"]', row), p = $('[data-k="push"]', row);

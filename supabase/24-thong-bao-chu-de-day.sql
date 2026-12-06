@@ -4,9 +4,9 @@
 -- 1. Mỗi thông báo có chủ đề (cột topic):
 --      viec      Việc của tôi: giao việc, nhắc tên, duyệt giá, báo xong việc
 --      theo_doi  Chứng từ tôi theo dõi: tin nhắn, thay đổi trên chứng từ mình tạo, mình theo dõi
---      don_hang  Đơn hàng toàn công ty: đơn chốt, xuất kho, đã giao, huỷ (mặc định bật cho Quản lý)
+--      don_hang  Đơn hàng toàn công ty: đơn chốt, xuất kho, đã giao, huỷ (chỉ Quản lý)
 --      gop_y     Góp ý: góp ý mới (Quản lý), đổi trạng thái, trả lời (người góp ý và Quản lý)
---      thu_chi   Thu chi: phiếu thu, phiếu chi mới (mặc định bật cho Quản lý)
+--      thu_chi   Thu chi: phiếu thu, phiếu chi mới (chỉ Quản lý)
 --      he_thong  Tin hệ thống (gửi thử), luôn bật
 -- 2. notify_prefs: mỗi người tự bật, tắt từng chủ đề, riêng "trong app" và "đẩy lên điện thoại". Chưa chọn thì theo mặc định ở trên.
 --    Tắt "trong app" thì không tạo thông báo, nên cũng không đẩy.
@@ -65,9 +65,9 @@ end $$;
 -- ===== 4. Có nhận chủ đề này không =====
 create or replace function public.notify_on(p_profile uuid, p_topic text, p_channel text) returns boolean
 language sql stable security definer set search_path = public as $$
-  select coalesce(
-    (select case when p_channel = 'push' then n.in_app and n.push else n.in_app end from notify_prefs n where n.profile_id = p_profile and n.topic = p_topic),
-    case when p_topic in ('don_hang', 'thu_chi') then exists (select 1 from profiles p where p.id = p_profile and p.role = 'quan_ly') else true end)
+  -- Đơn hàng toàn công ty, Thu chi: chỉ Quản lý nhận (nhân viên tự bật cũng không nhận)
+  select case when p_topic in ('don_hang', 'thu_chi') and not exists (select 1 from profiles p where p.id = p_profile and p.role = 'quan_ly') then false
+    else coalesce((select case when p_channel = 'push' then n.in_app and n.push else n.in_app end from notify_prefs n where n.profile_id = p_profile and n.topic = p_topic), true) end
 $$;
 revoke execute on function public.notify_on(uuid, text, text) from public, anon;
 grant execute on function public.notify_on(uuid, text, text) to authenticated;
@@ -115,7 +115,7 @@ begin
   select p.id, 'order', new.id, new.code || ' · ' || new.partner_name, 'order',
          v_txt || ' · ' || public.vnd(new.total) || coalesce(' · NV ' || nullif(v_sales, ''), ''), v_actor, 'don_hang'
   from profiles p
-  where p.active and p.id is distinct from v_actor and public.notify_on(p.id, 'don_hang', 'app')
+  where p.active and p.role = 'quan_ly' and p.id is distinct from v_actor and public.notify_on(p.id, 'don_hang', 'app')
     and not exists (select 1 from followers f where f.model = 'order' and f.res_id = new.id and f.profile_id = p.id);
   return null;
 end $$;
@@ -132,8 +132,7 @@ begin
          case when new.direction = 'chi' then 'Phiếu chi ' else 'Phiếu thu ' end || public.vnd(new.amount)
            || case new.method when 'tien_mat' then ' · Tiền mặt' when 'chuyen_khoan' then ' · Chuyển khoản' else '' end, v_actor, 'thu_chi'
   from profiles p
-  where p.active and p.id is distinct from v_actor and public.notify_on(p.id, 'thu_chi', 'app')
-    and (new.direction = 'thu' or p.role = 'quan_ly');
+  where p.active and p.role = 'quan_ly' and p.id is distinct from v_actor and public.notify_on(p.id, 'thu_chi', 'app');
   return null;
 end $$;
 drop trigger if exists notif_payment_a on public.payments;
@@ -182,7 +181,7 @@ create or replace function public.notif_push() returns trigger language plpgsql 
 declare v_secret text;
 begin
   if new.is_trial then return null; end if;
-  if not exists (select 1 from push_subs s where s.profile_id = new.profile_id) then return null; end if;
+  if not exists (select 1 from push_subs s join profiles p on p.id = s.profile_id and p.active where s.profile_id = new.profile_id) then return null; end if;
   if new.topic <> 'he_thong' and not public.notify_on(new.profile_id, new.topic, 'push') then return null; end if;
   select decrypted_secret into v_secret from vault.decrypted_secrets where name = 'leandms_cron_secret';
   if v_secret is null then return null; end if;
