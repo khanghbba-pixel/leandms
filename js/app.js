@@ -227,20 +227,22 @@
     as.forEach(a => { a.classList.toggle('on', a === hit); if (a === hit) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     if (hit) { const box = $('.msub-in', nav); box.scrollLeft = Math.max(0, hit.offsetLeft - (box.clientWidth - hit.offsetWidth) / 2); }
   }
-  // Thanh dưới (điện thoại, bản 8.6): 5 mục cố định; sáng mục khớp phần đầu đường dẫn, không khớp mục nào thì sáng "Khác"
-  function markTab() {
+  // Thanh dưới (điện thoại): Trang chủ + 3 mục của phân hệ đang mở + Khác (bản 1.1.24, D.TABS trong modules.js).
+  // Sáng mục có đường dẫn khớp dài nhất; không khớp mục nào thì sáng "Khác".
+  function markTab(mod) {
     const dock = $('.dock'); if (!dock) return;
     const path = location.hash.replace(/^#\/?/, '').split('?')[0];
-    const tabs = D.TABS();
-    const hit = t => t.m.some(m => m === '' ? path === '' : path === m || path.startsWith(m + '/'));
-    let on = tabs.findIndex(hit); if (on < 0) on = tabs.length - 1;
+    const tabs = D.TABS(mod, path);
+    let on = -1, len = -1;
+    tabs.forEach((t, i) => { if (t.last) return;
+      [t.h, ...(t.m || [])].forEach(h => { const hit = h === '' ? path === '' : path === h || path.startsWith(h + '/'); if (hit && h.length > len) { on = i; len = h.length; } }); });
+    if (on < 0) on = tabs.length - 1;
     const al = D.myAlerts(), n = al.due + al.unread;
     // Bản 9.2: tab Khách hàng / Đơn hàng có chấm đỏ khi có việc gấp (nợ quá hạn, đơn quá hạn), số = việc gấp
     let fi = []; try { fi = D.focusItems ? D.focusItems() : []; } catch (e) { fi = []; }
     const tabN = k => D.sum(fi.filter(x => x.tab === k && x.sev !== 'info'), 'n');
-    const tabK = ['', 'kh', 'don'];
     dock.style.gridTemplateColumns = `repeat(${tabs.length},1fr)`;
-    dock.innerHTML = tabs.map((t, i) => `<a href="#/${t.h}" class="${i === on ? 'on' : ''}" ${i === on ? 'aria-current="page"' : ''}>${D.tic(t.i)}${i === 0 && n && on !== 0 ? `<i class="dock-n">${n > 99 ? '99+' : n}</i>` : ''}${tabK[i] && i !== on && tabN(tabK[i]) ? `<i class="dock-n">${tabN(tabK[i]) > 99 ? '99+' : tabN(tabK[i])}</i>` : ''}<span>${esc(t.t)}</span></a>`).join('');
+    dock.innerHTML = tabs.map((t, i) => `<a href="#/${t.h}" class="${i === on ? 'on' : ''}" ${i === on ? 'aria-current="page"' : ''}>${D.tic(t.i)}${i === 0 && n && on !== 0 ? `<i class="dock-n">${n > 99 ? '99+' : n}</i>` : ''}${t.k && i !== on && tabN(t.k) ? `<i class="dock-n">${tabN(t.k) > 99 ? '99+' : tabN(t.k)}</i>` : ''}<span>${esc(t.t)}</span></a>`).join('');
     // Đang ở form sửa / tạo bản ghi thì ẩn nút + để không che nút Lưu
     document.body.classList.toggle('in-form', /\/(moi|\d+)(\/|$|\?)/.test(location.hash));
   }
@@ -267,7 +269,7 @@
     const page = parts[0] || '';
     const mod = D.moduleOf(page);
     moduleBar(mod);
-    markTab();
+    markTab(mod);
     document.body.classList.toggle('at-home', !page);
     document.body.classList.toggle('at-khac', page === 'khac');
     const two = parts.slice(0, 2).join('/');

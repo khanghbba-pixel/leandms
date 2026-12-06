@@ -118,15 +118,32 @@
     target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.500"/>'
   };
   D.tic = (k, cls = '') => `<svg class="tic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${TI[k]}</svg>`;
-  // Thanh dưới (bản 8.6, theo app CRM anh Hai gửi): 5 mục cố định, không đổi theo module, để luôn biết mình đang ở đâu.
-  // m = trang (phần đầu đường dẫn) làm sáng mục đó; trang không thuộc 4 mục đầu thì sáng "Khác".
-  D.TABS = () => [
-    { t: 'Trang chủ', h: '', i: 'today', m: [''] },
-    { t: 'Khách hàng', h: 'khach-hang', i: 'people', m: ['khach-hang', 'lien-he/khach-hang'] },
-    { t: 'Đơn hàng', h: 'ban-hang', i: 'order', m: ['ban-hang', 'don-hang'] },
-    { t: 'Hàng hóa', h: 'san-pham', i: 'box', m: ['san-pham'] },
-    { t: 'Khác', h: 'khac', i: 'more', m: [] }
-  ];
+  // Thanh dưới (điện thoại). Bản 8.6: 5 mục cố định. bản 1.1.24 (anh Hai): 3 mục giữa đổi theo phân hệ đang mở,
+  // "Trang chủ" và "Khác" luôn đứng yên ở hai đầu để không bị lạc. Trang chủ, Khác và phân hệ chưa khai ở đây thì dùng bộ mặc định (Bán hàng).
+  // h = đường dẫn; m = các đầu đường dẫn khác cũng làm sáng mục đó; k = khoá chấm đỏ việc gấp. Mục nào người dùng không có quyền (không có trong menu phân hệ) thì tự ẩn.
+  const DOCK = {
+    ban: [{ t: 'Khách hàng', h: 'khach-hang', i: 'people', m: ['lien-he/khach-hang'], k: 'kh' }, { t: 'Đơn hàng', h: 'ban-hang', i: 'order', m: ['don-hang'], k: 'don' }, { t: 'Hàng hóa', h: 'san-pham', i: 'box' }],
+    dash: [{ t: 'Tổng hợp', h: 'tong-quan', i: 'chart' }, { t: 'Bán hàng', h: 'tong-quan/ban-hang', i: 'order' }, { t: 'Công nợ', h: 'tong-quan/cong-no', i: 'wallet' }],
+    cv: [{ t: 'Việc', h: 'viec', i: 'check' }, { t: 'Hoạt động', h: 'hoat-dong', i: 'clock' }, { t: 'Hộp thư', h: 'hop-thu', i: 'mail' }],
+    lh: [{ t: 'Liên hệ', h: 'lien-he', i: 'people' }, { t: 'Khách', h: 'lien-he/khach-hang', i: 'user' }, { t: 'NCC', h: 'lien-he/nha-cung-cap', i: 'cart' }],
+    mua: [{ t: 'Đơn mua', h: 'mua-hang', i: 'cart' }, { t: 'Chi tiết', h: 'mua-hang/chi-tiet', i: 'list' }, { t: 'NCC', h: 'nha-cung-cap', i: 'people' }],
+    kho: [{ t: 'Kho', h: 'kho', i: 'box' }, { t: 'Phiếu xuất', h: 'kho/phieu-xuat', i: 'out' }, { t: 'Phiếu nhập', h: 'kho/phieu-nhap', i: 'in' }],
+    kt: [{ t: 'Kế toán', h: 'ke-toan', i: 'wallet' }, { t: 'Phải thu', h: 'cong-no', i: 'people' }, { t: 'Thu chi', h: 'cong-no/phieu', i: 'cash' }],
+    lt: [{ t: 'Check-in', h: 'vieng-tham/chon', i: 'pin' }, { t: 'Viếng thăm', h: 'vieng-tham', i: 'list' }, { t: 'KPI', h: 'luong-thuong/kpi', i: 'target' }],
+    bh: [{ t: 'Bảo hành', h: 'bao-hanh', i: 'shield' }, { t: 'Kanban', h: 'bao-hanh/kanban', i: 'list' }, { t: 'Tra cứu', h: 'bao-hanh/tra-cuu', i: 'search' }],
+    cd: [{ t: 'Tài khoản', h: 'tai-khoan', i: 'user' }, { t: 'Thành viên', h: 'thanh-vien', i: 'people' }, { t: 'Nhật ký', h: 'nhat-ky', i: 'list' }]
+  };
+  // path thuộc sẵn một mục của bộ mặc định (vd Hàng hóa, dù trang đó cũng nằm trong Kho vận) thì giữ bộ mặc định, để bấm một mục không làm chính mục đó biến mất
+  D.TABS = (mod, path = '') => {
+    let mid = DOCK.ban;
+    const inBan = DOCK.ban.some(t => [t.h, ...(t.m || [])].some(h => path === h || path.startsWith(h + '/')));
+    if (!inBan && mod && mod.k !== 'ban' && DOCK[mod.k]) {
+      const has = new Set(mod.menu.flatMap(i => (i.ch ? i.ch : [i])).map(i => i.h));
+      const own = DOCK[mod.k].filter(x => has.has(x.h) && TI[x.i]);
+      if (own.length) mid = own;
+    }
+    return [{ t: 'Trang chủ', h: '', i: 'today' }, ...mid, { t: 'Khác', h: 'khac', i: 'more', last: true }];
+  };
   // Số việc đến hạn + thông báo chưa đọc của tôi (hiện trên Trang chủ khi điện thoại không còn thanh trên)
   D.myAlerts = () => ({
     due: (S.activities || []).filter(a => a.user_id === S.me.id && D.actState(a) !== 'planned').length,

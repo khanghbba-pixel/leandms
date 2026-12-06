@@ -923,13 +923,22 @@ window.DMS.tabIntoView = b => { const bar = b.parentElement; if (!bar || bar.scr
   const vv0 = window.visualViewport;
   if (vv0) {
     let raf = 0;
+    const probe = document.createElement('i'); probe.className = 'dock-probe'; probe.setAttribute('aria-hidden', 'true');
+    probe.style.cssText = 'position:fixed;left:0;bottom:0;width:0;height:0;pointer-events:none;visibility:hidden';
+    (document.body || document.documentElement).appendChild(probe);
     const upd = () => { raf = 0;
       const kb = touch.matches ? Math.max(0, Math.round(window.innerHeight - vv0.height - vv0.offsetTop)) : 0;
       const de = document.documentElement.style;
       de.setProperty('--kb', (kb > 80 ? kb : 0) + 'px'); de.setProperty('--vvh', Math.round(vv0.height) + 'px');
       // Bản 9.6 (ảnh anh Thái: thanh dưới "lơ lửng giữa trang"): sau khi bàn phím đóng, iPhone có lúc giữ vùng layout ngắn hơn màn hình
       // nên các lớp position:fixed bottom:0 bị treo giữa trang. Đo độ lệch giữa đáy vùng nhìn thấy và đáy layout rồi dời thanh dưới, nút nổi xuống đúng đáy.
-      const gap = Math.round(vv0.offsetTop + vv0.height - window.innerHeight);
+      // bản 1.1.24 (video anh Hai 06/12: thanh dưới và mọi nút nổi biến mất hẳn): iOS 26 có lúc để offsetTop kẹt ở số lớn sau khi bàn phím đóng
+      // dù màn hình đã về chỗ cũ, nên phép dời đẩy cả thanh dưới ra ngoài màn hình. Khi không phóng to, vùng nhìn thấy chỉ lệch được trong phần
+      // layout dài hơn nó, nên kẹp offsetTop theo đó. Đáy layout đo bằng phần tử cố định thật (.dock-probe) thay vì tin innerHeight.
+      if (!probe.isConnected && document.body) document.body.appendChild(probe);
+      const lay = Math.round(probe.getBoundingClientRect().bottom) || window.innerHeight;
+      const top = Math.min(Math.max(0, vv0.offsetTop), Math.max(0, lay - vv0.height));
+      const gap = Math.round(top + vv0.height - lay);
       // Bản 1.1.21 (GY-1226-038, iOS 26): chiều ngược lại, đáy layout nằm DƯỚI đáy màn hình (offsetTop không về 0 sau khi đóng bàn phím)
       // nên thanh dưới bị đẩy tụt, chỉ còn lộ nửa icon. Lệch âm cũng dời lên, miễn là bàn phím không thật sự đang mở.
       const a = document.activeElement, kbOpen = kb > 80 && isText(a);
