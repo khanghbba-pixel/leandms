@@ -163,7 +163,7 @@
             <div><span class="k">Số lượng</span><b id="sq">${num(sum(p.items, 'qty'))}</b></div>
             <div class="cc"><span class="k">Giá trị${p.status === 'hoan_tat' ? '' : ' (ước tính)'}</span><b id="sv">${money(val)}</b></div>
             ${src ? `<a href="${srcHref(p)}"><span class="k">Chứng từ gốc</span><b>${esc(p.src_code)}</b></a>` : ''}
-            <div id="spnl" ${pnl ? '' : 'hidden'}><span class="k">Tính vào chi phí</span><b class="owe">${money(val)}</b></div>
+            <div id="spnl" class="gm" ${pnl ? '' : 'hidden'}><span class="k">Tính vào chi phí</span><b class="owe">${money(val)}</b></div>
           </div>
           <fieldset class="fs"><legend>Thông tin phiếu</legend>
             <label class="frow"><span>Lý do</span><span class="fval"><select name="reason" ${editable && !linked ? '' : 'disabled'}>${reasons.map(([k, r]) => `<option value="${k}" ${k === p.reason ? 'selected' : ''}>${esc(r.label)}</option>`).join('')}</select></span></label>
@@ -645,7 +645,7 @@
         { key: 'lot', label: 'Lô', get: m => m.lot || '' },
         { key: 'kind', label: 'Loại', get: m => D.MOVE[m.kind] || m.kind, render: m => D.pill(D.MOVE[m.kind] || m.kind, m.qty > 0 ? 'var(--good)' : 'var(--orange)') },
         { key: 'qty', label: 'Số lượng', get: m => Number(m.qty), align: 'r', sum: true, fmt: n => (n > 0 ? '+' : '') + num(n), render: m => `<b class="${m.qty < 0 ? 'neg' : 'pos'}">${m.qty > 0 ? '+' : ''}${num(m.qty)}</b>` },
-        ...(D.isMgr() ? [{ key: 'cost', label: 'Giá vốn', get: m => Number(m.unit_cost), align: 'r', fmt: money, cls: 'muted' },
+        ...(D.canSeeMargin() ? [{ key: 'cost', label: 'Giá vốn', get: m => Number(m.unit_cost), align: 'r', fmt: money, cls: 'muted' },
           { key: 'value', label: 'Giá trị', get: m => Math.round(m.qty * m.unit_cost), align: 'r', sum: true }] : []),
         { key: 'note', label: 'Ghi chú', get: m => m.note, optional: 'hide', cls: 'clip' },
         { key: 'by', label: 'Người làm', get: m => D.nameOf(m.created_by), optional: 'hide' }
@@ -704,7 +704,7 @@
         { key: 'toa', label: 'Tên trên toa', get: p => p.invoice_name || '', optional: 'hide', cls: 'clip' },
         { key: 'unit', label: 'Đơn vị', get: p => p.unit, optional: 'hide' },
         { key: 'price', label: 'Giá bán', get: p => Number(p.price), align: 'r', fmt: money },
-        ...(mgr ? [{ key: 'cost', label: 'Giá vốn', get: p => Number(p.cost), align: 'r', fmt: money, cls: 'muted' }, { key: 'margin', label: 'Biên lãi', get: p => (p.price ? Math.round((p.price - p.cost) / p.price * 1000) / 10 : 0), align: 'r', fmt: n => String(n).replace('.', ',') + '%', optional: 'hide' }] : []),
+        ...(D.canSeeMargin() ? [{ key: 'cost', label: 'Giá vốn', get: p => Number(p.cost), align: 'r', fmt: money, cls: 'muted' }, { key: 'margin', label: 'Biên lãi', get: p => (p.price ? Math.round((p.price - p.cost) / p.price * 1000) / 10 : 0), align: 'r', fmt: n => String(n).replace('.', ',') + '%', optional: 'hide' }] : []),
         { key: 'qty', label: 'Tồn', get: p => (D.isService(p) ? 0 : D.calc.qty(p.id)), align: 'r', sum: true, fmt: num, render: p => (D.isService(p) ? '<span class="muted">-</span>' : `<b class="${D.calc.qty(p.id) < 0 ? 'owe' : ''}">${num(D.calc.qty(p.id))}</b>`) },
         { key: 'min', label: 'Tối thiểu', get: p => Number(p.min_qty), align: 'r', fmt: num, cls: 'muted', render: p => (D.isService(p) ? '' : num(p.min_qty)) },
         ...(D.isMgr() ? [{ key: 'value', label: 'Giá trị tồn', get: p => D.calc.value(p, D.calc.qty(p.id)), align: 'r', sum: true, metaSum: true }] : []),
@@ -751,7 +751,7 @@
         ${chip('Bán bình quân 90 ngày', s90.length ? money(wavg(s90)) : '-', s90.length ? `${num(s90.length)} lần · ${num(D.sum(s90, 'qty'))} ${esc(p.unit)}` : 'chưa bán')}
         ${chip('Bán gần nhất', sales.length ? money(last(sales).net) : '-', sales.length ? fmtDate(last(sales).date) : '')}
         ${chip('Mua gần nhất', buys.length ? money(last(buys).net) : '-', buys.length ? fmtDate(last(buys).date) : '')}
-        ${mgr ? chip('Giá vốn hiện tại', money(p.cost)) : ''}
+        ${D.canSeeMargin() ? chip('Giá vốn hiện tại', money(p.cost)) : ''}
       </div>
       <h2 style="margin-top:16px">Giá bình quân theo tháng</h2><div class="phchart"></div>
       <h2 style="margin-top:18px">Từng lần thay đổi</h2>
@@ -789,7 +789,7 @@
         <div><span class="k">Tồn hiện tại · ${esc(st.label)}</span><b>${num(q)} ${esc(p.unit)}</b></div>
         <div><span class="k">Dự báo</span><b>${num(q - pendOut + pendIn)}</b><small class="muted">chờ xuất ${num(pendOut)} · chờ nhập ${num(pendIn)}</small></div>
         <div class="cc"><span class="k">Giá trị tồn</span><b>${money(D.calc.value(p, q))}</b></div>
-        ${mgr ? `<div><span class="k">Doanh số</span><b>${money(rev)}</b><small class="muted">lãi gộp ${money(rev - cogs)}</small></div>` : ''}
+        ${mgr ? `<div><span class="k">Doanh số</span><b>${money(rev)}</b>${D.canSeeMargin() ? `<small class="muted">lãi gộp ${money(rev - cogs)}</small>` : ''}</div>` : ''}
       </div>`;
       renderTab = (k, el) => {
         if (k === 'chat') { D.chatter(el, 'product', id, `[${p.sku}] ${p.name}`); return; }
@@ -822,7 +822,7 @@
         { key: 'categ_id', label: 'Danh mục', type: 'select', num: true, options: [['', 'Chưa có danh mục'], ...D.categOptions()] },
         { key: 'invoice_name', label: 'Tên trên toa', wide: true, placeholder: 'Tên in trên toa hàng, hoá đơn' },
         { key: 'price', label: 'Giá bán', type: 'money' },
-        ...(mgr ? [{ key: 'cost', label: used ? 'Giá vốn (tự tính)' : 'Giá vốn', type: 'money' }] : []),
+        ...(D.canSeeMargin() ? [{ key: 'cost', label: used ? 'Giá vốn (tự tính)' : 'Giá vốn', type: 'money' }] : []),
         { key: 'min_qty', label: 'Tồn tối thiểu', type: 'qty', hideIf: r => r.kind === 'dich_vu' }, { key: 'tracking', label: 'Theo dõi', type: 'select', options: [['none', 'Không theo lô / số serial'], ['lot', 'Theo số lô / số serial']], hideIf: r => r.kind === 'dich_vu' },
         { key: 'warranty_months', label: 'Bảo hành (tháng)', type: 'qty', placeholder: '0 = không bảo hành', hideIf: r => r.kind === 'dich_vu' },
         { key: 'active', label: 'Trạng thái', type: 'check', checkLabel: 'Đang bán' }
@@ -860,7 +860,7 @@
         <label class="field"><span>Đơn vị tính</span><input name="unit" value="${esc(p.unit)}" placeholder="cái, hộp, kg..."></label>
         <label class="field wide"><span>Tên sản phẩm</span><input name="name" required value="${esc(p.name)}"></label>
         <label class="field"><span>Giá bán</span><input name="price" class="money" inputmode="numeric" value="${D.fmtMoneyInput(p.price)}" placeholder="0"></label>
-        <label class="field"><span>Giá vốn${used ? ' (tự tính, chỉ sửa khi cần)' : ''}</span><input name="cost" class="money" inputmode="numeric" value="${D.fmtMoneyInput(p.cost)}" placeholder="0"></label>
+        <label class="field gm"><span>Giá vốn${used ? ' (tự tính, chỉ sửa khi cần)' : ''}</span><input name="cost" class="money" inputmode="numeric" value="${D.fmtMoneyInput(p.cost)}" placeholder="0"></label>
         <label class="field"><span>Tồn tối thiểu (cảnh báo)</span><input name="min_qty" class="money qty" inputmode="decimal" value="${esc(String(p.min_qty).replace('.', ','))}"></label>
         <label class="check" style="align-self:end;padding-bottom:10px"><input type="checkbox" name="active" ${p.active ? 'checked' : ''}> Đang bán</label>
         ${isNew ? '<p class="small wide" style="margin:0">Có sẵn hàng tồn? Sau khi lưu, lập "Phiếu nhập khác" lý do tồn đầu kỳ để đưa số lượng vào kho.</p>' : ''}</div>`,

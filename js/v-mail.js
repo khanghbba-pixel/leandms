@@ -232,7 +232,12 @@
       const na = $('[data-newact]', host); if (na) na.onclick = () => D.activitySheet({ model, res_id, res_name: res_name || resNameOf(model, res_id), onDone: draw });
       $('[data-fol]', host).onclick = async () => { if (await D.attempt(() => D.Store.follow(model, res_id, !mine), mine ? 'Đã bỏ theo dõi' : 'Đã theo dõi')) after(draw); };
       const pop = $('.fol-pop', host), fb = $('[data-fols]', host);
-      fb.onclick = e => { e.stopPropagation(); pop.hidden = !pop.hidden; fb.setAttribute('aria-expanded', String(!pop.hidden)); };
+      fb.onclick = e => {
+        e.stopPropagation(); pop.hidden = !pop.hidden; fb.setAttribute('aria-expanded', String(!pop.hidden));
+        // Góp ý anh Hai 06/12: trên điện thoại khung tràn mép trái. Mở ra mà lọt khỏi màn thì neo trái nút
+        pop.style.left = pop.style.right = '';
+        if (!pop.hidden && pop.getBoundingClientRect().left < 8) { pop.style.left = '0'; pop.style.right = 'auto'; }
+      };
       pop.addEventListener('click', e => e.stopPropagation());
       $$('[data-unf]', host).forEach(b => { b.onclick = async () => { if (await D.attempt(() => D.Store.follow(model, res_id, false, b.dataset.unf))) after(draw); }; });
       const af = $('[data-addf]', host); if (af) af.onchange = async () => { if (af.value && await D.attempt(() => D.Store.follow(model, res_id, true, af.value), 'Đã thêm người theo dõi')) after(draw); };

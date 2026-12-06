@@ -198,6 +198,8 @@
     const mine = new Set(S.customers.filter(c => c.salesperson_id === me).map(c => c.id));
     S.orders.filter(o => D.salesOf(o) === me && o.partner_id).forEach(o => mine.add(o.partner_id));
     visits().filter(x => x.profile_id === me && x.customer_id).forEach(x => mine.add(x.customer_id));
+    // Video anh Hai 06/12: Quản lý không phụ trách khách nào thì tab Khách của tôi luôn trống, mở sẵn Tất cả
+    if (!mine.size && st.tab === 'cua_toi' && !st.tabSet) st.tab = 'tat_ca';
     const lastV = {}; visits().forEach(x => { if (x.customer_id && (!lastV[x.customer_id] || x.check_in_at > lastV[x.customer_id].check_in_at)) lastV[x.customer_id] = x; });
     v.innerHTML = `<div class="page-head"><div><h1>Check-in khách hàng</h1><p class="sub">Chọn khách để check-in. Check-in phải đứng tại cửa hàng (cách vị trí đã ghim tối đa ${num(policy().visit_radius_m ?? 10)} m cộng sai số GPS). Bấm Bản đồ để mở Google Maps.</p></div>
         <div class="acts"><a class="btn" href="#/vieng-tham/bao-cao">Báo cáo viếng thăm</a></div></div>
@@ -223,7 +225,7 @@
     };
     $('#pq', v).oninput = e => { st.q = e.target.value; draw(); };
     $$('[data-t]', v).forEach(b => { b.onclick = async () => {
-      st.tab = b.dataset.t; $$('[data-t]', v).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      st.tab = b.dataset.t; st.tabSet = true; $$('[data-t]', v).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
       if (st.tab === 'gan' && !here) { try { here = await getPos(); } catch (e) { D.toast(e.message, 'bad'); } }
       draw();
     }; });

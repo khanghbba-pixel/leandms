@@ -34,7 +34,7 @@
 
   // ================= Lời lỗ theo kỳ =================
   function profitLoss(v) {
-    if (!D.isMgr()) return D.go('ban-hang');
+    if (!D.canSeeMargin()) return D.go(D.isMgr() ? 'ke-toan' : 'ban-hang');   // bản 9.2: chỉ tài khoản có cờ Xem lợi nhuận
     const st = D.filter('pl', { mode: 'thang', key: '' });
     const list = periods(st.mode);
     const cur = list.find(p => p.key === st.key) || list[0];
@@ -119,9 +119,9 @@
       sub: 'Ghi lại số liệu lời lỗ của kỳ và khoá kỳ: không ai sửa, huỷ, xác nhận đơn bán hay lập, sửa phiếu thu chi có ngày trong kỳ nữa. Quản lý mở lại được nếu cần.',
       body: `<div class="totals" style="margin:0 0 12px">
           <div><span class="muted">Doanh thu thuần</span><span>${money(f.revenue)}</span></div>
-          <div><span class="muted">Lãi gộp</span><span>${money(f.gross)}</span></div>
+          ${D.canSeeMargin() ? `<div><span class="muted">Lãi gộp</span><span>${money(f.gross)}</span></div>
           <div><span class="muted">Chi phí, hao hụt, thu khác</span><span>${money(f.net - f.gross)}</span></div>
-          <div class="big"><span>${f.net >= 0 ? 'Lợi nhuận ròng' : 'Lỗ ròng'}</span><span>${money(f.net)}</span></div></div>
+          <div class="big"><span>${f.net >= 0 ? 'Lợi nhuận ròng' : 'Lỗ ròng'}</span><span>${money(f.net)}</span></div>` : ''}</div>
         ${gap ? `<div class="banner warn">${D.icon('alert')}<span>Giữa kỳ đã chốt gần nhất (đến ${fmtDate(lock)}) và kỳ này còn tháng chưa chốt; chốt kỳ này sẽ khoá luôn các ngày trước đó.</span></div>` : ''}
         ${quotes.length ? `<div class="banner warn">${D.icon('alert')}<span>${quotes.length} báo giá trong kỳ chưa xác nhận (${esc(quotes.slice(0, 4).map(o => o.code).join(', '))}${quotes.length > 4 ? '...' : ''}). Sau khi chốt, muốn xác nhận phải đổi ngày đơn sang kỳ mở.</span></div>` : ''}
         ${waitPk.length ? `<p class="small">${waitPk.length} phiếu kho còn chờ xử lý: vẫn xác nhận được sau khi chốt (ghi sổ theo ngày xác nhận).</p>` : ''}
@@ -138,6 +138,7 @@
 
   function closings(v) {
     if (!D.isMgr()) return D.go('ban-hang');
+    const gm = D.canSeeMargin();
     const lock = D.lockDate();
     const ms = monthsSince().map(monthRange).filter(m => m.to < D.today() && !(lock && m.from <= lock)).reverse();
     const next = ms[0];
@@ -152,26 +153,26 @@
         <li>Xác nhận hoặc huỷ các báo giá trong tháng.</li>
         <li>Lập đủ phiếu thu, phiếu chi (kể cả chi phí mặt bằng, lương...) có ngày trong tháng.</li>
         <li>Kiểm kê và áp dụng để hao hụt được ghi vào đúng tháng.</li>
-        <li>Xem lại <a href="#/lai-lo">Lời lỗ theo kỳ</a>.</li></ul></div>`,
+        ${gm ? '<li>Xem lại <a href="#/lai-lo">Lời lỗ theo kỳ</a>.</li>' : ''}</ul></div>`,
       rows: () => S.closings,
       defaultOrder: (a, b) => b.to_date.localeCompare(a.to_date),
-      onRow: c => { const pl = D.filter('pl', { mode: 'thang', key: '' }); pl.mode = 'thang'; pl.key = c.from_date.slice(0, 7); D.go('lai-lo'); },
+      onRow: c => { if (!gm) return; const pl = D.filter('pl', { mode: 'thang', key: '' }); pl.mode = 'thang'; pl.key = c.from_date.slice(0, 7); D.go('lai-lo'); },
       columns: [
         { key: 'label', label: 'Kỳ', get: c => c.label, render: c => `<b>${esc(c.label)}</b>`, required: true },
         { key: 'from', label: 'Từ ngày', get: c => c.from_date, fmt: fmtDate },
         { key: 'to', label: 'Đến ngày', get: c => c.to_date, fmt: fmtDate },
         { key: 'rev', label: 'Doanh thu', get: c => Number(c.figures?.revenue || 0), align: 'r', sum: true },
-        { key: 'gross', label: 'Lãi gộp', get: c => Number(c.figures?.gross || 0), align: 'r', sum: true },
+        ...(gm ? [{ key: 'gross', label: 'Lãi gộp', get: c => Number(c.figures?.gross || 0), align: 'r', sum: true }] : []),
         { key: 'opex', label: 'Chi phí', get: c => Number(c.figures?.opex || 0), align: 'r', sum: true, optional: 'hide' },
-        { key: 'net', label: 'Lợi nhuận', get: c => Number(c.figures?.net || 0), align: 'r', sum: true, metaSum: true, render: c => `<b class="${c.figures?.net < 0 ? 'neg' : ''}">${money(c.figures?.net)}</b>` },
+        ...(gm ? [{ key: 'net', label: 'Lợi nhuận', get: c => Number(c.figures?.net || 0), align: 'r', sum: true, metaSum: true, render: c => `<b class="${c.figures?.net < 0 ? 'neg' : ''}">${money(c.figures?.net)}</b>` }] : []),
         { key: 'by', label: 'Chốt bởi', get: c => D.nameOf(c.closed_by), cls: 'muted' },
         { key: 'at', label: 'Lúc chốt', get: c => c.closed_at, fmt: x => fmtDT(x), optional: 'hide' },
         { key: 'act', label: '', get: () => '', render: c => (latest && c.id === latest.id ? `<button type="button" class="btn sm" data-reopen="${c.id}">Mở lại</button>` : '') }
       ],
       searchFields: [{ key: 'label', label: 'Kỳ', get: c => c.label }],
-      filters: [{ key: 'loss', group: 'Kết quả', label: 'Kỳ lỗ', fn: c => c.figures?.net < 0 }, { key: 'profit', group: 'Kết quả', label: 'Kỳ lãi', fn: c => c.figures?.net >= 0 }],
-      groupBys: [{ key: 'year', label: 'Năm', get: c => c.to_date.slice(0, 4), desc: true }, { key: 'res', label: 'Kết quả', get: c => (c.figures?.net < 0 ? 'Lỗ' : 'Lãi') }],
-      pivotRow: 'year', pivotMeasure: 'net'
+      filters: gm ? [{ key: 'loss', group: 'Kết quả', label: 'Kỳ lỗ', fn: c => c.figures?.net < 0 }, { key: 'profit', group: 'Kết quả', label: 'Kỳ lãi', fn: c => c.figures?.net >= 0 }] : [],
+      groupBys: [{ key: 'year', label: 'Năm', get: c => c.to_date.slice(0, 4), desc: true }, ...(gm ? [{ key: 'res', label: 'Kết quả', get: c => (c.figures?.net < 0 ? 'Lỗ' : 'Lãi') }] : [])],
+      pivotRow: 'year', pivotMeasure: gm ? 'net' : 'rev'
     });
     $('#lv', v).addEventListener('click', async e => {
       if (e.target.closest('[data-next]')) { closeSheet(next); return; }
@@ -208,7 +209,7 @@
         const r = dates.length ? pnl(dates[0], dates[dates.length - 1]) : { revenue: 0, gross: 0 };
         $('[data-k]', host).innerHTML = `<div class="kpi hero"><div class="k">Tổng chi phí (theo bộ lọc)</div><div class="v">${money(total)}</div><div class="d">${out.length} phiếu chi${other ? ` · thu khác ${D.short(other)}` : ''}</div></div>
           <div class="kpi"><div class="k">So với doanh thu</div><div class="v">${D.pct(total, r.revenue)}</div><div class="d">doanh thu ${D.short(r.revenue)} cùng khoảng ngày</div></div>
-          <div class="kpi"><div class="k">So với lãi gộp</div><div class="v">${D.pct(total, r.gross)}</div><div class="d">lãi gộp ${D.short(r.gross)}</div></div>`;
+          ${D.canSeeMargin() ? `<div class="kpi"><div class="k">So với lãi gộp</div><div class="v">${D.pct(total, r.gross)}</div><div class="d">lãi gộp ${D.short(r.gross)}</div></div>` : ''}`;
         const by = {}; out.forEach(p => { by[catOf(p)] = (by[catOf(p)] || 0) + Number(p.amount); });
         $('[data-c]', host).innerHTML = D.chart.hbars(Object.entries(by).sort((a, b) => b[1] - a[1]).map(([name, value]) => ({ name, value, sub: D.pct(value, total), color: 'var(--series-2)' })), { empty: 'Không có chi phí trong khoảng đang lọc' });
       },

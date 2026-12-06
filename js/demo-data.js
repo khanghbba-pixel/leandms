@@ -1,7 +1,7 @@
 // Dữ liệu mẫu cho chế độ chạy thử (không phải dữ liệu thật).
 // Người dùng mẫu (tên giả, bản 7.0 bỏ tên thật vì repo công khai). Email @demo.vn chỉ để chạy thử; tài khoản thật tạo trong app bằng email thật của từng người.
 window.DMS_DEMO_USERS = [
-  { id: 'u1', email: 'quanly@demo.vn', full_name: 'Nguyễn Minh Quân', role: 'quan_ly' },
+  { id: 'u1', email: 'quanly@demo.vn', full_name: 'Nguyễn Minh Quân', role: 'quan_ly', see_margin: true },
   { id: 'u2', email: 'nhanvien1@demo.vn', full_name: 'Trần Thu Hà', role: 'nhan_vien' },
   { id: 'u3', email: 'nhanvien2@demo.vn', full_name: 'Lê Hoàng Nam', role: 'nhan_vien' },
   { id: 'u4', email: 'nhanvien3@demo.vn', full_name: 'Phạm Gia Bảo', role: 'nhan_vien' },

@@ -197,4 +197,11 @@ t("bản 9.1.2: thống kê linh hoạt", () => {
   assert.match(T.answer({ y: "thong_ke", do: "so_luong", theo: "san_pham", ky: "thang_nay", ctx: "quan_ly" }, {}, mgrD), /TD100G2/);
   assert.match(T.answer({ y: "thong_ke", do: "doanh_so", theo: "khong", tu_khoa: "khongcosp", ky: "thang_nay", ctx: "quan_ly" }, {}, mgrD), /Không có số liệu/);
 });
+t("phân quyền: nhân viên không lọc theo người khác, không hỏi được lợi nhuận", () => {
+  const staff = { ...Dm, isMgr: () => false };
+  const a = T.answer({ y: "thong_ke", do: "doanh_so", theo: "khong", nhan_vien: "khongcoai", ky: "thang_nay", ctx: "ban_hang" }, {}, staff);
+  assert.match(a, /của bạn/); assert.doesNotMatch(a, /Không thấy nhân viên/);
+  assert.ok(T.isMargin("Lợi nhuận tháng này") && T.isMargin("giá vốn máy mài") && T.isMargin("biên lợi nhuận theo khách"));
+  assert.ok(!T.isMargin("doanh số tháng này") && !T.isMargin("gọi lại khách"));
+});
 console.log(`\n${n}/${n} kiểm thử trợ lý đạt`);

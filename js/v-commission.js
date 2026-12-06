@@ -345,7 +345,7 @@
       body: `<div class="form-grid">
         <label class="field wide"><span>Tên</span><input name="name" value="${esc(p.name)}" placeholder="Nhân viên bán hàng, CTV giới thiệu..."></label>
         <label class="field"><span>Áp cho</span><select name="applies_to">${Object.entries(D.COMM_APPLY).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
-        <label class="field"><span>Tính trên</span><select name="base"><option value="doanh_thu">Doanh thu hàng (sau chiết khấu, không gồm ship)</option><option value="lai_gop">Lãi gộp</option></select></label>
+        <label class="field"><span>Tính trên</span><select name="base"><option value="doanh_thu">Doanh thu hàng (sau chiết khấu, không gồm ship)</option>${D.canSeeMargin() || p.base === 'lai_gop' ? '<option value="lai_gop">Lãi gộp</option>' : ''}</select></label>
         <label class="field"><span>Tỷ lệ (%)</span><input name="rate" class="money qty" inputmode="decimal" value="${String(p.rate).replace('.', ',')}"></label>
         <label class="check" style="align-self:end;padding-bottom:10px"><input type="checkbox" name="is_default" ${p.is_default ? 'checked' : ''}> Mặc định cho người lập đơn</label>
         <label class="field wide"><span>Ghi chú</span><input name="note" value="${esc(p.note)}"></label>

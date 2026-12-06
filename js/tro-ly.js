@@ -346,7 +346,8 @@
     const asc = intent.sap_xep === 'tang';
     const c = intent.khach && map[intent.khach] ? S.customers.find(x => x.id === map[intent.khach].id) : null;
     const tinh = intent.tinh ? norm(intent.tinh).replace(/^(tinh|thanh pho|tp\.?)\s+/, '') : '';
-    const nv = intent.nhan_vien ? (S.profiles || []).filter(p => d.match(intent.nhan_vien, p.full_name)) : null;
+    // Nhân viên chỉ xem số của chính mình: bỏ lọc theo người khác (chỉ Quản lý lọc được theo nhân viên)
+    const nv = mgr && intent.nhan_vien ? (S.profiles || []).filter(p => d.match(intent.nhan_vien, p.full_name)) : null;
     const kw = intent.tu_khoa || '';
     const prodOk = p => !kw || (p && (d.match(kw, p.name, p.sku) || d.match(kw, d.brandOf?.(p)?.name || '') || d.match(kw, d.categLabel?.(p.id) || '')));
     const custOk = cu => (!c || (cu && cu.id === c.id)) && (!tinh || (cu && norm(`${cu.province || ''} ${cu.province_old || ''}`).includes(tinh)));
@@ -470,9 +471,12 @@
     } catch (_) { return null; } finally { clearTimeout(timer); }
   }
 
+  // Giá vốn, lợi nhuận, biên lợi nhuận: trợ lý không trả lời (chỉ người được cấp quyền xem trong báo cáo). Chặn trước khi gửi câu hỏi đi
+  const isMargin = q => /loi nhuan|gia von|bien loi|lai gop|lai rong|margin|gia nhap|gia mua vao/.test(norm(q));
   async function ask(q, ctx = 'ban_hang') {
     const d = D();
     const { text, map } = mask(q, d.S.customers);
+    if (isMargin(text)) return { html: 'Trợ lý không trả lời về giá vốn, lợi nhuận hay biên lợi nhuận. Người được cấp quyền xem các số này trong mục Báo cáo.', intent: { y: 'khong_ro' }, viaAi: false, sources: [] };
     let intent = await remoteIntent(text, ctx);
     if (intent && intent.y === 'khong_ro') { const ri = ruleIntent(text, ctx); if (ri.y !== 'khong_ro') intent = ri; }
     const viaAi = !!intent;
@@ -558,7 +562,7 @@
     if (root && on && ctx !== (D().isMgr() ? 'quan_ly' : 'ban_hang')) setCtx();   // đổi vai trò thì đổi phạm vi
   }
 
-  W.DMS_TROLY = { mask, ruleIntent, answer, answerFull, thongKe, srcHtml, periodRange, norm, CTX, ctxFor, autoCtx, ctxList };
+  W.DMS_TROLY = { isMargin, ask, mask, ruleIntent, answer, answerFull, thongKe, srcHtml, periodRange, norm, CTX, ctxFor, autoCtx, ctxList };
   if (typeof document !== 'undefined' && document.addEventListener) {
     document.addEventListener('DOMContentLoaded', () => { sync(); setInterval(sync, 1500); W.addEventListener('hashchange', sync); });
   }

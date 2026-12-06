@@ -63,3 +63,6 @@
 .tl-how{margin-top:6px;font-size:12px}
 /* Bản 9.1.2: bàn phím mở: khung trợ lý co lại phía trên bàn phím để ô gõ luôn thấy */
 @media (max-width:899px){body.kb-open .tl-panel{bottom:var(--kb,0px);padding-bottom:0}}
+/* Rà UI 06/12/2026: vùng chạm trên điện thoại đủ 44px (nút đóng, gợi ý, mục Nguồn); chữ ghi chú đủ tương phản */
+.tl-note{font-size:12px;color:var(--ink);opacity:.72}
+@media (max-width:899px){.tl-x{width:44px;height:44px;font-size:16px}.tl-panel .tl-chip{min-height:40px;padding:8px 14px;font-size:14px}.tl-src summary{min-height:44px}}

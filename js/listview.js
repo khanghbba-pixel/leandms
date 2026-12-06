@@ -91,6 +91,9 @@
     let dirty = !!cfg.isNew;
     const mark = () => { if (!cfg.editable || dirty) return; dirty = true; bar.hidden = false; };
     form.addEventListener('input', mark); form.addEventListener('change', mark);
+    if (cfg.editable) D.formUndo(form, { bar });
+    // Thanh Thao tác dính trên đầu (điện thoại): hàng tab nằm ngay dưới, đo chiều cao thật vì nút có thể xuống 2 hàng
+    const abar = $('.actbar', host); if (abar && window.ResizeObserver) { const setH = () => host.style.setProperty('--abh', abar.offsetHeight + 'px'); setH(); new ResizeObserver(setH).observe(abar); }
     form.addEventListener('input', e => { e.target.classList?.remove('invalid'); e.target.closest?.('.frow')?.classList.remove('invalid'); });
     // Ô ẩn / hiện theo giá trị ô khác (vd sản phẩm dịch vụ thì ẩn tồn tối thiểu, theo lô)
     if (cfg.fields.some(f => f.hideIf)) form.addEventListener('change', () => { const o = read(); cfg.fields.filter(f => f.hideIf).forEach(f => { const el = $(`[data-fk="${f.key}"]`, form); if (el) el.hidden = !!f.hideIf(o); }); });

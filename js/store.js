@@ -242,7 +242,11 @@
         return row.id ? chk(await sb.from(t).update(r).eq('id', row.id).select().single()) : chk(await sb.from(t).insert(r).select().single());
       },
       async deleteRow(t, id) { chk(await sb.from(t).delete().eq('id', id).select().single()); },
-      async saveProfile(p) { return chk(await sb.from('profiles').update({ full_name: p.full_name, role: p.role, active: p.active }).eq('id', p.id).select().single()); },
+      async saveProfile(p) {
+        const upd = { full_name: p.full_name, role: p.role, active: p.active };
+        if ('see_margin' in p) upd.see_margin = !!p.see_margin;   // bản 9.2: cột có sau SQL 13
+        return chk(await sb.from('profiles').update(upd).eq('id', p.id).select().single());
+      },
       createMember: m => callFn({ action: 'tao', ...m }),
       // Giai đoạn, duyệt giá, cần hỗ trợ, lý do mất đơn, vòng đời khách: hàm máy chủ kiểm quyền và ghi nhật ký
       async setStage(id, stage) { chk(await sb.rpc('set_order_stage', { p_id: id, p_stage: stage })); },
@@ -862,6 +866,8 @@
       window.DMS_DEMO_CATALOG?.(db, { nextId });
       save();
     }
+    // Bản 9.2: dữ liệu chạy thử cũ chưa có cờ Xem lợi nhuận: cấp cho Quản lý mẫu đầu tiên để thử đủ tính năng
+    if (db && db.profiles && !db.profiles.some(p => 'see_margin' in p)) { const u1 = db.profiles.find(p => p.role === 'quan_ly'); if (u1) { u1.see_margin = true; save(); } }
     // Bản chạy thử cũ còn tên mẫu: đổi sang danh sách người dùng của nhóm, giữ nguyên dữ liệu
     if (db && window.DMS_DEMO_USERS && !db.profiles.some(p => p.id === 'u5')) {
       window.DMS_DEMO_USERS.forEach(u => { const p = db.profiles.find(x => x.id === u.id); if (p) Object.assign(p, { full_name: u.full_name, email: u.email, role: u.role }); else db.profiles.push({ ...u, active: true, created_at: new Date().toISOString() }); });
@@ -1081,7 +1087,7 @@
       setPassword: { post: () => audPush('doi_mat_khau') },
       saveRow: { pre: (t, row) => (row.id ? audRow(t, row.id) : null), post: (b, r, t) => { if (!AUD_SKIP.has(t)) audSaved(t, b, r); } },
       deleteRow: { pre: (t, id) => audRow(t, id), post: (b, r, t, id) => { if (!AUD_SKIP.has(t)) audPush('xoa', t, id, audLabel(b)); } },
-      saveProfile: { pre: p => audRow('profiles', p.id), post: (b, r, p) => audSaved('profiles', b, audRow('profiles', p.id), ['full_name', 'role', 'active']) },
+      saveProfile: { pre: p => audRow('profiles', p.id), post: (b, r, p) => audSaved('profiles', b, audRow('profiles', p.id), ['full_name', 'role', 'active', 'see_margin']) },
       createMember: { post: (b, r, m) => audPush('tao', 'profiles', null, m.full_name || m.email || '') },
       resetMemberPassword: { post: (b, r, id) => audPush('dat_lai_mat_khau', 'profiles', null, audLabel(audRow('profiles', id))) },
       saveDoc: { pre: (type, head) => (head.id ? audDoc(type, head.id) : null), post: (b, r, type) => {
@@ -1236,6 +1242,7 @@
         const left = db.profiles.filter(x => x.active && x.role === 'quan_ly' && x.id !== cur.id).length + (p.active && p.role === 'quan_ly' ? 1 : 0);
         if (!left) throw new Error('Cần ít nhất 1 Quản lý đang hoạt động');
         Object.assign(cur, { full_name: p.full_name, role: p.role, active: p.active });
+        if ('see_margin' in p) { if (!me().see_margin) throw new Error('Chỉ người đang có quyền Xem lợi nhuận mới bật, tắt quyền này'); cur.see_margin = !!p.see_margin; }
         save(); return delay(cur);
       },
       async createMember(m) {

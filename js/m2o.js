@@ -337,7 +337,7 @@
     const fields = [
       { key: 'name', label: 'Tên sản phẩm', required: true, wide: true },
       { key: 'sku', label: 'Mã', required: true }, { key: 'unit', label: 'Đơn vị', required: true },
-      { key: 'price', label: 'Giá bán', type: 'money' }, { key: 'cost', label: 'Giá vốn', type: 'money' },
+      { key: 'price', label: 'Giá bán', type: 'money' }, ...(D.canSeeMargin() ? [{ key: 'cost', label: 'Giá vốn', type: 'money' }] : []),
       { key: 'kind', label: 'Loại', type: 'select', options: [['hang_hoa', 'Hàng hoá (có tồn kho)'], ['dich_vu', 'Dịch vụ (không tồn kho)']] },
       { key: 'tracking', label: 'Theo dõi', type: 'select', options: [['none', 'Không theo lô'], ['lot', 'Theo số lô']] }
     ];
@@ -360,7 +360,7 @@
           { key: 'name', label: 'Tên sản phẩm', get: p => p.name, render: p => `<b>${esc(p.name)}</b>`, required: true },
           { key: 'unit', label: 'Đơn vị', get: p => p.unit },
           { key: 'price', label: opts.price ? 'Giá' : 'Giá bán', get: p => (opts.price ? opts.price(p) : p.price), align: 'r', fmt: D.money },
-          ...(mgr ? [{ key: 'cost', label: 'Giá vốn', get: p => p.cost, align: 'r', fmt: D.money, optional: 'hide' }] : []),
+          ...(D.canSeeMargin() ? [{ key: 'cost', label: 'Giá vốn', get: p => p.cost, align: 'r', fmt: D.money, optional: 'hide' }] : []),
           { key: 'kind', label: 'Loại', get: p => D.PKIND[p.kind] || 'Hàng hoá', optional: 'hide' },
           { key: 'qty', label: 'Tồn', get: p => (D.isService(p) ? 0 : D.calc.qty(p.id)), align: 'r', fmt: D.num, sum: true },
           { key: 'tracking', label: 'Theo dõi', get: p => (p.tracking === 'lot' ? 'Theo số lô' : 'Không theo lô'), optional: 'hide' }

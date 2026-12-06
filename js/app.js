@@ -199,8 +199,12 @@
     const hit = t => t.m.some(m => m === '' ? path === '' : path === m || path.startsWith(m + '/'));
     let on = tabs.findIndex(hit); if (on < 0) on = tabs.length - 1;
     const al = D.myAlerts(), n = al.due + al.unread;
+    // Bản 9.2: tab Khách hàng / Đơn hàng có chấm đỏ khi có việc gấp (nợ quá hạn, đơn quá hạn), số = việc gấp
+    let fi = []; try { fi = D.focusItems ? D.focusItems() : []; } catch (e) { fi = []; }
+    const tabN = k => D.sum(fi.filter(x => x.tab === k && x.sev !== 'info'), 'n');
+    const tabK = ['', 'kh', 'don'];
     dock.style.gridTemplateColumns = `repeat(${tabs.length},1fr)`;
-    dock.innerHTML = tabs.map((t, i) => `<a href="#/${t.h}" class="${i === on ? 'on' : ''}" ${i === on ? 'aria-current="page"' : ''}>${D.tic(t.i)}${i === 0 && n && on !== 0 ? `<i class="dock-n">${n > 99 ? '99+' : n}</i>` : ''}<span>${esc(t.t)}</span></a>`).join('');
+    dock.innerHTML = tabs.map((t, i) => `<a href="#/${t.h}" class="${i === on ? 'on' : ''}" ${i === on ? 'aria-current="page"' : ''}>${D.tic(t.i)}${i === 0 && n && on !== 0 ? `<i class="dock-n">${n > 99 ? '99+' : n}</i>` : ''}${tabK[i] && i !== on && tabN(tabK[i]) ? `<i class="dock-n">${tabN(tabK[i]) > 99 ? '99+' : tabN(tabK[i])}</i>` : ''}<span>${esc(t.t)}</span></a>`).join('');
     // Đang ở form sửa / tạo bản ghi thì ẩn nút + để không che nút Lưu
     document.body.classList.toggle('in-form', /\/(moi|\d+)(\/|$|\?)/.test(location.hash));
   }

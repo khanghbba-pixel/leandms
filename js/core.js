@@ -392,6 +392,28 @@
   D.isMgr = () => S.me?.role === 'quan_ly';
   // Nhân viên bán hàng của đơn (như user_id của Odoo): mặc định người lập, Quản lý đổi được. Doanh số, hoa hồng tính theo người này
   D.salesOf = o => o.salesperson_id || o.created_by;
+  // ---------- Bản 9.2: phân quyền số liệu (Khang 06/12/2026) ----------
+  // Giá vốn, lãi gộp, biên lợi nhuận, lời lỗ, giá trị tồn theo giá vốn: chỉ tài khoản có cờ "Xem lợi nhuận" (profiles.see_margin).
+  // Quản lý mặc định KHÔNG thấy. Cờ chỉ người đang có cờ bật cho người khác (SQL 13 chặn tự cấp).
+  D.canSeeMargin = () => !!(S.me && S.me.see_margin && S.me.role === 'quan_ly');
+  // Nhân viên chỉ thấy doanh thu của mình: ngay khi tải dữ liệu, chỉ giữ đơn bán của mình (mình bán hoặc mình tạo),
+  // tiền thu, hoa hồng, hoá đơn, lịch sử giai đoạn gắn với các đơn đó. Mọi màn (danh sách, 360 khách, báo cáo, trợ lý) tự tính trên phần này.
+  D.scopeStaff = () => {
+    const me = S.me.id;
+    const ownO = o => D.salesOf(o) === me || o.created_by === me;
+    S.orders = (S.orders || []).filter(ownO);
+    const oid = new Set(S.orders.map(o => o.id));
+    const myCust = new Set((S.customers || []).filter(c => c.salesperson_id === me).map(c => c.id));
+    S.orders.forEach(o => { if (o.partner_id) myCust.add(o.partner_id); });
+    S.payments = (S.payments || []).filter(p => p.created_by === me || (p.order_id && oid.has(p.order_id)) || (!p.order_id && p.direction === 'thu' && p.customer_id && myCust.has(p.customer_id)));
+    S.commissions = (S.commissions || []).filter(c => c.profile_id === me || (c.recipient_type !== 'nhan_vien' && oid.has(c.doc_id)));
+    S.invoices = (S.invoices || []).filter(x => oid.has(x.order_id));
+    S.order_stages = (S.order_stages || []).filter(x => oid.has(x.doc_id));
+    S.purchases = (S.purchases || []).filter(x => x.created_by === me);
+    S.sales_targets = (S.sales_targets || []).filter(x => x.profile_id === me);
+    S.payroll_runs = [];
+    S.closings = [];
+  };
   D.canEditDoc = (cfg, d) => D.isMgr() || (d.created_by === S.me.id && !cfg.final.includes(d.status));
   D.nameOf = id => S.profiles.find(p => p.id === id)?.full_name || 'Không rõ';
   D.filter = (k, init) => (S.f[k] ||= { ...init });
@@ -414,8 +436,9 @@
     // Tài khoản bị khoá trong lúc đang mở app: đăng xuất ở lần tải lại kế tiếp
     const me = S.me && S.profiles.find(p => p.id === S.me.id);
     if (S.me && me && me.active === false) { S.f = {}; await D.Store.signOut().catch(() => {}); return; }
-    if (me) S.me = { ...S.me, role: me.role };
-    document.body.classList.toggle('nocost', S.me?.role !== 'quan_ly');
+    if (me) S.me = { ...S.me, role: me.role, see_margin: !!me.see_margin };
+    if (S.me && S.me.role !== 'quan_ly') D.scopeStaff();
+    document.body.classList.toggle('nocost', !D.canSeeMargin());
   };
   D.refresh = async force => { if (force || Date.now() - S.loadedAt > 20000) await D.loadAll(); };
   // Dữ liệu cũ hơn 20 giây: tải lại ở NỀN, không bắt người dùng chờ. Trả về true nếu có dữ liệu mới khác dữ liệu đang hiện
@@ -505,6 +528,70 @@
     catch (e) { console.error(e); D.toast(D.Store.viErr(e), 'bad'); return false; }
   };
 
+  // ---------- Hoàn tác trong biểu mẫu (góp ý anh Hai 06/12/2026: "như Ctrl+Z trong Excel") ----------
+  // Ghi lại trạng thái biểu mẫu sau mỗi lần đổi (chọn, tick, gõ xong, thêm/xoá/tách/gộp dòng).
+  // Nút "Hoàn tác" trên thanh Lưu lùi từng bước; máy tính bấm Ctrl+Z / ⌘Z. Ô chữ đang gõ dở thì để trình duyệt tự lùi chữ.
+  // opts.bar: thanh Lưu để gắn nút; opts.containers(): các khối dòng (dòng hàng) để hoàn tác thêm/xoá dòng; opts.onRestore(): tính lại tổng.
+  D.formUndo = (form, opts = {}) => {
+    const MAX = 60;
+    const ctrls = () => [...form.querySelectorAll('input,select,textarea')].filter(el => el.type !== 'file' && !el.closest('.lsel,.lsel-h'));
+    const conts = () => (opts.containers ? opts.containers() : []).filter(Boolean);
+    const snap = () => ({
+      rows: conts().map(c => [c, [...c.children].map(r => [r, { ...r.dataset }])]),
+      vals: ctrls().map(el => [el, el.value, el.checked])
+    });
+    const same = (a, b) => a.vals.length === b.vals.length && a.rows.length === b.rows.length
+      && a.vals.every(([el, v, ch], i) => b.vals[i][0] === el && b.vals[i][1] === v && b.vals[i][2] === ch)
+      && a.rows.every(([c, rs], i) => b.rows[i][0] === c && rs.length === b.rows[i][1].length && rs.every(([r, ds], k) => b.rows[i][1][k][0] === r && JSON.stringify(ds) === JSON.stringify(b.rows[i][1][k][1])));
+    const stack = [];
+    let cur = snap(), busy = false, t = 0;
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'btn sm undo-btn'; btn.hidden = true;
+    btn.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Hoàn tác';
+    btn.title = "Hoàn tác thao tác vừa rồi (Ctrl+Z)"; btn.setAttribute("aria-label", "Hoàn tác");
+    if (opts.bar) { const ref = opts.bar.querySelector('.btn:not(.primary)'); ref ? ref.after(btn) : opts.bar.append(btn); }
+    const show = () => { btn.hidden = !stack.length; btn.title = stack.length ? `Hoàn tác (còn ${stack.length} bước, Ctrl+Z)` : ''; };
+    const commit = () => {
+      clearTimeout(t); if (busy) return;
+      const s = snap(); if (same(s, cur)) return;
+      stack.push(cur); if (stack.length > MAX) stack.shift(); cur = s; show();
+    };
+    const restore = s => {
+      busy = true;
+      s.rows.forEach(([c, rs]) => { c.replaceChildren(...rs.map(([r]) => r)); rs.forEach(([r, ds]) => { Object.keys(r.dataset).forEach(k => { delete r.dataset[k]; }); Object.assign(r.dataset, ds); }); });
+      s.vals.forEach(([el, v, ch]) => { if (el.value !== v) el.value = v; if (el.checked !== ch) el.checked = ch; });
+      opts.onRestore?.();
+      form.dispatchEvent(new Event('change', { bubbles: true }));
+      cur = snap(); busy = false;
+    };
+    const undo = () => {
+      commit();
+      const s = stack.pop(); if (!s) { D.toast('Không còn gì để hoàn tác'); return; }
+      restore(s); show();
+      D.toast(stack.length ? `Đã hoàn tác, còn ${stack.length} bước` : 'Đã hoàn tác');
+    };
+    btn.addEventListener('click', undo);
+    form.addEventListener('change', () => { if (!busy) setTimeout(commit, 0); });
+    form.addEventListener('input', () => { if (busy) return; clearTimeout(t); t = setTimeout(commit, 700); });
+    const mo = new MutationObserver(() => { if (!busy) setTimeout(commit, 0); });
+    conts().forEach(c => mo.observe(c, { childList: true }));
+    const key = e => {
+      if (!form.isConnected) { document.removeEventListener('keydown', key); mo.disconnect(); return; }
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z') return;
+      if (document.querySelector('#modal .scrim')) return;
+      const a = document.activeElement;
+      // Đang gõ dở trong ô chữ (chưa ghi bước): để trình duyệt lùi từng chữ như bình thường
+      if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && form.contains(a) && !/^(checkbox|radio)$/.test(a.type)) {
+        const rec = cur.vals.find(([el]) => el === a);
+        if (rec && rec[1] !== a.value) return;
+      }
+      if (!stack.length && !(a && form.contains(a))) return;
+      e.preventDefault(); undo();
+    };
+    document.addEventListener('keydown', key);
+    return { undo, commit, reset: () => { stack.length = 0; cur = snap(); show(); }, get size() { return stack.length; } };
+  };
+
   // ---------- Bảng trượt ----------
   D.sheet = ({ title, sub = '', body, submit = 'Lưu', danger = null, onSubmit, onOpen, wide = false }) => {
     const root = $('#modal');
@@ -513,7 +600,7 @@
       <h2>${esc(title)}</h2>${sub ? `<p class="sheet-sub">${sub}</p>` : '<div style="height:12px"></div>'}
       ${body}
       <div class="foot">${danger ? `<button type="button" class="btn danger spacer" data-danger>${esc(danger.label)}</button>` : ''}
-        <button type="button" class="btn" data-close>Đóng</button>
+        ${onSubmit && submit === 'Đóng' ? '' : '<button type="button" class="btn" data-close>Đóng</button>'}
         ${onSubmit ? `<button class="btn primary" type="submit">${esc(submit)}</button>` : ''}</div>
     </form></div>`;
     const form = $('form', root);
@@ -521,7 +608,7 @@
     const close = () => { root.innerHTML = ''; document.removeEventListener('keydown', onKey); $$('#toasts .toast.bad').forEach(t => t.remove()); };
     document.addEventListener('keydown', onKey);
     $('.scrim', root).addEventListener('mousedown', e => { if (e.target.classList.contains('scrim')) close(); });
-    $('[data-close]', root).onclick = close;
+    const dc = $('[data-close]', root); if (dc) dc.onclick = close;   // phiếu chỉ xem (nút chính là Đóng) thì không lặp 2 nút Đóng
     if (danger) $('[data-danger]', root).onclick = async () => { if (await danger.run(form)) close(); };
     form.onsubmit = async e => {
       e.preventDefault();

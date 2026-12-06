@@ -37,8 +37,8 @@
       { key: 'paid', label: cfg.paidLabel, get: o => ps(o)?.paid || 0, align: 'r', sum: true, optional: 'hide' },
       { key: 'left', label: cfg.leftLabel, get: o => ps(o)?.left || 0, align: 'r', sum: true, metaSum: true, render: o => { const l = ps(o)?.left || 0; return l > 0 ? `<span class="owe">${money(l)}</span>` : '<span class="muted">0 ₫</span>'; } },
       ...(thu ? [{ key: 'nqh', label: 'Nợ quá hạn', get: nqh, align: 'r', sum: true, optional: 'hide', render: o => { const x = nqh(o); return x > 0 ? `<span class="owe">${money(x)}</span>` : ''; } }] : []),
+      ...(thu && D.canSeeMargin() ? [{ key: 'gp', label: 'Lãi gộp', get: o => (o.status === 'huy' ? 0 : Math.round(o.total - D.calc.orderCost(o))), align: 'r', sum: true, optional: 'hide' }] : []),
       ...(thu && mgr ? [
-        { key: 'gp', label: 'Lãi gộp', get: o => (o.status === 'huy' ? 0 : Math.round(o.total - D.calc.orderCost(o))), align: 'r', sum: true, optional: 'hide' },
         { key: 'comm', label: 'Hoa hồng', get: o => sum(D.commOf(o.id), l => D.commAmount(l, o)), align: 'r', sum: true, optional: 'hide' }
       ] : []),
       ...(thu ? [{ key: 'sp', label: 'Nhân viên bán hàng', get: o => D.nameOf(D.salesOf(o)), phoneAlways: true }] : []),
@@ -127,7 +127,8 @@
         'Trạng thái': cfg.STATUS[o.status]?.label || o.status, 'Tạm tính': +o.subtotal, 'Phí ship': +o.shipping_fee, 'Giảm giá': +o.discount,
         'Chiết khấu đơn': +o.discount, 'Tổng tiền': +o.total, [cfg.paidLabel]: ps?.paid || 0, [cfg.leftLabel]: ps?.left || 0
       };
-      if (cfg.type === 'order' && D.isMgr()) { const c = D.calc.orderCost(o); row['Giá vốn'] = Math.round(c); row['Lãi gộp'] = Math.round(o.total - c); row['Hoa hồng'] = sum(D.commOf(o.id), l => D.commAmount(l, o)); }
+      if (cfg.type === 'order' && D.canSeeMargin()) { const c = D.calc.orderCost(o); row['Giá vốn'] = Math.round(c); row['Lãi gộp'] = Math.round(o.total - c); }
+      if (cfg.type === 'order' && D.isMgr()) row['Hoa hồng'] = sum(D.commOf(o.id), l => D.commAmount(l, o));
       if (cfg.type === 'order') row['Nhân viên bán hàng'] = D.nameOf(D.salesOf(o));
       Object.assign(row, { 'Ghi chú': o.note, 'Người tạo': D.nameOf(o.created_by), 'Tạo lúc': fmtDT(o.created_at), 'Sửa lúc': fmtDT(o.updated_at) });
       return row;
@@ -161,7 +162,7 @@
       r.dataset.paid = paid ? '1' : '';
       r.dataset.plan = l.plan_id || '';
       r.innerHTML = `<select class="who" aria-label="Người hưởng" ${readOnly || paid ? 'disabled' : ''}><option value="">Chọn người hưởng</option>${people}</select>
-        <select class="base" aria-label="Tính trên" ${readOnly || paid ? 'disabled' : ''}><option value="doanh_thu">Doanh thu</option><option value="lai_gop">Lãi gộp</option></select>
+        <select class="base" aria-label="Tính trên" ${readOnly || paid ? 'disabled' : ''}><option value="doanh_thu">Doanh thu</option>${D.canSeeMargin() || l.base === 'lai_gop' ? '<option value="lai_gop">Lãi gộp</option>' : ''}</select>
         <input class="rate money qty" inputmode="decimal" aria-label="Tỷ lệ" value="${esc(String(l.rate ?? '').replace('.', ','))}" ${readOnly || paid ? 'disabled' : ''}>
         <div class="amt"></div>
         ${readOnly || paid ? `<span class="small">${paid ? 'đã chi' : ''}</span>` : '<button type="button" class="icon-btn" aria-label="Bỏ dòng">×</button>'}`;
@@ -310,7 +311,7 @@
             <div><span class="k">${cfg.paidLabel}</span><b>${money(ps?.paid || 0)}</b></div>
             <div><span class="k">${cfg.leftLabel}</span><b class="${ps?.left > 0 ? 'owe' : ''}">${money(ps?.left || 0)}</b></div>
             <a href="${pend ? `#/kho/phieu/${pend.id}` : picks.length ? `#/kho/phieu/${picks[picks.length - 1].id}` : `#/kho/phieu-${thu ? 'xuat' : 'nhap'}`}"><span class="k">${thu ? 'Phiếu xuất' : 'Phiếu nhập'}</span><b>${pend ? `${esc(pend.code)} · chờ` : picks.length ? `${picks.length} phiếu` : 'Chưa có'}</b></a>
-            ${thu && mgr && o.status !== 'huy' ? `<div><span class="k">Lãi gộp</span><b>${money(live.total - D.calc.orderCost(live))} <small>${D.pct(live.total - D.calc.orderCost(live), live.total)}</small></b></div>` : ''}
+            ${thu && D.canSeeMargin() && o.status !== 'huy' ? `<div><span class="k">Lãi gộp</span><b>${money(live.total - D.calc.orderCost(live))} <small>${D.pct(live.total - D.calc.orderCost(live), live.total)}</small></b></div>` : ''}
           </div>` : ''}
           <fieldset class="fs"><legend>${thu ? 'Khách hàng và đơn hàng' : 'Nhà cung cấp và đơn mua'}</legend>
             <label class="frow"><span>${cfg.partnerLabel}</span><span class="fval"><input name="partner_name" value="${esc(o.partner_name)}" placeholder="Gõ tên hoặc số điện thoại" ${dis}></span></label>
@@ -487,6 +488,7 @@
       return row;
     };
     (o.items.length ? o.items : [{}]).forEach(addLine);
+    if (editable) setTimeout(() => D.formUndo(f, { bar: savebar, containers: () => [lines], onRestore: () => { markDirty(); calc(); } }), 0);
     // Thêm dòng hàng tặng (giá 0) ngay dưới dòng được khuyến mãi
     lines.addEventListener('click', e => {
       const b = e.target.closest('[data-free]'); if (!b) return;
@@ -530,7 +532,7 @@
         const promo = thu && p && partnerId && i.price > 0 ? D.promoFor(partnerId, pid, i.qty, f.order_date.value || today()) : null;
         const gotFree = promo ? sum($$('.li', lines).filter(x => Number(x.dataset.pid) === pid && parseMoney($('.pr', x).value) === 0), x => parseQty($('.qty', x).value)) : 0;
         const promoTxt = promo && promo.free > 0 ? ` · <span class="pos">${esc(promo.name)}: được tặng ${num(promo.free)}</span>${editable && gotFree < promo.free ? ` <button type="button" class="linkbtn" data-free="${promo.free - gotFree}" data-promo="${esc(promo.name)}">Thêm ${num(promo.free - gotFree)} hàng tặng</button>` : gotFree >= promo.free ? ' (đã thêm)' : ''}` : promo ? ` · <span class="muted">${esc(promo.name)}</span>` : '';
-        $('.hint', r).innerHTML = p ? `${esc(p.sku)}${D.brandOf(p) ? ' · ' + esc(D.brandOf(p).name) : ''}${p.categ_id ? ' · ' + esc(D.categName(p)) : ''} · tồn ${num(D.calc.qty(pid))} ${esc(p.unit)}${thu && mgr ? ` · giá vốn ${money(p.cost)}` : ''}${lastTxt}${thu && editable && i.qty > D.calc.qty(pid) ? ' · <b class="owe">không đủ hàng</b>' : ''}${ruleTxt}${promoTxt}`
+        $('.hint', r).innerHTML = p ? `${esc(p.sku)}${D.brandOf(p) ? ' · ' + esc(D.brandOf(p).name) : ''}${p.categ_id ? ' · ' + esc(D.categName(p)) : ''} · tồn ${num(D.calc.qty(pid))} ${esc(p.unit)}${thu && D.canSeeMargin() ? ` · giá vốn ${money(p.cost)}` : ''}${lastTxt}${thu && editable && i.qty > D.calc.qty(pid) ? ' · <b class="owe">không đủ hàng</b>' : ''}${ruleTxt}${promoTxt}`
           : $('.nm', r).value.trim() ? 'Sản phẩm ngoài danh mục, không theo dõi tồn kho' + ruleTxt : '';
       });
       const d0 = draft();
@@ -701,7 +703,7 @@
         { label: thu ? 'Theo khách hàng' : 'Theo nhà cung cấp', view: 'graph', filters: ['counted'], gv: { x: 'partner', m: 'amount', type: 'hbar' } },
         { label: 'Theo nhân viên, từng tháng', view: 'graph', filters: ['counted'], gv: { x: 'date:thang', s: 'by', m: 'amount', type: 'stack' } },
         { label: 'Số lượng theo sản phẩm', view: 'graph', filters: ['counted'], gv: { x: 'product', m: 'qty', type: 'hbar' } },
-        ...(thu && mgr ? [{ label: 'Lãi gộp theo sản phẩm', view: 'graph', filters: ['counted'], gv: { x: 'product', m: 'gp', type: 'hbar' } }, { label: 'Lãi gộp theo tháng', view: 'graph', filters: ['counted'], gv: { x: 'date:thang', m: 'gp', type: 'bar' } }] : []),
+        ...(thu && D.canSeeMargin() ? [{ label: 'Lãi gộp theo sản phẩm', view: 'graph', filters: ['counted'], gv: { x: 'product', m: 'gp', type: 'hbar' } }, { label: 'Lãi gộp theo tháng', view: 'graph', filters: ['counted'], gv: { x: 'date:thang', m: 'gp', type: 'bar' } }] : []),
         { label: 'Pivot: sản phẩm × tháng', view: 'pivot', filters: ['counted'], pv: { rows: ['product'], cols: ['date:thang'], m: 'amount' } },
         { label: 'Pivot: nhân viên › khách × tháng', view: 'pivot', filters: ['counted'], pv: { rows: ['by', 'partner'], cols: ['date:quy'], m: 'amount' } }
       ]
@@ -712,7 +714,7 @@
     const refOf = r => { const p = prod(r); return p ? Number(thu ? p.price : p.cost) || 0 : 0; };
     const wavg = (rs, f) => { const q = D.sum(rs, qtyOf); return q ? D.sum(rs, r => f(r) * qtyOf(r)) / q : 0; };
     const pctf = x => (x > 0.05 ? '+' : '') + D.num(Math.round(x * 10) / 10) + '%';
-    const showRef = thu || mgr; // giá vốn hiện tại chỉ Quản lý xem
+    const showRef = thu || D.canSeeMargin(); // giá vốn hiện tại: chỉ tài khoản có cờ Xem lợi nhuận (bản 9.2)
     const priceCols = [
       { key: 'listp', label: thu ? 'Đơn giá bình quân' : 'Giá nhập bình quân', get: r => Number(r.i.price), align: 'r', fmt: money, agg: rs => wavg(rs, r => Number(r.i.price)) },
       { key: 'dpct', label: 'CK bình quân', get: r => Number(r.i.discount || 0), align: 'r', fmt: x => (x ? D.num(Math.round(x * 10) / 10) + '%' : '-'), agg: rs => { const l = D.sum(rs, listV); return l ? (1 - D.sum(rs, amt) / l) * 100 : 0; } },
@@ -766,7 +768,7 @@
         { key: 'disc', label: 'CK %', get: r => Number(r.i.discount || 0), align: 'r', fmt: x => (x ? D.num(x) + '%' : '') },
         { key: 'list', label: 'Tiền theo giá', get: listV, align: 'r', sum: true, optional: 'hide' },
         { key: 'amount', label: 'Thành tiền', get: amt, align: 'r', sum: true, metaSum: true },
-        ...(thu && mgr ? [
+        ...(thu && D.canSeeMargin() ? [
           { key: 'cost', label: 'Giá vốn', get: cost, align: 'r', sum: true, optional: 'hide' },
           { key: 'gp', label: 'Lãi gộp', get: r => amt(r) - cost(r), align: 'r', sum: true, render: r => { const g = amt(r) - cost(r); return `<span class="${g < 0 ? 'neg' : ''}">${money(g)}</span>`; } },
           { key: 'margin', label: 'Biên', get: r => (amt(r) ? (amt(r) - cost(r)) / amt(r) * 100 : 0), align: 'r', fmt: x => D.num(Math.round(x * 10) / 10) + '%', optional: 'hide' }

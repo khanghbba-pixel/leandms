@@ -55,7 +55,7 @@
           confirm: rs => [`Khoá ${rs.length} tài khoản?`, 'Người bị khoá không đăng nhập được nữa. Chứng từ họ đã tạo vẫn giữ nguyên.', 'Khoá'], run: rs => D.bulkRun(rs, p => D.Store.saveProfile({ ...p, active: false }), 'Đã khoá') },
         { label: 'Mở khoá', only: p => !p.active, none: 'Các tài khoản chọn đang hoạt động', run: rs => D.bulkRun(rs, p => D.Store.saveProfile({ ...p, active: true }), 'Đã mở khoá') },
         { label: 'Đổi vai trò: Quản lý', only: p => p.role !== 'quan_ly' && p.id !== S.me.id, none: 'Không có tài khoản phù hợp (không đổi vai trò của chính mình)',
-          confirm: rs => [`Cho ${rs.length} người làm Quản lý?`, 'Quản lý xem lời lỗ, chi phí, sửa mọi chứng từ, quản lý thành viên.', 'Đổi vai trò'], run: rs => D.bulkRun(rs, p => D.Store.saveProfile({ ...p, role: 'quan_ly' }), 'Đã đổi vai trò') },
+          confirm: rs => [`Cho ${rs.length} người làm Quản lý?`, 'Quản lý xem doanh số toàn công ty, sửa mọi chứng từ, quản lý thành viên. Giá vốn, lợi nhuận chỉ hiện khi được bật thêm Xem lợi nhuận.', 'Đổi vai trò'], run: rs => D.bulkRun(rs, p => D.Store.saveProfile({ ...p, role: 'quan_ly' }), 'Đã đổi vai trò') },
         { label: 'Huỷ liên kết Telegram', danger: true, only: p => !!tgl[p.id], none: 'Các tài khoản chọn chưa liên kết Telegram',
           confirm: rs => [`Huỷ liên kết Telegram của ${rs.length} người?`, 'Bot sẽ không trả lời các Telegram này nữa. Muốn dùng lại thì người đó tạo mã mới trong trang Tài khoản.', 'Huỷ liên kết'],
           run: async rs => { await D.bulkRun(rs, p => D.Store.tgUnlink(p.id), 'Đã huỷ liên kết'); tglAt = 0; await fetchTg(); members(v); } },
@@ -69,7 +69,7 @@
       columns: [
         { key: 'name', label: 'Họ tên', get: p => p.full_name, render: p => `<span class="who"><span class="avatar sm" style="${p.active ? '' : 'background:var(--gray)'}">${esc(D.initials(p.full_name))}</span><b>${esc(p.full_name)}${p.id === S.me.id ? ' (bạn)' : ''}</b></span>`, required: true },
         { key: 'email', label: 'Tên đăng nhập', get: p => D.loginName(p.email) },
-        { key: 'role', label: 'Vai trò', get: p => D.ROLE[p.role], render: p => D.pill(D.ROLE[p.role], p.role === 'quan_ly' ? 'var(--accent)' : 'var(--gray)') },
+        { key: 'role', label: 'Vai trò', get: p => D.ROLE[p.role], render: p => D.pill(D.ROLE[p.role], p.role === 'quan_ly' ? 'var(--accent)' : 'var(--gray)') + (D.canSeeMargin() && p.see_margin && p.role === 'quan_ly' ? ' ' + D.pill('Xem lợi nhuận', 'var(--good)') : '') },
         { key: 'active', label: 'Trạng thái', get: p => (p.active ? 'Đang dùng' : 'Đã khoá'), render: p => D.pill(p.active ? 'Đang dùng' : 'Đã khoá', p.active ? 'var(--good)' : 'var(--bad)') },
         { key: 'orders', label: 'Đơn đã bán', get: p => cnt(p.id), align: 'r', fmt: D.num },
         { key: 'login', label: 'Đăng nhập gần nhất', get: p => logins[p.id] || '', render: p => (logins[p.id] ? D.fmtDT(logins[p.id]) : `<span class="muted">${loginsAt ? 'Chưa đăng nhập' : 'Đang lấy...'}</span>`) },
@@ -116,6 +116,7 @@
         <label class="field wide"><span>Họ tên</span><input name="full_name" value="${esc(p.full_name)}" required></label>
         <label class="field"><span>Vai trò</span><select name="role" ${self ? 'disabled' : ''}><option value="nhan_vien">Nhân viên</option><option value="quan_ly">Quản lý</option></select></label>
         <label class="check" style="align-self:end;padding-bottom:10px"><input type="checkbox" name="active" ${p.active ? 'checked' : ''} ${self ? 'disabled' : ''}> Đang hoạt động</label>
+        ${D.canSeeMargin() && !self ? `<label class="check wide"><input type="checkbox" name="see_margin" ${p.see_margin ? 'checked' : ''}> Xem lợi nhuận: giá vốn, lãi gộp, biên lợi nhuận, lời lỗ, giá trị tồn kho (chỉ có tác dụng với Quản lý)</label>` : ''}
         <div class="wide tg-row"><span class="small">Telegram</span> ${tgl[p.id] ? `<b>${esc(tgName(tgl[p.id]))}</b> <span class="small">liên kết ${esc(D.fmtDT(tgl[p.id].linked_at))}</span> <button type="button" class="btn danger sm" id="tgun">Huỷ liên kết</button>` : `<span class="muted">${tglOk ? 'Chưa liên kết' : 'Chưa bật bot'}</span>`}</div>
         ${self ? '<p class="small wide" style="margin:0">Không tự đổi vai trò hay khoá chính mình, để luôn còn ít nhất 1 Quản lý. Đổi mật khẩu của bạn ở Tài khoản.</p>' : `<div class="wide"><button type="button" class="btn tint sm" id="resetpw">Cấp mật khẩu tạm mới</button><p class="small" style="margin:6px 0 0">Dùng khi người này quên mật khẩu. Mật khẩu cũ hết hiệu lực ngay, họ phải đổi mật khẩu khi đăng nhập lại.</p></div>`}</div>`,
       onOpen: form => {
@@ -131,6 +132,7 @@
       },
       onSubmit: async form => {
         const row = { id: p.id, full_name: form.full_name.value.trim(), role: self ? p.role : form.role.value, active: self ? true : form.active.checked };
+        if (form.see_margin) row.see_margin = form.see_margin.checked;
         if (!row.full_name) { D.toast('Nhập họ tên', 'bad'); return false; }
         if (!(await D.attempt(() => D.Store.saveProfile(row)))) return false;
         D.toast('Đã lưu', 'good');
@@ -158,7 +160,7 @@
         <div class="card"><h2>Cài app lên máy</h2>
           <p class="muted" style="margin-top:0">${D.installState().standalone ? 'Bạn đang dùng LeanDMS dạng app đã cài.' : 'Cài LeanDMS như một ứng dụng: có biểu tượng trên màn hình chính, mở toàn màn hình, mở nhanh hơn. Dữ liệu vẫn lấy trực tiếp từ máy chủ, không lưu dữ liệu khách trên máy.'}</p>
           ${D.installState().standalone ? '' : '<div class="actbar"><button class="btn tint" id="install">Cài ứng dụng</button></div>'}</div>
-        ${D.isMgr() ? `<div class="card"><h2>Sao lưu dữ liệu</h2><p class="muted" style="margin-top:0">Gói Free của Supabase không tự sao lưu. Nên tải bản sao lưu mỗi tuần và cất vào Google Drive.</p>
+        ${D.canSeeMargin() ? `<div class="card"><h2>Sao lưu dữ liệu</h2><p class="muted" style="margin-top:0">Gói Free của Supabase không tự sao lưu. Nên tải bản sao lưu mỗi tuần và cất vào Google Drive.</p>
           <div class="actbar"><button class="btn tint" id="bk-xlsx">Tải Excel toàn bộ</button><button class="btn" id="bk-json">Tải bản sao lưu (JSON)</button></div></div>` : ''}
         <div class="card"><h2>Kết nối</h2><dl class="kv"><dt>Chế độ</dt><dd>${demo ? 'Chạy thử, dữ liệu mẫu trên trình duyệt này' : 'Dữ liệu thật trên Supabase'}</dd><dt>Phiên bản</dt><dd>6.9.5 (03/12/2026)</dd></dl>
           ${demo ? `<div class="actbar" style="margin-top:14px"><button class="btn" id="switch">Đổi vai trò chạy thử</button><button class="btn danger" id="reset">Tạo lại dữ liệu mẫu</button></div>` : ''}</div>
@@ -259,7 +261,7 @@
   };
   const AUD_F = {
     name: 'Tên', code: 'Mã', sku: 'Mã sản phẩm', phone: 'Điện thoại', address: 'Địa chỉ', province: 'Tỉnh', note: 'Ghi chú', unit: 'Đơn vị',
-    price: 'Giá bán', cost: 'Giá vốn', min_qty: 'Tồn tối thiểu', status: 'Trạng thái', stage: 'Giai đoạn', total: 'Tổng tiền', subtotal: 'Tạm tính',
+    price: 'Giá bán', cost: 'Giá vốn', see_margin: 'Xem lợi nhuận', min_qty: 'Tồn tối thiểu', status: 'Trạng thái', stage: 'Giai đoạn', total: 'Tổng tiền', subtotal: 'Tạm tính',
     discount: 'Chiết khấu', shipping_fee: 'Phí ship', vat_amount: 'Thuế GTGT', partner_name: 'Đối tác', order_date: 'Ngày chứng từ', expected_date: 'Dự kiến nhận',
     pick_date: 'Ngày phiếu', count_date: 'Ngày kiểm', pay_date: 'Ngày thu chi', amount: 'Số tiền', method: 'Hình thức', role: 'Vai trò', active: 'Đang dùng',
     full_name: 'Họ tên', pricelist_id: 'Bảng giá', salesperson_id: 'Nhân viên bán hàng', location_id: 'Kho', brand_id: 'Brand', categ_id: 'Danh mục',

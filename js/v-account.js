@@ -27,20 +27,21 @@
     const lock = D.lockDate();
     const prevEnd = monthOf(-1).to;
     const months = [-5, -4, -3, -2, -1, 0].map(o => { const m = monthOf(o); const ps = S.payments.filter(p => p.pay_date >= m.from && p.pay_date <= m.to); return { label: `T${+m.from.slice(5, 7)}/${m.from.slice(2, 4)}`, values: { tin: sum(ps.filter(p => p.direction === 'thu'), 'amount'), tout: sum(ps.filter(p => p.direction === 'chi'), 'amount') } }; });
-    const r0 = mgr ? pnl(m0.from, m0.to) : null;
+    const gm = D.canSeeMargin();
+    const r0 = gm ? pnl(m0.from, m0.to) : null;
     const card = (title, color, main, lines, btns) => `<section class="card jr" style="--jc:${color}"><div class="jr-h"><h2>${title}</h2></div>
       <div class="jr-b"><div class="jr-acts">${btns}</div><div class="jr-l">${lines.map(([k, x, cls, href]) => `<div class="${cls || ''}">${href ? `<a href="${href}">${esc(k)}</a>` : `<span>${esc(k)}</span>`}<b>${x}</b></div>`).join('')}</div></div>${main || ''}</section>`;
-    v.innerHTML = `<div class="page-head"><div><h1>Tổng quan kế toán</h1><p class="sub">Theo dõi tiền phải thu, phải trả, tiền mặt và ngân hàng, lời lỗ tháng này. Bấm vào từng dòng để mở chi tiết.</p></div></div>
+    v.innerHTML = `<div class="page-head"><div><h1>Tổng quan kế toán</h1><p class="sub">Theo dõi tiền phải thu, phải trả, tiền mặt và ngân hàng${gm ? ', lời lỗ tháng này' : ''}. Bấm vào từng dòng để mở chi tiết.</p></div></div>
       <div class="jr-grid">
         ${card('Bán hàng (phải thu)', 'var(--series-1)', '', [
           ['Phải thu khách hàng', money(recv), '', '#/cong-no'],
           ['Quá hạn trên 30 ngày', money(recvOver), recvOver ? 'owe' : '', '#/cong-no'],
           [`${num(unpaidOrders.length)} đơn bán chưa thu đủ`, money(sum(unpaidOrders, o => D.calc.payState(D.DOCS.order, o).left)), '', '#/ban-hang']
         ], '<button type="button" class="btn sm primary" data-pay="thu">Phiếu thu</button><a class="btn sm" href="#/cong-no/phieu?loai=thu">Xem phiếu thu</a>')}
-        ${card('Mua hàng (phải trả)', 'var(--warn)', '', [
+        ${mgr ? card('Mua hàng (phải trả)', 'var(--warn)', '', [
           ['Phải trả nhà cung cấp', money(pay), '', '#/cong-no/phai-tra'],
           [`${num(unpaidPurch.length)} đơn mua chưa trả đủ`, money(sum(unpaidPurch, o => D.calc.payState(D.DOCS.purchase, o).left)), '', '#/mua-hang']
-        ], mgr ? '<button type="button" class="btn sm primary" data-pay="chi">Phiếu chi</button><a class="btn sm" href="#/cong-no/phieu?loai=chi">Xem phiếu chi</a>' : '')}
+        ], mgr ? '<button type="button" class="btn sm primary" data-pay="chi">Phiếu chi</button><a class="btn sm" href="#/cong-no/phieu?loai=chi">Xem phiếu chi</a>' : '') : ''}
         ${mgr ? card('Tiền mặt', 'var(--good)', '', [
           ['Số dư sổ quỹ', money(cash.bal), cash.bal < 0 ? 'owe' : '', '#/so-quy?quy=tien_mat'],
           ['Thu tháng này', money(cash.tin)], ['Chi tháng này', money(cash.tout)]
@@ -49,7 +50,7 @@
           ['Số dư theo sổ', money(bank.bal), bank.bal < 0 ? 'owe' : '', '#/so-quy?quy=chuyen_khoan'],
           ['Thu tháng này', money(bank.tin)], ['Chi tháng này', money(bank.tout)]
         ], '<a class="btn sm" href="#/so-quy?quy=chuyen_khoan">Sổ ngân hàng</a>') : ''}
-        ${mgr ? card('Lời lỗ tháng này', r0.net >= 0 ? 'var(--good)' : 'var(--bad)', '', [
+        ${gm ? card('Lời lỗ tháng này', r0.net >= 0 ? 'var(--good)' : 'var(--bad)', '', [
           ['Doanh thu thuần', money(r0.revenue)], ['Lãi gộp', money(r0.gross)],
           ['Chi phí hoạt động', money(r0.opex), '', '#/chi-phi'], [r0.net >= 0 ? 'Lợi nhuận ròng' : 'Lỗ ròng', money(r0.net), r0.net < 0 ? 'owe' : 'sum', '#/lai-lo']
         ], '<a class="btn sm" href="#/lai-lo">Lời lỗ theo kỳ</a><button type="button" class="btn sm" data-exp>Khoản chi phí</button>') : ''}

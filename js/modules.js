@@ -27,7 +27,7 @@
     const mgr = D.isMgr();
     const mods = [
       { k: 'dash', t: 'Tổng quan', g: 'dash', c: '#0a6ee6', home: 'tong-quan', mgr: true, pages: ['tong-quan'],
-        menu: [{ t: 'Tổng hợp', h: 'tong-quan' }, { t: 'Bán hàng', h: 'tong-quan/ban-hang' }, { t: 'Mua hàng', h: 'tong-quan/mua-hang' }, { t: 'Kho vận', h: 'tong-quan/kho' }, { t: 'Công nợ', h: 'tong-quan/cong-no' }, { t: 'Tài chính', h: 'tong-quan/tai-chinh' }] },
+        menu: [{ t: 'Tổng hợp', h: 'tong-quan' }, { t: 'Bán hàng', h: 'tong-quan/ban-hang' }, { t: 'Mua hàng', h: 'tong-quan/mua-hang' }, { t: 'Kho vận', h: 'tong-quan/kho' }, { t: 'Công nợ', h: 'tong-quan/cong-no' }, { t: 'Tài chính', h: 'tong-quan/tai-chinh', gm: true }] },
       { k: 'cv', t: 'Công việc', g: 'tasks', c: '#c2410c', home: 'viec', pages: ['viec', 'hoat-dong', 'hop-thu'],
         menu: [{ t: 'Việc cần làm', h: 'viec' }, { t: 'Hoạt động', h: 'hoat-dong' }, { t: 'Hộp thư', h: 'hop-thu' }, { t: 'Báo cáo', ch: [{ t: 'Phân tích hoạt động', h: 'hoat-dong/phan-tich' }] }] },
       { k: 'lh', t: 'Liên hệ', g: 'contacts', c: '#0f8a83', home: 'lien-he', pages: ['lien-he'],
@@ -53,7 +53,7 @@
           { t: 'Khách hàng', ch: [{ t: 'Phải thu khách hàng', h: 'cong-no' }, { t: 'Công nợ theo nhân viên', h: 'cong-no/nhan-vien' }, { t: 'Phiếu thu', h: 'cong-no/phieu?loai=thu' }, { t: 'Hoá đơn bán (đề nghị xuất)', h: 'hoa-don' }] },
           { t: 'Nhà cung cấp', ch: [{ t: 'Phải trả nhà cung cấp', h: 'cong-no/phai-tra' }, { t: 'Phiếu chi', h: 'cong-no/phieu?loai=chi', mgr: true }] },
           { t: 'Kế toán', ch: [{ t: 'Tất cả phiếu thu chi', h: 'cong-no/phieu' }, { t: 'Chi phí', h: 'chi-phi', mgr: true }] },
-          { t: 'Báo cáo', mgr: true, ch: [{ t: 'Báo cáo dòng tiền', h: 'dong-tien' }, { t: 'Phân tích thu chi', h: 'ke-toan/phan-tich' }, { t: 'Lời lỗ theo kỳ', h: 'lai-lo' }, { t: 'Sổ quỹ tiền mặt, ngân hàng', h: 'so-quy' }, { t: 'Tuổi nợ phải thu', h: 'cong-no' }, { t: 'Công nợ theo nhân viên', h: 'cong-no/nhan-vien' }, { t: 'Tuổi nợ phải trả', h: 'cong-no/phai-tra' }] }] },
+          { t: 'Báo cáo', mgr: true, ch: [{ t: 'Báo cáo dòng tiền', h: 'dong-tien' }, { t: 'Phân tích thu chi', h: 'ke-toan/phan-tich' }, { t: 'Lời lỗ theo kỳ', h: 'lai-lo', gm: true }, { t: 'Sổ quỹ tiền mặt, ngân hàng', h: 'so-quy' }, { t: 'Tuổi nợ phải thu', h: 'cong-no' }, { t: 'Công nợ theo nhân viên', h: 'cong-no/nhan-vien' }, { t: 'Tuổi nợ phải trả', h: 'cong-no/phai-tra' }] }] },
       { k: 'lt', t: 'Lương thưởng Sales', g: 'payroll', c: '#0b6e4f', home: 'vieng-tham', pages: ['vieng-tham', 'luong-thuong', 'tuyen-dung'],
         menu: [{ t: 'Check-in khách hàng', h: 'vieng-tham/chon' },
           { t: 'Viếng thăm', ch: [{ t: 'Danh sách viếng thăm', h: 'vieng-tham' }, { t: 'Báo cáo viếng thăm', h: 'vieng-tham/bao-cao' }] },
@@ -63,7 +63,8 @@
       { k: 'cd', t: 'Cài đặt', g: 'settings', c: '#5f6368', home: 'tai-khoan', pages: ['tai-khoan', 'thanh-vien', 'nhap-du-lieu', 'nhat-ky'],
         menu: [{ t: 'Tài khoản', h: 'tai-khoan' }, { t: 'Thành viên', h: 'thanh-vien', mgr: true }, { t: 'Nhật ký hệ thống', h: 'nhat-ky', mgr: true }, { t: 'Nhập dữ liệu từ Excel', h: 'nhap-du-lieu', mgr: true }] }
     ];
-    const ok = x => mgr || !x.mgr;
+    const gmOk = D.canSeeMargin();
+    const ok = x => (mgr || !x.mgr) && (gmOk || !x.gm);   // gm: mục lợi nhuận, chỉ tài khoản có cờ Xem lợi nhuận
     return mods.filter(ok).map(m => ({ ...m, menu: m.menu.filter(ok).map(i => (i.ch ? { ...i, ch: i.ch.filter(ok) } : i)) }));
   };
   D.moduleOf = page => D.MODULES().find(m => m.pages.includes(page)) || null;
@@ -149,6 +150,46 @@
     $$('#modal .msheet a').forEach(a => a.addEventListener('click', () => { $('#modal').innerHTML = ''; }));
   };
 
+  // ---------- Bản 9.2: "Cần chú ý" (Khang 06/12/2026: UI có điểm nhấn để người dùng biết cần quan tâm gì) ----------
+  // Gom việc gấp theo mức: bad = trễ / mất tiền (đỏ), warn = đang chờ mình xử lý (cam), info = nên xem (xanh).
+  // Tính trên dữ liệu người dùng được thấy (nhân viên: chỉ đơn, khách của mình). Thanh dưới và Trang chủ dùng chung.
+  D.focusItems = () => {
+    const mgr = D.isMgr(), me = S.me.id, out = [];
+    const add = (sev, tab, n, t, sub, h) => { if (n > 0) out.push({ sev, tab, n, t, sub, h }); };
+    const ledger = Object.values(D.calc.ledger('customer'));
+    const late = ledger.filter(r => r.aging[1] + r.aging[2] + r.aging[3] > 0);
+    add('bad', 'kh', late.length, 'khách nợ quá hạn trên 30 ngày', 'cần thu ' + D.short(D.sum(late, r => r.aging[1] + r.aging[2] + r.aging[3])), 'cong-no');
+    const myActs = (S.activities || []).filter(a => a.user_id === me);
+    add('bad', '', myActs.filter(a => D.actState(a) === 'overdue').length, 'việc đã trễ hạn', 'của bạn', 'hoat-dong');
+    const stuck = S.orders.filter(o => D.isOverdue && D.isOverdue(o));
+    add('bad', 'don', stuck.length, 'đơn quá hạn ở một giai đoạn', 'trị giá ' + D.short(D.sum(stuck, o => Number(o.total))), 'ban-hang/giai-doan');
+    if (mgr) { const ap = S.orders.filter(o => o.status === 'moi' && o.approval_state === 'can_duyet'); add('warn', 'don', ap.length, 'báo giá chờ bạn duyệt giá', 'trị giá ' + D.short(D.sum(ap, o => Number(o.total))), 'ban-hang?status=moi'); }
+    const help = S.orders.filter(o => o.help_reason && (mgr || o.help_to === me));
+    add('warn', 'don', help.length, 'đơn cần hỗ trợ', '', 'ban-hang');
+    const out1 = (S.pickings || []).filter(k => k.type === 'xuat' && k.status === 'san_sang');
+    add('warn', 'don', out1.length, 'phiếu xuất chờ giao', out1.some(k => k.pick_date < D.today()) ? out1.filter(k => k.pick_date < D.today()).length + ' phiếu đã qua ngày hẹn' : '', 'kho/phieu-xuat?st=cho');
+    add('warn', '', myActs.filter(a => D.actState(a) === 'today').length, 'việc hôm nay', '', 'hoat-dong');
+    const q = S.orders.filter(o => o.status === 'moi' && o.approval_state !== 'can_duyet');
+    add('info', 'don', q.length, 'báo giá chưa chốt', 'trị giá ' + D.short(D.sum(q, o => Number(o.total))), 'ban-hang?status=moi');
+    if (mgr) {
+      add('warn', '', S.purchases.filter(o => o.status === 'da_dat' && o.expected_date && o.expected_date < D.today()).length, 'đơn mua trễ hẹn', '', 'mua-hang');
+      add('warn', '', (S.warranty_claims || []).filter(c => D.claimOverdue?.(c)).length, 'phiếu bảo hành quá hạn', '', 'bao-hanh');
+      const low = S.products.filter(p => p.active && D.isGoods(p) && Number(p.min_qty) > 0 && D.calc.qty(p.id) < Number(p.min_qty));
+      add('info', '', low.length, 'mặt hàng dưới tồn tối thiểu', low.slice(0, 2).map(p => p.name).join(', ') + (low.length > 2 ? '...' : ''), 'kho/ton-kho');
+    }
+    add('info', '', (S.notifications || []).filter(x => !x.read).length, 'thông báo chưa đọc', '', 'hop-thu');
+    const rank = { bad: 0, warn: 1, info: 2 };
+    return out.sort((a, b) => rank[a.sev] - rank[b.sev]);
+  };
+  const SEV = { bad: ['Gấp', 'alert'], warn: ['Chờ xử lý', 'clock'], info: ['Nên xem', 'chev'] };
+  const focusCard = () => {
+    const it = D.focusItems();
+    const nBad = it.filter(x => x.sev === 'bad').length;
+    if (!it.length) return `<section class="card home-card focus ok"><div class="focus-ok">${D.tic('check')}<div><b>Không có việc gấp</b><span class="small">Mọi đơn, công nợ, phiếu kho đều đúng hạn.</span></div></div></section>`;
+    return `<section class="card home-card focus ${nBad ? 'has-bad' : ''}"><div class="card-head"><h2>Cần chú ý</h2>${nBad ? `<span class="focus-chip">${nBad} việc gấp</span>` : ''}</div>
+      <div class="focus-list">${it.map(x => `<a href="#/${esc(x.h)}" class="focus-row ${x.sev}"><span class="focus-n num">${x.n > 999 ? '999+' : D.num(x.n)}</span><span class="focus-t"><b>${esc(x.t)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span><span class="focus-tag">${SEV[x.sev][0]}</span>${D.tic('chev', 'chev')}</a>`).join('')}</div></section>`;
+  };
+  D.focusCard = focusCard;
   function home(v) {
     D.nav = null;
     const mods = D.MODULES();
@@ -167,9 +208,7 @@
           <a class="home-ic" href="#/hop-thu" aria-label="Thông báo${al.unread ? `: ${al.unread} chưa đọc` : ''}">${D.tic('bell')}${al.unread ? `<span class="st-n">${al.unread}</span>` : ''}</a>
           <a class="home-ic av" href="#/tai-khoan" aria-label="Tài khoản"><span class="avatar">${esc(D.initials(S.me.full_name))}</span></a></div></div>
       <div class="quick">${D.QUICK().map((q, i) => `<button type="button" class="qa" data-q="${i}">${D.tic(q.i)}<span>${esc(q.t)}</span></button>`).join('')}</div>
-      <section class="card home-card home-need"><div class="card-head"><h2>Cần làm</h2></div>
-          ${todo.length ? `<div class="todo-list">${todo.map(([k, x, t, h]) => { const m = mods.find(y => y.k === k); return `<a href="#/${h || m.home}" class="todo-row">${D.appIcon(m.g, m.c, 32)}<span class="t"><b class="num">${x}</b> ${esc(t || tip[k])}</span>${D.tic('chev', 'chev')}</a>`; }).join('')}</div>` : '<p class="muted home-empty">Không có việc gì đang chờ. Tạo đơn mới hoặc check-in khách để bắt đầu ngày làm việc.</p>'}
-      </section>
+      ${focusCard()}
       ${monthTiles()}
       <div class="home-cols home-cols-1">
         <section class="card home-card"><div class="card-head"><h2>${D.isMgr() ? 'Đơn mới nhất' : 'Đơn của tôi'}</h2><a href="#/ban-hang" class="small">Xem tất cả</a></div>
@@ -267,6 +306,15 @@
     <g transform="translate(12 12) scale(1.667)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${TI[LEAF_IC[h]]}</g></svg>` : D.appIcon(m.g, m.c, size));
   D.leafIcon = leafIcon;
   const tile = (h, t, m) => `<a class="kh-it" href="#/${esc(h)}">${leafIcon(h, m, 40)}<span>${esc(/^Tổng (quan|hợp)$/.test(t) ? m.t : t)}</span></a>`;
+  // Bản 9.2 (góp ý anh Hai 06/12): gom báo cáo theo nhóm nghiệp vụ, mở/đóng từng nhóm, nhớ nhóm đang mở
+  const REP_GRP = [['ban', 'Bán hàng', ['ban', 'lt', 'lh']], ['kt', 'Kế toán', ['kt']], ['kho', 'Kho vận', ['kho']], ['mua', 'Mua hàng', ['mua']], ['khac', 'Công việc, bảo hành', ['cv', 'bh', 'dash']]];
+  const repGroups = reps => {
+    const out = REP_GRP.map(([k, t, ms]) => ({ k, t, l: reps.filter(x => ms.includes(x.m.k)) }));
+    const rest = reps.filter(x => !REP_GRP.some(g => g[2].includes(x.m.k)));
+    if (rest.length) out[out.length - 1].l.push(...rest);
+    return out.filter(g => g.l.length);
+  };
+  const openRg = () => { try { return JSON.parse(localStorage.getItem('leandms-rg') || '[]'); } catch (e) { return []; } };
   function khac(v) {
     D.nav = null;
     const all = leaves(), mods = D.MODULES();
@@ -281,13 +329,15 @@
       <section class="kh-sec"><div class="kh-h"><h2>Ứng dụng</h2></div>
         <div class="kh-grid">${mods.map(m => `<button type="button" class="kh-it" data-mod="${esc(m.k)}">${D.appIcon(m.g, m.c, 40)}<span>${esc(m.t)}</span></button>`).join('')}</div></section>
       ${reps.length ? `<section class="kh-sec"><div class="kh-h"><h2>Báo cáo</h2></div>
-        <div class="kh-list">${reps.map(x => `<a href="#/${esc(x.h)}"><span>${esc(x.t)}</span><small>${esc(x.m.t)}</small>${D.tic('chev', 'chev')}</a>`).join('')}</div></section>` : ''}
+        ${repGroups(reps).map((g, i) => `<details class="kh-grp" data-rg="${esc(g.k)}" ${openRg().includes(g.k) || (!openRg().length && i === 0) ? 'open' : ''}><summary><span>${esc(g.t)}</span><small>${g.l.length}</small>${D.tic('chev', 'chev')}</summary>
+          <div class="kh-list">${g.l.map(x => `<a href="#/${esc(x.h)}"><span>${esc(x.t)}</span>${D.tic('chev', 'chev')}</a>`).join('')}</div></details>`).join('')}</section>` : ''}
       <section class="kh-sec"><div class="kh-h"><h2>Tiện ích</h2></div>
         <div class="kh-list"><a href="#/hoat-dong"><span>Hoạt động của tôi</span>${al.due ? `<small>${al.due} cần làm</small>` : ''}${D.tic('chev', 'chev')}</a>
           <a href="#/hop-thu"><span>Thông báo, hộp thư</span>${al.unread ? `<small>${al.unread} chưa đọc</small>` : ''}${D.tic('chev', 'chev')}</a>
           <a href="landing/" target="_blank" rel="noopener"><span>Trang tuyển Sales và sản phẩm ↗</span></a></div></section>
     </div>`;
     $$('[data-mod]', v).forEach(b => { b.onclick = () => D.moreSheet(mods.find(m => m.k === b.dataset.mod)); });
+    $$('.kh-grp', v).forEach(d => d.addEventListener('toggle', () => localStorage.setItem('leandms-rg', JSON.stringify($$('.kh-grp[open]', v).map(x => x.dataset.rg)))));
     $('[data-pin-edit]', v).onclick = () => pinSheet(v);
   }
   function pinSheet(v) {

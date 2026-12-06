@@ -49,7 +49,7 @@
   // Các mặt so sánh trên radar; lãi gộp chỉ Quản lý thấy
   const RADAR_AXES = () => [
     { key: 'rev', label: 'Doanh số', fmt: money }, { key: 'won', label: 'Đơn chốt', fmt: x => num(x) + ' đơn' },
-    { key: 'close', label: 'Tỷ lệ chốt', fmt: pctF }, ...(D.isMgr() ? [{ key: 'gp', label: 'Lãi gộp', fmt: money }] : []),
+    { key: 'close', label: 'Tỷ lệ chốt', fmt: pctF }, ...(D.canSeeMargin() ? [{ key: 'gp', label: 'Lãi gộp', fmt: money }] : []),
     { key: 'avg', label: 'TB mỗi đơn', fmt: money }, { key: 'collect', label: 'Thu tiền', fmt: pctF }
   ];
   // Radar chỉ có nghĩa khi có từ 2 nhân viên bán; ít hơn thì ghi rõ lý do thay vì vẽ 1 hình đơn lẻ
@@ -99,11 +99,11 @@
       </div>
       <div class="grid g2">
         ${card('Phễu bán hàng' + (S.funnelSp && mgr ? ' · ' + esc(D.nameOf(S.funnelSp)) : ''), '<div id="fn1"></div>')}
-        ${card(mgr ? 'So sánh nhân viên bán hàng' : 'Bạn so với trung bình nhóm', '<div id="rd1"></div>')}
+        ${mgr ? card('So sánh nhân viên bán hàng', '<div id="rd1"></div>') : ''}
       </div>
-      ${card('Doanh số theo nhân viên bán hàng', spTable(list, mgr), { cls: 'mt16', note: 'Đơn huỷ không tính doanh số' })}`;
+      ${card('Doanh số theo nhân viên bán hàng', spTable(list, D.canSeeMargin()), { cls: 'mt16', note: 'Đơn huỷ không tính doanh số' })}`;
     D.chart.funnel($('#fn1', v), { stages: f.stages, metric: S.funnelM, note: funnelNote(f) });
-    D.radarBox($('#rd1', v), people, mgr ? null : S.me.id);
+    if (mgr) D.radarBox($('#rd1', v), people, null);
     $$('[data-p]', v).forEach(b => { b.onclick = () => { S.funnelP = b.dataset.p; D.salesFunnelPage(v); }; });
     $$('[data-m]', v).forEach(b => { b.onclick = () => { S.funnelM = b.dataset.m; D.salesFunnelPage(v); }; });
     const fs = $('#fsp', v); if (fs) fs.onchange = () => { S.funnelSp = fs.value || null; D.salesFunnelPage(v); };
@@ -111,7 +111,7 @@
 
   // ---------- Tổng hợp ----------
   function overview(c) {
-    const O = D.DOCS.order;
+    const O = D.DOCS.order, gm = D.canSeeMargin();
     const sales = S.orders.filter(o => O.counted.includes(o.status) && c.inP(o.order_date));
     const p = D.pnlOf({ orders: S.orders, moves: S.moves, payments: S.payments, commissions: S.commissions }, c.from, c.to);
     const recv = Object.values(D.calc.ledger('customer')).filter(r => r.balance > 0), pay = Object.values(D.calc.ledger('supplier')).filter(r => r.balance > 0);
@@ -152,13 +152,13 @@
     return `${todo.length ? `<div class="todo">${todo.map(([n, t, h, w, m]) => `<a href="${h}" class="${w ? 'warn' : ''}"><b>${m ? D.short(n) : num(n)}</b><span>${t}</span></a>`).join('')}</div>` : ''}
       <div class="kpis k6">
         ${kpi('Doanh số', money(p.revenue), `${num(p.orders)} đơn bán`, 'hero')}
-        ${kpi('Lãi gộp', money(p.gross), `biên ${D.pct(p.gross, p.revenue)}`)}
-        ${kpi(p.net >= 0 ? 'Lợi nhuận ròng' : 'Lỗ ròng', money(p.net), `sau chi phí ${D.short(p.opex)}`, p.net < 0 ? 'warnk' : '')}
+        ${gm ? kpi('Lãi gộp', money(p.gross), `biên ${D.pct(p.gross, p.revenue)}`) : ''}
+        ${gm ? kpi(p.net >= 0 ? 'Lợi nhuận ròng' : 'Lỗ ròng', money(p.net), `sau chi phí ${D.short(p.opex)}`, p.net < 0 ? 'warnk' : '') : ''}
         ${kpi('Phải thu khách', money(sum(recv, 'balance')), `${recv.length} khách còn nợ`, 'warnk')}
         ${kpi('Phải trả NCC', money(sum(pay, 'balance')), `${pay.length} nhà cung cấp`)}
-        ${kpi('Giá trị tồn kho', money(D.calc.stockValue()), `${S.products.filter(x => x.active && D.isGoods(x)).length} mặt hàng`)}
+        ${gm ? kpi('Giá trị tồn kho', money(D.calc.stockValue()), `${S.products.filter(x => x.active && D.isGoods(x)).length} mặt hàng`) : ''}
       </div>
-      ${card(`Doanh số theo ${c.unitLabel}`, '<div id="ch1"></div>', { note: 'Cột = doanh số, chia giá vốn và lãi gộp' })}
+      ${card(`Doanh số theo ${c.unitLabel}`, '<div id="ch1"></div>', { note: gm ? 'Cột = doanh số, chia giá vốn và lãi gộp' : 'Cột = doanh số' })}
       <div class="grid g2" style="margin-top:16px">
         ${card('Khách mua nhiều nhất', D.chart.hbars(Object.values(top).sort((a, b) => b.v - a.v).slice(0, 8).map(x => ({ name: x.name, value: x.v, sub: num(x.n) + ' đơn', href: x.href })), { empty: 'Chưa có đơn trong kỳ' }), { link: '#/khach-hang', linkText: 'Khách hàng' })}
         ${card('Doanh số theo danh mục / brand', `<div class="seg" role="group" aria-label="Chia theo" style="margin-bottom:10px"><button type="button" data-dsw="cg" aria-pressed="true">Danh mục</button><button type="button" data-dsw="br" aria-pressed="false">Brand</button></div><div data-dsp="cg">${D.chart.hbars(hb(byCateg).map(x => ({ ...x, color: 'var(--series-3)' })), { empty: 'Chưa có đơn trong kỳ' })}</div><div data-dsp="br" hidden>${D.chart.hbars(hb(byBrand).map(x => ({ ...x, color: 'var(--indigo)' })), { empty: 'Chưa có đơn trong kỳ' })}</div>`, { link: '#/ban-hang/phan-tich', linkText: 'Phân tích bán hàng' })}
@@ -178,7 +178,7 @@
       </div>
       <div class="grid g2" style="margin-top:16px">
         ${hasCash ? card('Dòng tiền', '<div id="ch2"></div>', { note: 'Thu vào, chi ra (gồm chi phí)' }) : card('Dòng tiền', `<p class="muted">Chưa có phiếu thu, phiếu chi trong kỳ.</p><p class="small">Đang phải thu <b>${money(sum(recv, 'balance'))}</b> của ${num(recv.length)} khách, phải trả <b>${money(sum(pay, 'balance'))}</b>. Ghi phiếu thu cho các đơn đã thu để công nợ và dòng tiền đúng.</p><div class="acts" style="margin-top:10px"><a class="btn sm" href="#/cong-no">Ghi phiếu thu</a></div>`)}
-        ${card('Lời lỗ kỳ này', `<table class="lines mini"><tbody>
+        ${!gm ? card('Hoa hồng, chi phí kỳ này', `<table class="lines mini"><tbody><tr><td>Doanh số</td><td class="r">${money(p.revenue)}</td></tr><tr><td>Chi phí hoạt động</td><td class="r">${money(p.opex)}</td></tr>${p.commission ? `<tr><td>Chi phí hoa hồng</td><td class="r">${money(p.commission)}</td></tr>` : ''}</tbody></table>`) : card('Lời lỗ kỳ này', `<table class="lines mini"><tbody>
           <tr><td>Doanh thu thuần</td><td class="r">${money(p.revenue)}</td></tr><tr><td>Giá vốn</td><td class="r">-${money(p.cogs)}</td></tr>
           <tr class="sub"><td>Lãi gộp</td><td class="r">${money(p.gross)}</td></tr><tr><td>Chi phí hoạt động</td><td class="r">-${money(p.opex)}</td></tr>
           ${p.commission ? `<tr><td>Chi phí hoa hồng</td><td class="r">-${money(p.commission)}</td></tr>` : ''}
@@ -187,7 +187,8 @@
       </div>` + charts(() => {
         document.querySelectorAll('[data-dprov]').forEach(sel => { sel.onchange = () => { D.filter('dash-prov', { k: 'moi' }).k = sel.value; document.querySelectorAll('[data-dprovp]').forEach(x => { x.hidden = x.dataset.dprovp !== sel.value; }); }; });
         document.querySelectorAll('[data-dsw]').forEach(b => { b.onclick = () => { document.querySelectorAll('[data-dsw]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); document.querySelectorAll('[data-dsp]').forEach(x => { x.hidden = x.dataset.dsp !== b.dataset.dsw; }); }; });
-        D.chart.bars($('#ch1'), { data: ss, stacked: true, series: [{ key: 'cost', label: 'Giá vốn', color: 'var(--series-2)' }, { key: 'gp', label: 'Lãi gộp', color: 'var(--series-1)' }] });
+        if (gm) D.chart.bars($('#ch1'), { data: ss, stacked: true, series: [{ key: 'cost', label: 'Giá vốn', color: 'var(--series-2)' }, { key: 'gp', label: 'Lãi gộp', color: 'var(--series-1)' }] });
+        else D.chart.bars($('#ch1'), { data: ss.map(x => ({ ...x, values: { v: x.values.cost + x.values.gp } })), series: [{ key: 'v', label: 'Doanh số', color: 'var(--series-1)' }] });
         if (hasCash) D.chart.bars($('#ch2'), { data: cash, series: [{ key: 'thu', label: 'Thu', color: 'var(--series-1)' }, { key: 'chi', label: 'Chi', color: 'var(--series-2)' }], height: 180 });
         const f = D.salesFunnel(c.inP);
         D.chart.funnel($('#fn1'), { stages: f.stages, note: funnelNote(f) });
@@ -225,9 +226,9 @@
         ${card('Phễu bán hàng', '<div id="fn1"></div>', { link: '#/ban-hang/pheu', linkText: 'Báo cáo phễu' })}
         ${card('So sánh nhân viên bán hàng', '<div id="rd1"></div>')}
       </div>
-      ${card('Doanh số theo nhân viên bán hàng', spTable(people, true), { cls: 'mt16', link: '#/ban-hang/pheu', linkText: 'Chi tiết' })}
+      ${card('Doanh số theo nhân viên bán hàng', spTable(people, D.canSeeMargin()), { cls: 'mt16', link: '#/ban-hang/pheu', linkText: 'Chi tiết' })}
       <div class="grid g2" style="margin-top:16px">
-        ${card('Sản phẩm bán chạy', D.chart.hbars(Object.values(prod).sort((a, b) => b.v - a.v).slice(0, 8).map(x => ({ name: x.name, value: x.v, sub: `${num(x.q)} · lãi ${D.short(x.gp)}`, href: x.id ? `#/san-pham/${x.id}` : '' })), { empty: 'Chưa bán trong kỳ' }))}
+        ${card('Sản phẩm bán chạy', D.chart.hbars(Object.values(prod).sort((a, b) => b.v - a.v).slice(0, 8).map(x => ({ name: x.name, value: x.v, sub: D.canSeeMargin() ? `${num(x.q)} · lãi ${D.short(x.gp)}` : num(x.q), href: x.id ? `#/san-pham/${x.id}` : '' })), { empty: 'Chưa bán trong kỳ' }))}
         ${card('Khách mua nhiều', D.chart.hbars(Object.values(cust).sort((a, b) => b.v - a.v).slice(0, 8).map(x => ({ name: x.name, value: x.v, sub: `${x.n} đơn`, href: x.id ? `#/khach-hang/${x.id}` : '', color: 'var(--indigo)' })), { empty: 'Chưa bán trong kỳ' }))}
         ${card('Đơn theo trạng thái', D.chart.hbars(Object.keys(O.STATUS).map(s => ({ s, l: created.filter(o => o.status === s) })).map(x => ({ name: O.STATUS[x.s].label, html: D.statusPill(O, x.s), value: x.l.length, sub: money(sum(x.l, 'total')), href: `#/ban-hang?status=${x.s}`, color: O.STATUS[x.s].c })), { fmt: n => num(n) + ' đơn' }))}
       </div>` + charts(() => {
@@ -292,7 +293,7 @@
     ms.filter(m => m.kind === 'ban' || m.kind === 'tra_ban').forEach(m => { sold[m.product_id] = (sold[m.product_id] || 0) - m.qty; });
     const turnover = prods.map(p => ({ p, q: sold[p.id] || 0 })).filter(x => x.q > 0).sort((a, b) => b.q - a.q);
     return `<div class="kpis k6">
-        ${kpi('Giá trị tồn kho', money(D.calc.stockValue()), `${prods.length} mặt hàng`, 'hero')}
+        ${D.canSeeMargin() ? kpi('Giá trị tồn kho', money(D.calc.stockValue()), `${prods.length} mặt hàng`, 'hero') : ''}
         ${kpi('Phiếu xuất chờ', num(S.pickings.filter(k => k.type === 'xuat' && k.status === 'san_sang').length), 'đơn đã xác nhận chưa giao')}
         ${kpi('Phiếu nhập chờ', num(S.pickings.filter(k => k.type === 'nhap' && k.status === 'san_sang').length), 'đơn mua chưa về')}
         ${kpi('Dưới tồn tối thiểu', num(prods.filter(p => D.calc.qty(p.id) < p.min_qty).length), 'nên đặt thêm', prods.some(p => D.calc.qty(p.id) < p.min_qty) ? 'warnk' : '')}
@@ -338,6 +339,7 @@
 
   // ---------- Tài chính ----------
   function finance(c) {
+    if (!D.canSeeMargin()) return `<div class="card">${D.empty('Chỉ tài khoản được cấp quyền Xem lợi nhuận mới xem được mục này', 'Thu chi xem ở Kế toán > Báo cáo dòng tiền.')}</div>`;
     const data = { orders: S.orders, moves: S.moves, payments: S.payments, commissions: S.commissions };
     const p = D.pnlOf(data, c.from, c.to);
     const t = new Date();
