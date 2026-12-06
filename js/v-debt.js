@@ -223,6 +223,9 @@
         <label class="field"><span>Số tiền</span><input name="amount" class="money" inputmode="numeric" required value="${D.fmtMoneyInput(e ? e.amount : opts.amount)}"></label>
         <label class="field"><span>Ngày</span><input name="pay_date" type="date" required value="${esc(e ? e.pay_date : D.today())}"></label>
         <label class="field"><span>Hình thức</span><select name="method">${Object.entries(D.METHOD).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
+        <label class="field ck" hidden><span>Ngày khách chuyển</span><input name="transfer_date" type="date" value="${esc(e?.transfer_date || '')}"></label>
+        <div class="field ck" hidden><span>Ảnh CK/UNC (không bắt buộc)</span><label class="btn sm ck-up">${e?.proof_path ? 'Đổi ảnh' : 'Chọn ảnh'}<input type="file" name="proof" accept="image/*" hidden></label><img class="ck-th" alt="Ảnh chuyển khoản" hidden></div>
+        <p class="wide small ck" hidden>Ngày khách chuyển lệch tối đa 2 ngày so với ngày phiếu. Ảnh lưu riêng tư, chỉ người trong đội xem.</p>
         <label class="field"><span>Ghi chú</span><input name="note" value="${esc(e ? e.note : '')}"></label>
         <div class="wide small" id="bal"></div>${e ? '<div class="wide"><button type="button" class="btn sm" id="prn">In phiếu</button></div>' : ''}</div>`,
       submit: e ? 'Lưu' : thu ? 'Lập phiếu thu' : 'Lập phiếu chi',
@@ -266,6 +269,17 @@
         });
         form.category.onchange = syncCat;
         syncCat();
+        // 1.1.19 (GY-1226-036): chuyển khoản thì ghi ngày khách chuyển (bắt buộc) và ảnh CK/UNC; máy chủ chưa chạy SQL 22 thì ẩn
+        const th = $('.ck-th', form), showImg = u => { if (/^(https:\/\/|data:image\/)/.test(u || '')) { th.src = u; th.hidden = false; } };
+        const syncCk = () => { $$('.ck', form).forEach(x => { x.hidden = !(form._ck && form.method.value === 'chuyen_khoan'); }); };
+        form.method.addEventListener('change', syncCk);
+        D.Store.hasCol('payments', 'transfer_date').then(c => { form._ck = c; syncCk(); if (c && e?.proof_path) D.Store.proofUrl(e.proof_path).then(showImg, () => {}); });
+        form.proof.onchange = async () => {
+          const f = form.proof.files[0]; if (!f) return;
+          if (!/^image\//.test(f.type)) { D.toast('Chọn tệp ảnh', 'bad'); form.proof.value = ''; return; }
+          const raw = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(f); });
+          form._proof = await D.shrinkData(raw, 1600); showImg(form._proof);
+        };
         form.doc.onchange = () => { const c = form.category.value; const x = docsOf(c, +pidEl().value).find(y => y.d.id === +form.doc.value); if (x && !e) form.amount.value = D.fmtMoneyInput(x.left); };
       },
       onSubmit: async form => {
@@ -280,6 +294,12 @@
           const bal = D.calc.balanceOf(kind, pid), cap = refund(cat) ? -bal : bal;
           if (amt > Math.max(cap, 0) + 0.5 && !(await D.confirm(refund(cat) ? 'Hoàn nhiều hơn số đang trả trước?' : 'Số tiền lớn hơn công nợ hiện tại?', refund(cat) ? `Đối tác đang trả trước ${money(Math.max(cap, 0))}. Hoàn ${money(amt)} sẽ làm phát sinh công nợ ${money(amt - Math.max(cap, 0))}.` : `Công nợ hiện tại ${money(Math.max(cap, 0))}. Phần thừa ${money(amt - Math.max(cap, 0))} thành tiền trả trước.`, 'Vẫn lập phiếu'))) return false;
         }
+        const ck = form._ck && form.method.value === 'chuyen_khoan';
+        if (ck) {
+          const td = form.transfer_date.value;
+          if (!td) { D.toast('Nhập ngày khách chuyển khoản', 'bad'); form.transfer_date.focus(); return false; }
+          if (Math.abs(new Date(td) - new Date(form.pay_date.value || D.today())) > 2 * 864e5) { D.toast('Ngày khách chuyển chỉ được lệch tối đa 2 ngày so với ngày phiếu', 'bad'); return false; }
+        }
         const p = kind ? S[kind === 'customer' ? 'customers' : 'suppliers'].find(x => x.id === pid) : null;
         const docId = kind ? (+form.doc.value || null) : null;
         const row = {
@@ -287,6 +307,11 @@
           customer_id: kind === 'customer' ? pid : null, supplier_id: kind === 'supplier' ? pid : null,
           order_id: kind === 'customer' ? docId : null, purchase_id: kind === 'supplier' ? docId : null
         };
+        if (form._ck) row.transfer_date = ck ? form.transfer_date.value : null;
+        if (ck && form._proof) {
+          try { row.proof_path = await D.Store.uploadProof(D.dataToBlob(form._proof)); }
+          catch (x) { D.toast('Chưa tải được ảnh: ' + (x.message || x), 'bad'); return false; }
+        }
         const saved = await D.attempt(() => D.Store.saveRow('payments', row), e ? 'Đã lưu phiếu' : `Đã lập ${thu ? 'phiếu thu' : 'phiếu chi'} ${money(amt)}`);
         if (!saved) return false;
         await D.refresh(true); D.route();

@@ -327,6 +327,8 @@
   });
   // Lưu ảnh: bản thật đưa lên kho ảnh Supabase (trả về đường dẫn), chạy thử giữ data URL
   D.saveImage = (folder, dataUrl, max) => (D.Store.mode === 'demo' ? D.shrinkData(dataUrl, max || 240) : D.Store.uploadImage(folder, dataUrl));
+  // 1.1.19: ảnh data: thành Blob để tải lên (không dùng fetch(dataUrl), CSP chặn)
+  D.dataToBlob = dataUrl => { const m = /^data:([^;,]+)(;base64)?,(.*)$/s.exec(String(dataUrl || '')); if (!m) throw new Error('Ảnh không hợp lệ'); const raw = m[2] ? atob(m[3]) : decodeURIComponent(m[3]); const b = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) b[i] = raw.charCodeAt(i); return new Blob([b], { type: m[1] }); };
   D.shrinkData = (dataUrl, max) => new Promise(ok => {
     const img = new Image();
     img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)); const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); ok(cv.toDataURL('image/webp', 0.78)); };

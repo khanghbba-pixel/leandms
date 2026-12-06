@@ -98,7 +98,8 @@
       <div class="pr-top">${party(thu ? 'Khách hàng' : 'Nhà cung cấp', o.partner_name, [o.address || partner.address, (o.phone || partner.phone) && 'Điện thoại: ' + (o.phone || partner.phone), partner.tax_code && 'Mã số thuế: ' + partner.tax_code])}
         <div class="pr-doc"><h1>${title}</h1><b>${esc(o.code)}</b></div></div>
       ${info([[quote ? 'Ngày báo giá' : thu ? 'Ngày đơn' : 'Ngày đặt', fmtDate(o.order_date)], [thu ? 'Ngày giao dự kiến' : 'Ngày nhận dự kiến', o.expected_date && fmtDate(o.expected_date)],
-        [thu ? 'Nhân viên bán hàng' : 'Người mua', D.nameOf(thu ? D.salesOf(o) : o.created_by)], ['Trạng thái', cfg.STATUS[o.status]?.label]])}
+        [thu ? 'Nhân viên bán hàng' : 'Người mua', D.nameOf(thu ? D.salesOf(o) : o.created_by)], ['Trạng thái', cfg.STATUS[o.status]?.label],
+        thu && o.bill_info?.need ? ['Xuất hoá đơn', [o.bill_info.name, o.bill_info.tax_code && 'MST ' + o.bill_info.tax_code, o.bill_info.address, o.bill_info.email].filter(Boolean).join(' · ') || 'Có'] : null])}
       <table class="pr-tbl"><thead><tr><th class="c">STT</th><th>Mã hàng</th><th>Tên hàng</th><th class="c">ĐVT</th><th class="r">Số lượng</th><th class="r">Đơn giá</th>${hasDisc ? '<th class="r">CK %</th>' : ''}<th class="r">Thành tiền</th></tr></thead>
         <tbody>${items.map((i, k) => `<tr><td class="c">${k + 1}</td><td>${esc(skuOf(i.product_id))}</td><td>${esc(i.product_name)}</td><td class="c">${esc(i.unit || '')}</td><td class="r">${num(i.qty)}</td><td class="r">${money(i.price)}</td>${hasDisc ? `<td class="r">${Number(i.discount) ? num(Math.round(i.discount * 100) / 100) : ''}</td>` : ''}<td class="r">${money(D.lineAmt(i))}</td></tr>`).join('')}</tbody></table>
       <div class="pr-bot"><div class="pr-note">${o.note ? `<b>Ghi chú</b><p>${esc(o.note)}</p>` : ''}${thu && c.bank ? `<b>Thông tin chuyển khoản</b><p>${esc(c.bank)}</p>` : ''}</div>

@@ -2648,3 +2648,7 @@ tr.dr.is-trial>td:nth-child(2)::before,.ml-row.is-trial .ml-t::before,.kb-card.i
 .sheet .foot{flex-wrap:wrap}
 /* Bản 1.1.15 (GY-1226-028): xem trước toa hàng trên điện thoại, dòng mã đơn · ngày · nhân viên được xuống dòng để cột Thành tiền không bị cắt */
 @media (max-width:899px){.pr-paper .pr-toa td:not(.r){white-space:normal}.pr-paper .pr-toa td.r{white-space:nowrap}}
+
+/* 1.1.19 (GY-1226-036): ảnh CK/UNC trong phiếu thu */
+.ck-up{align-self:flex-start}
+.ck-th{display:block;max-width:100%;max-height:220px;margin-top:8px;border-radius:10px;border:.5px solid var(--line);object-fit:contain}

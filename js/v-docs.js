@@ -317,8 +317,8 @@
           <fieldset class="fs"><legend>${thu ? 'Khách hàng và đơn hàng' : 'Nhà cung cấp và đơn mua'}</legend>
             <label class="frow"><span>${cfg.partnerLabel}</span><span class="fval"><input name="partner_name" value="${esc(o.partner_name)}" placeholder="Gõ tên hoặc số điện thoại" ${dis}></span></label>
             <label class="frow"><span>Điện thoại</span><span class="fval"><input name="phone" type="tel" inputmode="tel" value="${esc(o.phone)}" ${dis}></span></label>
-            <details class="fs-more"><summary>Thông tin thêm <span class="small">${thu ? 'Giao đến, ngày đơn, kho, người bán' : 'Địa chỉ, ngày đặt, kho, dự kiến nhận'}</span></summary>
-            <label class="frow"><span>${thu ? 'Giao đến' : 'Địa chỉ'}</span><span class="fval"><input name="address" value="${esc(o.address)}" ${dis}></span></label>
+            <details class="fs-more"><summary>Thông tin thêm <span class="small">${thu ? 'Ngày đơn, kho, người bán' : 'Địa chỉ, ngày đặt, kho, dự kiến nhận'}</span></summary>
+            ${thu ? '' : `<label class="frow"><span>Địa chỉ</span><span class="fval"><input name="address" value="${esc(o.address)}" ${dis}></span></label>`}
             <label class="frow"><span>Ngày ${thu ? 'đơn' : 'đặt'}</span><span class="fval"><input name="order_date" type="date" value="${esc(o.order_date)}" ${dis}></span></label>
             ${(S.locations || []).filter(l => l.active !== false).length > 1 ? `<label class="frow"><span>${thu ? 'Xuất từ kho' : 'Nhập vào kho'}</span><span class="fval"><select name="location_id" ${dis}><option value="">Kho mặc định (${esc(D.locFull ? D.locFull(Number(S.settings?.default_location_id) || 1) : '')})</option>${S.locations.filter(l => l.active !== false || l.id === o.location_id).map(l => `<option value="${l.id}" ${o.location_id === l.id ? 'selected' : ''}>${esc(l.code)} · ${esc(l.name)}</option>`).join('')}</select></span></label>` : ''}
             ${!thu ? `<label class="frow"><span>Dự kiến nhận</span><span class="fval"><input name="expected_date" type="date" value="${esc(o.expected_date || '')}" ${dis}></span></label>` : ''}
@@ -336,7 +336,7 @@
         <div class="split-r">
           <nav class="ftabs" role="tablist">
             <button type="button" data-tab="lines">Dòng hàng</button>
-            ${thu ? '<button type="button" data-tab="comm">Hoa hồng</button>' : ''}
+            ${thu ? '<button type="button" data-tab="comm">Hoa hồng</button><button type="button" data-tab="bill" hidden>Xuất hoá đơn</button><button type="button" data-tab="ship">Điểm giao</button>' : ''}
             ${thu && !isNew ? '<button type="button" data-tab="stg">Giai đoạn</button>' : ''}
             ${!isNew ? `<button type="button" data-tab="pays">Thanh toán<span class="c">${pays.length}</span></button><button type="button" data-tab="picks">Phiếu kho<span class="c">${picks.length}</span></button><button type="button" data-tab="hist">Trao đổi${(() => { const n = (S.messages || []).filter(m => m.model === cfg.type && m.res_id === id).length + (S.activities || []).filter(a => a.model === cfg.type && a.res_id === id).length; return n ? `<span class="c">${n}</span>` : ''; })()}</button>` : ''}
           </nav>
@@ -357,6 +357,21 @@
               </div>
             </div>
           </div>
+          ${thu ? `<div class="card fpanel" data-panel="ship" hidden>
+            <div class="card-head"><h2>Điểm giao, nhận hàng</h2></div>
+            ${editable ? '<label class="frow"><span>Chọn điểm giao</span><span class="fval"><select name="ship_pick" aria-label="Chọn điểm giao đã dùng"></select></span></label>' : ''}
+            <label class="frow"><span>Giao đến</span><span class="fval"><textarea name="address" rows="3" ${dis} placeholder="Địa chỉ giao, người nhận, chành xe...">${esc(o.address)}</textarea></span></label>
+            ${editable ? '<p class="small" style="margin:8px 0 0">Lấy từ hồ sơ khách và các đơn trước của khách. Chọn "Điểm giao mới" để nhập chỗ khác.</p>' : ''}
+          </div>
+          <div class="card fpanel" data-panel="bill" hidden>
+            <div class="card-head"><h2>Xuất hoá đơn</h2>${editable ? '<button type="button" class="btn sm tint" id="billfill">Lấy từ hồ sơ khách</button>' : ''}</div>
+            <label class="frow"><span>Cần xuất hoá đơn</span><span class="fval"><input type="checkbox" name="b_need" ${o.bill_info?.need ? 'checked' : ''} ${dis}></span></label>
+            <label class="frow"><span>Tên đơn vị</span><span class="fval"><input name="b_name" value="${esc(o.bill_info?.name || '')}" ${dis}></span></label>
+            <label class="frow"><span>Mã số thuế</span><span class="fval"><input name="b_tax_code" inputmode="numeric" value="${esc(o.bill_info?.tax_code || '')}" ${dis}></span></label>
+            <label class="frow"><span>Địa chỉ trên hoá đơn</span><span class="fval"><input name="b_address" value="${esc(o.bill_info?.address || '')}" ${dis}></span></label>
+            <label class="frow"><span>Email nhận hoá đơn</span><span class="fval"><input name="b_email" type="email" inputmode="email" value="${esc(o.bill_info?.email || '')}" ${dis}></span></label>
+            <label class="frow"><span>Ghi chú</span><span class="fval"><input name="b_note" value="${esc(o.bill_info?.note || '')}" ${dis} placeholder="Gộp hoá đơn, xuất theo đợt..."></span></label>
+          </div>` : ''}
           ${thu ? `<div class="card fpanel" data-panel="comm" hidden>
             <div class="card-head"><h2>Hoa hồng ăn chia</h2>${mgr ? '<a class="small" href="#/hoa-hong/chinh-sach">Chính sách</a>' : '<span class="small">Bạn chỉ thấy phần của mình</span>'}</div>
             ${!isNew && !mgr && !commLines.length ? '<p class="muted" style="margin:0">Bạn không có hoa hồng trên đơn này.</p>' : '<div id="comm"></div>'}
@@ -436,12 +451,42 @@
     const GIFT = 'Hàng tặng · ';
     // Người phụ trách khách (còn hoạt động), dùng làm nhân viên bán mặc định của đơn
     const spOfCust = cid => { const sp = cid && S.customers.find(x => x.id === cid)?.salesperson_id; return sp && S.profiles.some(p => p.id === sp && p.active) ? sp : null; };
+    // 1.1.19 (GY-1226-030, 037): Điểm giao chọn từ hồ sơ khách và các đơn trước, hoặc nhập mới
+    function fillShip() {
+      const sel = f.ship_pick; if (!sel) return;
+      const c = partnerId && S.customers.find(x => x.id === partnerId);
+      const seen = new Set(), opts = [];
+      const add = (a, from) => { a = String(a || '').trim(); if (a && !seen.has(a)) { seen.add(a); opts.push([a, from]); } };
+      if (c) { add(D.custDeliver(c).address, 'hồ sơ khách'); add([c.address, c.ward, c.province].filter(Boolean).join(', '), 'địa chỉ khách'); }
+      if (partnerId) S.orders.filter(d => d.partner_id === partnerId && d.id !== o.id).sort((a, b) => String(b.order_date).localeCompare(String(a.order_date))).forEach(d => add(d.address, 'đơn ' + d.code));
+      sel.innerHTML = `<option value="">${opts.length ? 'Chọn điểm giao đã dùng (' + opts.length + ')' : partnerId ? 'Khách chưa có điểm giao' : 'Chọn khách trước'}</option>`
+        + opts.map(([a, from], i) => `<option value="${i}">${esc(a.length > 60 ? a.slice(0, 60) + '…' : a)} · ${esc(from)}</option>`).join('') + '<option value="new">+ Điểm giao mới</option>';
+      sel.onchange = () => { const k = sel.value; if (k === 'new') { f.address.value = ''; f.address.focus(); } else if (k !== '') f.address.value = opts[+k][0]; sel.value = ''; markDirty(); };
+    }
+    // Xuất hoá đơn: lấy từ hồ sơ khách (ô đang trống, hoặc tất cả khi bấm nút)
+    function fillBill(c, force) {
+      if (!f.b_name) return;
+      const v = { b_name: c.bill_name || c.name, b_tax_code: c.tax_code, b_address: c.bill_address || [c.address, c.ward, c.province].filter(Boolean).join(', '), b_email: c.bill_email || c.email };
+      Object.entries(v).forEach(([k, x]) => { if (x && (force || !f[k].value.trim())) f[k].value = x; });
+      if (c.tax_code && (force || !f.b_need.checked)) f.b_need.checked = true;
+    }
+    const readBill = () => ({ need: f.b_need.checked, name: f.b_name.value.trim(), tax_code: f.b_tax_code.value.trim(), address: f.b_address.value.trim(), email: f.b_email.value.trim(), note: f.b_note.value.trim() });
+    const billKey = b => JSON.stringify(['need', 'name', 'tax_code', 'address', 'email', 'note'].map(k => k === 'need' ? !!b?.[k] : String(b?.[k] || '')));
+    let capBill = false;
+    if (thu) {
+      fillShip();
+      // Máy chủ chưa chạy SQL 22 thì ẩn tab Xuất hoá đơn (không cho nhập rồi mới báo lỗi)
+      D.Store.hasCol('orders', 'bill_info').then(c => { capBill = c; const b = $('.ftabs [data-tab="bill"]', v); if (b) b.hidden = !c; if (!c && ft.t === 'bill') showTab('lines'); else if (c && ft.t === 'bill') showTab('bill'); });
+      const bf = $('#billfill', v); if (bf) bf.onclick = () => { const c = partnerId && S.customers.find(x => x.id === partnerId); if (!c) { D.toast('Chọn khách trước', 'bad'); return; } fillBill(c, true); markDirty(); };
+      if (isNew && partnerId) { const c = S.customers.find(x => x.id === partnerId); if (c) fillBill(c, false); }
+    }
     // Ô chọn khách / NCC kiểu Odoo: chọn, tạo nhanh, tạo và sửa
     D.m2oPartner(f.partner_name, thu ? 'customer' : 'supplier', {
       value: partnerId, allowFree: true,
       onPick: p => {
         partnerId = p ? p.id : null;
         if (p) { const g = thu ? D.custDeliver(p) : { phone: p.phone, address: p.address }; if (g.phone) f.phone.value = g.phone; if (g.address) f.address.value = g.address; }
+        if (thu) { fillShip(); if (p) fillBill(p, false); }
         // Bản 8.9: đơn ghi cho người phụ trách khách
         const sp = thu && p && spOfCust(p.id);
         if (sp && f.salesperson_id && f.salesperson_id.value !== sp) { f.salesperson_id.value = sp; f.salesperson_id.dispatchEvent(new Event('change')); }
@@ -631,6 +676,10 @@
         if (comm && mgr) head.commissions = comm.read().map(({ _who, ...l }) => l);
         const saved = await D.Store.saveDoc(cfg.type, head, items);
         if (saved?.updated_at) o.updated_at = saved.updated_at;
+        if (thu && capBill && saved?.id && billKey(readBill()) !== billKey(o.bill_info)) {
+          try { const at = await D.Store.saveOrderInfo(saved.id, readBill()); if (at) o.updated_at = at; o.bill_info = readBill(); }
+          catch (x) { D.toast('Đã lưu đơn nhưng chưa lưu được thông tin xuất hoá đơn: ' + D.Store.viErr(x), 'bad'); }
+        }
         // Đơn đã lưu; phiếu cọc lỗi thì báo riêng, không để form ở trạng thái "Mới" (bấm Lưu lần nữa sẽ tạo đơn trùng)
         if (dep > 0) {
           try { await D.Store.saveRow('payments', { pay_date: today(), direction: 'thu', category: 'ban_hang', customer_id: partnerId || null, order_id: saved.id, partner_name: name, amount: dep, method: f.dep_method?.value || 'tien_mat', note: 'Đặt cọc' }); }
