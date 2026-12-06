@@ -275,6 +275,7 @@
     v.innerHTML = `${D.subnav(subOf(cfg), cfg.route)}
       <div class="bc">${thu && (isNew || o.status === 'moi') ? `<a href="#/${cfg.route}?status=moi">Báo giá</a>` : `<a href="#/${cfg.route}">${cfg.name}</a>`}<span>/</span><b>${isNew ? 'Mới' : esc(o.code)}</b>
         <span class="savebar" ${isNew ? '' : 'hidden'}><span class="sb-tot"><span class="small">Tổng tiền</span><b class="num"></b></span><button type="button" class="btn sm primary" id="save">Lưu</button><button type="button" class="btn sm" id="discard">${isNew ? 'Huỷ bỏ' : 'Bỏ thay đổi'}</button><span class="small muted">${isNew ? 'Chưa lưu' : 'Có thay đổi chưa lưu'}</span></span></div>
+      ${D.trialRealNote?.(isNew ? null : o, thu ? 'đơn bán' : 'đơn mua') || ''}
       ${!isNew ? `<div class="doc-top">
         <div class="actbar">
           ${canEdit && next && !(thu && o.approval_state === 'can_duyet') ? `<button class="btn primary" data-to="${next[0]}">${next[1]}</button>` : ''}
@@ -672,6 +673,8 @@
     $$('[data-to]', v).forEach(b => { b.onclick = () => setStatus(b.dataset.to); });
     $$('[data-stage]', v).forEach(b => { b.onclick = async () => { if (!(await saveFirst())) return; if (await D.attempt(() => D.Store.setStage(id, b.dataset.stage), D.STAGES[b.dataset.stage].label)) { await D.refresh(true); D.route(); } }; });
     const curL = () => S[cfg.listKey].find(x => x.id === id);
+    // Dùng thử: chứng từ thật chỉ xem, gỡ các nút thao tác (máy chủ cũng chặn)
+    if (D.inTrial?.() && !isNew && !o.is_trial) ['#apv', '#rej', '#help', '#helpok', '#ret', '#refund', '#pay', '#pay2', '#del'].forEach(k => $(k, v)?.remove());
     const apv = $('#apv', v); if (apv) apv.onclick = async () => { if (await saveFirst()) D.approveSheet(curL(), true); };
     const rej = $('#rej', v); if (rej) rej.onclick = async () => { if (await saveFirst()) D.approveSheet(curL(), false); };
     const hp = $('#help', v); if (hp) hp.onclick = async () => { if (await saveFirst()) D.helpSheet(curL()); };

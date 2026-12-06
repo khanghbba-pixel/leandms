@@ -415,7 +415,8 @@
     S.payroll_runs = [];
     S.closings = [];
   };
-  D.canEditDoc = (cfg, d) => D.isMgr() || (d.created_by === S.me.id && !cfg.final.includes(d.status));
+  // Chế độ dùng thử (1.1.4): chứng từ thật chỉ xem
+  D.canEditDoc = (cfg, d) => !(D.Store.trial && d && !d.is_trial) && (D.isMgr() || (d.created_by === S.me.id && !cfg.final.includes(d.status)));
   D.nameOf = id => S.profiles.find(p => p.id === id)?.full_name || 'Không rõ';
   D.filter = (k, init) => (S.f[k] ||= { ...init });
 

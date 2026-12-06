@@ -160,11 +160,13 @@
       </div></header>
       <div class="app-main">
         ${D.Store.mode === 'demo' ? `<div class="demo-band"><div><b>${D.Store.dataset === 'ntk' ? 'Dữ liệu thật NTK (trên máy)' : 'Bản chạy thử'}</b> <span class="long">${D.Store.dataset === 'ntk' ? 'Nạp từ file Nhập - Bán - Tồn, chỉ lưu trên trình duyệt này, chưa lên Supabase.' : D.Store.dataset === 'empty' ? 'Chưa có dữ liệu: vào Cài đặt > Nhập dữ liệu từ Excel.' : 'Dữ liệu mẫu chỉ lưu trên trình duyệt này.'}</span> Đang đăng nhập: ${esc(S.me.full_name)} (${D.ROLE[S.me.role]}). <a href="#/tai-khoan">Đổi vai trò</a></div></div>` : ''}
+        ${D.trialBand?.() || ''}
         <main id="view"></main>
       </div>
       <nav class="dock glass" aria-label="Điều hướng chính"></nav>
       <button type="button" class="fab" aria-label="Tạo nhanh: đơn bán, check-in, thu tiền, thêm khách">${D.tic('plus')}</button>`;
     $('.fab').onclick = () => D.quickSheet();
+    D.trialMark?.();
     if (!S.ddBound) { document.addEventListener('click', () => $$('.dd.open').forEach(x => x.classList.remove('open'))); S.ddBound = true; }
   }
   // Vẽ menu của module đang mở

@@ -164,6 +164,7 @@
           ${D.installState().standalone ? '' : '<div class="actbar"><button class="btn tint" id="install">Cài ứng dụng</button></div>'}</div>
         ${D.canSeeMargin() ? `<div class="card"><h2>Sao lưu dữ liệu</h2><p class="muted" style="margin-top:0">Gói Free của Supabase không tự sao lưu. Nên tải bản sao lưu mỗi tuần và cất vào Google Drive.</p>
           <div class="actbar"><button class="btn tint" id="bk-xlsx">Tải Excel toàn bộ</button><button class="btn" id="bk-json">Tải bản sao lưu (JSON)</button></div></div>` : ''}
+        ${D.trialCard?.() || ''}
         <div class="card"><h2>Kết nối</h2><dl class="kv"><dt>Chế độ</dt><dd>${demo ? 'Chạy thử, dữ liệu mẫu trên trình duyệt này' : 'Dữ liệu thật trên Supabase'}</dd><dt>Phiên bản</dt><dd>${esc(D.APP_VERSION || '')}${D.newVersion ? ` · <button type="button" class="linkbtn" data-upd>có bản ${esc(D.newVersion)}, bấm để cập nhật</button>` : ''}</dd></dl>
           ${demo ? `<div class="actbar" style="margin-top:14px"><button class="btn" id="switch">Đổi vai trò chạy thử</button><button class="btn danger" id="reset">Tạo lại dữ liệu mẫu</button></div>` : ''}</div>
       </div>`;

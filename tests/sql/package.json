@@ -14,7 +14,8 @@
     "test:9.0": "node kich-ban-9.0.mjs",
     "test:9.1": "node kich-ban-9.1.mjs",
     "test:9.6": "node kich-ban-9.6.mjs",
-    "test:app": "node kich-ban-app.mjs"
+    "test:app": "node kich-ban-app.mjs",
+    "test:1.1.4": "node kich-ban-1.1.4.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.5.17"

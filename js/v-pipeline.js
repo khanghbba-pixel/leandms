@@ -321,7 +321,7 @@
   // Chạy sau khi tải dữ liệu (tối đa 30 phút 1 lần mỗi máy). Chỉ xử lý khách của mình, Quản lý xử lý tất cả.
   let lastSweep = 0;
   D.autoSweep = async (force) => {
-    if (!S.me || (!force && Date.now() - lastSweep < 30 * 60000)) return;
+    if (!S.me || D.Store.trial || (!force && Date.now() - lastSweep < 30 * 60000)) return;
     lastSweep = Date.now();
     const mgr = D.isMgr();
     let changed = false;

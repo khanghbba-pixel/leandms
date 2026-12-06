@@ -111,6 +111,7 @@
     return heads.map(h => ({ ...h, items: (by[h.id] || []).sort((a, b) => a.line_no - b.line_no) }));
   };
 
+  const TRIAL_K = 'leandms-trial';
   // ===================== SUPABASE =====================
   function supabaseAdapter() {
     if (!window.supabase?.createClient) throw new Error('Không tải được thư viện Supabase. Kiểm tra mạng rồi tải lại trang.');
@@ -121,7 +122,11 @@
       setItem: (k, v) => { try { pick().setItem(k, v); } catch (_) { /* bỏ qua */ } },
       removeItem: k => { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (_) { /* bỏ qua */ } }
     };
-    const sb = window.supabase.createClient(C.supabaseUrl, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage } });
+    // Chế độ dùng thử (1.1.4): bật trên máy này thì mọi yêu cầu gửi kèm header x-leandms-trial; máy chủ đánh dấu dòng tạo ra,
+    // chặn sửa / xoá dữ liệu thật và ẩn dòng dùng thử khỏi phiên thường (supabase/17-che-do-dung-thu.sql)
+    const trial = (() => { try { return localStorage.getItem(TRIAL_K) === '1'; } catch (_) { return false; } })();
+    const sb = window.supabase.createClient(C.supabaseUrl, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage },
+      global: { headers: trial ? { 'x-leandms-trial': '1' } : {} } });
     const chk = ({ data, error }) => { if (error) throw new Error(viErr(error)); return data; };
     const appUrl = () => location.origin + location.pathname;
     // Hàm app_snapshot dùng được không (xem loadAll). Thử thất bại thì nhớ 1 giờ, khỏi tốn thêm một lượt gọi hỏng mỗi lần mở app
@@ -138,6 +143,7 @@
       return out;
     }
     async function callFn(body) {
+      if (trial) throw new Error('Đang ở chế độ dùng thử: không thêm, sửa thành viên được. Tắt dùng thử để làm việc này.');
       const { data, error } = await sb.functions.invoke('quan-ly-thanh-vien', { body });
       if (error) {
         let msg = '';
@@ -153,6 +159,10 @@
     const TABLES = ['profiles', 'customers', 'suppliers', 'products', 'orders', 'order_items', 'purchases', 'purchase_items', 'pickings', 'picking_items', 'stock_counts', 'count_items', 'stock_moves', 'payments', 'period_closings', 'doc_history', 'discount_rules', 'agents', 'commission_plans', 'order_commissions', 'app_settings', 'locations', 'picking_ops'];
     return {
       mode: 'supabase', pendingAuthType,
+      trial,
+      setTrial(on) { try { if (on) localStorage.setItem(TRIAL_K, '1'); else localStorage.removeItem(TRIAL_K); } catch (_) { /* bỏ qua */ } },
+      async trialStats() { return chk(await sb.rpc('trial_stats')); },
+      async clearTrial(all = false) { return chk(await sb.rpc('clear_trial', { p_all: !!all })); },
       async user() { const { data } = await sb.auth.getSession(); return data.session?.user || null; },
       onAuth(cb) { sb.auth.onAuthStateChange(ev => cb(ev)); },
       async signIn(email, password, remember = true) { setRemember(remember); chk(await sb.auth.signInWithPassword({ email: email.trim(), password })); this.logEvent('dang_nhap'); },
