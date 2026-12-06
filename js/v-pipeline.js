@@ -218,7 +218,7 @@
     const ks = ['bao_gia', 'dam_phan', 'cho_duyet', 'don_ban', 'xuat_kho', 'da_giao'];
     D.sheet({
       title: 'Hạn của từng giai đoạn',
-      sub: 'Số ngày tối đa một đơn được nằm ở mỗi giai đoạn. Quá hạn: thẻ viền đỏ, app tự giao việc "Quá hạn giai đoạn" cho nhân viên bán hàng. Để 0 là không đặt hạn.',
+      sub: 'Số ngày tối đa một đơn được nằm ở mỗi giai đoạn. Quá hạn: thẻ viền đỏ. Để 0 là không đặt hạn.',
       body: `<div class="form-grid">${ks.map(k => `<label class="field"><span>${D.STAGES[k].label}</span><input name="${k}" inputmode="numeric" value="${cur(k)}"></label>`).join('')}</div>`,
       onSubmit: async form => {
         const v = {}; for (const k of ks) { const n = Number(form[k].value); if (!(n >= 0 && n <= 365)) { D.toast('Số ngày từ 0 đến 365', 'bad'); return false; } v[k] = Math.round(n); }
@@ -317,27 +317,16 @@
     });
   }
 
-  // ================= Tự động: nhắc quá hạn giai đoạn, cập nhật vòng đời khách =================
-  // Chạy sau khi tải dữ liệu (tối đa 30 phút 1 lần mỗi máy). Chỉ xử lý đơn / khách của mình, Quản lý xử lý tất cả.
+  // ================= Tự động: cập nhật vòng đời khách =================
+  // Chạy sau khi tải dữ liệu (tối đa 30 phút 1 lần mỗi máy). Chỉ xử lý khách của mình, Quản lý xử lý tất cả.
   let lastSweep = 0;
   D.autoSweep = async (force) => {
     if (!S.me || (!force && Date.now() - lastSweep < 30 * 60000)) return;
     lastSweep = Date.now();
-    const mgr = D.isMgr(), today = D.today();
+    const mgr = D.isMgr();
     let changed = false;
-    const openAct = (model, id, prefix) => (S.activities || []).some(a => a.model === model && a.res_id === id && String(a.summary).startsWith(prefix));
     try {
-      // Chỉ tự giao việc cho đơn mới quá hạn (trong 30 ngày sau hạn), tối đa 20 việc mỗi lượt; đơn quá hạn lâu vẫn hiện đỏ trên bảng, báo cáo
-      let made = 0;
-      for (const o of S.orders) {
-        if (made >= 20) break;
-        if (!(mgr || D.salesOf(o) === S.me.id) || !D.isOverdue(o) || openAct('order', o.id, 'Quá hạn giai đoạn')) continue;
-        if (D.stageDays(o) - D.slaDays(D.stageOf(o)) > 30) continue;
-        made++;
-        const k = D.stageOf(o);
-        await D.Store.saveActivity({ model: 'order', res_id: o.id, type: 'todo', summary: `Quá hạn giai đoạn ${D.STAGES[k].label}`, note: `Đơn đã ở "${D.STAGES[k].label}" ${D.stageDays(o)} ngày, hạn ${D.slaDays(k)} ngày.`, due_date: today, user_id: D.salesOf(o) });
-        changed = true;
-      }
+      // Từ 1.1.1 app không tự giao việc nữa (quá hạn giai đoạn, chăm sóc khách, quá hạn bảo hành): mọi người tự tạo việc. Đơn quá hạn vẫn viền đỏ trên bảng.
       for (const c of S.customers) {
         const calc = D.lifecycleCalc(c);
         if (c.lifecycle === calc && !c.lifecycle_manual) continue;
@@ -347,11 +336,7 @@
         const first = !c.lifecycle;
         await D.Store.setLifecycle(c.id, calc, false, first ? 'Tính lần đầu' : 'Tự cập nhật');
         changed = true;
-        if (!first && ['nguy_co', 'ngu_dong'].includes(calc) && !openAct('customer', c.id, 'Chăm sóc')) {
-          await D.Store.saveActivity({ model: 'customer', res_id: c.id, type: 'call', summary: calc === 'nguy_co' ? 'Chăm sóc: khách có nguy cơ rời bỏ' : 'Chăm sóc: tái kích hoạt khách ngủ đông', note: D.LIFE[calc].d, due_date: today, user_id: owner || S.me.id });
-        }
       }
-      if (D.warrantySweep && (await D.warrantySweep())) changed = true;
     } catch (e) { console.warn('autoSweep', e); }
     if (changed) { await D.loadAll(); D.systray?.(); }
   };

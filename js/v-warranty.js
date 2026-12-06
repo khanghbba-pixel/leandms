@@ -282,21 +282,9 @@
 
   // Cài đặt hạn xử lý bảo hành
   D.warrantySlaSheet = () => D.sheet({
-    title: 'Hạn xử lý bảo hành', sub: 'Số ngày tối đa từ lúc nhận máy tới lúc trả khách. Quá hạn: phiếu đỏ, app tự nhắc người phụ trách.',
+    title: 'Hạn xử lý bảo hành', sub: 'Số ngày tối đa từ lúc nhận máy tới lúc trả khách. Quá hạn: phiếu đỏ.',
     body: `<label class="field"><span>Số ngày</span><input name="d" inputmode="numeric" value="${slaDays()}"></label>`,
     onSubmit: async f => { const n = Number(f.d.value); if (!(n >= 0 && n <= 365)) { D.toast('Từ 0 đến 365 ngày', 'bad'); return false; } const ok = await D.attempt(() => D.Store.saveSetting('warranty_sla', n), 'Đã lưu'); if (ok) { await D.refresh(true); D.route(); } return ok; }
   });
-  // Tự nhắc phiếu bảo hành quá hạn (gọi cùng autoSweep)
-  D.warrantySweep = async () => {
-    let n = 0;
-    for (const c of S.warranty_claims || []) {
-      if (!D.claimOverdue(c) || !(D.isMgr() || c.assigned_to === S.me.id)) continue;
-      if ((S.activities || []).some(a => a.model === 'warranty' && a.res_id === c.id && String(a.summary).startsWith('Quá hạn bảo hành'))) continue;
-      await D.Store.saveActivity({ model: 'warranty', res_id: c.id, type: 'call', summary: `Quá hạn bảo hành ${c.code}`, note: `Nhận máy ${fmtDate(c.received_date)}, đã ${age(c)} ngày`, due_date: D.today(), user_id: c.assigned_to || S.me.id });
-      n++;
-    }
-    return n;
-  };
-
   D.routes['bao-hanh'] = (v, [b], params) => (b === 'moi' ? claimPage(v, null, params) : b === 'kanban' ? board(v) : b === 'tra-cuu' ? lookup(v) : b === 'phan-tich' ? report(v) : b ? claimPage(v, Number(b), params) : claims(v, params));
 })();
