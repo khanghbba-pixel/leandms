@@ -30,8 +30,8 @@ do $$ begin
 end $$;
 grant leandms_app to current_user;
 grant usage on schema public to leandms_app;
-grant usage on schema auth to leandms_app;
-grant execute on all functions in schema auth to leandms_app;
+-- Supabase không cho postgres cấp lại quyền schema auth: kế thừa vai trò authenticated để hàm gọi được auth.uid() (SQL 23)
+grant authenticated to leandms_app with inherit true;
 grant all on all tables in schema public to leandms_app;
 grant all on all sequences in schema public to leandms_app;
 grant execute on all functions in schema public to leandms_app;
