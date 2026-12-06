@@ -145,16 +145,18 @@
     const p = o.partner || {};
     const tot = (k, v, cls = '') => `<div class="${cls}"><span>${esc(k)}</span><b>${money(v)}</b></div>`;
     const goods = o.docs.reduce((s, d) => s + Number(d.total), 0);
+    // 1.1.18 (GY-1226-034): NVBH không ghi trong từng đơn của toa, gom 1 dòng ở phần khách hàng
+    const nv = [...new Set(o.docs.map(d => D.nameOf(D.salesOf(d))).filter(Boolean))].join(', ');
     let n = 0;
     const body = o.docs.map(d => {
       const its = (d.items || []).slice().sort((a, b) => (a.line_no || 0) - (b.line_no || 0));
       const extra = [Number(d.discount) ? ['Chiết khấu đơn', -Number(d.discount)] : null, Number(d.shipping_fee) ? ['Phí vận chuyển', Number(d.shipping_fee)] : null, Number(d.vat_amount) ? ['Thuế GTGT', Number(d.vat_amount)] : null].filter(Boolean);
-      return `<tr class="pr-sumrow"><td colspan="2" class="pr-cs"></td><td colspan="4"><b>${esc(d.code)}</b> · ${fmtDate(d.order_date)}${D.nameOf(D.salesOf(d)) ? ' · NVBH ' + esc(D.nameOf(D.salesOf(d))) : ''}</td><td class="r"><b>${num(d.total)}</b></td></tr>`
+      return `<tr class="pr-sumrow"><td colspan="2" class="pr-cs"></td><td colspan="4"><b>${esc(d.code)}</b> · ${fmtDate(d.order_date)}</td><td class="r"><b>${num(d.total)}</b></td></tr>`
         + its.map(i => `<tr><td class="c">${++n}</td><td>${esc(skuOf(i.product_id))}</td><td>${esc(i.product_name)}</td><td class="c">${esc(i.unit || '')}</td><td class="r">${num(i.qty)}</td><td class="r">${num(Math.round(D.lineAmt(i) / (Number(i.qty) || 1)))}</td><td class="r">${num(D.lineAmt(i))}</td></tr>`).join('')
         + extra.map(([k, v]) => `<tr class="pr-x"><td colspan="2" class="pr-cs"></td><td colspan="4">${esc(k)}</td><td class="r">${num(v)}</td></tr>`).join('');
     }).join('');
     return `${head()}
-      <div class="pr-top">${party('Khách hàng', p.name, [p.address, p.phone && 'Điện thoại: ' + p.phone, p.tax_code && 'Mã số thuế: ' + p.tax_code])}
+      <div class="pr-top">${party('Khách hàng', p.name, [p.address, p.phone && 'Điện thoại: ' + p.phone, p.tax_code && 'Mã số thuế: ' + p.tax_code, nv && 'Nhân viên bán hàng: ' + nv])}
         <div class="pr-doc"><h1>TOA HÀNG</h1><b>${esc(o.period)}</b></div></div>
       <table class="pr-tbl pr-toa"><thead><tr><th class="c">STT</th><th>Mã hàng</th><th>Tên hàng</th><th class="c">ĐVT</th><th class="r">SL</th><th class="r">Đơn giá</th><th class="r">Thành tiền</th></tr></thead>
         <tbody>${body || '<tr><td colspan="7">Không có đơn bán trong kỳ.</td></tr>'}</tbody></table>

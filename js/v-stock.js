@@ -696,7 +696,7 @@
       defaultOrder: (a, b) => a.name.localeCompare(b.name, 'vi'),
       rowHref: p => `#/san-pham/${p.id}`,
       phoneAmt: 'qty',
-      phoneLine: p => (D.isService(p) ? '' : `Khả dụng đặt <b class="${D.calc.avail(p.id) < 0 ? 'owe' : ''}">${num(D.calc.avail(p.id))}</b>${locLine(p) ? ` <i>·</i> Còn ở: ${locLine(p)}` : ''}`),
+      phoneLine: p => (D.isService(p) ? '' : `Khả dụng đặt <b class="${D.calc.avail(p.id) < 0 ? 'owe' : ''}">${num(D.calc.avail(p.id))}</b>`),   // 1.1.18 (GY-1226-035): bỏ "Còn ở" trên thẻ điện thoại cho gọn, xem theo kho ở trang sản phẩm
       card: p => { const st = stockState(p), q = D.calc.qty(p.id); return `<div class="ct-card">${D.thumb(p.image, p.name, 56, 'ct-av')}<div class="ct-b"><b class="ct-n">${esc(p.name)}</b><span class="small">[${esc(p.sku)}] · ${esc(p.unit)}</span><span class="ct-tags">${D.pill(st.label, st.c)}${p.active ? '' : D.pill('Ngừng bán', 'var(--gray)')}</span><span class="small ct-foot">Giá ${money(p.price)}${D.isService(p) ? ' · dịch vụ' : ` · tồn <b>${num(q)}</b> · khả dụng đặt <b>${num(D.calc.avail(p.id))}</b>`}</span>${!D.isService(p) && locLine(p) ? `<span class="small ct-foot">Còn ở: ${locLine(p)}</span>` : ''}</div></div>`; },
       columns: [
         { key: 'sku', label: 'Mã', get: p => p.sku, render: p => `<b>${esc(p.sku)}</b>` },
