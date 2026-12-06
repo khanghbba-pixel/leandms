@@ -171,7 +171,41 @@
     if (ok) D.toast(okMsg + ': ' + ok + ' dòng' + (errs.length ? ', ' + errs.length + ' dòng lỗi' : ''), errs.length ? 'bad' : 'good');
     if (errs.length) { console.warn(errs); if (!ok) D.toast(errs[0], 'bad'); else setTimeout(() => D.toast(errs[0], 'bad'), 400); }
   };
+  // Bản 1.1.3: breadcrumb nối tiếp như Odoo. Đang ở 1 bản ghi mà mở bản ghi của màn khác (khách -> bảng giá, khách -> đơn)
+  // thì breadcrumb thành "Khách hàng / Tên khách / Bảng giá X"; bấm mục nào thì về đúng chỗ đó.
+  // Vào từ menu hoặc danh sách thì bắt đầu lại. Lưu bản mới, xem bản trước/sau, đổi tab cùng bản ghi thì giữ đường đi.
+  const TRK = 'leandms-trail';
+  let trail = { at: '', items: [] };
+  try { trail = JSON.parse(sessionStorage.getItem(TRK) || 'null') || trail; } catch (_) { /* giữ mặc định */ }
+  const saveTrail = () => { try { sessionStorage.setItem(TRK, JSON.stringify(trail)); } catch (_) { /* bỏ qua */ } };
+  const pathOf = raw => '#/' + String(raw || '').replace(/^#?\/?/, '').split('?')[0].replace(/\/$/, '');
+  const baseOf = h => h.replace(/\/[^/]*$/, '');
+  D.trailStep = (prevRaw, raw) => {
+    const np = pathOf(raw), pp = prevRaw == null ? null : pathOf(prevRaw);
+    if (pp === null) { if (trail.at !== np) trail.items = []; }
+    else if (pp !== np) {
+      const j = trail.items.findIndex(x => pathOf(x.h) === np);
+      const bc = $('#view .bc');
+      if (j >= 0) trail.items = trail.items.slice(0, j);
+      else if (!bc) trail.items = [];
+      else if (baseOf(pp) !== baseOf(np)) {
+        const links = $$(':scope > a', bc).map(a => ({ h: a.getAttribute('href'), t: a.textContent.trim() }));
+        const title = $(':scope > b', bc)?.textContent.trim();
+        trail.items = title && title !== 'Mới' ? [...links, { h: '#/' + String(prevRaw).replace(/^#?\/?/, ''), t: title }] : links;
+      }
+    }
+    trail.at = np; saveTrail();
+  };
+  D.trailApply = final => {
+    const bc = $('#view .bc');
+    if (!bc) { if (final && trail.items.length) { trail.items = []; saveTrail(); } return; }
+    if (!trail.items.length || bc.dataset.trail || trail.at !== pathOf(location.hash)) return;
+    $$(':scope > a', bc).forEach(a => { const s = a.nextElementSibling; if (s && s.tagName === 'SPAN' && !s.className) s.remove(); a.remove(); });
+    bc.insertAdjacentHTML('afterbegin', trail.items.map(x => `<a href="${esc(x.h)}" title="${esc(x.t)}"><span class="bc-t">${esc(x.t)}</span></a><span>/</span>`).join(''));
+    bc.dataset.trail = '1';
+  };
   D.recPager = () => {
+    D.trailApply?.();
     let p = null;
     try { p = JSON.parse(sessionStorage.getItem('leandms-pager') || 'null'); } catch (_) { p = null; }
     const view = $('#view');
@@ -590,7 +624,7 @@
       box.innerHTML = `<button type="button" class="btn sm" data-gall="1">Mở hết nhóm</button><button type="button" class="btn sm" data-gall="0">Thu gọn</button>`;
       $$('[data-gall]', box).forEach(b => { b.onclick = () => { st.open = {}; if (b.dataset.gall === '1') allGroupIds(rows).forEach(id => { st.open[id] = true; }); render(); }; });
     };
-    const rowHtml = (r, vc, indent = 0) => `<tr class="dr ${cfg.rowClass ? cfg.rowClass(r) : ''} ${st.sel[keyOf(r)] ? 'sel' : ''}" data-key="${esc(keyOf(r))}" ${cfg.rowHref && cfg.rowHref(r) ? `data-href="${esc(cfg.rowHref(r))}"` : cfg.onRow ? `data-ri="${lastRows.indexOf(r)}"` : ''}><td class="selc"><input type="checkbox" data-sel aria-label="Chọn dòng" ${st.sel[keyOf(r)] ? 'checked' : ''}></td>${vc.map((c, i) => `<td class="${c.align === 'r' ? 'r num' : ''} ${c.cls || ''}" ${i === 0 && indent ? `style="padding-left:${16 + indent * 18}px"` : ''}>${cellHtml(c, r)}</td>`).join('')}<td></td></tr>`;
+    const rowHtml = (r, vc, indent = 0) => `<tr class="dr ${r && r.is_trial ? 'is-trial' : ''} ${cfg.rowClass ? cfg.rowClass(r) : ''} ${st.sel[keyOf(r)] ? 'sel' : ''}" data-key="${esc(keyOf(r))}" ${cfg.rowHref && cfg.rowHref(r) ? `data-href="${esc(cfg.rowHref(r))}"` : cfg.onRow ? `data-ri="${lastRows.indexOf(r)}"` : ''}><td class="selc"><input type="checkbox" data-sel aria-label="Chọn dòng" ${st.sel[keyOf(r)] ? 'checked' : ''}></td>${vc.map((c, i) => `<td class="${c.align === 'r' ? 'r num' : ''} ${c.cls || ''}" ${i === 0 && indent ? `style="padding-left:${16 + indent * 18}px"` : ''}>${cellHtml(c, r)}</td>`).join('')}<td></td></tr>`;
 
     // ---------- Điện thoại: mỗi dòng là 1 thẻ (tên, số tiền, trạng thái, 2 thông tin phụ), không nhóm, "Xem thêm" thay phân trang ----------
     function renderPhone(rows) {
@@ -613,7 +647,7 @@
         // cfg.phoneSub(r): dòng nhỏ dưới số tiền (HTML, vd "Nợ quá hạn ..."), chuỗi rỗng thì bỏ
         const sub = cfg.phoneSub ? cfg.phoneSub(r) || '' : '';
         const line = cfg.phoneLine ? cfg.phoneLine(r) || '' : ''; // dòng rỗng thì không chèn khối trống
-        return `<div class="ml-row ${cfg.rowClass ? cfg.rowClass(r) : ''}" ${href ? `data-href="${esc(href)}"` : cfg.onRow ? `data-ri="${lastRows.indexOf(r)}"` : ''} tabindex="0" role="${href || cfg.onRow ? 'link' : 'listitem'}">
+        return `<div class="ml-row ${r && r.is_trial ? 'is-trial' : ''} ${cfg.rowClass ? cfg.rowClass(r) : ''}" ${href ? `data-href="${esc(href)}"` : cfg.onRow ? `data-ri="${lastRows.indexOf(r)}"` : ''} tabindex="0" role="${href || cfg.onRow ? 'link' : 'listitem'}">
           <div class="ml-main"><div class="ml-t">${cellHtml(c0, r)}</div>${meta.length ? `<div class="ml-m">${meta.join('<i>·</i>')}</div>` : ''}</div>
           <div class="ml-side">${amt ? `${cfg.phoneAmt ? `<small class="ml-al">${esc(amt.label)}</small>` : ''}<b class="num">${cellHtml(amt, r)}</b>` : ''}${sub ? `<span class="ml-sub">${sub}</span>` : ''}</div>${pills.length ? `<div class="ml-tags">${pills.join('')}</div>` : ''}${line ? `<div class="ml-line">${line}</div>` : ''}</div>`;
       };
@@ -881,7 +915,7 @@
     function renderKanban(rows) {
       const body = $('.lv-body', host);
       const lim = Math.max(1, st.limit || 80);
-      const cardHtml = r => `<div class="kb-card" ${cfg.rowHref && cfg.rowHref(r) ? `data-href="${esc(cfg.rowHref(r))}"` : cfg.onRow ? `data-ri="${lastRows.indexOf(r)}"` : ''} tabindex="0">${cfg.card(r)}</div>`;
+      const cardHtml = r => `<div class="kb-card${r && r.is_trial ? ' is-trial' : ''}" ${cfg.rowHref && cfg.rowHref(r) ? `data-href="${esc(cfg.rowHref(r))}"` : cfg.onRow ? `data-ri="${lastRows.indexOf(r)}"` : ''} tabindex="0">${cfg.card(r)}</div>`;
       if (st.groups.length) {
         $('.pager', host).innerHTML = '';
         const g = groupByKey(st.groups[0]);

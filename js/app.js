@@ -246,6 +246,7 @@
     const fn = D.routes[page];
     if (!fn || (mod && mod.mgr && !D.isMgr())) return D.go('');
     if (route.last !== raw) window.scrollTo(0, 0);
+    D.trailStep?.(route.last, raw);
     route.last = raw;
     try {
       // Chưa có dữ liệu thì chờ tải; đã có thì vẽ ngay bằng dữ liệu đang có, dữ liệu cũ hơn 20 giây thì tải lại ở nền
@@ -254,6 +255,7 @@
       D.nav = null;
       await fn(v, parts.slice(1), params);
       if (D.nav) markNav(D.nav);
+      D.trailApply?.(true);
       D.recPager?.();
       D.systray?.();
       D.revalidate().then(changed => { if (changed && route.last === raw && quiet(v)) repaint(v, fn, parts, params); });
@@ -283,6 +285,7 @@
       D.nav = null;
       await fn(v, parts.slice(1), params);
       if (D.nav) markNav(D.nav);
+      D.trailApply?.(true);
       D.recPager?.();
       D.systray?.();
       window.scrollTo(0, y);

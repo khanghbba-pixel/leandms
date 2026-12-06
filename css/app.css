@@ -2548,3 +2548,5 @@ body.nocost .gm{display:none!important}
 .upd-card{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px;border-left:4px solid var(--accent)}
 .upd-card p{margin:2px 0 0}
 body.at-home .upd-bar{display:none}
+/* Bản 1.1.3: breadcrumb nối tiếp, tên dài thì hiện "..." (kể cả nút ‹ trên điện thoại) */
+.bc>a>.bc-t{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
