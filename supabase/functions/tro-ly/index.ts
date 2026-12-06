@@ -27,13 +27,18 @@ Deno.serve(async (req) => {
   if (origin && !allowed.includes(origin)) return json({ error: "Không được phép" }, 403);
 
   try {
-    const admin = createClient(Deno.env.get("SUPABASE_URL")!, (Deno.env.get("SUPABASE_SECRET_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"))!, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
+    // Không dùng khoá quản trị: đọc hồ sơ bằng chính phiên của người hỏi (RLS áp như trong app)
     const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
-    const { data: who } = await admin.auth.getUser(jwt);
+    if (!jwt) return json({ error: "Chưa đăng nhập" }, 401);
+    const pub = Deno.env.get("SUPABASE_ANON_KEY") ?? req.headers.get("apikey") ?? "";
+    const sb = createClient(Deno.env.get("SUPABASE_URL")!, pub, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: `Bearer ${jwt}` } },
+    });
+    const { data: who } = await sb.auth.getUser(jwt);
     if (!who?.user) return json({ error: "Chưa đăng nhập" }, 401);
-    const { data: me } = await admin.from("profiles").select("active").eq("id", who.user.id).maybeSingle();
+    const { data: me, error: meErr } = await sb.from("profiles").select("active").eq("id", who.user.id).maybeSingle();
+    if (meErr) console.warn("[tro-ly] profiles:", meErr.message);
     if (!me?.active) return json({ error: "Tài khoản đã tắt" }, 403);
     if (!L.rateOk(hits, who.user.id)) return json({ intent: null, note: "Bạn hỏi nhiều quá, nghỉ chút rồi hỏi tiếp nhé." });
 
@@ -47,7 +52,7 @@ Deno.serve(async (req) => {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-        body: JSON.stringify(L.geminiBody(q, body.ctx)),
+        body: JSON.stringify(L.geminiBody(q, body.ctx, body.truoc)),
         signal: AbortSignal.timeout(12000),
       }).catch((e) => { console.warn(`[tro-ly] ${model}: ${String(e)}`); return null; });
       if (!r) continue;
@@ -57,7 +62,7 @@ Deno.serve(async (req) => {
         break;   // 400/401/403: khoá sai hoặc bị chặn, thử model khác cũng vậy
       }
       const intent = L.cleanIntent(L.geminiText(await r.json()));
-      if (intent) return json({ intent, model });
+      if (intent) return json({ intent, model, sk: L.SK_VERSION });
     }
     return json({ intent: null, note: "het_luot" });
   } catch (e) {
