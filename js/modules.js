@@ -136,7 +136,8 @@
     { t: 'Thu tiền', i: 'cash', run: () => D.paymentSheet?.({ direction: 'thu', quick: true }) },
     { t: 'Thêm khách', i: 'userplus', h: 'khach-hang/moi' },
     // Bản 9.5: tạo nhanh chiến dịch (chương trình bán hàng), form chia nhóm như Thêm khách; chỉ Quản lý tạo được
-    ...(D.isMgr() ? [{ t: 'Chiến dịch', i: 'target', h: 'chuong-trinh/moi' }] : []),
+    // Bản 1.1.11 (GY-1226-018): bấm Chiến dịch chọn Chương trình chiến dịch hoặc CTKM nhóm sản phẩm
+    ...(D.isMgr() ? [{ t: 'Chiến dịch', i: 'target', run: () => (D.campaignPick ? D.campaignPick() : (location.hash = '#/chuong-trinh/moi')) }] : []),
     // Bản 1.1.7 (GY-1226-007): kế hoạch tách nhóm Đại lý / Dự án, nằm cạnh Chiến dịch
     { t: 'Kế hoạch & hành động', i: 'chart', h: 'ke-hoach-hanh-dong' }
   ];

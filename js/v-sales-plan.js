@@ -63,6 +63,7 @@
   const counted = () => D.DOCS.order.counted;
   const prodOf = id => S.products.find(p => p.id === id);
   const custOf = id => S.customers.find(c => c.id === id);
+  D.custSeg = custSeg;
   // Đơn thuộc phạm vi (công ty / đội / nhân viên) trong khoảng ngày
   const ordersFor = (g, from, to) => {
     const team = g.scope === 'nhom' ? new Set(membersOf(g.team_id)) : null;

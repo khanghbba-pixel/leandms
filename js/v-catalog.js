@@ -158,17 +158,27 @@
   }
 
   // ================= Bảng giá (pricelist) =================
-  const DEALER_PL = [['DLA', '15'], ['DLB', '18'], ['DLC', '23'], ['DLD', '20+5'], ['DLE', '25+3'], ['LE', '5+5']];
+  // Bản 1.1.11 (GY-1226-019): anh Hai chỉnh lại mức: DLA 10+5, DLB 15+3, DLC 20+3, DLD 20+5, DLE 25+3, LE 5+5
+  const DEALER_PL = [['DLA', '10+5'], ['DLB', '15+3'], ['DLC', '20+3'], ['DLD', '20+5'], ['DLE', '25+3'], ['LE', '5+5']];
+  const ckNote = ck => 'CK ' + ck.split('+').join('%+') + '%';
+  // Việc cần làm cho từng bảng đại lý: tạo mới, thêm quy tắc giảm % cho tất cả, hoặc sửa mức của quy tắc đó cho đúng
+  const dealerTodo = () => DEALER_PL.map(([n, ck]) => {
+    const c = D.chainPct(ck), pl = S.pricelists.find(x => x.name.trim().toUpperCase() === n);
+    if (!pl) return { n, ck, c, act: 'new' };
+    const r = S.pricelist_items.filter(i => i.pricelist_id === pl.id && i.apply === 'all' && i.compute === 'pct').sort((a, b) => (a.sequence || 10) - (b.sequence || 10) || a.id - b.id)[0];
+    if (!r) return { n, ck, c, pl, act: 'rule' };
+    return Math.abs(Number(r.value) - c.eff) > 1e-6 || r.note !== ckNote(ck) ? { n, ck, c, pl, r, act: 'fix' } : null;
+  }).filter(Boolean);
   function pricelists(v) {
     D.nav = 'ban-hang/bang-gia';
     const mgr = D.isMgr();
     const nCust = pl => S.customers.filter(c => c.pricelist_id === pl.id || (!c.pricelist_id && pl.is_default)).length;
     // Bản 1.1.10 (GY-1226-016): bộ bảng giá đại lý theo mức chiết khấu của NTK, tạo 1 lần bằng 1 nút (bảng nào đã có tên thì bỏ qua)
-    const missing = DEALER_PL.filter(([n]) => !S.pricelists.some(pl => pl.name.trim().toUpperCase() === n));
+    const todo = dealerTodo();
     v.innerHTML = '<div class="page-head"><div><h1>Bảng giá</h1><p class="sub">Như Pricelist của Odoo: mỗi khách gắn 1 bảng giá; khi lập báo giá, đơn giá và chiết khấu tự lấy theo quy tắc. Giá thấp hơn bảng giá (vượt hạn mức nhân viên) phải được Quản lý duyệt.</p></div></div><div id="lv"></div>';
     D.listView($('#lv', v), {
       key: 'pricelists', title: 'Bảng giá',
-      actions: mgr ? `${missing.length ? `<button type="button" class="btn" id="plset">+ Bảng giá đại lý (${missing.map(x => esc(x[0])).join(', ')})</button>` : ''}<a class="btn primary" href="#/ban-hang/bang-gia/moi">+ Tạo mới</a>` : '',
+      actions: mgr ? `${todo.length ? `<button type="button" class="btn" id="plset">${todo.every(x => x.act === 'new') ? '+ Bảng giá đại lý' : 'Cập nhật CK đại lý'} (${todo.map(x => esc(x.n)).join(', ')})</button>` : ''}<a class="btn primary" href="#/ban-hang/bang-gia/moi">+ Tạo mới</a>` : '',
       rows: () => S.pricelists, defaultOrder: (a, b) => (b.is_default - a.is_default) || a.name.localeCompare(b.name, 'vi'),
       rowHref: pl => `#/ban-hang/bang-gia/${pl.id}`,
       columns: [
@@ -183,14 +193,16 @@
     });
     const b = $('#plset', v);
     if (b) b.onclick = async () => {
-      if (!(await D.confirm('Tạo bảng giá đại lý?', missing.map(([n, ck]) => `${n}: chiết khấu ${ck.split('+').join('% + ')}%`).join('; ') + '. Mỗi bảng 1 quy tắc giảm % cho tất cả sản phẩm, sửa được sau.', 'Tạo', false))) return;
+      const pc = ck => ck.split('+').join('% + ') + '%';
+      const line = x => (x.act === 'new' ? `${x.n}: tạo mới, chiết khấu ${pc(x.ck)}` : x.act === 'rule' ? `${x.n}: thêm quy tắc chiết khấu ${pc(x.ck)}` : `${x.n}: ${D.pctTxt(x.r.value)}% thành ${pc(x.ck)}`);
+      if (!(await D.confirm('Áp mức chiết khấu đại lý?', todo.map(line).join('; ') + '. Mỗi bảng 1 quy tắc giảm % cho tất cả sản phẩm; quy tắc riêng theo sản phẩm, brand, danh mục giữ nguyên. Khách đang gắn bảng giá nào thì báo giá mới lấy mức mới, đơn cũ không đổi.', 'Áp dụng', false))) return;
       const ok = await D.attempt(async () => {
-        for (const [n, ck] of missing) {
-          const c = D.chainPct(ck);
-          const pl = await D.Store.saveRow('pricelists', { name: n, note: `Đại lý chiết khấu ${ck.split('+').join('% + ')}%`, active: true, is_default: false });
-          await D.Store.saveRow('pricelist_items', { pricelist_id: pl.id, apply: 'all', compute: 'pct', value: c.eff, min_qty: 0, buy_qty: 0, free_qty: 0, from_date: null, to_date: null, note: c.txt ? 'CK ' + c.txt.split('+').join('%+') + '%' : '', sequence: 10 });
+        for (const x of todo) {
+          const pl = x.pl || await D.Store.saveRow('pricelists', { name: x.n, note: `Đại lý chiết khấu ${pc(x.ck)}`, active: true, is_default: false });
+          if (x.r) await D.Store.saveRow('pricelist_items', { id: x.r.id, value: x.c.eff, note: ckNote(x.ck) });
+          else await D.Store.saveRow('pricelist_items', { pricelist_id: pl.id, apply: 'all', compute: 'pct', value: x.c.eff, min_qty: 0, buy_qty: 0, free_qty: 0, from_date: null, to_date: null, note: ckNote(x.ck), sequence: 10 });
         }
-      }, `Đã tạo ${num(missing.length)} bảng giá`);
+      }, `Đã áp mức chiết khấu cho ${num(todo.length)} bảng giá`);
       if (ok) { await D.refresh(true); D.route(); }
     };
   }

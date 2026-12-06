@@ -69,7 +69,17 @@
     const mins = [Number(p.min_qty) ? `từ ${num(p.min_qty)} cái` : '', Number(p.min_amount) ? `từ ${money(p.min_amount)}` : ''].filter(Boolean).join(' và ');
     return `Mua ${sc}${mins ? ' ' + mins : ''}`;
   };
-  const nextCode = () => { const n = Math.max(0, ...progs().map(p => Number((/^CT(\d+)$/i.exec(p.code || '') || [])[1] || 0))) + 1; return 'CT' + String(n).padStart(3, '0'); };
+  // Bản 1.1.11 (GY-1226-018): Chiến dịch tách 2 form. CTKM nhóm sản phẩm là chương trình áp cho cả 1 danh mục hoặc 1 brand, mã bắt đầu bằng KM
+  const isKM = p => /^KM/i.test(String(p.code || '').trim());
+  const FORM_T = { ct: 'Chương trình chiến dịch', km: 'CTKM nhóm sản phẩm' };
+  const KM_KIND = ['chiet_khau', 'giam_tien', 'tang_hang'];
+  const KM_APPLY = { categ: 'Theo danh mục (nhóm hàng)', brand: 'Theo brand' };
+  const nextCode = (pre = 'CT') => { const re = new RegExp('^' + pre + '(\\d+)$', 'i'); const n = Math.max(0, ...progs().map(p => Number((re.exec(p.code || '') || [])[1] || 0))) + 1; return pre + String(n).padStart(3, '0'); };
+  // Nút Chiến dịch ở Trang chủ / nút +: chọn 1 trong 2 form
+  D.campaignPick = () => {
+    D.sheet({ title: 'Chiến dịch', body: `<div class="qs-list">${[['chuong-trinh/moi', 'target', FORM_T.ct, 'Khuyến mãi, tích luỹ, trưng bày cho mọi sản phẩm hoặc 1 sản phẩm'], ['chuong-trinh/moi-km', 'tag', FORM_T.km, 'Giảm %, giảm tiền hoặc tặng hàng khi mua hàng thuộc 1 danh mục / brand']].map(([h, i, t, s]) => `<button type="button" class="qs-item" data-cp="${h}">${D.tic(i)}<span>${esc(t)}<small>${esc(s)}</small></span>${D.tic('chev', 'chev')}</button>`).join('')}</div>` });
+    $$('#modal [data-cp]').forEach(b => { b.onclick = () => { $('#modal').innerHTML = ''; location.hash = '#/' + b.dataset.cp; }; });
+  };
 
   // ================= Danh sách chương trình =================
   function list(v) {
@@ -78,13 +88,14 @@
     v.innerHTML = `<div class="page-head"><div><h1>Chương trình bán hàng</h1><p class="sub">Khuyến mãi, chiết khấu, tặng hàng, tích luỹ, trưng bày. Sales đưa khách vào chương trình đang chạy và gắn đơn áp dụng để tính doanh số, thưởng.</p></div></div><div id="lv"></div>`;
     D.listView($('#lv', v), {
       key: 'programs', title: 'Chương trình bán hàng',
-      actions: `${mgr ? '<a class="btn primary" href="#/chuong-trinh/moi">+ Tạo chương trình</a>' : ''}<a class="btn" href="#/chuong-trinh/bao-cao">Báo cáo</a>`,
+      actions: `${mgr ? '<a class="btn" href="#/chuong-trinh/moi-km">+ CTKM nhóm sản phẩm</a><a class="btn primary" href="#/chuong-trinh/moi">+ Tạo chương trình</a>' : ''}<a class="btn" href="#/chuong-trinh/bao-cao">Báo cáo</a>`,
       rows: progs, rowHref: p => '#/chuong-trinh/' + p.id, phoneAmt: 'rev',
       defaultOrder: (a, b) => Object.keys(D.PRG_STATE).indexOf(a.state) - Object.keys(D.PRG_STATE).indexOf(b.state) || String(b.from_date || '').localeCompare(String(a.from_date || '')) || b.id - a.id,
       defaultFilters: ['run'],
       columns: [
         { key: 'name', label: 'Chương trình', get: p => p.name, render: p => `<b>${esc(p.name)}</b>` },
         { key: 'code', label: 'Mã', get: p => p.code || '' },
+        { key: 'form', label: 'Form', get: p => FORM_T[isKM(p) ? 'km' : 'ct'] },
         { key: 'kind', label: 'Loại', get: p => D.PRG_KIND[p.kind]?.label || '' },
         { key: 'st', label: 'Trạng thái', get: p => D.PRG_STATE[p.state]?.label, render: stPill },
         { key: 'per', label: 'Thời gian chạy', get: p => p.from_date || '', render: p => esc(period(p)), text: period, phone: true },
@@ -99,32 +110,34 @@
         { key: 'run', group: 'Trạng thái', label: 'Đang chạy', fn: p => p.state === 'dang_chay' },
         ...Object.entries(D.PRG_STATE).filter(([k]) => k !== 'dang_chay').map(([k, x]) => ({ key: 'st:' + k, group: 'Trạng thái', label: x.label, fn: p => p.state === k })),
         { key: 'exp', group: 'Thời gian', label: 'Đang chạy nhưng đã hết hạn', fn: expired },
+        { key: 'f:ct', group: 'Form', label: FORM_T.ct, fn: p => !isKM(p) }, { key: 'f:km', group: 'Form', label: FORM_T.km, fn: isKM },
         ...Object.entries(D.PRG_KIND).map(([k, x]) => ({ key: 'k:' + k, group: 'Loại', label: x.label, fn: p => p.kind === k })),
         ...D.dateFilters(p => p.from_date, 'Ngày bắt đầu')
       ],
-      groupBys: [{ key: 'st', label: 'Trạng thái', get: p => D.PRG_STATE[p.state]?.label, sortKey: p => Object.keys(D.PRG_STATE).indexOf(p.state) }, { key: 'kind', label: 'Loại', get: p => D.PRG_KIND[p.kind]?.label || '' }, ...D.dateGroups('from', 'Ngày bắt đầu', p => p.from_date)]
+      groupBys: [{ key: 'form', label: 'Form', get: p => FORM_T[isKM(p) ? 'km' : 'ct'] }, { key: 'st', label: 'Trạng thái', get: p => D.PRG_STATE[p.state]?.label, sortKey: p => Object.keys(D.PRG_STATE).indexOf(p.state) }, { key: 'kind', label: 'Loại', get: p => D.PRG_KIND[p.kind]?.label || '' }, ...D.dateGroups('from', 'Ngày bắt đầu', p => p.from_date)]
     });
   }
 
   // ================= Form chương trình =================
-  function form(v, id) {
+  function form(v, id, km0) {
     D.nav = 'chuong-trinh';
     const mgr = D.isMgr(), isNew = !id;
     if (isNew && !mgr) { v.innerHTML = D.empty('Chỉ Quản lý tạo chương trình', 'Nhờ Quản lý tạo, bạn đưa khách vào chương trình khi nó đang chạy.'); return; }
-    const p0 = isNew ? { code: nextCode(), kind: 'chiet_khau', state: 'nhap', apply: 'all', from_date: D.today(), min_qty: 0, min_amount: 0, cust_groups: [], provinces: [], customer_ids: [] } : progs().find(x => x.id === id);
+    const p0 = isNew ? { code: nextCode(km0 ? 'KM' : 'CT'), kind: 'chiet_khau', state: 'nhap', apply: km0 ? 'categ' : 'all', from_date: D.today(), min_qty: 0, min_amount: 0, cust_groups: [], provinces: [], customer_ids: [] } : progs().find(x => x.id === id);
     if (!p0) { v.innerHTML = D.empty('Không tìm thấy chương trình'); return; }
     const p = { ...p0 };
+    const km = isNew ? !!km0 : isKM(p);
     const js = isNew ? [] : joinsOf(p.id);
     const kindIn = ks => r => !ks.includes(r.kind);
     const fields = [
       { type: 'sec', key: '_tt', label: 'Thông tin' },
-      { key: 'code', label: 'Mã chương trình', placeholder: 'vd CT001' },
-      { key: 'kind', label: 'Loại chương trình', type: 'select', options: Object.entries(D.PRG_KIND).map(([k, x]) => [k, x.label]) },
+      { key: 'code', label: km ? 'Mã CTKM' : 'Mã chương trình', placeholder: km ? 'vd KM001' : 'vd CT001' },
+      { key: 'kind', label: km ? 'Hình thức khuyến mãi' : 'Loại chương trình', type: 'select', options: Object.entries(D.PRG_KIND).filter(([k]) => !km || KM_KIND.includes(k)).map(([k, x]) => [k, x.label]) },
       { key: 'from_date', label: 'Ngày bắt đầu', type: 'date' },
       { key: 'to_date', label: 'Ngày kết thúc', type: 'date', placeholder: 'Để trống nếu không hạn' },
       { key: 'description', label: 'Mô tả cho Sales', type: 'textarea', wide: true, placeholder: 'Nội dung nói với khách, cách áp dụng, giấy tờ cần chụp...' },
-      { type: 'sec', key: '_dk', label: 'Điều kiện', hint: 'Đơn đạt cả số lượng và giá trị tối thiểu (tính trên hàng thuộc phạm vi) mới được hưởng.' },
-      { key: 'apply', label: 'Áp cho', type: 'select', options: Object.entries(APPLY) },
+      { type: 'sec', key: '_dk', label: km ? 'Nhóm sản phẩm và điều kiện' : 'Điều kiện', hint: km ? 'Chọn nhóm hàng được khuyến mãi (danh mục gồm cả danh mục con). Đơn mua hàng trong nhóm đạt cả số lượng và giá trị tối thiểu mới được hưởng.' : 'Đơn đạt cả số lượng và giá trị tối thiểu (tính trên hàng thuộc phạm vi) mới được hưởng.' },
+      { key: 'apply', label: km ? 'Nhóm sản phẩm' : 'Áp cho', type: 'select', options: Object.entries(km ? KM_APPLY : APPLY) },
       { key: 'brand_id', label: 'Brand', type: 'm2o', rel: 'brands', noCreate: true, hideIf: r => r.apply !== 'brand' },
       { key: 'categ_id', label: 'Danh mục sản phẩm', type: 'm2o', rel: 'product_categories', noCreate: true, hideIf: r => r.apply !== 'categ' },
       { key: 'product_id', label: 'Sản phẩm', type: 'm2o', rel: 'products', noCreate: true, hideIf: r => r.apply !== 'product' },
@@ -166,7 +179,7 @@
       acts.push('<button type="button" class="btn danger" data-pdel>Xoá</button>');
     }
     D.recordForm(v, {
-      crumbs: [['#/chuong-trinh', 'Chương trình bán hàng']], titleKey: 'name', titleLabel: 'Tên chương trình', record: p, isNew, editable: mgr,
+      crumbs: [['#/chuong-trinh', 'Chương trình bán hàng']].concat(km ? [['#/chuong-trinh', FORM_T.km]] : []), titleKey: 'name', titleLabel: km ? 'Tên CTKM nhóm sản phẩm' : 'Tên chương trình', record: p, isNew, editable: mgr,
       fields, summary, actions: acts.join(''), tabKey: 'program',
       tabs: [['joins', `Khách tham gia <span class="c">${num(js.length)}</span>`], ['act', 'Hoạt động'], ['chat', 'Trao đổi']],
       renderTab: (k, el) => {
@@ -176,7 +189,10 @@
       },
       onSave: async vals => {
         const row = { ...vals, id: p.id };
-        row.code = String(row.code || '').trim() || (isNew ? nextCode() : '');
+        row.code = String(row.code || '').trim() || (isNew || km ? nextCode(km ? 'KM' : 'CT') : '');
+        if (km !== isKM(row)) { D.toast(km ? 'Mã CTKM nhóm sản phẩm bắt đầu bằng KM, vd KM001' : 'Mã bắt đầu bằng KM dành cho CTKM nhóm sản phẩm, đặt mã khác (vd CT001)', 'bad'); return false; }
+        if (km && !['categ', 'brand'].includes(row.apply)) { D.toast('Chọn nhóm sản phẩm: theo danh mục hoặc theo brand', 'bad'); return false; }
+        if (km && !KM_KIND.includes(row.kind)) { D.toast('CTKM nhóm sản phẩm chỉ có giảm %, giảm tiền hoặc tặng hàng', 'bad'); return false; }
         if (!row.to_date) row.to_date = null; if (!row.from_date) row.from_date = null;
         if (row.from_date && row.to_date && row.to_date < row.from_date) { D.toast('Ngày kết thúc phải sau ngày bắt đầu', 'bad'); return false; }
         if (row.apply !== 'brand') row.brand_id = null; if (row.apply !== 'categ') row.categ_id = null; if (row.apply !== 'product') row.product_id = null;
@@ -345,5 +361,5 @@
     });
   }
 
-  D.routes['chuong-trinh'] = (v, [b]) => (b === 'moi' ? form(v, null) : b === 'bao-cao' ? report(v) : b ? form(v, Number(b)) : list(v));
+  D.routes['chuong-trinh'] = (v, [b]) => (b === 'moi' ? form(v, null, false) : b === 'moi-km' ? form(v, null, true) : b === 'bao-cao' ? report(v) : b ? form(v, Number(b)) : list(v));
 })();

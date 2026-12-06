@@ -33,10 +33,12 @@
       lost: all.filter(o => o.status === 'huy'), open: all.filter(o => o.status === 'moi')
     };
   };
-  D.salesByPerson = inP => {
+  // seg: 'dai_ly' / 'du_an' chỉ tính đơn của khách thuộc nhóm đó (mã nhóm khách DL... / DA...), trống là mọi khách
+  const segOk = (o, seg) => !seg || (D.custSeg ? D.custSeg(S.customers.find(c => c.id === o.partner_id)) === seg : false);
+  D.salesByPerson = (inP, seg) => {
     const O = D.DOCS.order;
     const rows = {};
-    S.orders.filter(o => inP(o.order_date)).forEach(o => {
+    S.orders.filter(o => inP(o.order_date) && segOk(o, seg)).forEach(o => {
       const id = D.salesOf(o);
       const r = (rows[id] ||= { id, name: D.nameOf(id) || 'Không rõ', quotes: 0, won: 0, lost: 0, rev: 0, gp: 0, paid: 0 });
       r.quotes++;
@@ -78,6 +80,18 @@
       <tbody>${people.map(p => `<tr><td><b>${esc(p.name)}</b></td><td class="r">${num(p.quotes)}</td><td class="r">${num(p.won)}</td><td class="r">${pctF(p.close)}</td><td class="r">${money(p.rev)}</td>${mgr ? `<td class="r">${money(p.gp)}</td>` : ''}<td class="r">${money(p.paid)}</td><td class="r">${pctF(p.collect)}</td></tr>`).join('')}</tbody>
       ${people.length > 1 ? `<tfoot><tr><td>Tổng</td><td class="r">${num(sum(people, 'quotes'))}</td><td class="r">${num(sum(people, 'won'))}</td><td class="r">${pctF(sum(people, 'won') + sum(people, 'lost') ? sum(people, 'won') / (sum(people, 'won') + sum(people, 'lost')) * 100 : 0)}</td><td class="r">${money(sum(people, 'rev'))}</td>${mgr ? `<td class="r">${money(sum(people, 'gp'))}</td>` : ''}<td class="r">${money(sum(people, 'paid'))}</td><td class="r">${pctF(sum(people, 'rev') ? sum(people, 'paid') / sum(people, 'rev') * 100 : 0)}</td></tr></tfoot>` : ''}
     </table></div>` : '<p class="muted">Chưa có đơn trong kỳ</p>';
+  // Bản 1.1.11 (GY-1226-020): bảng doanh số theo nhân viên tách nhóm Đại lý / Dự án như Kế hoạch & Hành động
+  const SP_SEG = [['dai_ly', 'Đại lý'], ['du_an', 'Dự án'], ['', 'Tất cả khách']];
+  const spSegBox = (el, inP, only) => {
+    if (!el) return;
+    S.spSeg ??= 'dai_ly';
+    const people = D.salesByPerson(inP, S.spSeg).filter(p => !only || p.id === only);
+    const gr = [...new Set(S.customers.filter(c => S.spSeg && D.custSeg?.(c) === S.spSeg).map(c => c.cust_group))].sort((a, b) => a.localeCompare(b, 'vi'));
+    el.innerHTML = `<div class="sp-segbar"><div class="seg" role="group" aria-label="Nhóm khách">${SP_SEG.map(([k, l]) => `<button type="button" data-spseg="${k}" aria-pressed="${S.spSeg === k}">${l}</button>`).join('')}</div>`
+      + `<span class="small muted">${S.spSeg ? (gr.length ? 'Nhóm ' + esc(gr.join(', ')) : `Chưa có khách nhóm ${S.spSeg === 'dai_ly' ? 'DL...' : 'DA...'}`) : 'Mọi khách, kể cả khách lẻ'}</span></div>`
+      + (people.length ? spTable(people, D.canSeeMargin()) : `<p class="muted">Chưa có đơn ${S.spSeg ? 'của khách nhóm ' + (S.spSeg === 'dai_ly' ? 'Đại lý' : 'Dự án') + ' ' : ''}trong kỳ</p>`);
+    $$('[data-spseg]', el).forEach(b => { b.onclick = () => { S.spSeg = b.dataset.spseg; spSegBox(el, inP, only); }; });
+  };
   const funnelNote = f => `Đang mở ${num(f.open.length)} báo giá (${D.short(sum(f.open, 'total'))}), đã huỷ ${num(f.lost.length)} đơn (${D.short(sum(f.lost, 'total'))}).`;
 
   // Báo cáo Bán hàng > Phễu và doanh số theo nhân viên
@@ -90,7 +104,6 @@
     const inP = d => d && d >= from && d <= to;
     const people = D.salesByPerson(inP);
     const f = D.salesFunnel(inP, S.funnelSp || null);
-    const list = mgr ? people : people.filter(p => p.id === S.me.id);
     v.innerHTML = `<div class="page-head"><div><h1>Phễu bán hàng</h1><p class="sub">${fmtDate(from)} đến ${fmtDate(to)} · tính trên báo giá lập trong kỳ, theo nhân viên bán hàng của đơn${mgr ? '' : ' (bạn chỉ xem số của mình)'}</p></div></div>
       <div class="sp-tools" style="margin-bottom:14px">
         <div class="seg" role="group" aria-label="Khoảng thời gian">${D.PERIODS.map(([k, x]) => `<button type="button" data-p="${k}" aria-pressed="${S.funnelP === k}">${x}</button>`).join('')}</div>
@@ -101,7 +114,8 @@
         ${card('Phễu bán hàng' + (S.funnelSp && mgr ? ' · ' + esc(D.nameOf(S.funnelSp)) : ''), '<div id="fn1"></div>')}
         ${mgr ? card('So sánh nhân viên bán hàng', '<div id="rd1"></div>') : ''}
       </div>
-      ${card('Doanh số theo nhân viên bán hàng', spTable(list, D.canSeeMargin()), { cls: 'mt16', note: 'Đơn huỷ không tính doanh số' })}`;
+      ${card('Doanh số theo nhân viên bán hàng', '<div id="spseg"></div>', { cls: 'mt16', note: 'Đơn huỷ không tính doanh số' })}`;
+    spSegBox($('#spseg', v), inP, mgr ? null : S.me.id);
     D.chart.funnel($('#fn1', v), { stages: f.stages, metric: S.funnelM, note: funnelNote(f) });
     if (mgr) D.radarBox($('#rd1', v), people, null);
     $$('[data-p]', v).forEach(b => { b.onclick = () => { S.funnelP = b.dataset.p; D.salesFunnelPage(v); }; });
@@ -226,7 +240,7 @@
         ${card('Phễu bán hàng', '<div id="fn1"></div>', { link: '#/ban-hang/pheu', linkText: 'Báo cáo phễu' })}
         ${card('So sánh nhân viên bán hàng', '<div id="rd1"></div>')}
       </div>
-      ${card('Doanh số theo nhân viên bán hàng', spTable(people, D.canSeeMargin()), { cls: 'mt16', link: '#/ban-hang/pheu', linkText: 'Chi tiết' })}
+      ${card('Doanh số theo nhân viên bán hàng', '<div id="spseg"></div>', { cls: 'mt16', link: '#/ban-hang/pheu', linkText: 'Chi tiết' })}
       <div class="grid g2" style="margin-top:16px">
         ${card('Sản phẩm bán chạy', D.chart.hbars(Object.values(prod).sort((a, b) => b.v - a.v).slice(0, 8).map(x => ({ name: x.name, value: x.v, sub: D.canSeeMargin() ? `${num(x.q)} · lãi ${D.short(x.gp)}` : num(x.q), href: x.id ? `#/san-pham/${x.id}` : '' })), { empty: 'Chưa bán trong kỳ' }))}
         ${card('Khách mua nhiều', D.chart.hbars(Object.values(cust).sort((a, b) => b.v - a.v).slice(0, 8).map(x => ({ name: x.name, value: x.v, sub: `${x.n} đơn`, href: x.id ? `#/khach-hang/${x.id}` : '', color: 'var(--indigo)' })), { empty: 'Chưa bán trong kỳ' }))}
@@ -235,6 +249,7 @@
         D.chart.bars($('#ch1'), { data: ss, series: [{ key: 'v', label: 'Doanh số', color: 'var(--series-1)' }] });
         D.chart.funnel($('#fn1'), { stages: fnl.stages, note: funnelNote(fnl) });
         D.radarBox($('#rd1'), people);
+        spSegBox($('#spseg'), c.inP);
       });
   }
 
