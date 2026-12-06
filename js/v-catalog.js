@@ -158,14 +158,17 @@
   }
 
   // ================= Bảng giá (pricelist) =================
+  const DEALER_PL = [['DLA', '15'], ['DLB', '18'], ['DLC', '23'], ['DLD', '20+5'], ['DLE', '25+3'], ['LE', '5+5']];
   function pricelists(v) {
     D.nav = 'ban-hang/bang-gia';
     const mgr = D.isMgr();
     const nCust = pl => S.customers.filter(c => c.pricelist_id === pl.id || (!c.pricelist_id && pl.is_default)).length;
+    // Bản 1.1.10 (GY-1226-016): bộ bảng giá đại lý theo mức chiết khấu của NTK, tạo 1 lần bằng 1 nút (bảng nào đã có tên thì bỏ qua)
+    const missing = DEALER_PL.filter(([n]) => !S.pricelists.some(pl => pl.name.trim().toUpperCase() === n));
     v.innerHTML = '<div class="page-head"><div><h1>Bảng giá</h1><p class="sub">Như Pricelist của Odoo: mỗi khách gắn 1 bảng giá; khi lập báo giá, đơn giá và chiết khấu tự lấy theo quy tắc. Giá thấp hơn bảng giá (vượt hạn mức nhân viên) phải được Quản lý duyệt.</p></div></div><div id="lv"></div>';
     D.listView($('#lv', v), {
       key: 'pricelists', title: 'Bảng giá',
-      actions: mgr ? '<a class="btn primary" href="#/ban-hang/bang-gia/moi">+ Tạo mới</a>' : '',
+      actions: mgr ? `${missing.length ? `<button type="button" class="btn" id="plset">+ Bảng giá đại lý (${missing.map(x => esc(x[0])).join(', ')})</button>` : ''}<a class="btn primary" href="#/ban-hang/bang-gia/moi">+ Tạo mới</a>` : '',
       rows: () => S.pricelists, defaultOrder: (a, b) => (b.is_default - a.is_default) || a.name.localeCompare(b.name, 'vi'),
       rowHref: pl => `#/ban-hang/bang-gia/${pl.id}`,
       columns: [
@@ -178,6 +181,18 @@
       searchFields: [{ key: 'name', label: 'Tên', get: pl => pl.name }],
       filters: [{ key: 'on', group: 'Trạng thái', label: 'Đang dùng', fn: pl => pl.active !== false }]
     });
+    const b = $('#plset', v);
+    if (b) b.onclick = async () => {
+      if (!(await D.confirm('Tạo bảng giá đại lý?', missing.map(([n, ck]) => `${n}: chiết khấu ${ck.split('+').join('% + ')}%`).join('; ') + '. Mỗi bảng 1 quy tắc giảm % cho tất cả sản phẩm, sửa được sau.', 'Tạo', false))) return;
+      const ok = await D.attempt(async () => {
+        for (const [n, ck] of missing) {
+          const c = D.chainPct(ck);
+          const pl = await D.Store.saveRow('pricelists', { name: n, note: `Đại lý chiết khấu ${ck.split('+').join('% + ')}%`, active: true, is_default: false });
+          await D.Store.saveRow('pricelist_items', { pricelist_id: pl.id, apply: 'all', compute: 'pct', value: c.eff, min_qty: 0, buy_qty: 0, free_qty: 0, from_date: null, to_date: null, note: c.txt ? 'CK ' + c.txt.split('+').join('%+') + '%' : '', sequence: 10 });
+        }
+      }, `Đã tạo ${num(missing.length)} bảng giá`);
+      if (ok) { await D.refresh(true); D.route(); }
+    };
   }
   function pricelistPage(v, id) {
     D.nav = 'ban-hang/bang-gia';
@@ -191,7 +206,10 @@
     const fmtMoneyIn = D.fmtMoneyInput;
     const CP_SHORT = { pct: 'Giảm %', fixed: 'Giá cố định', minus: 'Giảm tiền/đv', promo: 'Mua X tặng Y' };
     // Chỉ xem: hiện chữ, không hiện ô nhập và chữ gợi ý (placeholder) để khỏi tưởng là dữ liệu
-    const valTxt = r => (r.compute === 'promo' ? `Mua ${num(r.buy_qty)} tặng ${num(r.free_qty)}` : r.compute === 'pct' ? `${D.pctTxt(r.value)}%` : money(r.value));
+    // Chiết khấu chồng lưu % thực tế ở value, chuỗi gốc lưu ở ghi chú "CK 20%+5%"; khớp thì hiện lại 20+5
+    const chainOf = r => { const m = /CK\s*([\d.,]+%?(?:\s*\+\s*[\d.,]+%?)+)/i.exec(r.note || ''); const c = m && D.chainPct(m[1]); return c && Math.abs(c.eff - Number(r.value)) < 1e-6 ? c.txt : ''; };
+    const pctIn = r => chainOf(r) || D.pctTxt(r.value);
+    const valTxt = r => (r.compute === 'promo' ? `Mua ${num(r.buy_qty)} tặng ${num(r.free_qty)}` : r.compute === 'pct' ? (chainOf(r) ? `${chainOf(r).split('+').join('% + ')}% <small>(= ${D.pctTxt(r.value)}%)</small>` : `${D.pctTxt(r.value)}%`) : money(r.value));
     const tgTxt = r => {
       if (r.apply === 'product') { const p = S.products.find(x => x.id === r.product_id); return p ? `<a href="#/san-pham/${p.id}">[${esc(p.sku)}] ${esc(p.name)}</a>` : '<span class="muted">Sản phẩm đã xoá</span>'; }
       if (r.apply === 'brand') return esc(S.brands.find(b => b.id === r.brand_id)?.name || '');
@@ -207,7 +225,7 @@
         <div class="pl-tg tg-c" ${r.apply === 'categ' ? '' : 'hidden'}><input class="tg-ci" placeholder="Gõ tên danh mục" aria-label="Danh mục" ${dis}></div>
         <div class="pl-tg tg-p" ${r.apply === 'product' ? '' : 'hidden'}><input class="tg-pi" placeholder="Gõ tên hoặc mã sản phẩm" aria-label="Sản phẩm" ${dis}></div></td>
       <td data-l="Cách tính"><select class="pl-cp" aria-label="Cách tính" ${dis}>${Object.entries(CP_SHORT).map(([k, t]) => `<option value="${k}" ${r.compute === k ? 'selected' : ''} title="${esc(D.PL_COMPUTE[k])}">${t}</option>`).join('')}</select></td>
-      <td data-l="Giá trị"><span class="v1"><input class="val money" inputmode="decimal" value="${r.compute === 'promo' || r.value === '' || r.value == null ? '' : r.compute === 'pct' ? esc(D.pctTxt(r.value)) : fmtMoneyIn(r.value)}" placeholder="${r.compute === 'pct' ? '%' : '₫'}" ${dis}></span>
+      <td data-l="Giá trị"><span class="v1"><input class="val money" inputmode="decimal" value="${r.compute === 'promo' || r.value === '' || r.value == null ? '' : r.compute === 'pct' ? esc(pctIn(r)) : fmtMoneyIn(r.value)}" placeholder="${r.compute === 'pct' ? '%, vd 15 hoặc 20+5' : '₫'}" ${dis}></span>
         <span class="v2" ${r.compute === 'promo' ? '' : 'hidden'}>Mua <input class="buy money qty" inputmode="numeric" value="${esc(r.buy_qty || '')}" ${dis}> tặng <input class="free money qty" inputmode="numeric" value="${esc(r.free_qty || '')}" ${dis}></span></td>
       <td data-l="Từ số lượng"><input class="mq money qty" inputmode="decimal" value="${Number(r.min_qty) ? esc(String(r.min_qty)) : ''}" placeholder="0" ${dis}></td>
       <td data-l="Từ ngày"><input class="fd" type="date" value="${esc(r.from_date || '')}" ${dis}></td><td data-l="Đến ngày"><input class="td" type="date" value="${esc(r.to_date || '')}" ${dis}></td>
@@ -222,7 +240,7 @@
           <label class="frow"><span>Trạng thái</span><span class="fval"><label class="check"><input type="checkbox" name="active" ${pl.active === false ? '' : 'checked'} ${dis}> Đang dùng</label></span></label>
         </div>
         <h2 style="margin-top:18px">Quy tắc giá</h2>
-        <p class="small" style="margin:0 0 8px">Ưu tiên quy tắc theo sản phẩm, rồi theo danh mục (danh mục con trước danh mục cha, áp cho cả sản phẩm trong danh mục con), rồi theo brand, rồi tất cả; cùng mức thì quy tắc có số lượng tối thiểu lớn hơn thắng. "Mua X tặng Y" hiện gợi ý thêm hàng tặng trên báo giá.</p>
+        <p class="small" style="margin:0 0 8px">Ưu tiên quy tắc theo sản phẩm, rồi theo danh mục (danh mục con trước danh mục cha, áp cho cả sản phẩm trong danh mục con), rồi theo brand, rồi tất cả; cùng mức thì quy tắc có số lượng tối thiểu lớn hơn thắng. "Mua X tặng Y" hiện gợi ý thêm hàng tặng trên báo giá. Giảm % chồng nhiều mức thì ghi 20+5 (giảm 20% rồi giảm tiếp 5%, tức 24%).</p>
         <div class="sp-wrap"><table class="lines prl-tbl"><thead><tr><th>Áp cho</th><th>Cách tính</th><th>Giá trị</th><th>Từ SL</th><th>Từ ngày</th><th>Đến ngày</th><th>Ghi chú</th><th></th></tr></thead>
           <tbody id="plr">${items.map(rowHtml).join('')}</tbody></table></div>
         ${mgr ? '<button type="button" class="btn tint sm" id="addr" style="margin-top:10px">+ Thêm quy tắc</button>' : ''}
@@ -254,7 +272,7 @@
         sub: b => `${num(S.products.filter(p => p.brand_id === b.id).length)} sản phẩm`,
         onPick: b => { tr.dataset.bid = b ? b.id : ''; }
       });
-      cp.onchange = () => { $('.v2', tr).hidden = cp.value !== 'promo'; $('.v1', tr).hidden = cp.value === 'promo'; val.placeholder = cp.value === 'pct' ? '%' : '₫'; };
+      cp.onchange = () => { $('.v2', tr).hidden = cp.value !== 'promo'; $('.v1', tr).hidden = cp.value === 'promo'; val.placeholder = cp.value === 'pct' ? '%, vd 15 hoặc 20+5' : '₫'; };
       // Giá trị tiền định dạng 20.000; % giữ dạng 12,5
       val.addEventListener('blur', () => { if (cp.value !== 'pct' && val.value.trim()) val.value = fmtMoneyIn(D.parseMoney(val.value)); });
       $('.v1', tr).hidden = cp.value === 'promo';
@@ -268,11 +286,14 @@
       const name = f.name.value.trim(); if (!name) return D.toast('Nhập tên bảng giá', 'bad');
       const rows = [];
       for (const [i, tr] of $$('.pl-r', tb).entries()) {
-        const cpv = $('.pl-cp', tr).value, vtxt = $('.val', tr).value.trim();
+        const cpv = $('.pl-cp', tr).value, vtxt = $('.val', tr).value.trim(), ch = cpv === 'pct' ? D.chainPct(vtxt) : null;
         const r = { id: Number(tr.dataset.id) || undefined, apply: $('.ap', tr).value, compute: cpv, sequence: (i + 1) * 10,
           brand_id: $('.ap', tr).value === 'brand' ? Number(tr.dataset.bid) || null : null, categ_id: $('.ap', tr).value === 'categ' ? Number(tr.dataset.cid) || null : null, product_id: $('.ap', tr).value === 'product' ? Number(tr.dataset.pid) || null : null,
-          value: cpv === 'promo' ? 0 : vtxt === '' ? NaN : cpv === 'pct' ? D.parseQty(vtxt) : D.parseMoney(vtxt), buy_qty: D.parseQty($('.buy', tr).value), free_qty: D.parseQty($('.free', tr).value), min_qty: D.parseQty($('.mq', tr).value),
+          value: cpv === 'promo' ? 0 : vtxt === '' ? NaN : cpv === 'pct' ? (ch ? ch.eff : NaN) : D.parseMoney(vtxt), buy_qty: D.parseQty($('.buy', tr).value), free_qty: D.parseQty($('.free', tr).value), min_qty: D.parseQty($('.mq', tr).value),
           from_date: $('.fd', tr).value || null, to_date: $('.td', tr).value || null, note: $('.nt', tr).value.trim() };
+        // Chiết khấu chồng: ghi lại chuỗi gốc vào ghi chú (thay chuỗi CK cũ nếu có) để lần sau hiện lại 20+5
+        if (ch) { const old = /CK\s*[\d.,]+%?(?:\s*\+\s*[\d.,]+%?)+/i; const tag = ch.txt ? 'CK ' + ch.txt.split('+').join('%+') + '%' : ''; r.note = tag ? (old.test(r.note) ? r.note.replace(old, tag) : (r.note ? tag + ' · ' + r.note : tag)) : r.note.replace(old, '').replace(/^\s*·\s*|\s*·\s*$/g, '').trim(); }
+        if (r.compute === 'pct' && vtxt !== '' && !ch) return D.toast(`Quy tắc ${i + 1}: giảm % ghi dạng 15 hoặc 20+5`, 'bad');
         if (r.apply === 'brand' && !r.brand_id) return D.toast(`Quy tắc ${i + 1}: chọn brand`, 'bad');
         if (r.apply === 'categ' && !r.categ_id) return D.toast(`Quy tắc ${i + 1}: chọn danh mục`, 'bad');
         if (r.apply === 'product' && !r.product_id) return D.toast(`Quy tắc ${i + 1}: chọn sản phẩm`, 'bad');

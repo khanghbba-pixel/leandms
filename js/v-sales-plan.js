@@ -240,15 +240,35 @@
       body: `<label class="field"><span>Chia thành</span><select name="lv">${lower.map(l => `<option value="${l}" ${l === (g.period_type === 'nam' ? 'thang' : lower[0]) ? 'selected' : ''}>${PER[l]}</option>`).join('')}</select></label>
         <fieldset class="field sp-how"><legend>Cách chia</legend>
           <label class="check"><input type="radio" name="how" value="deu" checked> Đều theo số ngày của mỗi kỳ</label>
-          <label class="check"><input type="radio" name="how" value="ly"> Theo doanh số cùng kỳ năm trước (kỳ nào năm trước bán nhiều thì giao nhiều hơn)</label></fieldset>
+          <label class="check"><input type="radio" name="how" value="ly"> Theo doanh số cùng kỳ năm trước (kỳ nào năm trước bán nhiều thì giao nhiều hơn)</label>
+          <label class="check"><input type="radio" name="how" value="tay"> Theo tỷ trọng tự nhập (điền % cho từng kỳ)</label></fieldset>
+        <div class="sp-tay" data-tay hidden></div>
         <div class="sp-prev small" data-prev></div>
         ${exist.length ? `<p class="banner warn small">${D.icon('alert')}<span>Đã có ${num(exist.length)} kỳ con. Chia lại sẽ xoá các kỳ con cũ (kể cả kỳ nhỏ hơn bên dưới) rồi tạo mới.</span></p>` : ''}`,
       onOpen: f => {
-        const prev = () => { const p = plan(g, f.lv.value, f.how.value); $('[data-prev]', f).innerHTML = `${num(p.length)} ${PER[f.lv.value].toLowerCase()}: ${p.slice(0, 4).map(x => `${esc(perLabel({ ...x, period_type: f.lv.value }))} ${D.short(x.revenue_target)}`).join(', ')}${p.length > 4 ? '...' : ''}${f.how.value === 'ly' && p.fallback ? '<br>Năm trước chưa có doanh số, app chia đều theo số ngày.' : ''}`; };
-        f.addEventListener('change', prev); prev();
+        // Tỷ trọng tự nhập: điền sẵn theo năm trước (chưa có thì theo số ngày), làm tròn 0,1%, kỳ cuối nhận phần dư cho đủ 100%
+        const box = $('[data-tay]', f), tayW = () => $$('input', box).map(x => D.parseQty(x.value));
+        const fill = () => {
+          const { ps, w } = weights(g, f.lv.value, 'ly'), W = sum(w, x => x) || 1;
+          const p = w.map(x => Math.round(x / W * 1000) / 10); p[p.length - 1] = Math.round((100 - sum(p.slice(0, -1), x => x)) * 10) / 10;
+          box.innerHTML = `<div class="sp-tay-g">${ps.map(([a, b], i) => `<label><span>${esc(perLabel({ date_from: a, date_to: b, period_type: f.lv.value }))}</span><span class="sfx"><input class="money qty" inputmode="decimal" value="${D.pctTxt(p[i])}" aria-label="Tỷ trọng ${esc(perLabel({ date_from: a, date_to: b, period_type: f.lv.value }))}"><i>%</i></span></label>`).join('')}</div><p class="small sp-tay-t" data-tot></p>`;
+          box.dataset.lv = f.lv.value;
+        };
+        const tot = () => Math.round(sum(tayW(), x => x) * 100) / 100;
+        const prev = () => {
+          const tay = f.how.value === 'tay'; box.hidden = !tay;
+          if (tay && box.dataset.lv !== f.lv.value) fill();
+          if (tay) { const t = tot(); $('[data-tot]', box).innerHTML = `Tổng: <b class="${Math.abs(t - 100) < 0.01 ? 'ok' : 'bad'}">${D.pctTxt(t)}%</b>${Math.abs(t - 100) < 0.01 ? '' : ' (cần đủ 100%)'}`; }
+          if (tay && Math.abs(tot() - 100) >= 0.01) { $('[data-prev]', f).textContent = 'Điền đủ 100% để xem số chia cho từng kỳ.'; return; }
+          const p = plan(g, f.lv.value, f.how.value, tay ? tayW() : null); $('[data-prev]', f).innerHTML = `${num(p.length)} ${PER[f.lv.value].toLowerCase()}: ${p.slice(0, 4).map(x => `${esc(perLabel({ ...x, period_type: f.lv.value }))} ${D.short(x.revenue_target)}`).join(', ')}${p.length > 4 ? '...' : ''}${f.how.value === 'ly' && p.fallback ? '<br>Năm trước chưa có doanh số, app chia đều theo số ngày.' : ''}`; };
+        f.addEventListener('change', prev); f.addEventListener('input', e => { if (box.contains(e.target)) prev(); }); prev();
+        f._tay = () => (f.how.value === 'tay' ? { w: tayW(), t: tot() } : null);
       },
       onSubmit: async f => {
-        const lv = f.lv.value, p = plan(g, lv, f.how.value);
+        const lv = f.lv.value, tay = f._tay?.();
+        if (tay && Math.abs(tay.t - 100) >= 0.01) { D.toast(`Tổng tỷ trọng phải bằng 100% (đang ${D.pctTxt(tay.t)}%)`, 'bad'); return false; }
+        if (tay && tay.w.some(x => x < 0)) { D.toast('Tỷ trọng không được âm', 'bad'); return false; }
+        const p = plan(g, lv, f.how.value, tay?.w);
         const ok = await D.attempt(async () => {
           for (const x of exist) await D.Store.deleteRow('sales_goals', x.id);
           for (const x of p) {
@@ -270,7 +290,8 @@
     out[out.length - 1] = Math.round((T - sum(out.slice(0, -1), x => x)) * 1000) / 1000;
     return out;
   };
-  function plan(g, lv, how) {
+  // Trọng số chia: theo số ngày, hoặc theo doanh số cùng kỳ năm trước (chưa có thì theo số ngày)
+  function weights(g, lv, how) {
     const ps = periodsIn(lv, g.date_from, g.date_to);
     let w = ps.map(([a, b]) => days(a, b)), fallback = false;
     if (how === 'ly') {
@@ -278,6 +299,12 @@
       const ly = ps.map(([a, b]) => actualOf(g, back(a), back(b)).rev);
       if (sum(ly, x => x) > 0) w = ly; else fallback = true;
     }
+    return { ps, w, fallback };
+  }
+  // tayW: tỷ trọng % tự nhập (GY-1226-015), cùng thứ tự với các kỳ con
+  function plan(g, lv, how, tayW) {
+    let { ps, w, fallback } = weights(g, lv, how);
+    if (how === 'tay' && tayW && tayW.length === ps.length && sum(tayW, x => x) > 0) w = tayW;
     const rv = spread(g.revenue_target, w, Number(g.revenue_target) >= 1e6 * ps.length ? 1000 : 1);
     const q = spread(g.qty_target, w, 1), o = spread(g.orders_target, w, 1), n = spread(g.new_customers, w, 1);
     const out = ps.map(([a, b], i) => ({ date_from: a, date_to: b, revenue_target: rv[i] ?? 0, qty_target: q[i], orders_target: o[i], new_customers: n[i] }));

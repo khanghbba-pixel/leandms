@@ -2610,3 +2610,7 @@ tr.dr.is-trial>td:nth-child(2)::before,.ml-row.is-trial .ml-t::before,.kb-card.i
   .pr-paper .pr-ledger th{white-space:normal;vertical-align:bottom}
   .pr-paper .pr-tbl.pr-ledger{width:100%}
 }
+
+/* Bản 1.1.10 (GY-1226-017): ô CK nhận 20+5 */
+.pol-tbl .t-ck{width:72px!important}
+.pol-tbl .pol-ck small{margin-left:2px}

@@ -103,6 +103,17 @@
   D.lineAmt = i => (i.amount != null ? Number(i.amount) : Math.round(Number(i.qty) * Number(i.price) * (1 - (Number(i.discount) || 0) / 100)));
   // % chiết khấu dòng lưu tới 8 chữ số thập phân; hiển thị tối đa 2 chữ số
   D.pctRound = x => Math.round((Number(x) || 0) * 1e8) / 1e8;
+  // Bản 1.1.10 (GY-1226-016, 017): chiết khấu chồng "20+5" = giảm 20% rồi giảm tiếp 5% trên giá còn lại = 24%.
+  // Trả { eff: % thực tế, txt: '20+5' (rỗng nếu chỉ 1 mức) } hoặc null nếu sai
+  D.chainPct = s => {
+    const raw = String(s ?? '').replace(/%/g, '').trim(); if (!raw) return null;
+    const parts = raw.split('+').map(x => x.trim());
+    if (parts.some(x => !/^\d+([.,]\d+)?$/.test(x))) return null;
+    const ns = parts.map(x => Number(x.replace(',', '.')));
+    if (ns.some(x => x > 100)) return null;
+    const eff = D.pctRound((1 - ns.reduce((m, p) => m * (1 - p / 100), 1)) * 100);
+    return { eff, txt: ns.length > 1 ? ns.map(D.pctTxt).join('+') : '' };
+  };
   D.pctTxt = x => String(Math.round((Number(x) || 0) * 100) / 100).replace('.', ',');
   // Kiểm hạn mức chiết khấu nhân viên, cùng công thức với hàm lưu đơn (store.js):
   // chiết khấu do bảng giá / chính sách đang hiệu lực không tính vào hạn mức
@@ -153,7 +164,8 @@
   const plRank = r => (r.apply === 'product' ? 0 : r.apply === 'categ' ? 1 - D.categDepth(r.categ_id) / 100 : r.apply === 'brand' ? 2 : 3);
   D.plItemText = r => {
     const p = r.apply === 'product' ? (D.S.products || []).find(x => x.id === r.product_id)?.name : r.apply === 'brand' ? (D.S.brands || []).find(b => b.id === r.brand_id)?.name : r.apply === 'categ' ? (r.categ_id ? 'Danh mục ' + D.categFull(r.categ_id) : '') : 'Tất cả';
-    const v = r.compute === 'pct' ? `giảm ${D.num(r.value)}%` : r.compute === 'fixed' ? `giá ${D.money(r.value)}` : r.compute === 'minus' ? `giảm ${D.money(r.value)}/đv` : `mua ${D.num(r.buy_qty)} tặng ${D.num(r.free_qty)}`;
+    const ch = r.compute === 'pct' && /CK\s*([\d.,]+%?(?:\s*\+\s*[\d.,]+%?)+)/i.exec(r.note || ''), cc = ch && D.chainPct(ch[1]);
+    const v = r.compute === 'pct' ? (cc && Math.abs(cc.eff - Number(r.value)) < 1e-6 ? `giảm ${cc.txt.split('+').join('%+')}%` : `giảm ${D.num(r.value)}%`) : r.compute === 'fixed' ? `giá ${D.money(r.value)}` : r.compute === 'minus' ? `giảm ${D.money(r.value)}/đv` : `mua ${D.num(r.buy_qty)} tặng ${D.num(r.free_qty)}`;
     return `${p || '?'}: ${v}${Number(r.min_qty) ? ` từ ${D.num(r.min_qty)}` : ''}`;
   };
   // Quy tắc giá áp cho 1 dòng (không tính khuyến mãi tặng hàng)
@@ -876,6 +888,28 @@ window.DMS.tabIntoView = b => { const bar = b.parentElement; if (!bar || bar.scr
       if (lockEl === e.target) release();
     }, 120);
   });
+  // Bản 1.1.10 (video anh Hai 06/12/2026, trang Sản phẩm: mất thanh dưới, không thoát ra được, cuối trang bị cắt):
+  // iPhone có lúc đóng bàn phím mà ô nhập không mất focus (kéo Trung tâm điều khiển, ra app khác rồi vào lại, bấm Enter ở ô tìm),
+  // nên không có focusout và lớp kb-open (ẩn thanh dưới, nút +) bị kẹt; lớp lv-sheet-open (khoá cuộn, ẩn nút) cũng có thể kẹt khi danh sách vẽ lại.
+  // Tự hồi phục: khi vùng nhìn thấy đổi cỡ, quay lại app, chuyển trang hoặc chạm màn hình thì so lại với trạng thái thật.
+  const vv = window.visualViewport; let maxH = vv ? vv.height : 0;
+  const kbShown = () => !vv || vv.height < maxH - 120;
+  const heal = full => {
+    if (!touch.matches) return;
+    const b = document.body, el = document.activeElement;
+    if (vv) maxH = Math.max(maxH, vv.height);
+    if (b.classList.contains('kb-open') && (!isText(el) || (full && !kbShown()))) { b.classList.remove('kb-open'); if (lockEl) release(); }
+    else if (full && isText(el) && kbShown()) b.classList.add('kb-open');
+    if (b.classList.contains('lv-sheet-open') && !document.querySelector('.lv .spanel:not([hidden])')) b.classList.remove('lv-sheet-open');
+  };
+  window.DMS.healChrome = heal;
+  let hv = 0;
+  if (vv) vv.addEventListener('resize', () => { clearTimeout(hv); hv = setTimeout(() => heal(true), 220); });
+  window.addEventListener('orientationchange', () => setTimeout(() => { if (vv) maxH = vv.height; heal(true); }, 500));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => heal(true), 400); });
+  window.addEventListener('pageshow', () => heal(true));
+  window.addEventListener('hashchange', () => setTimeout(() => heal(false), 0));
+  document.addEventListener('touchend', () => setTimeout(() => heal(false), 350), { passive: true });
   // Bấm "Tìm" trên bàn phím: đóng bàn phím (ô tìm của danh sách dùng Enter để thêm bộ lọc nên chừa ra)
   document.addEventListener('keydown', e => {
     const el = e.target;

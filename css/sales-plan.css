@@ -97,3 +97,13 @@
 .khd-a{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end}
 .khd-a:empty{display:none}
 .khd-empty{padding:8px 0}
+
+/* Bản 1.1.10 (GY-1226-015): tỷ trọng tự nhập */
+.sp-tay{background:var(--surface-2);border-radius:12px;padding:10px 12px;margin-bottom:12px}
+.sp-tay-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 14px}
+.sp-tay-g label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+.sp-tay-g .sfx{display:inline-flex;align-items:center;gap:4px}
+.sp-tay-g .sfx i{font-style:normal;color:var(--muted)}
+.sp-tay-g input{width:64px;text-align:right;padding:6px 8px}
+.sp-tay-t{margin:8px 0 0}
+.sp-tay-t .ok{color:var(--good)}.sp-tay-t .bad{color:var(--bad)}

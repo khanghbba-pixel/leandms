@@ -16,15 +16,19 @@
     visit_per_day: 8, new_dealers: 3, new_min_order: 5000000, rebuy_share: 50, rebuy_min_order: 10000000,
     weights: { tiep_can: 15, mo_moi: 15, tai_mua: 20, doanh_so: 40, cap_nhat: 10 },
     day_bands: [15, 29, 60],
-    tiers: [{ max_ck: 15, rates: [3, 2, 0, -1] }, { max_ck: 18, rates: [2, 1.5, 0, -0.5] }, { max_ck: 23, rates: [1, 1, 0, -0.3] }],
+    tiers: [{ max_ck: 15, rates: [3, 2, 0, -1] }, { max_ck: 18, rates: [2, 1.5, 0, -0.5] }, { max_ck: 23, rates: [1, 1, 0, -0.3] },
+      { max_ck: 24, ck_txt: '20+5', rates: [0, 0, 0, 0] }, { max_ck: 27.25, ck_txt: '25+3', rates: [0, 0, 0, 0] }],
     vat_pct: 0, hold_pct: 50, overdue_days: 30,
     visit_radius_m: 10 // bản 8.7: check-in phải cách vị trí cửa hàng tối đa chừng này (cộng sai số GPS, tối đa 50 m)
   };
   // Bản 9.5: chính sách đã lưu còn đúng bộ bậc cũ (15, 25, 29) thì đổi sang bộ bậc mới; Quản lý đã tự sửa số thì giữ nguyên
   const OLD_BANDS = '[15,25,29]', OLD_TIERS = '[{"max_ck":15,"rates":[3,2,1,0]},{"max_ck":18,"rates":[2,1.5,1,0]},{"max_ck":23,"rates":[1,1,1,0]}]';
+  // Bản 1.1.10 (GY-1226-017): chính sách đã lưu còn đúng 3 bậc mặc định thì thêm 2 bậc chiết khấu chồng (20+5, 25+3) thưởng 0%
+  const TIERS3 = '[{"max_ck":15,"rates":[3,2,0,-1]},{"max_ck":18,"rates":[2,1.5,0,-0.5]},{"max_ck":23,"rates":[1,1,0,-0.3]}]';
   const policy = () => {
     let p = S.settings?.sales_policy || {};
     if (JSON.stringify(p.day_bands) === OLD_BANDS && (!p.tiers || JSON.stringify(p.tiers) === OLD_TIERS)) p = { ...p, day_bands: DEFAULT_POLICY.day_bands, tiers: DEFAULT_POLICY.tiers };
+    if (p.tiers && JSON.stringify(p.tiers) === TIERS3) p = { ...p, tiers: DEFAULT_POLICY.tiers };
     return { ...DEFAULT_POLICY, ...p, weights: { ...DEFAULT_POLICY.weights, ...(p.weights || {}) }, day_bands: p.day_bands || DEFAULT_POLICY.day_bands, tiers: p.tiers || DEFAULT_POLICY.tiers };
   };
   D.salesPolicy = policy;
@@ -421,7 +425,7 @@
       const dv = ctx.deliv[c.order.id];
       const d = dv ? Math.max(0, dayDiff(dv, c.date)) : 0;
       const ck = orderCk(c.order);
-      const tier = P.tiers.find(x => ck <= Number(x.max_ck) + 1e-9);
+      const tier = P.tiers.find(x => ck <= Number(x.max_ck) + 0.005);
       const returned = ctx.ret.has(c.order.id);
       const rate = returned || !tier ? 0 : Number(tier.rates[band(d)] || 0);
       const baseAmt = c.amount / (1 + Number(P.vat_pct || 0) / 100);
@@ -624,6 +628,8 @@
     const W = P.weights, B = P.day_bands;
     const inp = (n, val, ph = '') => `<input name="${n}" class="money" inputmode="numeric" value="${esc(D.fmtMoneyInput(val))}" placeholder="${esc(ph)}" ${dis}>`;
     const pct = (n, val) => `<input name="${n}" class="money qty" inputmode="decimal" value="${esc(String(val).replace('.', ','))}" ${dis}>`;
+    // Bậc chiết khấu: ô CK nhận 15 hoặc 20+5 (chiết khấu chồng); dòng thêm mới thưởng 0%
+    const tierRow = t => `<tr class="pol-tier"><td class="pol-ck"><span class="sfx">CK ≤ <input class="money qty t-ck" inputmode="text" value="${esc(t.ck_txt || String(t.max_ck).replace('.', ','))}" aria-label="Chiết khấu tối đa, vd 15 hoặc 20+5" ${dis}><i>%</i>${t.ck_txt ? `<small class="muted">= ${D.pctTxt(t.max_ck)}%</small>` : ''}</span></td>${t.rates.map(r => `<td><span class="sfx"><input class="money qty t-r" inputmode="text" value="${esc(String(r).replace('.', ','))}" aria-label="Tỷ lệ thưởng, số âm là trừ" ${dis}><i>%</i></span></td>`).join('')}${mgr ? '<td><button type="button" class="icon-btn t-x" aria-label="Bỏ mức này">×</button></td>' : ''}</tr>`;
     const bandHead = [`1 - ${B[0]} ngày`, `${B[0] + 1} - ${B[1]} ngày`, `${B[1] + 1} - ${B[2]} ngày`, `Từ ${B[2] + 1} ngày`];
     v.innerHTML = `<div class="page-head"><div><h1>Chính sách lương thưởng Sales</h1><p class="sub">Tài liệu nội bộ cho nhân viên đã trúng tuyển. ${mgr ? 'Quản lý sửa số ở đây, bảng lương các tháng chưa chốt tự tính lại.' : 'Mọi thắc mắc liên hệ Quản lý.'}</p></div></div>
       <form id="pol" class="pol ${mgr ? '' : 'ro'}" novalidate>
@@ -646,16 +652,17 @@
           </tbody></table></div>
           <p class="small" style="margin:8px 0 0">Hoàn thành 100% KPI tháng = nhận đủ ${money(P.kpi_total)}. Vượt doanh số: thưởng = tỷ lệ vượt × ${pct('over_rate', P.over_rate)}% × ${money(P.kpi_total)} (không giới hạn).</p></div>
         <div class="card"><h2>3. Thưởng năng suất (tiền thực thu trước VAT)</h2>
-          <div class="sp-wrap"><table class="lines pol-tbl"><thead><tr><th>Chiết khấu đại lý</th>${bandHead.map(h => `<th class="r">${esc(h)}</th>`).join('')}</tr></thead><tbody>
-            ${P.tiers.map((t, i) => `<tr><td class="pol-ck"><span class="sfx">CK ≤ ${pct('ck_' + i, t.max_ck)}<i>%</i></span></td>${t.rates.map((r, j) => `<td><span class="sfx">${pct(`r_${i}_${j}`, r).replace('inputmode="decimal"', 'inputmode="text" aria-label="Tỷ lệ thưởng, số âm là trừ"')}<i>%</i></span></td>`).join('')}</tr>`).join('')}
+          <div class="sp-wrap"><table class="lines pol-tbl"><thead><tr><th>Chiết khấu đại lý</th>${bandHead.map(h => `<th class="r">${esc(h)}</th>`).join('')}${mgr ? '<th></th>' : ''}</tr></thead><tbody>
+            ${P.tiers.map(tierRow).join('')}
           </tbody></table></div>
+          ${mgr ? '<button type="button" class="btn tint sm" id="addtier" style="margin-top:8px">+ Thêm mức chiết khấu</button>' : ''}
           <div class="form-grid" style="margin-top:10px">
             <label class="field"><span>Mốc khoảng ngày thu (ngày)</span><input name="day_bands" value="${esc(B.join(', '))}" ${dis}></label>
             <label class="field"><span>Thuế GTGT gồm trong tiền thu (%)</span>${pct('vat_pct', P.vat_pct)}</label>
             <label class="field"><span>Nợ quá hạn từ (ngày)</span>${pct('overdue_days', P.overdue_days)}</label>
             <label class="field"><span>Tạm giữ lương năng suất (%)</span>${pct('hold_pct', P.hold_pct)}</label></div>
           <ul class="pol-notes"><li>Tính trên tiền thực thu trước VAT của từng đơn hàng, số ngày đếm từ ngày giao hàng (phiếu xuất kho hoàn tất) tới ngày thu. Thu càng nhanh, thưởng càng cao.</li>
-            <li>Mức chiết khấu là chiết khấu thực tế của đơn so với đơn giá niêm yết; đơn có chiết khấu cao hơn mức cuối bảng thì không có thưởng năng suất.</li>
+            <li>Mức chiết khấu là chiết khấu thực tế của đơn so với đơn giá niêm yết; chiết khấu chồng ghi 20+5 (giảm 20% rồi giảm tiếp 5%, tức 24%). Đơn có chiết khấu cao hơn mức cuối bảng thì không có thưởng năng suất.</li>
             <li>Không áp dụng cho đơn hàng bị trả lại. Số âm ở bảng trên là mức trừ: tiền thu từ ngày thứ ${num(B[2] + 1)} trở đi bị trừ vào thưởng năng suất theo tỷ lệ đó.</li>
             <li>Nếu phát sinh nợ ≥ ${num(P.overdue_days)} ngày: tạm giữ tối đa ${num(P.hold_pct)}% lương năng suất; hoàn trả vào kỳ lương kế tiếp sau khi Sales thu hồi hết nợ ≥ ${num(P.overdue_days)} ngày thuộc khách hàng mình quản lý.</li></ul></div>
         <div class="card"><h2>Người không tính lương</h2><p class="small" style="margin:0 0 8px">Người được tick không có trong Chỉ tiêu tháng và Bảng lương (vd cộng tác viên chỉ ăn chia lợi nhuận). Lương trả 1 lần vào cuối tháng.</p>
@@ -670,6 +677,10 @@
     if (!mgr) return;
     D.moneyBlur?.(f);
     const q = n => D.parseQty(f[n].value), m = n => D.parseMoney(f[n].value);
+    const tbody = $('.pol-tier', f)?.parentElement;
+    const bindTier = tr => { const x = $('.t-x', tr); if (x) x.onclick = () => tr.remove(); };
+    $$('.pol-tier', f).forEach(bindTier);
+    const at = $('#addtier', f); if (at && tbody) at.onclick = () => { tbody.insertAdjacentHTML('beforeend', tierRow({ max_ck: '', rates: [0, 0, 0, 0] })); bindTier(tbody.lastElementChild); $('.t-ck', tbody.lastElementChild).focus(); };
     f.onsubmit = async e => {
       e.preventDefault();
       const bands = f.day_bands.value.split(/[,;\s]+/).map(Number).filter(x => x > 0);
@@ -677,8 +688,13 @@
       const weights = { tiep_can: q('w_tiep_can'), mo_moi: q('w_mo_moi'), tai_mua: q('w_tai_mua'), doanh_so: q('w_doanh_so'), cap_nhat: q('w_cap_nhat') };
       const tw = Object.values(weights).reduce((s, x) => s + x, 0);
       if (Math.abs(tw - 100) > 0.001) return D.toast(`Tổng tỷ trọng KPI phải bằng 100% (đang ${D.num(tw)}%)`, 'bad');
-      const tiers = P.tiers.map((t, i) => ({ max_ck: q('ck_' + i), rates: t.rates.map((_, j) => q(`r_${i}_${j}`)) }));
-      if (tiers.some((t, i) => i && t.max_ck <= tiers[i - 1].max_ck)) return D.toast('Mức chiết khấu phải tăng dần', 'bad');
+      const tiers = [];
+      for (const [i, tr] of $$('.pol-tier', f).entries()) {
+        const c = D.chainPct($('.t-ck', tr).value); if (!c) return D.toast(`Mức chiết khấu dòng ${i + 1}: ghi dạng 15 hoặc 20+5`, 'bad');
+        tiers.push({ max_ck: c.eff, ...(c.txt ? { ck_txt: c.txt } : {}), rates: $$('.t-r', tr).map(x => D.parseQty(x.value)) });
+      }
+      if (!tiers.length) return D.toast('Cần ít nhất 1 mức chiết khấu', 'bad');
+      if (tiers.some((t, i) => i && t.max_ck <= tiers[i - 1].max_ck)) return D.toast('Mức chiết khấu phải tăng dần (20+5 tính là 24%)', 'bad');
       const np = { base_salary: m('base_salary'), meal_per_day: m('meal_per_day'), fuel_per_day: m('fuel_per_day'), allowance_note: f.allowance_note.value.trim(), kpi_total: m('kpi_total'), kpi_mode: f.kpi_mode.value, over_rate: q('over_rate'),
         visit_per_day: q('visit_per_day'), new_dealers: q('new_dealers'), new_min_order: m('new_min_order'), rebuy_share: q('rebuy_share'), rebuy_min_order: m('rebuy_min_order'),
         weights, day_bands: bands, tiers, vat_pct: q('vat_pct'), hold_pct: Math.min(100, q('hold_pct')), overdue_days: q('overdue_days'), visit_radius_m: Math.max(1, q('visit_radius_m') || 10), no_payroll: Array.from(f.querySelectorAll('input[name=np]:checked')).map(x => x.value) };
