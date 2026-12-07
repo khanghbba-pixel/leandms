@@ -81,8 +81,11 @@ body.gy-on .gy-root *{-webkit-user-select:text;user-select:text}
 .gy-rep span{color:var(--muted);font-size:12px}
 .gy-rep p{margin:2px 0 0;white-space:pre-wrap;word-break:break-word}
 .gy-chat{margin-top:12px}
-.gy-chat-f{display:flex;gap:8px;align-items:flex-end;margin-top:12px}
-.gy-chat-f textarea{flex:1;min-height:48px;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;resize:vertical}
+.gy-chat-f{display:grid;gap:8px;margin-top:12px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.gy-chat-f.drag{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--surface))}
+.gy-chat-f textarea{width:100%;min-height:56px;font-size:16px;padding:4px;border:0;background:transparent;color:var(--ink);font:inherit;resize:vertical}
+.gy-chat-f textarea:focus{outline:none}
+.gy-chat-acts{display:flex;justify-content:flex-end;gap:8px;align-items:center}
 .gy-rbox input{flex:1}
 
 

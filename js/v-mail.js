@@ -175,56 +175,68 @@
 
   // ---------- Trao đổi (chatter) ----------
   const HIST = { tao: 'Tạo chứng từ', sua: 'Cập nhật chứng từ' };
+  // Chia sẻ cho D.chatter và Trao đổi trong Góp ý: đính kèm + xem trước mọi tệp
+  const fmtFileSize = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n > 1024 ? Math.round(n / 1024) + ' KB' : n + ' B';
+  const chatFileKind = f => {
+    const t = (f.type || '').toLowerCase(), n = (f.name || '').toLowerCase();
+    if (t.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg|bmp)$/.test(n)) return 'image';
+    if (t === 'application/pdf' || n.endsWith('.pdf')) return 'pdf';
+    if (t.startsWith('video/') || /\.(mp4|webm|mov|m4v)$/.test(n)) return 'video';
+    if (t.startsWith('audio/') || /\.(mp3|wav|ogg|m4a)$/.test(n)) return 'audio';
+    if (/\.(xlsx?|csv)$/.test(n)) return 'sheet';
+    if (t.startsWith('text/') || /\.(txt|json|xml|md|log|csv)$/.test(n)) return 'text';
+    return 'other';
+  };
+  const readUrlBytes = async url => {
+    if (url.startsWith('data:')) {
+      const [head, raw] = url.split(',');
+      if (/;base64/i.test(head)) { const b = atob(raw), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }
+      return new TextEncoder().encode(decodeURIComponent(raw)).buffer;
+    }
+    return fetch(url).then(r => r.arrayBuffer());
+  };
+  const previewChatFile = async f => {
+    try {
+      const url = await D.Store.chatFileUrl(f.path);
+      const k = chatFileKind(f);
+      let body = `<div class="chat-prev-empty"><p>Không xem trước trực tiếp được loại tệp này.</p></div>`;
+      if (k === 'image') body = `<img class="chat-prev-img" src="${esc(url)}" alt="${esc(f.name)}">`;
+      else if (k === 'pdf') body = `<iframe class="chat-prev-fr" src="${esc(url)}" title="${esc(f.name)}"></iframe>`;
+      else if (k === 'video') body = `<video class="chat-prev-vid" controls src="${esc(url)}"></video>`;
+      else if (k === 'audio') body = `<audio controls src="${esc(url)}" style="width:100%"></audio>`;
+      else if (k === 'text') body = `<pre class="chat-prev-pre">${esc(new TextDecoder().decode(await readUrlBytes(url)).slice(0, 50000))}</pre>`;
+      else if (k === 'sheet' && window.XLSX) {
+        const wb = window.XLSX.read(await readUrlBytes(url), { type: 'array' });
+        body = `<div class="tbl-wrap chat-prev-tbl">${window.XLSX.utils.sheet_to_html(wb.Sheets[wb.SheetNames[0]])}</div>`;
+      }
+      D.sheet({
+        title: f.name || 'Xem tệp',
+        sub: `${fmtFileSize(f.size || 0)} · ${f.type || 'Tệp đính kèm'}`,
+        wide: true,
+        submit: 'Đóng',
+        body: `${body}<div class="chat-prev-acts"><a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">Mở tab mới</a><a class="btn sm tint" href="${esc(url)}" download="${esc(f.name || 'tep')}">Tải về</a></div>`,
+        onSubmit: () => true
+      });
+    } catch (e) { D.toast(e?.message || 'Không mở được tệp', 'bad'); }
+  };
+  D.chatFiles = {
+    fmtSize: fmtFileSize,
+    html: (files, keyPrefix) => !Array.isArray(files) || !files.length ? '' : `<div class="msg-files">${files.map((f, idx) => {
+      const k = chatFileKind(f);
+      return `<button type="button" class="msg-f ${k === 'image' ? 'is-img' : ''}" data-cf="${esc(keyPrefix)}:${idx}" title="Bấm để xem trước ${esc(f.name)}">
+        ${k === 'image' ? `<img data-cpath="${esc(f.path)}" alt="${esc(f.name)}">` : `<span class="msg-fic">${k.toUpperCase()}</span>`}
+        <span class="msg-fn">${esc(f.name)}</span><small>${fmtFileSize(f.size || 0)}</small></button>`;
+    }).join('')}</div>`,
+    bind: (root, getFile) => {
+      $$('img[data-cpath]', root).forEach(img => { D.Store.chatFileUrl(img.dataset.cpath).then(u => { if (u) img.src = u; }).catch(() => {}); });
+      $$('[data-cf]', root).forEach(btn => { btn.onclick = () => { const f = getFile(btn.dataset.cf); if (f) previewChatFile(f); }; });
+    }
+  };
+
   D.chatter = (host, model, res_id, res_name = '', opts = {}) => {
     // Bản 9.0: ô ghi chú nội bộ mở sẵn; bản 1.1.34: đính kèm mọi tệp và xem trước trực tiếp
     let mode = 'note', hist = null, pendingFiles = [];
-    const fmtSize = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n > 1024 ? Math.round(n / 1024) + ' KB' : n + ' B';
-    const fileKind = f => {
-      const t = (f.type || '').toLowerCase(), n = (f.name || '').toLowerCase();
-      if (t.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg|bmp)$/.test(n)) return 'image';
-      if (t === 'application/pdf' || n.endsWith('.pdf')) return 'pdf';
-      if (t.startsWith('video/') || /\.(mp4|webm|mov|m4v)$/.test(n)) return 'video';
-      if (t.startsWith('audio/') || /\.(mp3|wav|ogg|m4a)$/.test(n)) return 'audio';
-      if (/\.(xlsx?|csv)$/.test(n)) return 'sheet';
-      if (t.startsWith('text/') || /\.(txt|json|xml|md|log|csv)$/.test(n)) return 'text';
-      return 'other';
-    };
-    const readUrlBytes = async url => {
-      if (url.startsWith('data:')) {
-        const [head, raw] = url.split(',');
-        if (/;base64/i.test(head)) { const b = atob(raw), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }
-        return new TextEncoder().encode(decodeURIComponent(raw)).buffer;
-      }
-      return fetch(url).then(r => r.arrayBuffer());
-    };
-    const previewFile = async f => {
-      try {
-        const url = await D.Store.chatFileUrl(f.path);
-        const k = fileKind(f);
-        let body = `<div class="chat-prev-empty"><p>Không xem trước trực tiếp được loại tệp này.</p></div>`;
-        if (k === 'image') body = `<img class="chat-prev-img" src="${esc(url)}" alt="${esc(f.name)}">`;
-        else if (k === 'pdf') body = `<iframe class="chat-prev-fr" src="${esc(url)}" title="${esc(f.name)}"></iframe>`;
-        else if (k === 'video') body = `<video class="chat-prev-vid" controls src="${esc(url)}"></video>`;
-        else if (k === 'audio') body = `<audio controls src="${esc(url)}" style="width:100%"></audio>`;
-        else if (k === 'text') {
-          const txt = new TextDecoder().decode(await readUrlBytes(url));
-          body = `<pre class="chat-prev-pre">${esc(txt.slice(0, 50000))}</pre>`;
-        } else if (k === 'sheet' && window.XLSX) {
-          const buf = await readUrlBytes(url);
-          const wb = window.XLSX.read(buf, { type: 'array' });
-          const ws = wb.Sheets[wb.SheetNames[0]];
-          body = `<div class="tbl-wrap chat-prev-tbl">${window.XLSX.utils.sheet_to_html(ws)}</div>`;
-        }
-        D.sheet({
-          title: f.name || 'Xem tệp',
-          sub: `${fmtSize(f.size || 0)} · ${f.type || 'Tệp đính kèm'}`,
-          wide: true,
-          submit: 'Đóng',
-          body: `${body}<div class="chat-prev-acts"><a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">Mở tab mới</a><a class="btn sm tint" href="${esc(url)}" download="${esc(f.name || 'tep')}">Tải về</a></div>`,
-          onSubmit: () => true
-        });
-      } catch (e) { D.toast(e?.message || 'Không mở được tệp', 'bad'); }
-    };
+    const fmtSize = fmtFileSize;
     const isDoc = model === 'order' || model === 'purchase';
     const load = async () => { if (isDoc && hist === null) { try { hist = await D.Store.history(model, res_id); } catch (_) { hist = []; } } };
     const draw = async () => {
@@ -249,13 +261,7 @@
         lastDay = day;
         let inner;
         if (it.m) {
-          const m = it.m, files = Array.isArray(m.values?.files) ? m.values.files : [];
-          const fHtml = files.length ? `<div class="msg-files">${files.map((f, idx) => {
-            const k = fileKind(f);
-            return `<button type="button" class="msg-f ${k === 'image' ? 'is-img' : ''}" data-cf="${m.id}:${idx}" title="Bấm để xem trước ${esc(f.name)}">
-              ${k === 'image' ? `<img data-cpath="${esc(f.path)}" alt="${esc(f.name)}">` : `<span class="msg-fic">${k.toUpperCase()}</span>`}
-              <span class="msg-fn">${esc(f.name)}</span><small>${fmtSize(f.size || 0)}</small></button>`;
-          }).join('')}</div>` : '';
+          const m = it.m, fHtml = D.chatFiles.html(m.values?.files, m.id);
           inner = m.kind === 'tracking' ? valsHtml(m.values)
             : m.kind === 'activity_done' ? `<div class="trk">${svg('check', 'ok')} Hoàn thành <b>${esc(D.ACT[m.values?.[0]?.label]?.label || 'hoạt động')}</b>: ${esc(m.values?.[0]?.new || '')}</div>${m.body ? `<div class="msg-b">${bodyHtml(m.body)}</div>` : ''}${fHtml}`
               : `${m.body ? `<div class="msg-b ${m.kind === 'note' ? 'note' : ''}">${bodyHtml(m.body)}</div>` : ''}${fHtml}`;
@@ -350,15 +356,7 @@
         };
       }
       // Tải thumbnail ảnh và gắn sự kiện xem trước cho mọi tệp
-      $$('img[data-cpath]', host).forEach(img => { D.Store.chatFileUrl(img.dataset.cpath).then(u => { if (u) img.src = u; }).catch(() => {}); });
-      $$('[data-cf]', host).forEach(btn => {
-        btn.onclick = () => {
-          const [mid, idx] = btn.dataset.cf.split(':');
-          const m = msgs.find(x => String(x.id) === mid);
-          const f = m?.values?.files?.[Number(idx)];
-          if (f) previewFile(f);
-        };
-      });
+      D.chatFiles.bind(host, k => { const [mid, idx] = k.split(':'); return msgs.find(x => String(x.id) === mid)?.values?.files?.[Number(idx)]; });
     };
     if (!D._folClose) { document.addEventListener('click', () => $$('.fol-pop').forEach(p => { p.hidden = true; })); D._folClose = true; }
     // Gõ tin nhắn không tính là sửa form chứng từ bên ngoài

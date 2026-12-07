@@ -141,9 +141,12 @@
       const r = chk(await sb().from('feedback').delete().eq('id', f.id).select());
       if (!r.length) throw new Error('Bạn không có quyền xoá góp ý này');
     },
-    async reply(fid, body) {
-      if (demo()) { const x = dLoad(); x.replies.push({ id: ++x.seq, feedback_id: fid, body, created_by: me().id, created_at: nowIso() }); dSave(x); return; }
-      chk(await sb().from('feedback_replies').insert({ feedback_id: fid, body }).select().single());
+    async reply(fid, body, files) {
+      const txt = body || (files?.length ? 'Đính kèm tệp' : '');
+      if (demo()) { const x = dLoad(); x.replies.push({ id: ++x.seq, feedback_id: fid, body: txt, files: files || [], created_by: me().id, created_at: nowIso() }); dSave(x); return; }
+      const row = { feedback_id: fid, body: txt };
+      if (files?.length) row.files = files;
+      chk(await sb().from('feedback_replies').insert(row).select().single());
     },
     async seen(ids) {
       if (!ids.length) return;
@@ -434,7 +437,7 @@
     const p = spot(f); place(p ? p.x : innerWidth / 2, p ? p.y : 120);
     if (p?.el) outline(p.el); else box.hidden = true;
   }
-  const repHtml = r => `<div class="gy-rep"><b>${esc(nameOf(r.created_by))}</b> <span>${esc(D().fmtDT(r.created_at))}</span><p>${esc(r.body)}</p></div>`;
+  const repHtml = r => `<div class="gy-rep"><b>${esc(nameOf(r.created_by))}</b> <span>${esc(D().fmtDT(r.created_at))}</span><p>${esc(r.body)}</p>${D().chatFiles?.html(r.files, 'r' + r.id) || ''}</div>`;
   function filesView(f, canDel) {
     return (f.files || []).map(i => isImg(i)
       ? `<span class="gy-th"><button type="button" class="gy-thb" data-img="${esc(fileUrl(i))}" aria-label="Xem ảnh ${esc(i.name)}"><img src="${esc(fileUrl(i))}" alt="" loading="lazy"></button>${canDel ? `<button type="button" aria-label="Xoá tệp" data-del="${esc(i.path + '|' + i.name)}">×</button>` : ''}</span>`
@@ -546,7 +549,9 @@
       </div>
       <section class="card gy-chat"><h3>Trao đổi</h3>
         ${rs.length ? `<div class="gy-replies">${rs.map(repHtml).join('')}</div>` : '<p class="gy-note gy-empty">Chưa có trao đổi. Nhắn bên dưới để hỏi thêm hoặc bổ sung thông tin.</p>'}
-        <form class="gy-chat-f"><textarea name="msg" rows="2" maxlength="2000" placeholder="Nhắn trao đổi hoặc bổ sung thông tin..."></textarea><button type="submit" class="btn primary sm">Gửi</button></form>
+        <form class="gy-chat-f"><textarea name="msg" rows="2" maxlength="2000" placeholder="Nhắn trao đổi, dán ảnh hoặc kéo thả tệp vào đây..."></textarea>
+          <div class="cmp-files" hidden></div>
+          <div class="gy-chat-acts"><label class="btn sm" title="Đính kèm tệp hoặc ảnh">${CLIP}<span>Đính kèm</span><input type="file" multiple hidden data-gfile></label><button type="submit" class="btn primary sm">Gửi</button></div></form>
       </section>
       <details class="card gy-more"><summary>Nhật ký</summary><ol class="gy-log">${(f.log || []).map(l => `<li><b>${esc(ev(l))}</b><span>${esc(l.name || nameOf(l.by))} · ${esc(D().fmtDT(l.at))}</span></li>`).join('')}
         ${st !== 'moi' ? `<li><b>Trợ lý nhắn ${esc(author(f))}</b><span>${f.seen_at && f.seen_at >= f.status_at ? 'đã đọc lúc ' + esc(D().fmtDT(f.seen_at)) : 'chưa đọc'}</span></li>` : ''}</ol>
@@ -567,12 +572,39 @@
       if (await D().confirm(`Xoá góp ý ${esc(code)}?`, 'Xoá cả tệp và nhật ký. Không lấy lại được.', 'Xoá')) { try { await api.remove(f); D().toast('Đã xoá góp ý'); await load(true); location.hash = '#/gop-y'; } catch (e) { D().toast(vi(e), 'bad'); } }
     });
     const cf = $('.gy-chat-f');
-    cf?.msg?.addEventListener('keydown', e => { if (isSend(e)) { e.preventDefault(); cf.requestSubmit(); } });
-    cf?.addEventListener('submit', e => {
-      e.preventDefault();
-      const b = clean(cf.msg.value); if (!b) { cf.msg.focus(); return; }
-      act(async () => { await api.reply(f.id, b); await load(true); }, 'Đã gửi trao đổi');
-    });
+    if (cf) {
+      let chatPending = [];
+      const cfBox = $('.cmp-files', cf);
+      const sz = D().chatFiles?.fmtSize || (n => Math.round(n / 1024) + ' KB');
+      const renderChatPending = () => {
+        cfBox.hidden = !chatPending.length;
+        cfBox.innerHTML = chatPending.map((x, i) => `<span class="cmp-chip"><span>${esc(x.name)}</span> <small>${sz(x.size)}</small><button type="button" data-grm="${i}" aria-label="Bỏ tệp">×</button></span>`).join('');
+        cfBox.querySelectorAll('[data-grm]').forEach(b => { b.onclick = () => { chatPending.splice(Number(b.dataset.grm), 1); renderChatPending(); }; });
+      };
+      const addChatFiles = fs => {
+        for (const x of fs || []) {
+          if (x.size > 10 * 1024 * 1024) { D().toast(`${x.name}: tối đa 10 MB`, 'bad'); continue; }
+          chatPending.push(x);
+        }
+        renderChatPending();
+      };
+      cf.querySelector('[data-gfile]')?.addEventListener('change', e => { addChatFiles(e.target.files); e.target.value = ''; });
+      cf.addEventListener('dragover', e => { e.preventDefault(); cf.classList.add('drag'); });
+      cf.addEventListener('dragleave', () => cf.classList.remove('drag'));
+      cf.addEventListener('drop', e => { e.preventDefault(); cf.classList.remove('drag'); if (e.dataTransfer?.files?.length) addChatFiles(e.dataTransfer.files); });
+      cf.msg?.addEventListener('paste', e => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length) addChatFiles(fs); });
+      cf.msg?.addEventListener('keydown', e => { if (isSend(e)) { e.preventDefault(); cf.requestSubmit(); } });
+      cf.addEventListener('submit', e => {
+        e.preventDefault();
+        const b = clean(cf.msg.value); if (!b && !chatPending.length) { cf.msg.focus(); return; }
+        act(async () => {
+          const up = [];
+          for (const x of chatPending) up.push(await D().Store.uploadChatFile(x));
+          await api.reply(f.id, b, up); chatPending = []; await load(true);
+        }, 'Đã gửi trao đổi');
+      });
+    }
+    D().chatFiles?.bind($('.gy-chat'), k => { const [rid, idx] = k.slice(1).split(':'); return rs.find(x => String(x.id) === rid)?.files?.[Number(idx)]; });
     $('[data-edit]')?.addEventListener('click', () => D().sheet({ title: `Sửa góp ý ${esc(code)}`, body: `<label class="field"><span>Nội dung</span><textarea name="b" rows="5" maxlength="4000">${esc(f.body)}</textarea></label>`,
       onOpen: fm => { fm.addEventListener('keydown', e => { if (isSend(e)) { e.preventDefault(); fm.requestSubmit(); } }); },
       onSubmit: async fm => { const b = clean(fm.b.value); if (!b) return false; try { await api.update(f.id, { body: b }); await redo(); return true; } catch (e) { D().toast(vi(e), 'bad'); return false; } } }));
