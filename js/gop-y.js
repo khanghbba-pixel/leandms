@@ -437,7 +437,7 @@
     const p = spot(f); place(p ? p.x : innerWidth / 2, p ? p.y : 120);
     if (p?.el) outline(p.el); else box.hidden = true;
   }
-  const repHtml = r => `<div class="gy-rep"><b>${esc(nameOf(r.created_by))}</b> <span>${esc(D().fmtDT(r.created_at))}</span><p>${esc(r.body)}</p>${D().chatFiles?.html(r.files, 'r' + r.id) || ''}</div>`;
+  const repHtml = r => `<div class="gy-rep"><b>${esc(r.author_name || nameOf(r.created_by))}</b> <span>${esc(D().fmtDT(r.created_at))}</span><p>${esc(r.body)}</p>${D().chatFiles?.html(r.files, 'r' + r.id) || ''}</div>`;
   function filesView(f, canDel) {
     return (f.files || []).map(i => isImg(i)
       ? `<span class="gy-th"><button type="button" class="gy-thb" data-img="${esc(fileUrl(i))}" aria-label="Xem ảnh ${esc(i.name)}"><img src="${esc(fileUrl(i))}" alt="" loading="lazy"></button>${canDel ? `<button type="button" aria-label="Xoá tệp" data-del="${esc(i.path + '|' + i.name)}">×</button>` : ''}</span>`
