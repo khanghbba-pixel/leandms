@@ -1,4 +1,7 @@
 -- Bản 1.1.49, module Sức khoẻ & Dung lượng hệ thống chỉ dành cho Admin, chạy sau 30-bao-mat-toi-uu-odoo.sql
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles add constraint profiles_role_check check (role in ('admin', 'quan_ly', 'nhan_vien'));
+
 create or replace function public.is_manager()
 returns boolean
 language sql
