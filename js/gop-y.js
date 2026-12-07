@@ -558,40 +558,53 @@
       : st === 'nguoi_dung_phan_hoi' ? `<li class="ok"><i></i><div><b>Người dùng phản hồi</b><span>${esc(author(f))} · ${esc(D().fmtDT(f.status_at))}</span><span>Người góp ý đã trả lời, chờ xử lý tiếp</span></div></li>`
       : st === 'duyet' ? `<li class="ok"><i></i><div><b>Tiếp nhận</b><span>${esc(nameOf(f.status_by))} · ${esc(D().fmtDT(f.status_at))}</span><span>Đã tiếp nhận, đang xử lý</span></div></li>`
         : '<li class="wait"><i></i><div><b>Chờ tiếp nhận</b><span>Mới gửi, chưa tiếp nhận</span></div></li>';
+    const gySteps = ['moi', 'duyet', 'cho_xac_nhan', 'nguoi_dung_phan_hoi', 'da_lam'];
     v.innerHTML = `<div class="bc"><a href="#/gop-y">Góp ý</a><span>/</span><b>${esc(code)}</b></div>
-      <div class="page-head"><div><h1 class="gy-code">${esc(code)}</h1><p class="sub">${esc(mod)}${scr ? ' · ' + esc(scr) : ''}</p></div>
-        <div class="acts">${D().pill(ST[st], STC[st])}</div></div>
-      <section class="card gy-jr"><h3>Hành trình</h3>
-        <ol class="gy-tl s-${st}">
-          <li class="ok"><i></i><div><b>Yêu cầu</b><span>${esc(author(f))} · ${esc(D().fmtDT(f.created_at))}</span><span>${esc(srcOf(f))}${f.device && f.device !== srcOf(f) ? ' · ' + esc(f.device) : ''}${f.app_version ? ' · bản ' + esc(f.app_version) : ''}</span></div></li>
-          ${step2}
-        </ol>
-        ${mgr ? `<div class="gy-row gy-go">${openSt ? `${st !== 'duyet' ? '<button type="button" class="btn sm" data-go="duyet">Tiếp nhận</button>' : ''}${st !== 'cho_xac_nhan' ? '<button type="button" class="btn sm" data-go="cho_xac_nhan">Cần xác nhận</button>' : ''}<button type="button" class="btn primary sm" data-go="da_lam">Hoàn thành</button><button type="button" class="btn sm" data-go="tu_choi">Từ chối</button>`
-          : `${st === 'da_lam' ? '<button type="button" class="btn sm" data-go="da_lam">Sửa kết quả</button>' : '<button type="button" class="btn sm" data-go="tu_choi">Sửa lý do</button>'}<button type="button" class="btn sm" data-go="moi">Đưa về Yêu cầu</button>`}</div>
-          <div class="gy-donebox" hidden></div>` : ''}
-        ${!openSt ? '<p class="gy-note">Góp ý này đã khoá: không sửa được nữa và ghim đã ẩn trên màn hình. Muốn nói thêm, gửi góp ý mới.</p>' : ''}
-      </section>
-      <div class="gy-grid">
-        <section class="card"><h3>Nội dung góp ý</h3><p class="gy-body gy-quote">${esc(f.body)}</p>
+      <div class="actbar">${mgr ? `<div class="acts">${openSt ? `${st !== 'duyet' ? '<button type="button" class="btn sm" data-go="duyet">Tiếp nhận</button>' : ''}${st !== 'cho_xac_nhan' ? '<button type="button" class="btn sm" data-go="cho_xac_nhan">Cần xác nhận</button>' : ''}<button type="button" class="btn primary sm" data-go="da_lam">Hoàn thành</button><button type="button" class="btn sm" data-go="tu_choi">Từ chối</button>`
+        : `${st === 'da_lam' ? '<button type="button" class="btn sm" data-go="da_lam">Sửa kết quả</button>' : '<button type="button" class="btn sm" data-go="tu_choi">Sửa lý do</button>'}<button type="button" class="btn sm" data-go="moi">Đưa về Yêu cầu</button>`}</div>` : '<div></div>'}
+        <div class="statusbar">${st === 'tu_choi' ? '<span class="cur cancel">Từ chối</span>' : gySteps.map((s2, k) => `<span class="${gySteps.indexOf(st) > k ? 'done' : s2 === st ? 'cur' : ''}">${esc(ST[s2])}</span>`).join('')}</div></div>
+      ${mgr ? '<div class="gy-donebox card" hidden style="margin-bottom:12px"></div>' : ''}
+      ${!openSt ? '<div class="banner" style="margin-bottom:12px"><span>Góp ý này đã khoá: không sửa được nữa và ghim đã ẩn trên màn hình. Muốn nói thêm, gửi góp ý mới.</span></div>' : ''}
+      <div class="split">
+        <div class="card split-l doc-sheet">
+          <div class="doc-title"><span class="small">${esc(mod)}${scr ? ' · ' + esc(scr) : ''} · ${D().pill(ST[st], STC[st])}</span><h1 class="gy-code">${esc(code)}</h1></div>
+          ${D().barcodeBlock ? D().barcodeBlock('gop-y', f.id, code) : ''}
+          <p class="gy-body gy-quote">${esc(f.body)}</p>
           ${canEdit ? '<button type="button" class="gy-link" data-edit>Sửa nội dung</button>' : ''}
-          <dl class="gy-dl"><div><dt>Vị trí</dt><dd>${where}</dd></div><div><dt>Người góp ý</dt><dd>${esc(author(f))}</dd></div></dl>
+          <dl class="gy-dl"><div><dt>Vị trí</dt><dd>${where}</dd></div><div><dt>Người góp ý</dt><dd>${esc(author(f))}</dd></div><div><dt>Ngày gửi</dt><dd>${esc(D().fmtDT(f.created_at))} (${esc(srcOf(f))})</dd></div></dl>
           ${f.node ? `<div class="gy-row"><button type="button" class="btn sm" data-open>${a.sel && openSt ? 'Mở đúng chỗ đã ghim' : 'Mở màn hình này'}</button></div>` : ''}
           <h3 class="gy-h3">Tệp đính kèm</h3>
-          ${f.files?.length ? `<div class="gy-thumbs">${filesView(f, canDelFiles)}</div><p class="gy-note">Tự xoá sau ${left} ngày nữa.${canDelFiles ? ' <button type="button" class="gy-link danger" data-delall>Xoá hết tệp ngay</button>' : ''}</p>`
+          ${f.files?.length ? `<div class="gy-thumbs">${filesView(f, canDelFiles)}</div><p class="gy-note">Tự xoá sau ${left} ngày không có trao đổi mới.${canDelFiles ? ' <button type="button" class="gy-link danger" data-delall>Xoá hết tệp ngay</button>' : ''}</p>`
             : `<p class="gy-note">${f.files_purged_at ? `Tệp đã xoá lúc ${esc(D().fmtDT(f.files_purged_at))}. Xem mô tả ở phần kết quả.` : 'Không có tệp.'}</p>`}
-          ${canEdit ? `<label class="btn sm gy-add">${CLIP}<span>Thêm ảnh, tệp</span><input type="file" multiple hidden></label>` : ''}</section>
-        <section class="card"><h3>${st === 'tu_choi' ? 'Lý do từ chối' : 'Kết quả'}</h3>
+          ${canEdit ? `<label class="btn sm gy-add">${CLIP}<span>Thêm ảnh, tệp</span><input type="file" multiple hidden></label>` : ''}
+          <h3 class="gy-h3">${st === 'tu_choi' ? 'Lý do từ chối' : 'Kết quả'}</h3>
           ${!openSt ? resultHtml(f) : '<p class="gy-note gy-empty">Chưa hoàn thành. Khi làm xong, kết quả ghi ở đây: hiện trạng, người dùng muốn gì, đã sửa thế nào, có từ bản nào.</p>'}
-          ${openSt && d.note ? `<p class="gy-note"><b>Ghi chú:</b> ${esc(d.note)}</p>` : ''}</section>
-      </div>
-      <section class="card gy-chat"><h3>Trao đổi</h3>
-        ${rs.length ? `<div class="gy-replies">${rs.map(repHtml).join('')}</div>` : '<p class="gy-note gy-empty">Chưa có trao đổi. Nhắn bên dưới để hỏi thêm hoặc bổ sung thông tin.</p>'}
-        <form class="gy-chat-f"><textarea name="msg" rows="2" maxlength="2000" placeholder="Nhắn trao đổi, dán ảnh hoặc kéo thả tệp vào đây..."></textarea>
-          <div class="cmp-files" hidden></div>
-          <div class="gy-chat-acts"><label class="btn sm" title="Đính kèm tệp hoặc ảnh">${CLIP}<span>Đính kèm</span><input type="file" multiple hidden data-gfile></label><button type="submit" class="btn primary sm">Gửi</button></div></form>
-      </section>
-      <details class="card gy-more"><summary>Nhật ký</summary><ol class="gy-log">${(f.log || []).map(l => `<li><b>${esc(ev(l))}</b><span>${esc(l.name || nameOf(l.by))} · ${esc(D().fmtDT(l.at))}</span></li>`).join('')}
-        ${st !== 'moi' ? `<li><b>Trợ lý nhắn ${esc(author(f))}</b><span>${f.seen_at && f.seen_at >= f.status_at ? 'đã đọc lúc ' + esc(D().fmtDT(f.seen_at)) : 'chưa đọc'}</span></li>` : ''}</ol></details>`;
+          ${openSt && d.note ? `<p class="gy-note"><b>Ghi chú:</b> ${esc(d.note)}</p>` : ''}
+        </div>
+        <div class="split-r">
+          <nav class="ftabs" role="tablist">
+            <button type="button" data-gtab="chat" aria-selected="true">Trao đổi<span class="c">${rs.length || ''}</span></button>
+            <button type="button" data-gtab="log">Nhật ký<span class="c">${(f.log || []).length || ''}</span></button>
+          </nav>
+          <div class="card fpanel gy-chat" data-gpanel="chat">
+            ${rs.length ? `<div class="gy-replies">${rs.map(repHtml).join('')}</div>` : '<p class="gy-note gy-empty">Chưa có trao đổi. Nhắn bên dưới để hỏi thêm hoặc bổ sung thông tin.</p>'}
+            <form class="gy-chat-f"><textarea name="msg" rows="2" maxlength="2000" placeholder="Nhắn trao đổi, dán ảnh hoặc kéo thả tệp vào đây..."></textarea>
+              <div class="cmp-files" hidden></div>
+              <div class="gy-chat-acts"><label class="btn sm" title="Đính kèm tệp hoặc ảnh">${CLIP}<span>Đính kèm</span><input type="file" multiple hidden data-gfile></label><button type="submit" class="btn primary sm">Gửi</button></div></form>
+          </div>
+          <div class="card fpanel" data-gpanel="log" hidden>
+            <ol class="gy-log">${(f.log || []).map(l => `<li><b>${esc(ev(l))}</b><span>${esc(l.name || nameOf(l.by))} · ${esc(D().fmtDT(l.at))}</span></li>`).join('')}
+              ${st !== 'moi' ? `<li><b>Trợ lý nhắn ${esc(author(f))}</b><span>${f.seen_at && f.seen_at >= f.status_at ? 'đã đọc lúc ' + esc(D().fmtDT(f.seen_at)) : 'chưa đọc'}</span></li>` : ''}</ol>
+          </div>
+        </div>
+      </div>`;
+    v.querySelectorAll('[data-gtab]').forEach(b => {
+      b.onclick = () => {
+        const k = b.dataset.gtab;
+        v.querySelectorAll('[data-gtab]').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+        v.querySelectorAll('[data-gpanel]').forEach(x => { x.hidden = x.dataset.gpanel !== k; });
+      };
+    });
     const $ = s => v.querySelector(s);
     const redo = () => formPage(v, id);
     const act = async (fn, msg) => { if (busy) return; busy = true; try { await fn(); D().toast(msg); } catch (e) { D().toast(vi(e), 'bad'); } finally { busy = false; } await redo(); };

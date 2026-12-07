@@ -246,6 +246,7 @@
     v.innerHTML = `<div class="bc"><a href="#/ban-hang/bang-gia">Bảng giá</a><span>/</span><b>${id ? esc(pl.name) : 'Mới'}</b></div>
       <form id="plf" class="card doc-sheet ${mgr ? '' : 'ro'}" novalidate>
         <div class="rec-title"><span class="avatar lg sq">${D.icon('tag')}</span><input class="title-in" name="name" value="${esc(pl.name)}" placeholder="Tên bảng giá, ví dụ Đại lý cấp 1" aria-label="Tên bảng giá" ${dis}></div>
+        ${id && D.barcodeBlock ? D.barcodeBlock('bang-gia', id, `BG-${id}`) : ''}
         <div class="fgrid">
           <label class="frow wide"><span>Ghi chú</span><span class="fval"><input name="note" value="${esc(pl.note || '')}" ${dis}></span></label>
           <label class="frow"><span>Mặc định</span><span class="fval"><label class="check"><input type="checkbox" name="is_default" ${pl.is_default ? 'checked' : ''} ${dis}> Dùng cho khách chưa gắn bảng giá</label></span></label>

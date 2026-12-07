@@ -441,6 +441,7 @@
       <div class="card doc-sheet">
         <div class="smart"><div><span class="k">Mặt hàng</span><b>${c.items.length}</b></div><div><span class="k">Đã đếm</span><b id="cnt">0</b></div><div><span class="k">Chênh lệch giá trị</span><b id="dv">0 ₫</b></div></div>
         <div class="doc-title"><span class="small">Phiếu kiểm kê · ${fmtDate(c.count_date)} · ${esc(D.nameOf(c.created_by))}</span><h1>${esc(c.code)}</h1></div>
+        ${D.barcodeBlock ? D.barcodeBlock('kiem-ke', c.id, c.code) : ''}
         ${c.note ? `<p class="muted" style="margin-top:-6px">${esc(c.note)}</p>` : ''}
         <div class="tbl-scroll"><table class="lines count-tbl"><thead><tr><th>Sản phẩm</th><th>Vị trí</th><th>Lô</th><th class="r">Hệ thống</th><th class="r">Thực đếm</th><th class="r">Chênh lệch</th><th class="r cc">Giá trị</th></tr></thead><tbody>
           ${c.items.map((i, idx) => {

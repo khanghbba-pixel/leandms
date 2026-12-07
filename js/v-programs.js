@@ -192,7 +192,7 @@
       v.innerHTML = `<div class="bc"><a href="#/chuong-trinh">Chương trình bán hàng</a><span>/</span><b>${esc(FORM_T.km)}</b></div>
         <div class="page-head"><div><h1>Tạo CTKM nhóm sản phẩm</h1><p class="sub">Nhập đầy đủ thông tin bên dưới ra bảng CTKM để chỉnh sửa trực tiếp, hoặc nạp / xuất Excel, Google Sheet, PDF.</p></div>
           <div class="acts"><button type="button" class="btn sm" id="km-tpl">Tải mẫu Excel</button><label class="btn sm tint">Nạp Excel<input type="file" accept=".xlsx,.xls,.csv" hidden id="km-xls"></label><button type="button" class="btn sm" id="km-gs">Dán Google Sheet</button></div></div>
-        <div class="card" style="margin-bottom:14px;padding:14px 16px">
+        <div class="card doc-sheet" style="margin-bottom:14px">
           <h3 style="margin:0 0 10px;font-size:15px">1. Nhập thông tin CTKM</h3>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px" id="km-qform">
             <label class="field"><span>Mã CTKM</span><input id="kq-code" value="${esc(nextKmCode(0))}" style="font-size:16px"></label>
@@ -233,8 +233,8 @@
             <td><button type="button" class="btn sm" data-krm="${i}">Xoá</button></td>
           </tr>`).join('')}</tbody></table></div>
           <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
-            <button type="button" class="btn" id="km-exp">📊 Xuất Excel</button>
-            <button type="button" class="btn" id="km-pdf">📄 Xuất PDF</button>
+            <button type="button" class="btn" id="km-exp">Xuất Excel</button>
+            <button type="button" class="btn" id="km-pdf">Xuất PDF</button>
             <button type="button" class="btn primary" id="km-saveall">Lưu tất cả (${kmRows.length} CTKM)</button>
           </div>`;
         box.querySelectorAll('[data-kf]').forEach(el => {
