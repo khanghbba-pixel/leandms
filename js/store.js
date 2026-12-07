@@ -982,7 +982,7 @@
     if (db && !db.v91) {
       db.code_counters ||= {};
       const addG = (name, seq) => { if (!db.master_items.some(m => m.kind === 'nhom_khach' && m.name.toLowerCase() === name.toLowerCase())) db.master_items.push({ id: nextId('master_items'), kind: 'nhom_khach', name, seq, active: true, data: {}, note: '', created_at: nowIso() }); };
-      ['DLA', 'DLB', 'DLC', 'DA1', 'DA2', 'DA3', 'LE'].forEach((n, i) => addG(n, (i + 1) * 10));
+      ['DLA', 'DLB', 'DLC', 'DLD', 'DLE', 'DA1', 'DA2', 'DA3', 'LE'].forEach((n, i) => addG(n, (i + 1) * 10));
       const OLD = ['Đại lý cấp 1', 'Đại lý cấp 2', 'Cửa hàng', 'Thợ / đội thi công', 'Công trình', 'Khách lẻ'];
       db.master_items.forEach(m => { if (m.kind === 'nhom_khach' && m.active !== false && OLD.includes(m.name) && !db.customers.some(c => c.cust_group === m.name)) m.active = false; });
       db.v91 = 1; save();

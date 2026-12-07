@@ -233,8 +233,8 @@
   // ================= Vòng đời khách (thay module CRM) =================
   D.LIFE = {
     tiem_nang: { label: 'Tiềm năng', c: 'var(--gray)', d: 'Chưa có đơn chốt' }, moi: { label: 'Khách mới', c: 'var(--s-moi)', d: 'Đơn đầu tiên trong 30 ngày' },
-    dang_mua: { label: 'Đang mua', c: 'var(--good)', d: 'Mua đều theo chu kỳ' }, nguy_co: { label: 'Có nguy cơ', c: 'var(--orange)', d: 'Trên 45 ngày không mua' },
-    ngu_dong: { label: 'Ngủ đông', c: 'var(--indigo)', d: 'Trên 60 ngày không mua' }, mat: { label: 'Mất giao dịch', c: 'var(--bad)', d: 'Trên 90 ngày không mua' }
+    dang_mua: { label: 'Đang mua', c: 'var(--good)', d: 'Mua đều theo chu kỳ' }, ngu_dong: { label: 'Ngủ đông', c: 'var(--indigo)', d: 'Trên 60 ngày không mua' },
+    nguy_co: { label: 'Có nguy cơ', c: 'var(--orange)', d: 'Trên 45 ngày không mua' }, mat: { label: 'Mất giao dịch', c: 'var(--bad)', d: 'Trên 90 ngày không mua' }
   };
   D.custStats = c => {
     const os = (D.S.orders || []).filter(o => o.partner_id === c.id && D.DOCS.order.counted.includes(o.status)).sort((a, b) => a.order_date.localeCompare(b.order_date));
