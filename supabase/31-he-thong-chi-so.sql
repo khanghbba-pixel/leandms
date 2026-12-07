@@ -1,4 +1,17 @@
 -- Bản 1.1.49, module Sức khoẻ & Dung lượng hệ thống chỉ dành cho Admin, chạy sau 30-bao-mat-toi-uu-odoo.sql
+create or replace function public.is_manager()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.profiles
+    where id = auth.uid() and active and role in ('admin', 'quan_ly')
+  );
+$$;
+
 create or replace function public.system_metrics()
 returns jsonb
 language plpgsql
