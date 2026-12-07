@@ -178,9 +178,10 @@
       else acts.push('<button type="button" class="btn" data-pst="dang_chay">Mở lại</button>');
       acts.push('<button type="button" class="btn danger" data-pdel>Xoá</button>');
     }
+    const kmFunnel = isNew && km ? `<div class="banner info" style="margin-bottom:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"><span><b>Chọn cách nhập CTKM:</b> điền trực tiếp bên dưới hoặc tải file Excel mẫu.</span><span style="display:flex;gap:6px"><button type="button" class="btn sm" id="km-tpl">Tải Excel mẫu</button><label class="btn sm tint">Nạp từ Excel<input type="file" accept=".xlsx,.xls,.csv" hidden id="km-xls"></label></span></div>` : '';
     D.recordForm(v, {
       crumbs: [['#/chuong-trinh', 'Chương trình bán hàng']].concat(km ? [['#/chuong-trinh', FORM_T.km]] : []), titleKey: 'name', titleLabel: km ? 'Tên CTKM nhóm sản phẩm' : 'Tên chương trình', record: p, isNew, editable: mgr,
-      fields, summary, actions: acts.join(''), tabKey: 'program',
+      fields, summary: kmFunnel + summary, actions: acts.join(''), tabKey: 'program',
       tabs: [['joins', `Khách tham gia <span class="c">${num(js.length)}</span>`], ['act', 'Hoạt động'], ['chat', 'Trao đổi']],
       renderTab: (k, el) => {
         if (k === 'joins') joinsTab(el, p);
@@ -223,6 +224,33 @@
     const del = $('[data-pdel]', v);
     if (del) del.onclick = () => D.sheet({ title: `Xoá chương trình ${p.name}?`, sub: `${num(js.length)} lượt khách tham gia sẽ mất theo. Chương trình đã chạy nên chọn Kết thúc thay vì xoá.`, submit: 'Xoá',
       onSubmit: async () => { const ok = await D.attempt(() => D.Store.deleteRow('sales_programs', p.id), 'Đã xoá'); if (ok) { await D.refresh(true); D.go('chuong-trinh'); } return ok; } });
+    $('#km-tpl', v)?.addEventListener('click', () => {
+      if (!window.XLSX) return D.toast('Chưa tải được thư viện Excel', 'bad');
+      const ws = window.XLSX.utils.json_to_sheet([{ 'Mã CTKM': 'KM001', 'Tên CTKM': 'KM Pin M21 tháng 12', 'Áp dụng (brand/categ)': 'brand', 'Tên đối tượng': 'YMS', 'Hình thức (chiet_khau/giam_tien/tang_hang)': 'chiet_khau', 'Giá trị (% hoặc đ)': 3, 'Từ ngày': D.today(), 'Đến ngày': '' }]);
+      const wb = window.XLSX.utils.book_new(); window.XLSX.utils.book_append_sheet(wb, ws, 'CTKM');
+      window.XLSX.writeFile(wb, 'mau-ctkm-nhom-sp.xlsx');
+    });
+    $('#km-xls', v)?.addEventListener('change', async e => {
+      const file = e.target.files?.[0]; if (!file || !window.XLSX) return;
+      try {
+        const wb = window.XLSX.read(await file.arrayBuffer(), { type: 'array' });
+        const rows = window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]] || {});
+        if (!rows.length) return D.toast('File Excel trống', 'bad');
+        let n = 0;
+        for (const r of rows) {
+          const name = String(r['Tên CTKM'] || r.name || '').trim(); if (!name) continue;
+          const apply = String(r['Áp dụng (brand/categ)'] || r.apply || 'brand').trim();
+          const kind = String(r['Hình thức (chiet_khau/giam_tien/tang_hang)'] || r.kind || 'chiet_khau').trim();
+          const val = Number(r['Giá trị (% hoặc đ)'] || r.value || 0);
+          const obj = String(r['Tên đối tượng'] || '').trim().toLowerCase();
+          const brand_id = apply === 'brand' ? (S.brands.find(b => b.name.toLowerCase() === obj)?.id || null) : null;
+          const categ_id = apply === 'categ' ? (S.product_categories.find(c => c.name.toLowerCase() === obj)?.id || null) : null;
+          await D.Store.saveRow('sales_programs', { code: String(r['Mã CTKM'] || nextCode('KM')).trim(), name, apply, brand_id, categ_id, kind, reward_percent: kind === 'chiet_khau' ? val : null, reward_amount: kind === 'giam_tien' ? val : null, from_date: String(r['Từ ngày'] || '').slice(0, 10) || null, to_date: String(r['Đến ngày'] || '').slice(0, 10) || null, state: 'nhap', min_qty: 0, min_amount: 0 });
+          n++;
+        }
+        D.toast(`Đã nạp ${n} CTKM từ Excel`, 'good'); await D.refresh(true); D.go('chuong-trinh');
+      } catch (err) { D.toast(err?.message || 'Không đọc được file Excel', 'bad'); }
+    });
   }
 
   // ================= Tab Khách tham gia =================

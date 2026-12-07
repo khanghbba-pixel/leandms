@@ -256,6 +256,7 @@
     const dis = editable ? '' : 'disabled';
     // Đơn mua đã đặt hàng: giá, chiết khấu, phí ship chỉ Quản lý sửa (ảnh hưởng giá vốn khi nhận hàng)
     const priceDis = !editable || (!thu && !mgr && !isNew && o.status !== 'nhap') ? 'disabled' : '';
+    const unitPriceDis = !editable || (thu && !D.isAdmin()) || (!thu && !mgr && !isNew && o.status !== 'nhap') ? 'disabled' : '';
     // Đã thu (trả) thừa so với số phải thu, hoặc đơn huỷ còn tiền: có nút hoàn tiền
     const overPaid = isNew ? 0 : D.calc.docPaid(cfg.type, o.id) - (cfg.counted.includes(o.status) ? Number(o.total) : 0);
     const isFinal = cfg.final.includes(o.status);
@@ -274,14 +275,14 @@
 
     v.innerHTML = `${D.subnav(subOf(cfg), cfg.route)}
       <div class="bc">${thu && (isNew || o.status === 'moi') ? `<a href="#/${cfg.route}?status=moi">Báo giá</a>` : `<a href="#/${cfg.route}">${cfg.name}</a>`}<span>/</span><b>${isNew ? 'Mới' : esc(o.code)}</b>
-        <span class="savebar" ${isNew ? '' : 'hidden'}><span class="sb-tot"><span class="small">Tổng tiền</span><b class="num"></b></span><button type="button" class="btn sm primary" id="save">Lưu</button><button type="button" class="btn sm" id="discard">${isNew ? 'Huỷ bỏ' : 'Bỏ thay đổi'}</button><span class="small muted">${isNew ? 'Chưa lưu' : 'Có thay đổi chưa lưu'}</span></span></div>
+        <span class="savebar" ${isNew ? '' : 'hidden'}><span class="sb-tot"><span class="small">Tổng tiền</span><b class="num"></b></span><button type="button" class="btn sm primary" id="save">${thu && (isNew || o.status === 'moi') ? 'Lưu nháp' : 'Lưu'}</button><button type="button" class="btn sm" id="discard">${isNew ? 'Huỷ bỏ' : 'Bỏ thay đổi'}</button><span class="small muted">${isNew ? 'Chưa lưu' : 'Có thay đổi chưa lưu'}</span></span></div>
       ${D.trialRealNote?.(isNew ? null : o, thu ? 'đơn bán' : 'đơn mua') || ''}
       ${!isNew ? `<div class="doc-top">
         <div class="actbar">
           ${canEdit && next && !(thu && o.approval_state === 'can_duyet') ? `<button class="btn primary" data-to="${next[0]}">${next[1]}</button>` : ''}
           ${ps && ps.left > 0 && o.status !== 'huy' && (thu || mgr) ? `<button class="btn tint" id="pay">${cfg.payVerb}</button>` : ''}
           ${!isNew && mgr && overPaid > 0.5 ? `<button class="btn" id="refund" title="${o.status === 'huy' ? 'Đơn đã huỷ nhưng còn tiền đã ' + (thu ? 'thu' : 'trả') : 'Đã ' + (thu ? 'thu' : 'trả') + ' thừa'} ${money(overPaid)}">${thu ? 'Hoàn tiền khách' : 'NCC hoàn tiền'}</button>` : ''}
-          ${thu && canEdit && o.status === 'moi' && o.approval_state !== 'can_duyet' ? `<span class="seg stg" role="group" aria-label="Giai đoạn">${['bao_gia', 'dam_phan'].map(k => `<button type="button" data-stage="${k}" aria-pressed="${(o.stage || 'bao_gia') === k}">${D.STAGES[k].label}</button>`).join('')}</span>` : ''}
+          ${thu && canEdit && o.status === 'moi' && o.approval_state !== 'can_duyet' ? `<button type="button" class="btn tint" id="req_post">Đề nghị ghi số</button><span class="seg stg" role="group" aria-label="Giai đoạn">${['bao_gia', 'dam_phan'].map(k => `<button type="button" data-stage="${k}" aria-pressed="${(o.stage || 'bao_gia') === k}">${D.STAGES[k].label}</button>`).join('')}</span>` : ''}
           ${thu && mgr && o.approval_state === 'can_duyet' ? '<button class="btn primary" id="apv">Duyệt giá</button><button class="btn" id="rej">Từ chối giá</button>' : ''}
           ${thu && !isFinal && !o.help_reason ? '<button class="btn" id="help">Cần hỗ trợ</button>' : ''}
           ${thu && mgr && ['dang_giao', 'hoan_tat'].includes(o.status) && !lockedDoc ? '<button class="btn" id="ret">Khách trả hàng</button>' : ''}
@@ -342,7 +343,7 @@
             ${thu ? '<button type="button" data-tab="comm">Hoa hồng</button>' : ''}
           </nav>
           <div class="card fpanel" data-panel="lines">
-            <div class="li-head ck"><span>Sản phẩm</span><span>SL</span><span>${thu ? 'Đơn giá' : 'Giá nhập'}</span><span>CK %</span><span style="text-align:right">Thành tiền</span><span></span></div>
+            <div class="li-head ck"><span>Sản phẩm</span><span>SL</span><span>${thu ? 'Đơn giá' : 'Giá nhập'}</span><span>% CK</span><span style="text-align:right">Thành tiền</span><span></span></div>
             <div id="lines"></div>
             ${editable ? '<button type="button" class="btn tint sm" id="addline" style="margin-top:10px">+ Thêm dòng</button>' : ''}
             <div class="doc-foot">
@@ -513,9 +514,9 @@
       row.innerHTML = `<input class="nm" placeholder="Tên sản phẩm" aria-label="Sản phẩm" value="${esc(it.product_name || '')}" ${dis}>
         <input class="qty money" inputmode="decimal" aria-label="Số lượng" value="${esc(it.qty != null ? String(it.qty).replace('.', ',') : '1')}" ${dis}>
         ${editable ? '<button type="button" class="qbtn qm" aria-label="Bớt 1">−</button><button type="button" class="qbtn qp" aria-label="Thêm 1">+</button>' : ''}
-        <span class="cap cap-q">Số lượng</span><span class="cap cap-p">${thu ? 'Đơn giá' : 'Giá nhập'}</span><span class="cap cap-c">CK %</span>
-        <input class="pr money" inputmode="numeric" aria-label="Đơn giá" value="${fmtMoneyInput(it.price)}" placeholder="0" ${priceDis}>
-        <input class="ck money qty" inputmode="decimal" aria-label="Chiết khấu phần trăm" value="${it.discount ? esc(D.pctTxt(it.discount)) : ''}" placeholder="CK %" ${priceDis}>
+        <span class="cap cap-q">Số lượng</span><span class="cap cap-p">${thu ? 'Đơn giá' : 'Giá nhập'}</span><span class="cap cap-c">% CK</span>
+        <input class="pr money" inputmode="numeric" aria-label="Đơn giá" value="${fmtMoneyInput(it.price)}" placeholder="0" ${unitPriceDis}>
+        <input class="ck money qty" inputmode="decimal" aria-label="Chiết khấu phần trăm" value="${it.discount ? esc(D.pctTxt(it.discount)) : ''}" placeholder="% CK" ${priceDis}>
         <div class="amt">0 ₫</div>
         ${editable ? '<button type="button" class="icon-btn" aria-label="Xoá dòng">×</button>' : '<span></span>'}
         <div class="hint"></div>`;
@@ -527,7 +528,20 @@
         onPick: p => {
           // Bản 1.1.27 (GY-1226-507): dòng quà tặng kèm (data-gk) chọn sản phẩm xong vẫn là hàng tặng, giá 0
           if (p && row.dataset.gk) { row.dataset.pid = p.id; row.dataset.unit = p.unit; pr.value = fmtMoneyInput(0); }
-          else if (p) { row.dataset.pid = p.id; row.dataset.unit = p.unit; pr.value = fmtMoneyInput(cfg.priceOf(p)); delete row.dataset.manual; delete row.dataset.gift; delete row.dataset.ckb; }
+          else if (p) {
+            row.dataset.pid = p.id; row.dataset.unit = p.unit;
+            const c = thu && partnerId ? S.customers.find(x => x.id === partnerId) : null;
+            const grpCk = c && D.DEALER_CK?.[c.cust_group];
+            const baseP = cfg.priceOf(p);
+            if (grpCk && grpCk[0] > 0) {
+              pr.value = fmtMoneyInput(Math.round(baseP * (1 - grpCk[0] / 100)));
+              setCk(row, grpCk[1]); row.dataset.rule = `${c.cust_group} (CK1 ${grpCk[0]}% + CK2 ${grpCk[1]}%)`;
+            } else {
+              pr.value = fmtMoneyInput(baseP);
+              if (grpCk) { setCk(row, 0); row.dataset.rule = `${c.cust_group} (giá niêm yết)`; }
+            }
+            delete row.dataset.manual; delete row.dataset.gift; delete row.dataset.ckb;
+          }
           else row.dataset.pid = '';
           markDirty(); applyRule(row); calc();
         }
@@ -570,10 +584,9 @@
           const a = parseMoney(g.amt.value), off = g.per.value === 'dong' ? a / qty : a;
           if (!(a > 0)) { D.toast('Nhập số tiền giảm', 'bad'); return false; }
           if (off > price) { D.toast('Số tiền giảm lớn hơn đơn giá', 'bad'); return false; }
-          // Giảm thêm sau chiết khấu % đang có (vd 20% rồi giảm tiếp 50.000 ₫/cái)
+          // Bản 1.1.38 (GY_1226_519): Giảm giá trước, Chiết khấu đi sau: (price - off) * (1 - ck0 / 100)
           const ck0 = r.dataset.ckb ? Number(r.dataset.ckb) : ckOf(r), base = r.dataset.rule && !/^Giảm /.test(r.dataset.rule) ? r.dataset.rule.replace(/ \+ giảm .*$/, '') : '';
-          if (off > price * (1 - ck0 / 100) + 0.5) { D.toast('Số tiền giảm lớn hơn giá sau chiết khấu', 'bad'); return false; }
-          setCk(r, Math.round((ck0 + off / price * 100) * 1e8) / 1e8); r.dataset.ckb = String(ck0);
+          setCk(r, Math.round((100 - (price - off) / price * (100 - ck0)) * 1e8) / 1e8); r.dataset.ckb = String(ck0);
           const lbl = g.per.value === 'dong' ? `giảm ${money(a)} cả dòng` : `giảm ${money(off)}/${unit}`;
           r.dataset.manual = '1'; r.dataset.rule = base ? `${base} + ${lbl}` : lbl[0].toUpperCase() + lbl.slice(1);
           markDirty(); calc(); return true;
@@ -768,6 +781,10 @@
     // Dùng thử: chứng từ thật chỉ xem, gỡ các nút thao tác (máy chủ cũng chặn)
     if (D.inTrial?.() && !isNew && !o.is_trial) ['#apv', '#rej', '#help', '#helpok', '#ret', '#refund', '#pay', '#pay2', '#del'].forEach(k => $(k, v)?.remove());
     const apv = $('#apv', v); if (apv) apv.onclick = async () => { if (await saveFirst()) D.approveSheet(curL(), true); };
+    const reqP = $('#req_post', v); if (reqP) reqP.onclick = async () => {
+      if (!(await saveFirst())) return;
+      if (await D.attempt(() => D.Store.saveRow('orders', { id, approval_state: 'can_duyet', approval_note: 'Đề nghị ghi số' }), 'Đã gửi đề nghị ghi số tới Quản lý / Admin')) { await D.refresh(true); D.route(); }
+    };
     const rej = $('#rej', v); if (rej) rej.onclick = async () => { if (await saveFirst()) D.approveSheet(curL(), false); };
     const hp = $('#help', v); if (hp) hp.onclick = async () => { if (await saveFirst()) D.helpSheet(curL()); };
     const hok = $('#helpok', v); if (hok) hok.onclick = () => D.resolveHelpSheet(curL());

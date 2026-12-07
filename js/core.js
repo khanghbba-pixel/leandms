@@ -410,7 +410,8 @@
   D.lockDate = () => (D.S.closings || []).reduce((m, c) => (c.to_date > m ? c.to_date : m), '');
   D.isLocked = date => !!date && !!D.lockDate() && String(date).slice(0, 10) <= D.lockDate();
   D.METHOD = { tien_mat: 'Tiền mặt', chuyen_khoan: 'Chuyển khoản', khac: 'Khác' };
-  D.ROLE = { quan_ly: 'Quản lý', nhan_vien: 'Nhân viên' };
+  D.DEALER_CK = { DLA: [10, 5], DLB: [15, 3], DLC: [20, 3], DLD: [20, 5], DLE: [25, 3], LE: [5, 5], DA1: [0, 0], DA2: [0, 0], DA3: [0, 0] };
+  D.ROLE = { admin: 'Admin', quan_ly: 'Quản lý', nhan_vien: 'NVKD' };
   D.pill = (label, c) => `<span class="pill" style="--c:${c}">${esc(label)}</span>`;
   D.statusPill = (cfg, s) => D.pill(cfg.STATUS[s]?.label || s, cfg.STATUS[s]?.c || 'var(--gray)');
 
@@ -421,7 +422,8 @@
     discount_rules: [], agents: [], commission_plans: [], commissions: [], settings: {}, loadedAt: 0,
     f: {}, period: '30'
   });
-  D.isMgr = () => S.me?.role === 'quan_ly';
+  D.isAdmin = () => S.me?.role === 'admin';
+  D.isMgr = () => S.me?.role === 'quan_ly' || S.me?.role === 'admin';
   // Nhân viên bán hàng của đơn (như user_id của Odoo): mặc định người lập, Quản lý đổi được. Doanh số, hoa hồng tính theo người này
   D.salesOf = o => o.salesperson_id || o.created_by;
   // ---------- Bản 9.2: phân quyền số liệu (Khang 06/12/2026) ----------

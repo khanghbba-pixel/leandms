@@ -15,9 +15,9 @@
   const W = window, doc = document, D = () => W.DMS;
   const DAYS = 7, DEMO_K = 'leandms-gopy', PURGE_K = 'leandms-gopy-don', BAO_K = 'leandms-gopy-bao', BUCKET = 'gop-y';
   const MAX_FILE = 10 * 1024 * 1024, MAX_DEMO = 1.5 * 1024 * 1024, MAX_FILES = 6;
-  const ST = { moi: 'Yêu cầu', duyet: 'Tiếp nhận', cho_xac_nhan: 'Cần xác nhận', da_lam: 'Hoàn thành', tu_choi: 'Từ chối' };
-  const STC = { moi: 'var(--accent)', duyet: 'var(--indigo)', cho_xac_nhan: 'var(--warn)', da_lam: 'var(--good)', tu_choi: 'var(--gray)' };
-  const isOpen = s => s === 'moi' || s === 'duyet' || s === 'cho_xac_nhan';
+  const ST = { moi: 'Yêu cầu', duyet: 'Tiếp nhận', cho_xac_nhan: 'Cần xác nhận', nguoi_dung_phan_hoi: 'Người dùng phản hồi', da_lam: 'Hoàn thành', tu_choi: 'Từ chối' };
+  const STC = { moi: 'var(--accent)', duyet: 'var(--indigo)', cho_xac_nhan: 'var(--warn)', nguoi_dung_phan_hoi: 'var(--good)', da_lam: 'var(--good)', tu_choi: 'var(--gray)' };
+  const isOpen = s => s === 'moi' || s === 'duyet' || s === 'cho_xac_nhan' || s === 'nguoi_dung_phan_hoi';
   const KIND = { giao_dien: 'Giao diện, bố cục', truong: 'Trường dữ liệu (thêm, sửa, bỏ ô)', logic: 'Logic nghiệp vụ, công thức', in_bao_cao: 'Bản in, báo cáo, xuất file', loi: 'Sửa lỗi', quyen: 'Phân quyền', du_lieu: 'Dữ liệu (nhập, sửa số liệu)', khac: 'Khác' };
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
@@ -143,7 +143,11 @@
     },
     async reply(fid, body, files) {
       const txt = body || (files?.length ? 'Đính kèm tệp' : '');
-      if (demo()) { const x = dLoad(); x.replies.push({ id: ++x.seq, feedback_id: fid, body: txt, files: files || [], created_by: me().id, created_at: nowIso() }); dSave(x); return; }
+      if (demo()) {
+        const x = dLoad(); x.replies.push({ id: ++x.seq, feedback_id: fid, body: txt, files: files || [], created_by: me().id, created_at: nowIso() });
+        const f = x.items.find(i => i.id === fid); if (f && f.status === 'cho_xac_nhan' && f.created_by === me().id) { f.status = 'nguoi_dung_phan_hoi'; f.status_at = nowIso(); }
+        dSave(x); return;
+      }
       const row = { feedback_id: fid, body: txt };
       if (files?.length) row.files = files;
       chk(await sb().from('feedback_replies').insert(row).select().single());
@@ -519,6 +523,7 @@
     const step2 = st === 'da_lam' ? `<li class="ok"><i></i><div><b>Hoàn thành</b><span>${esc(nameOf(f.status_by))} · ${esc(D().fmtDT(f.status_at))}</span>${f.done_version ? `<span>Có từ bản ${esc(f.done_version)}</span>` : ''}</div></li>`
       : st === 'tu_choi' ? `<li class="off"><i></i><div><b>Từ chối</b><span>${esc(nameOf(f.status_by))} · ${esc(D().fmtDT(f.status_at))}</span>${d.reason ? `<span>${esc(d.reason)}</span>` : ''}</div></li>`
       : st === 'cho_xac_nhan' ? `<li class="wait"><i></i><div><b>Cần xác nhận</b><span>${esc(nameOf(f.status_by))} · ${esc(D().fmtDT(f.status_at))}</span><span>Chờ người góp ý bổ sung / xác nhận thêm</span></div></li>`
+      : st === 'nguoi_dung_phan_hoi' ? `<li class="ok"><i></i><div><b>Người dùng phản hồi</b><span>${esc(author(f))} · ${esc(D().fmtDT(f.status_at))}</span><span>Người góp ý đã trả lời, chờ xử lý tiếp</span></div></li>`
       : st === 'duyet' ? `<li class="ok"><i></i><div><b>Tiếp nhận</b><span>${esc(nameOf(f.status_by))} · ${esc(D().fmtDT(f.status_at))}</span><span>Đã tiếp nhận, đang xử lý</span></div></li>`
         : '<li class="wait"><i></i><div><b>Chờ tiếp nhận</b><span>Mới gửi, chưa tiếp nhận</span></div></li>';
     v.innerHTML = `<div class="bc"><a href="#/gop-y">Góp ý</a><span>/</span><b>${esc(code)}</b></div>

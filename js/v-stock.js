@@ -68,6 +68,8 @@
     const val = p => Math.round(sum(p.items, i => i.qty * (i.unit_cost || S.products.find(x => x.id === i.product_id)?.cost || 0)));
     const dateOf = p => (p.status === 'hoan_tat' ? p.done_at?.slice(0, 10) : p.pick_date);
     v.innerHTML = `<div class="page-head"><div><h1>${typeName(type)}</h1><p class="sub">${type === 'nhap' ? 'Đơn mua đặt hàng tự sinh phiếu nhập; xác nhận phiếu là nhận hàng vào kho. Phiếu nhập khác: tồn đầu kỳ, hàng được tặng.' : 'Đơn bán xác nhận tự sinh phiếu xuất; xác nhận phiếu là xuất kho. Phiếu xuất khác: hàng hỏng, quà tặng, dùng nội bộ (tính vào lời lỗ).'}</p></div></div><div id="lv"></div>`;
+    const pendOutOf = pid => S.orders.filter(o => o.status === 'da_xac_nhan').reduce((s, o) => s + (o.items || []).filter(i => i.product_id === pid).reduce((a, i) => a + Number(i.qty || 0), 0), 0);
+    const retOf = pid => (S.pickings || []).filter(k => k.reason === 'tra_hang' && k.status !== 'huy').reduce((s, k) => s + (k.items || []).filter(i => i.product_id === pid).reduce((a, i) => a + Number(i.qty || 0), 0), 0);
     D.listView($('#lv', v), {
       key: 'pk-' + type, title: typeName(type),
       model: 'picking', resName: p => p.code,
@@ -342,6 +344,8 @@
     D.nav = 'kho/kiem-ke';
     const diffOf = c => Math.round(c.status === 'da_ap_dung' ? sum(S.moves.filter(m => m.count_id === c.id), m => m.qty * m.unit_cost) : sum(c.items.filter(i => i.counted_qty != null), i => (i.counted_qty - D.calc.qty(i.product_id)) * (S.products.find(p => p.id === i.product_id)?.cost || 0)));
     v.innerHTML = `<div class="page-head"><div><h1>Lịch sử kiểm kê</h1><p class="sub">Mỗi lần bấm "Áp dụng" ở màn Kiểm kê sinh 1 phiếu ở đây, kèm chênh lệch đã ghi vào sổ kho. Phiếu nháp cũ (trước bản 6.9.1) vẫn mở, áp dụng hoặc huỷ được.</p></div></div><div id="lv"></div>`;
+    const pendOutOf = pid => S.orders.filter(o => o.status === 'da_xac_nhan').reduce((s, o) => s + (o.items || []).filter(i => i.product_id === pid).reduce((a, i) => a + Number(i.qty || 0), 0), 0);
+    const retOf = pid => (S.pickings || []).filter(k => k.reason === 'tra_hang' && k.status !== 'huy').reduce((s, k) => s + (k.items || []).filter(i => i.product_id === pid).reduce((a, i) => a + Number(i.qty || 0), 0), 0);
     D.listView($('#lv', v), {
       key: 'counts', title: 'Lịch sử kiểm kê',
       model: 'count', resName: c => c.code,
@@ -499,6 +503,8 @@
       return [...m.values()].filter(r => Math.abs(r.open) + r.inQ + r.outQ > 1e-9).map(r => ({ ...r, close: r.open + r.inQ - r.outQ, closeV: r.openV + r.inV - r.outV }));
     };
     const pn = r => S.products.find(p => p.id === r.product_id)?.name || '';
+    const pendOutOf = pid => S.orders.filter(o => o.status === 'da_xac_nhan').reduce((s, o) => s + (o.items || []).filter(i => i.product_id === pid).reduce((a, i) => a + Number(i.qty || 0), 0), 0);
+    const retOf = pid => (S.pickings || []).filter(k => k.reason === 'tra_hang' && k.status !== 'huy').reduce((s, k) => s + (k.items || []).filter(i => i.product_id === pid).reduce((a, i) => a + Number(i.qty || 0), 0), 0);
     D.listView($('#lv', v), {
       key: 'xnt', title: 'Xuất nhập tồn', phoneAmt: 'close', phoneMeta: ['open', 'in', 'out'],
       rowKey: r => `${r.product_id}|${r.location_id}|${r.lot || ''}`,
@@ -539,6 +545,8 @@
     D.nav = 'kho/ton-kho';
     v.innerHTML = `<div class="page-head"><div><h1>Tồn kho chi tiết</h1><p class="sub">Số lượng đang có theo từng vị trí và lô. Chuyển hàng giữa vị trí bằng phiếu chuyển kho; sai lệch thì kiểm kê.</p></div></div><div id="lv"></div>`;
     const pn = r => S.products.find(p => p.id === r.product_id);
+    const pendOutOf = pid => S.orders.filter(o => o.status === 'da_xac_nhan').reduce((s, o) => s + (o.items || []).filter(i => i.product_id === pid).reduce((a, i) => a + Number(i.qty || 0), 0), 0);
+    const retOf = pid => (S.pickings || []).filter(k => k.reason === 'tra_hang' && k.status !== 'huy').reduce((s, k) => s + (k.items || []).filter(i => i.product_id === pid).reduce((a, i) => a + Number(i.qty || 0), 0), 0);
     D.listView($('#lv', v), {
       key: 'quants', title: 'Tồn kho chi tiết',
       rowKey: q => `${q.product_id}|${q.location_id}|${q.lot || ''}`,
@@ -600,6 +608,8 @@
         }
       });
     };
+    const pendOutOf = pid => S.orders.filter(o => o.status === 'da_xac_nhan').reduce((s, o) => s + (o.items || []).filter(i => i.product_id === pid).reduce((a, i) => a + Number(i.qty || 0), 0), 0);
+    const retOf = pid => (S.pickings || []).filter(k => k.reason === 'tra_hang' && k.status !== 'huy').reduce((s, k) => s + (k.items || []).filter(i => i.product_id === pid).reduce((a, i) => a + Number(i.qty || 0), 0), 0);
     D.listView($('#lv', v), {
       key: 'locations', title: 'Vị trí kho',
       bulk: [
@@ -632,6 +642,8 @@
   function moves(v, params) {
     D.nav = 'kho/nhap-xuat';
     v.innerHTML = `<div class="page-head"><div><h1>Sổ nhập xuất</h1><p class="sub">Mọi biến động tồn kho, ghi tự động khi xác nhận phiếu nhập, phiếu xuất hoặc áp dụng kiểm kê. Không sửa tay được.</p></div></div><div id="lv"></div>`;
+    const pendOutOf = pid => S.orders.filter(o => o.status === 'da_xac_nhan').reduce((s, o) => s + (o.items || []).filter(i => i.product_id === pid).reduce((a, i) => a + Number(i.qty || 0), 0), 0);
+    const retOf = pid => (S.pickings || []).filter(k => k.reason === 'tra_hang' && k.status !== 'huy').reduce((s, k) => s + (k.items || []).filter(i => i.product_id === pid).reduce((a, i) => a + Number(i.qty || 0), 0), 0);
     D.listView($('#lv', v), {
       key: 'moves', title: 'Sổ nhập xuất',
       rows: () => S.moves,
@@ -670,6 +682,8 @@
     const sold30 = {};
     S.orders.filter(o => D.DOCS.order.counted.includes(o.status) && D.daysSince(o.order_date) < 30).forEach(o => o.items.forEach(i => { if (i.product_id) sold30[i.product_id] = (sold30[i.product_id] || 0) + Number(i.qty); }));
     v.innerHTML = `<div class="page-head"><div><h1>Sản phẩm</h1><p class="sub">${mgr ? 'Giá bán là giá gợi ý khi lập báo giá. Giá vốn tự cập nhật bình quân mỗi lần nhập kho.' : 'Chỉ Quản lý thêm, sửa sản phẩm và giá.'}</p></div></div><div id="lv"></div>`;
+    const pendOutOf = pid => S.orders.filter(o => o.status === 'da_xac_nhan').reduce((s, o) => s + (o.items || []).filter(i => i.product_id === pid).reduce((a, i) => a + Number(i.qty || 0), 0), 0);
+    const retOf = pid => (S.pickings || []).filter(k => k.reason === 'tra_hang' && k.status !== 'huy').reduce((s, k) => s + (k.items || []).filter(i => i.product_id === pid).reduce((a, i) => a + Number(i.qty || 0), 0), 0);
     D.listView($('#lv', v), {
       key: 'products', title: 'Sản phẩm',
       model: 'product', resName: p => `[${p.sku}] ${p.name}`,
@@ -696,8 +710,8 @@
       defaultOrder: (a, b) => a.name.localeCompare(b.name, 'vi'),
       rowHref: p => `#/san-pham/${p.id}`,
       phoneAmt: 'qty',
-      phoneLine: p => (D.isService(p) ? '' : `Khả dụng đặt <b class="${D.calc.avail(p.id) < 0 ? 'owe' : ''}">${num(D.calc.avail(p.id))}</b>`),   // 1.1.18 (GY-1226-035): bỏ "Còn ở" trên thẻ điện thoại cho gọn, xem theo kho ở trang sản phẩm
-      card: p => { const st = stockState(p), q = D.calc.qty(p.id); return `<div class="ct-card">${D.thumb(p.image, p.name, 56, 'ct-av')}<div class="ct-b"><b class="ct-n">${esc(p.name)}</b><span class="small">[${esc(p.sku)}] · ${esc(p.unit)}</span><span class="ct-tags">${D.pill(st.label, st.c)}${p.active ? '' : D.pill('Ngừng bán', 'var(--gray)')}</span><span class="small ct-foot">Giá ${money(p.price)}${D.isService(p) ? ' · dịch vụ' : ` · tồn <b>${num(q)}</b> · khả dụng đặt <b>${num(D.calc.avail(p.id))}</b>`}</span>${!D.isService(p) && locLine(p) ? `<span class="small ct-foot">Còn ở: ${locLine(p)}</span>` : ''}</div></div>`; },
+      phoneLine: p => (D.isService(p) ? '' : `Khả dụng <b class="${D.calc.avail(p.id) < 0 ? 'owe' : ''}">${num(D.calc.avail(p.id))}</b>`),   // 1.1.18 (GY-1226-035): bỏ "Còn ở" trên thẻ điện thoại cho gọn, xem theo kho ở trang sản phẩm
+      card: p => { const st = stockState(p), q = D.calc.qty(p.id); return `<div class="ct-card">${D.thumb(p.image, p.name, 56, 'ct-av')}<div class="ct-b"><b class="ct-n">${esc(p.name)}</b><span class="small">[${esc(p.sku)}] · ${esc(p.unit)}</span><span class="ct-tags">${D.pill(st.label, st.c)}${p.active ? '' : D.pill('Ngừng bán', 'var(--gray)')}</span><span class="small ct-foot">Giá ${money(p.price)}${D.isService(p) ? ' · dịch vụ' : ` · tồn <b>${num(q)}</b> · khả dụng <b>${num(D.calc.avail(p.id))}</b>`}</span>${!D.isService(p) && locLine(p) ? `<span class="small ct-foot">Còn ở: ${locLine(p)}</span>` : ''}</div></div>`; },
       columns: [
         { key: 'sku', label: 'Mã', get: p => p.sku, render: p => `<b>${esc(p.sku)}</b>` },
         { key: 'name', label: 'Tên sản phẩm', get: p => p.name, required: true, render: p => `<span class="who">${D.thumb(p.image, p.name, 28)}<span>${esc(p.name)}</span></span>` },
@@ -710,7 +724,9 @@
         { key: 'price', label: 'Giá bán', get: p => Number(p.price), align: 'r', fmt: money },
         ...(D.canSeeMargin() ? [{ key: 'cost', label: 'Giá vốn', get: p => Number(p.cost), align: 'r', fmt: money, cls: 'muted' }, { key: 'margin', label: 'Biên lãi', get: p => (p.price ? Math.round((p.price - p.cost) / p.price * 1000) / 10 : 0), align: 'r', fmt: n => String(n).replace('.', ',') + '%', optional: 'hide' }] : []),
         { key: 'qty', label: 'Tồn', get: p => (D.isService(p) ? 0 : D.calc.qty(p.id)), align: 'r', sum: true, fmt: num, render: p => (D.isService(p) ? '<span class="muted">-</span>' : `<b class="${D.calc.qty(p.id) < 0 ? 'owe' : ''}">${num(D.calc.qty(p.id))}</b>`) },
-        { key: 'avail', label: 'Khả dụng đặt', get: p => (D.isService(p) ? 0 : D.calc.avail(p.id)), align: 'r', fmt: num, render: p => (D.isService(p) ? '<span class="muted">-</span>' : `<b class="${D.calc.avail(p.id) < 0 ? 'owe' : ''}">${num(D.calc.avail(p.id))}</b>`) },
+        { key: 'avail', label: 'Khả dụng', get: p => (D.isService(p) ? 0 : D.calc.avail(p.id)), align: 'r', fmt: num, render: p => (D.isService(p) ? '<span class="muted">-</span>' : `<b class="${D.calc.avail(p.id) < 0 ? 'owe' : ''}">${num(D.calc.avail(p.id))}</b>`) },
+        { key: 'pend', label: 'Hàng đặt', get: p => (D.isService(p) ? 0 : pendOutOf(p.id)), align: 'r', fmt: num, optional: 'hide' },
+        { key: 'retq', label: 'Hàng trả', get: p => (D.isService(p) ? 0 : retOf(p.id)), align: 'r', fmt: num, optional: 'hide' },
         { key: 'locs', label: 'Vị trí còn tồn', get: p => D.calc.locs(p.id).map(x => D.locName(x.location_id) + ' ' + num(x.qty)).join(', '), render: p => (D.isService(p) ? '' : locLine(p)), optional: 'hide', cls: 'clip' },
         { key: 'min', label: 'Tối thiểu', get: p => Number(p.min_qty), align: 'r', fmt: num, cls: 'muted', render: p => (D.isService(p) ? '' : num(p.min_qty)) },
         ...(D.isMgr() ? [{ key: 'value', label: 'Giá trị tồn', get: p => D.calc.value(p, D.calc.qty(p.id)), align: 'r', sum: true, metaSum: true }] : []),
@@ -723,6 +739,7 @@
         { key: 'k:hh', group: 'Loại', label: 'Hàng hoá', fn: D.isGoods }, { key: 'k:dv', group: 'Loại', label: 'Dịch vụ', fn: D.isService },
         { key: 'act:1', group: 'Đang bán', label: 'Đang bán', fn: p => p.active }, { key: 'act:0', group: 'Đang bán', label: 'Ngừng bán', fn: p => !p.active },
         { key: 'st:sap', group: 'Tồn kho', label: 'Sắp hết', fn: p => stockState(p).k === 'sap' }, { key: 'st:het', group: 'Tồn kho', label: 'Hết hàng', fn: p => stockState(p).k === 'het' }, { key: 'st:con', group: 'Tồn kho', label: 'Còn hàng', fn: p => stockState(p).k === 'con' },
+        { key: 'st:dat', group: 'Tồn kho', label: 'Hàng đặt', fn: p => pendOutOf(p.id) > 0 }, { key: 'st:tra', group: 'Tồn kho', label: 'Hàng trả', fn: p => retOf(p.id) > 0 },
         { key: 'slow', group: 'Bán', label: 'Không bán 30 ngày', fn: p => !sold30[p.id] },
         ...(S.product_categories || []).filter(c => !c.parent_id).sort((a, b) => a.name.localeCompare(b.name, 'vi')).map(c => ({ key: 'cg:' + c.id, group: 'Danh mục', label: c.name, fn: p => D.inCateg(p, c.id) })),
         ...S.brands.map(b => ({ key: 'br:' + b.id, group: 'Brand', label: b.name, fn: p => p.brand_id === b.id })),

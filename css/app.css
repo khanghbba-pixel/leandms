@@ -1235,7 +1235,8 @@ h3{font-size:14.5px}
 /* ===== Design system dùng chung mọi module (xem DESIGN-SYSTEM.md) ===== */
 :root{--fs-title:19px;--fs-body:14px;--fs-sm:12.5px;--fs-h2:16px;--r-card:16px;--r-inner:10px;--r-ctl:9px;--gap:16px;--pad-card:16px}
 /* Tiêu đề trang: 1 kiểu cho cả trang danh sách (trong thanh điều khiển), trang báo cáo và form */
-.page-head{align-items:center;margin:0 0 12px;gap:12px}
+.page-head{align-items:center;margin:0 0 12px;gap:12px;position:sticky;top:0;z-index:12;background:var(--bg);padding:6px 0}
+.ftabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent)}
 .page-head h1,.cp-title,.home-head h1{font-size:var(--fs-title);font-weight:600;letter-spacing:-.01em;line-height:1.25}
 .page-head .sub{font-size:var(--fs-sm);max-width:900px}
 .bc{font-size:var(--fs-title);font-weight:400;margin:0 0 10px}

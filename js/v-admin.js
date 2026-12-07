@@ -61,7 +61,7 @@
           run: async rs => { await D.bulkRun(rs, p => D.Store.tgUnlink(p.id), 'Đã huỷ liên kết'); tglAt = 0; await fetchTg(); members(v); } },
         { label: 'Đổi vai trò: Nhân viên', only: p => p.role !== 'nhan_vien' && p.id !== S.me.id, none: 'Không có tài khoản phù hợp (không đổi vai trò của chính mình)', run: rs => D.bulkRun(rs, p => D.Store.saveProfile({ ...p, role: 'nhan_vien' }), 'Đã đổi vai trò') }
       ],
-      actions: '<button type="button" class="btn primary" id="add">Thêm thành viên</button>',
+      actions: '<button type="button" class="btn primary" id="add">+ Thêm thành viên</button>',
       rows: () => S.profiles,
       defaultOrder: (a, b) => (b.active - a.active) || a.full_name.localeCompare(b.full_name, 'vi'),
       onRow: p => editMember(p, v),
