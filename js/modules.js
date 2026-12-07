@@ -160,7 +160,8 @@
     // Bản 1.1.11 (GY-1226-018): bấm Chiến dịch chọn Chương trình chiến dịch hoặc CTKM nhóm sản phẩm
     ...(D.isMgr() ? [{ t: 'Chiến dịch', i: 'target', run: () => (D.campaignPick ? D.campaignPick() : (location.hash = '#/chuong-trinh/moi')) }] : []),
     // Bản 1.1.7 (GY-1226-007): kế hoạch tách nhóm Đại lý / Dự án, nằm cạnh Chiến dịch
-    { t: 'Kế hoạch & hành động', i: 'chart', h: 'ke-hoach-hanh-dong' }
+    // Bản 1.1.26 (GY-1226-503): tên ngắn để nút trên điện thoại không xuống 2 dòng
+    { t: 'Kế hoạch', i: 'chart', h: 'ke-hoach-hanh-dong' }
   ];
   const quickRun = q => { if (q.run) q.run(); else location.hash = '#/' + q.h; };
   D.quickSheet = () => {
@@ -306,7 +307,7 @@
       : (() => { const x = Math.round((v - p) / p * 100); return x === 0 ? '<span class="mt-d">Bằng kỳ trước</span>' : `<span class="mt-d ${x > 0 ? 'up' : 'down'}">${x > 0 ? '▲' : '▼'} ${Math.abs(x)}%</span>`; })();
     // Bản 9.1: chọn kỳ bằng 1 ô thả xuống thay cho dãy nút
     return `<section class="mtiles-w"><div class="mtiles-h"><select class="mt-sel" data-mpersel aria-label="Chọn kỳ">${Object.entries(MPER).map(([k, [l]]) => `<option value="${k}" ${per.p === k ? 'selected' : ''}>${l}</option>`).join('')}</select><span class="small muted">so với ${MPER[per.p][1]}</span></div>
-      <div class="mtiles">${tiles.map(x => `<a class="mt" href="#/${x.h}"><span class="mt-t">${esc(x.t)}</span><b class="mt-v num">${esc(x.f(x.v))}</b>${delta(x.v, x.p, x.e)}</a>`).join('')}</div></section>`;
+      <div class="mtiles">${tiles.map((x, i) => `<a class="mt mt-c${i}" href="#/${x.h}"><span class="mt-t">${esc(x.t)}</span><b class="mt-v num">${esc(x.f(x.v))}</b>${delta(x.v, x.p, x.e)}</a>`).join('')}</div></section>`;
   }
   document.addEventListener('change', e => {
     const s = e.target.closest?.('[data-mpersel]'); if (!s) return;

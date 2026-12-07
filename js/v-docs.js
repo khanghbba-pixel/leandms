@@ -336,9 +336,10 @@
         <div class="split-r">
           <nav class="ftabs" role="tablist">
             <button type="button" data-tab="lines">Dòng hàng</button>
-            ${thu ? '<button type="button" data-tab="comm">Hoa hồng</button><button type="button" data-tab="bill" hidden>Xuất hoá đơn</button><button type="button" data-tab="ship">Điểm giao</button>' : ''}
+            ${thu ? '<button type="button" data-tab="bill" hidden>Xuất hoá đơn</button><button type="button" data-tab="ship">Điểm giao</button>' : ''}
             ${thu && !isNew ? '<button type="button" data-tab="stg">Giai đoạn</button>' : ''}
             ${!isNew ? `<button type="button" data-tab="pays">Thanh toán<span class="c">${pays.length}</span></button><button type="button" data-tab="picks">Phiếu kho<span class="c">${picks.length}</span></button><button type="button" data-tab="hist">Trao đổi${(() => { const n = (S.messages || []).filter(m => m.model === cfg.type && m.res_id === id).length + (S.activities || []).filter(a => a.model === cfg.type && a.res_id === id).length; return n ? `<span class="c">${n}</span>` : ''; })()}</button>` : ''}
+            ${thu ? '<button type="button" data-tab="comm">Hoa hồng</button>' : ''}
           </nav>
           <div class="card fpanel" data-panel="lines">
             <div class="li-head ck"><span>Sản phẩm</span><span>SL</span><span>${thu ? 'Đơn giá' : 'Giá nhập'}</span><span>CK %</span><span style="text-align:right">Thành tiền</span><span></span></div>

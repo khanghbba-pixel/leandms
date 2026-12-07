@@ -227,7 +227,7 @@
         <div class="field ck" hidden><span>Ảnh CK/UNC (không bắt buộc)</span><label class="btn sm ck-up">${e?.proof_path ? 'Đổi ảnh' : 'Chọn ảnh'}<input type="file" name="proof" accept="image/*" hidden></label><img class="ck-th" alt="Ảnh chuyển khoản" hidden></div>
         <p class="wide small ck" hidden>Ngày khách chuyển lệch tối đa 2 ngày so với ngày phiếu. Ảnh lưu riêng tư, chỉ người trong đội xem.</p>
         <label class="field"><span>Ghi chú</span><input name="note" value="${esc(e ? e.note : '')}"></label>
-        <div class="wide small" id="bal"></div>${e ? '<div class="wide"><button type="button" class="btn sm" id="prn">In phiếu</button></div>' : ''}</div>`,
+        <div class="wide pay-bal" id="bal"></div>${e ? '<div class="wide"><button type="button" class="btn sm" id="prn">In phiếu</button></div>' : ''}</div>`,
       submit: e ? 'Lưu' : thu ? 'Lập phiếu thu' : 'Lập phiếu chi',
       danger: e && D.isMgr() ? { label: 'Xoá phiếu', run: async () => {
         if (!(await D.confirm(`Xoá ${e.code}?`, kindOf(e.category || (thu ? 'ban_hang' : 'mua_hang')) ? 'Công nợ sẽ thay đổi lại đúng số tiền này. Không khôi phục được.' : 'Lời lỗ của kỳ sẽ thay đổi tương ứng. Không khôi phục được.', 'Xoá phiếu'))) return false;
@@ -248,6 +248,8 @@
           if (docInit && docs.some(x => x.d.id === docInit)) form.doc.value = docInit;
           const bal = pid ? D.calc.balanceOf(kind, pid) : 0;
           const cus = kind === 'customer';
+          // Bản 1.1.26 (GY-1226-504): số công nợ in đậm, nợ thì đỏ, trả trước thì xanh
+          $('#bal', form).dataset.k = bal > 0 ? 'no' : bal < 0 ? 'tra-truoc' : '';
           $('#bal', form).textContent = !pid ? '' : bal > 0 ? `Công nợ hiện tại: ${money(bal)}` : bal < 0 ? `${cus ? 'Khách đang trả trước' : 'Đã ứng trước NCC'} ${money(-bal)}` : 'Không còn công nợ';
           if (!keepAmount && !e && pid) form.amount.value = D.fmtMoneyInput(refund(c) ? Math.max(-bal, 0) : Math.max(bal, 0));
         };
@@ -255,6 +257,7 @@
           const c = form.category.value, kind = kindOf(c);
           $$('.pf', form).forEach(x => { x.hidden = !kind || (x.classList.contains('pf-customer') && kind !== 'customer') || (x.classList.contains('pf-supplier') && kind !== 'supplier'); });
           $$('.nf', form).forEach(x => { x.hidden = !!kind; });
+          if (!kind) $('#bal', form).dataset.k = '';
           if (!kind) $('#bal', form).textContent = D.isLocked(form.pay_date.value) ? '' : 'Khoản này tính vào lời lỗ của kỳ theo ngày phiếu.';
           else fillDocs(true);
         };

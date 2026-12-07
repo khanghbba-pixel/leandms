@@ -104,7 +104,7 @@
           { key: 'life', label: 'Vòng đời', get: p => D.LIFE[D.lifecycleOf(p)].label, render: p => D.pill(D.LIFE[D.lifecycleOf(p)].label, D.LIFE[D.lifecycleOf(p)].c) },
           { key: 'owner', label: 'Phụ trách', get: p => D.ownerName(p), render: p => (p.salesperson_id ? esc(D.ownerName(p)) : '<span class="muted">Chưa giao</span>'), phoneAlways: true },
           // Bản 9.1: 1 ô tỉnh, chỉ ghi thêm tỉnh cũ khi khác tỉnh mới (tránh "Cần Thơ · Cần Thơ" trên thẻ điện thoại)
-          { key: 'prov', label: 'Tỉnh / thành (mới)', get: p => p.province || p.province_old || '', render: p => esc(p.province || p.province_old || '') + (p.province && p.province_old && p.province_old !== p.province ? ` <span class="muted">(cũ ${esc(p.province_old)})</span>` : '') },
+          { key: 'prov', label: 'Tỉnh / thành (mới)', get: p => p.province || p.province_old || '', render: p => esc(p.province || p.province_old || '') + (p.province && p.province_old && p.province_old !== p.province ? ` <span class="muted">(${esc(p.province_old)})</span>` : '') },
           { key: 'prov_old', label: 'Tỉnh cũ', get: p => p.province_old || '', optional: 'hide' },
           { key: 'code', label: 'Mã khách', get: p => p.code || '', optional: 'hide' },
           { key: 'ptype', label: 'Loại hình', get: p => D.PARTY_TYPE[p.party_type] || '', optional: 'hide' },
@@ -132,7 +132,8 @@
         ...(pc.kind === 'supplier' ? [{ key: 'tax', label: 'Mã số thuế', get: p => p.tax_code },
           { key: 'life', label: 'Vòng đời', get: p => D.SUP_LIFE[D.supLifeOf(p)].label, render: p => D.pill(D.SUP_LIFE[D.supLifeOf(p)].label, D.SUP_LIFE[D.supLifeOf(p)].c) }] : []),
         { key: 'pscore', label: 'Điểm hồ sơ', phoneHide: pc.kind === 'customer', get: p => D.profileScore(p, pc.kind).score, align: 'r', render: p => { const x = D.profileScore(p, pc.kind); return `<b style="color:${x.c}" title="${esc(x.label)}">${x.score}</b>`; } },
-        { key: 'docs', label: 'Số chứng từ', get: p => docsOf(p).length, align: 'r', fmt: num },
+        // Bản 1.1.26 (GY-1226-511): khách không có số điện thoại thì cột này bị đẩy lên thẻ thành con số "1" khó hiểu, nên thẻ điện thoại bỏ qua
+        { key: 'docs', label: 'Số chứng từ', phoneHide: pc.kind === 'customer', get: p => docsOf(p).length, align: 'r', fmt: num },
         { key: 'last', label: 'Giao dịch gần nhất', get: lastOf, fmt: fmtDate },
         { key: 'debit', label: pc.buyLabel, get: p => R(p).debit, align: 'r', sum: true },
         { key: 'credit', label: pc.kind === 'customer' ? 'Đã thu' : 'Đã trả', get: p => R(p).credit, align: 'r', sum: true, optional: 'hide' },
@@ -142,10 +143,11 @@
       ],
       // Thẻ điện thoại: số bên phải là công nợ (có nhãn), không phải tổng mua
       phoneAmt: 'balance',
-      ...(pc.kind === 'customer' ? { phoneLine: p => { const g = D.custYearGoal(p.id), tr = x => num(Math.round(Number(x) / 1e5) / 10) + ' tr';
+      ...(pc.kind === 'customer' ? { phoneLine: p => { const g = D.custYearGoal(p.id), tr = x => num(Math.round(Number(x) / 1e5) / 10) + 'tr';
         const no = '<span class="muted" title="chưa đặt">-</span>';
         const ps = D.profileScore(p, 'customer');
-        return [`Hồ sơ <b style="color:${ps.c}">${ps.score}</b>`, `Mục tiêu năm <b>${g ? tr(g) : no}</b>`, `Hạn mức <b>${p.debt_limit ? tr(p.debt_limit) : no}</b>`, `Hạn nợ <b>${p.debt_days != null && p.debt_days !== '' ? num(p.debt_days) + ' ngày' : no}</b>`].join(' · '); } } : {}),
+        // Bản 1.1.26 (GY-1226-512): viết tắt cho gọn một dòng, rê chuột / giữ lâu xem tên đầy đủ
+        return [`<span title="Điểm hồ sơ">HS <b style="color:${ps.c}">${ps.score}</b></span>`, `<span title="Mục tiêu năm">MT năm: <b>${g ? tr(g) : no}</b></span>`, `<span title="Hạn mức công nợ">HM <b>${p.debt_limit ? tr(p.debt_limit) : no}</b></span>`, `<span title="Hạn nợ (số ngày)">HN <b>${p.debt_days != null && p.debt_days !== '' ? num(p.debt_days) + 'N' : no}</b></span>`].join(' · '); } } : {}),
       staff: { of: p => p.salesperson_id, group: pc.kind === 'customer' ? 'Nhân viên phụ trách' : 'Người phụ trách' },
       searchFields: [{ key: 'name', label: 'Tên', get: p => p.name }, { key: 'phone', label: 'Điện thoại', get: p => [p.phone, p.contact_phone, p.ship_phone].filter(Boolean) },
         ...(pc.kind === 'customer' ? [{ key: 'code', label: 'Mã khách', get: p => p.code || '' }, { key: 'prov', label: 'Tỉnh (mới hoặc cũ)', get: p => [p.province, p.province_old].filter(Boolean) }, { key: 'contact', label: 'Người liên hệ', get: p => p.contact_name || '' }, { key: 'chanh', label: 'Chành xe', get: p => p.chanh_name || '' }] : []),

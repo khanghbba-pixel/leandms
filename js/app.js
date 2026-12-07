@@ -242,7 +242,8 @@
     let fi = []; try { fi = D.focusItems ? D.focusItems() : []; } catch (e) { fi = []; }
     const tabN = k => D.sum(fi.filter(x => x.tab === k && x.sev !== 'info'), 'n');
     dock.style.gridTemplateColumns = `repeat(${tabs.length},1fr)`;
-    dock.innerHTML = tabs.map((t, i) => `<a href="#/${t.h}" class="${i === on ? 'on' : ''}" ${i === on ? 'aria-current="page"' : ''}>${D.tic(t.i)}${i === 0 && n && on !== 0 ? `<i class="dock-n">${n > 99 ? '99+' : n}</i>` : ''}${t.k && i !== on && tabN(t.k) ? `<i class="dock-n">${tabN(t.k) > 99 ? '99+' : tabN(t.k)}</i>` : ''}<span>${esc(t.t)}</span></a>`).join('');
+    // Bản 1.1.26 (GY-1226-506): mỗi mục một màu (dc0..dc4), mục đang mở có nền màu nhạt
+    dock.innerHTML = tabs.map((t, i) => `<a href="#/${t.h}" class="dc${t.last ? 4 : Math.min(i, 3)} ${i === on ? 'on' : ''}" ${i === on ? 'aria-current="page"' : ''}>${D.tic(t.i)}${i === 0 && n && on !== 0 ? `<i class="dock-n">${n > 99 ? '99+' : n}</i>` : ''}${t.k && i !== on && tabN(t.k) ? `<i class="dock-n">${tabN(t.k) > 99 ? '99+' : tabN(t.k)}</i>` : ''}<span>${esc(t.t)}</span></a>`).join('');
     // Đang ở form sửa / tạo bản ghi thì ẩn nút + để không che nút Lưu
     document.body.classList.toggle('in-form', /\/(moi|\d+)(\/|$|\?)/.test(location.hash));
   }

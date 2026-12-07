@@ -2704,3 +2704,17 @@ tr.dr.is-trial>td:nth-child(2)::before,.ml-row.is-trial .ml-t::before,.kb-card.i
   .nt2-list{margin:0 -4px}
 }
 @media (prefers-reduced-motion:reduce){.nt2-sw i,.nt2-sw i::after{transition:none}}
+/* Bản 1.1.26 (góp ý anh Hai 07/12): màu cho ô Tháng này (GY-1226-509), thanh dưới (506), công nợ trong phiếu thu (504) */
+.mt-c0{--mc:var(--accent)}.mt-c1{--mc:var(--good)}.mt-c2{--mc:var(--orange)}.mt-c3{--mc:var(--indigo)}
+.mt[class*=mt-c]{background:color-mix(in srgb,var(--mc) 10%,var(--surface));box-shadow:inset 3px 0 0 var(--mc),0 0 0 .5px color-mix(in srgb,var(--mc) 30%,transparent)}
+.mt[class*=mt-c] .mt-t{color:color-mix(in srgb,var(--mc) 70%,var(--ink))}
+.mt[class*=mt-c]:active{background:color-mix(in srgb,var(--mc) 18%,var(--surface))}
+@media (max-width:899px){
+  nav.dock .dc0{--dc:var(--accent)}nav.dock .dc1{--dc:var(--good)}nav.dock .dc2{--dc:var(--orange)}nav.dock .dc3{--dc:var(--indigo)}nav.dock .dc4{--dc:var(--gray)}
+  nav.dock a .tic{color:color-mix(in srgb,var(--dc) 75%,var(--muted))}
+  nav.dock a.on{color:var(--dc);background:color-mix(in srgb,var(--dc) 13%,transparent)}
+  nav.dock a.on .tic{color:var(--dc)}
+}
+.pay-bal{font-size:15px;font-weight:600;color:var(--muted)}
+.pay-bal[data-k=no]{color:var(--bad);font-size:17px;font-weight:700;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--bad) 9%,transparent)}
+.pay-bal[data-k=tra-truoc]{color:var(--good);padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--good) 9%,transparent)}
