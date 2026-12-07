@@ -204,8 +204,8 @@
             <label class="field"><span>SL tối đa (Max)</span><input id="kq-max" type="number" min="0" placeholder="Không giới hạn" style="font-size:16px"></label>
             <label class="field"><span>Hình thức KM</span><select id="kq-kind" style="font-size:16px"><option value="chiet_khau">Chiết khấu (%)</option><option value="giam_tien">Giảm tiền (đ)</option><option value="tang_hang">Tặng hàng (SL)</option></select></label>
             <label class="field"><span>Giá trị (<b id="kq-unit">%</b>)</span><input id="kq-val" type="number" min="0" placeholder="0" style="font-size:16px"></label>
-            <label class="field"><span>Từ ngày</span><input id="kq-from" type="date" value="${D.today()}" style="font-size:16px"></label>
-            <label class="field"><span>Đến ngày</span><input id="kq-to" type="date" style="font-size:16px"></label>
+            <label class="field" style="text-align:center"><span>Từ ngày</span><input id="kq-from" type="date" value="${D.today()}" style="font-size:16px;text-align:center"></label>
+            <label class="field" style="text-align:center"><span>Đến ngày</span><input id="kq-to" type="date" value="" style="font-size:16px;text-align:center"></label>
             <label class="field"><span>Đối tượng áp dụng</span><input id="kq-target" value="Tất cả" list="kq-grps" placeholder="Tất cả hoặc DLA, DLB..." style="font-size:16px"></label>
             <label class="field"><span>Đối tượng loại trừ</span><input id="kq-excl" list="kq-grps" placeholder="vd DLE, DA (nếu có)" style="font-size:16px"></label>
           </div>

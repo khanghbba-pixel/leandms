@@ -105,7 +105,7 @@
         <div class="scan-cam" id="scan-cam"><video id="scan-vid" playsinline muted></video><div class="scan-line"></div></div>
         <p class="small muted" id="scan-st">Đang mở camera...</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <label class="btn sm tint">Chọn ảnh QR / Barcode<input type="file" accept="image/*" hidden id="scan-file"></label>
+          <label class="btn sm tint">Chọn ảnh hoặc PDF<input type="file" accept="image/*,.pdf,application/pdf" hidden id="scan-file"></label>
           <span class="small muted">Hoặc dán ảnh (Ctrl+V / Cmd+V) trực tiếp vào khung này</span>
         </div>
         <label class="field"><span>Hoặc nhập / dán mã phiếu, SKU, link</span><input name="code" id="scan-in" placeholder="vd SO00123, PX00172, GY-1226-501..." autocomplete="off" style="font-size:16px"></label>
@@ -116,6 +116,19 @@
         mo.observe(document.getElementById('modal'), { childList: true });
         const scanImageFile = async file => {
           if (!file) return;
+          if (/pdf/i.test(file.type) || /\.pdf$/i.test(file.name || '')) {
+            try {
+              st.textContent = 'Đang đọc mã phiếu trong file PDF...';
+              const raw = new TextDecoder('latin1').decode(await file.arrayBuffer());
+              const m = raw.match(/\b(LDMS-[A-Z0-9]+-\d+|(?:DH|BG|PO|PX|PN|PT|PC|BH)\d{4,}|GY-\d{4}-\d+)\b/i);
+              if (m && openFound(m[1])) return;
+              st.textContent = 'Không tìm thấy mã phiếu dạng chữ trong PDF (nếu PDF là ảnh scan, anh chụp ảnh mã vạch rồi dán Ctrl+V vào đây nhé).';
+              D.toast('Chưa đọc được mã từ file PDF này', 'bad');
+            } catch (_) {
+              st.textContent = 'Không đọc được file PDF.';
+            }
+            return;
+          }
           if (!('BarcodeDetector' in window)) {
             st.textContent = 'Trình duyệt này chưa hỗ trợ đọc mã từ ảnh. Anh nhập mã phiếu vào ô bên dưới nhé.';
             return D.toast('Trình duyệt chưa hỗ trợ đọc mã từ ảnh', 'bad');
