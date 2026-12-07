@@ -82,6 +82,7 @@ Cần Node 20 trở lên.
 
 ## Quy ước phát triển
 
+- Làm việc và kiểm thử đầy đủ trên máy (local) trước, đạt hết kiểm thử rồi mới commit và push lên `main` để phát hành (deploy). Không sửa hoặc phát hành từ bản sao thiếu tệp hướng dẫn và kiểm thử trên GitHub khi đã có thư mục làm việc trên máy.
 - Đánh số bản `1.1.x`, mỗi lần phát hành tăng số cuối. Sửa cùng lúc `VERSION` trong `sw.js` và mọi `?v=` trong `index.html`.
 - Tiêu đề commit bắt đầu bằng số bản, kể thay đổi bằng lời người dùng.
 - File SQL mới: đánh số tiếp theo, ghi ở dòng đầu chạy sau file nào; viết để chạy lại được. File nào tạo bảng hoặc hàm `security definer` thì cuối file gọi `select public.trial_setup();` để bảng mới có chế độ dùng thử.
