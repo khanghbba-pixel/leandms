@@ -86,12 +86,18 @@
   function periodRange(p) {
     const t = new Date(); const to = D.ymd(t);
     const back = n => { const d = new Date(t); d.setDate(d.getDate() - n); return D.ymd(d); };
+    if (p === 'hom-nay') return { from: to, to, unit: 'day' };
+    if (p === 'tuan') { const d = new Date(t); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return { from: D.ymd(d), to, unit: 'day' }; }
+    if (p === 'tuan-truoc') { const d = new Date(t); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 7); const e = new Date(d); e.setDate(e.getDate() + 6); return { from: D.ymd(d), to: D.ymd(e), unit: 'day' }; }
     if (p === '7') return { from: back(6), to, unit: 'day' };
     if (p === '30') return { from: back(29), to, unit: 'day' };
     if (p === 'thang') return { from: D.ymd(new Date(t.getFullYear(), t.getMonth(), 1)), to, unit: 'day' };
     if (p === 'thang-truoc') return { from: D.ymd(new Date(t.getFullYear(), t.getMonth() - 1, 1)), to: D.ymd(new Date(t.getFullYear(), t.getMonth(), 0)), unit: 'day' };
+    if (p === 'quy') { const qm = Math.floor(t.getMonth() / 3) * 3; return { from: D.ymd(new Date(t.getFullYear(), qm, 1)), to, unit: 'month' }; }
+    if (p === 'quy-truoc') { const qm = Math.floor(t.getMonth() / 3) * 3; return { from: D.ymd(new Date(t.getFullYear(), qm - 3, 1)), to: D.ymd(new Date(t.getFullYear(), qm, 0)), unit: 'month' }; }
     if (p === '90') return { from: back(89), to, unit: 'week' };
     if (p === 'nam') return { from: `${t.getFullYear()}-01-01`, to, unit: 'month' };
+    if (p === 'nam-truoc') { const y = t.getFullYear() - 1; return { from: `${y}-01-01`, to: `${y}-12-31`, unit: 'month' }; }
     const all = [...D.S.orders, ...D.S.purchases].map(o => o.order_date);
     const min = all.reduce((m, d) => (d < m ? d : m), to);
     return { from: min.slice(0, 7) + '-01', to, unit: 'month' };
@@ -118,7 +124,7 @@
     if (unit === 'day') { const m = Object.fromEntries(bs.map((b, i) => [b.k, i])); return date => m[date.slice(0, 10)]; }
     return date => { let idx; for (let i = 0; i < bs.length; i++) if (bs[i].k <= date.slice(0, 10)) idx = i; return idx; };
   }
-  D.PERIODS = [['7', '7 ngày'], ['30', '30 ngày'], ['thang', 'Tháng này'], ['thang-truoc', 'Tháng trước'], ['90', '90 ngày'], ['nam', 'Năm nay'], ['tat-ca', 'Tất cả']];
+  D.PERIODS = [['hom-nay', 'Hôm nay'], ['tuan', 'Tuần này'], ['tuan-truoc', 'Tuần trước'], ['thang', 'Tháng này'], ['thang-truoc', 'Tháng trước'], ['quy', 'Quý này'], ['quy-truoc', 'Quý trước'], ['nam', 'Năm này'], ['nam-truoc', 'Năm trước'], ['tat-ca', 'Khoảng thời gian']];
 
   // ---------- Phễu: các bước nối tiếp, 1 sắc xanh đậm dần về đáy (thứ bậc), nhãn số trực tiếp ----------
   // stages: [{label, n, v, href}]; metric 'n' (số đơn) hoặc 'v' (giá trị)

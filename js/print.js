@@ -75,11 +75,11 @@
     document.body.classList.add('print-page'); fire();
   };
 
-  const head = () => { const c = D.company(); return `<header class="pr-co"><div><b>${esc(c.name)}</b>${c.address ? `<span>${esc(c.address)}</span>` : ''}<span>${[c.phone && 'Điện thoại: ' + esc(c.phone), c.tax && 'Mã số thuế: ' + esc(c.tax)].filter(Boolean).join(' · ')}</span></div></header>`; };
+  const head = () => { const c = D.company(), coName = S.settings?.company?.name || ''; return `<header class="pr-co"><div>${coName ? `<b>${esc(coName)}</b>` : ''}${c.address ? `<span>${esc(c.address)}</span>` : ''}<span>${[c.phone && 'Điện thoại: ' + esc(c.phone), c.tax && 'Mã số thuế: ' + esc(c.tax)].filter(Boolean).join(' · ')}</span></div></header>`; };
   const info = pairs => `<dl class="pr-info">${pairs.filter(p => p && p[1]).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
   const party = (label, name, lines) => `<div class="pr-party"><span>${esc(label)}</span><b>${esc(name || '')}</b>${lines.filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('')}</div>`;
   const signs = names => `<div class="pr-sign">${names.map(n => `<div><b>${esc(n)}</b><span>(Ký, ghi rõ họ tên)</span></div>`).join('')}</div>`;
-  const foot = () => `<footer class="pr-foot">In từ LeanDMS lúc ${D.fmtDT(new Date().toISOString())}</footer>`;
+  const foot = () => '';
   const skuOf = id => S.products.find(p => p.id === id)?.sku || '';
 
   // ---- Báo giá / Đơn bán / Đơn mua ----
@@ -106,7 +106,7 @@
         <div class="pr-tot">${hasDisc ? tot('Tiền hàng theo giá niêm yết', list) + tot('Chiết khấu dòng hàng', -(list - Number(o.subtotal))) : ''}${tot('Tiền hàng', o.subtotal)}
           ${Number(o.discount) ? tot('Chiết khấu đơn', -Number(o.discount)) : ''}${Number(o.shipping_fee) ? tot('Phí vận chuyển', o.shipping_fee) : ''}
           ${Number(o.vat_amount) ? tot(`Thuế GTGT${Number(o.vat_rate) ? ' ' + num(o.vat_rate) + '%' : ''}`, o.vat_amount) : ''}${tot('Tổng cộng', o.total, 'sum')}
-          ${ps && ps.paid ? tot(thu ? 'Đã thu' : 'Đã trả', ps.paid) + tot(thu ? 'Còn phải thu' : 'Còn phải trả', ps.left) : ''}</div></div>
+          ${ps && ps.paid ? tot(thu ? 'Đã thu' : 'Đã trả', ps.paid) + tot(thu ? 'Nợ còn lại phải thu' : 'Còn phải trả', ps.left) : ''}</div></div>
       <p class="pr-words">Bằng chữ: <i>${esc(D.moneyWords(o.total))}</i></p>
       ${quote ? '<p class="pr-words">Báo giá có hiệu lực 7 ngày kể từ ngày báo giá, trừ khi có thoả thuận khác.</p>' : ''}
       ${signs(thu ? ['Khách hàng', 'Người giao hàng', 'Người lập'] : ['Nhà cung cấp', 'Người nhận hàng', 'Người lập'])}${foot()}`);
@@ -152,18 +152,18 @@
     const body = o.docs.map(d => {
       const its = (d.items || []).slice().sort((a, b) => (a.line_no || 0) - (b.line_no || 0));
       const extra = [Number(d.discount) ? ['Chiết khấu đơn', -Number(d.discount)] : null, Number(d.shipping_fee) ? ['Phí vận chuyển', Number(d.shipping_fee)] : null, Number(d.vat_amount) ? ['Thuế GTGT', Number(d.vat_amount)] : null].filter(Boolean);
-      return `<tr class="pr-sumrow"><td colspan="2" class="pr-cs"></td><td colspan="4"><b>${esc(d.code)}</b> · ${fmtDate(d.order_date)}</td><td class="r"><b>${num(d.total)}</b></td></tr>`
-        + its.map(i => `<tr><td class="c">${++n}</td><td>${esc(skuOf(i.product_id))}</td><td>${esc(i.product_name)}</td><td class="c">${esc(i.unit || '')}</td><td class="r">${num(i.qty)}</td><td class="r">${num(Math.round(D.lineAmt(i) / (Number(i.qty) || 1)))}</td><td class="r">${num(D.lineAmt(i))}</td></tr>`).join('')
-        + extra.map(([k, v]) => `<tr class="pr-x"><td colspan="2" class="pr-cs"></td><td colspan="4">${esc(k)}</td><td class="r">${num(v)}</td></tr>`).join('');
+      return `<tr class="pr-sumrow"><td colspan="2" class="pr-cs"></td><td colspan="4"><b>${esc(d.code)}</b> · ${fmtDate(d.order_date)}</td><td>${esc(d.note || '')}</td><td class="r"><b>${num(d.total)}</b></td></tr>`
+        + its.map(i => `<tr><td class="c">${++n}</td><td>${esc(skuOf(i.product_id))}</td><td>${esc(i.product_name)}</td><td class="c">${esc(i.unit || '')}</td><td class="r">${num(i.qty)}</td><td class="r">${num(Math.round(D.lineAmt(i) / (Number(i.qty) || 1)))}</td><td>${esc(i.note || '')}</td><td class="r">${num(D.lineAmt(i))}</td></tr>`).join('')
+        + extra.map(([k, v]) => `<tr class="pr-x"><td colspan="2" class="pr-cs"></td><td colspan="5">${esc(k)}</td><td class="r">${num(v)}</td></tr>`).join('');
     }).join('');
     return `${head()}
       <div class="pr-toa-h"><h1>TOA HÀNG</h1><b>${esc(o.period)}</b></div>
       <div class="pr-top">${party('Khách hàng', p.name, [p.address, p.phone && 'Điện thoại: ' + p.phone, p.tax_code && 'Mã số thuế: ' + p.tax_code])}</div>
       ${nv ? `<p class="pr-pt">Phụ trách: ${esc(nv)}</p>` : ''}
-      <table class="pr-tbl pr-toa"><thead><tr><th class="c">STT</th><th>Mã hàng</th><th>Tên hàng</th><th class="c">ĐVT</th><th class="r">SL</th><th class="r">Đơn giá</th><th class="r">Thành tiền</th></tr></thead>
-        <tbody>${body || '<tr><td colspan="7">Không có đơn bán trong kỳ.</td></tr>'}</tbody></table>
-      <div class="pr-bot"><div class="pr-note"><p>${num(o.docs.length)} đơn, ${num(n)} dòng hàng. Đơn giá đã trừ chiết khấu dòng.</p></div>
-        <div class="pr-tot">${tot('Tiền hàng trong kỳ', goods)}${tot('Nợ cũ trước kỳ', o.open)}${tot('Cộng', goods + o.open)}${o.paid ? tot('Đã thu trong kỳ', -o.paid) : ''}${tot(o.close >= 0 ? 'Còn phải thu' : 'Khách trả trước', Math.abs(o.close), 'sum')}</div></div>
+      <table class="pr-tbl pr-toa"><thead><tr><th class="c">STT</th><th>Mã hàng</th><th>Tên hàng</th><th class="c">ĐVT</th><th class="r">SL</th><th class="r">Đơn giá</th><th>Ghi chú</th><th class="r">Thành tiền</th></tr></thead>
+        <tbody>${body || '<tr><td colspan="8">Không có đơn bán trong kỳ.</td></tr>'}</tbody></table>
+      <div class="pr-bot"><div class="pr-note"></div>
+        <div class="pr-tot">${tot('Tiền hàng trong kỳ', goods)}${tot('Nợ cũ trước kỳ', o.open)}${tot('Cộng', goods + o.open)}${o.paid ? tot('Đã thu trong kỳ', -o.paid) : ''}${tot(o.close >= 0 ? 'Tổng nợ' : 'Khách trả trước', Math.abs(o.close), 'sum')}</div></div>
       <p class="pr-words">Bằng chữ: <i>${esc(D.moneyWords(Math.abs(o.close)))}</i></p>
       ${signs(['Khách hàng', 'Người giao hàng', 'Người lập'])}${foot()}`;
   };

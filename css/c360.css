@@ -107,14 +107,17 @@ a.ctl-card:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 }
 
 /* Bản 1.1.8 (GY-1226-014): form ghi nhận thị trường chia 3 bước, mỗi sản phẩm 1 thẻ, nhãn luôn hiện */
-.mk-step{grid-column:1 / -1;font-weight:600;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.02em;margin-top:6px}
+.mk-step{grid-column:1 / -1;font-weight:700;font-size:13px;color:var(--accent);text-transform:uppercase;letter-spacing:.02em;margin-top:8px;padding:6px 10px;border-left:3px solid var(--accent);border-radius:8px;background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.mk-step.mk-s2{color:var(--good);border-left-color:var(--good);background:color-mix(in srgb,var(--good) 8%,transparent)}
+.mk-step.mk-s3{color:var(--warn);border-left-color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,transparent)}
+.mk-step.mk-s4{color:var(--indigo);border-left-color:var(--indigo);background:color-mix(in srgb,var(--indigo) 8%,transparent)}
 .mk-step small{text-transform:none;letter-spacing:0;font-weight:400}
 .mk-lines{display:flex;flex-direction:column;gap:8px;margin:2px 0 8px}
 .mk-ln{border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--card,transparent)}
 .mk-l1{display:flex;align-items:center;gap:8px}
 .mk-l1 .mk-no{flex:none;min-width:18px;text-align:center}
 .mk-l1 input{flex:1;min-width:0;font-weight:600}
-.mk-l2{display:grid;grid-template-columns:1fr 1.4fr;gap:8px}
+.mk-l2{display:grid;grid-template-columns:1.25fr .9fr .9fr;gap:8px}
 .mk-f{display:flex;flex-direction:column;gap:4px;min-width:0}
 .mk-f>span{font-size:12px;color:var(--muted)}
 .mk-f input,.mk-f select{width:100%;min-width:0}
