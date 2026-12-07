@@ -80,6 +80,9 @@ body.gy-on .gy-root *{-webkit-user-select:text;user-select:text}
 .gy-rep b{font-size:13.5px}
 .gy-rep span{color:var(--muted);font-size:12px}
 .gy-rep p{margin:2px 0 0;white-space:pre-wrap;word-break:break-word}
+.gy-chat{margin-top:12px}
+.gy-chat-f{display:flex;gap:8px;align-items:flex-end;margin-top:12px}
+.gy-chat-f textarea{flex:1;min-height:48px;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;resize:vertical}
 .gy-rbox input{flex:1}
 
 

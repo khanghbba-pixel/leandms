@@ -539,9 +539,12 @@
           ${canEdit ? `<label class="btn sm gy-add">${CLIP}<span>Thêm ảnh, tệp</span><input type="file" multiple hidden></label>` : ''}</section>
         <section class="card"><h3>${st === 'tu_choi' ? 'Lý do không duyệt' : 'Kết quả'}</h3>
           ${st !== 'moi' ? resultHtml(f) : '<p class="gy-note gy-empty">Chưa thực hiện. Khi làm xong, kết quả ghi ở đây: hiện trạng, người dùng muốn gì, đã sửa thế nào, có từ bản nào.</p>'}
-          ${st === 'moi' && d.note ? `<p class="gy-note"><b>Ghi chú:</b> ${esc(d.note)}</p>` : ''}
-          ${rs.length ? `<h3 class="gy-h3">Trao đổi trước đây</h3><div class="gy-replies">${rs.map(repHtml).join('')}</div>` : ''}</section>
+          ${st === 'moi' && d.note ? `<p class="gy-note"><b>Ghi chú:</b> ${esc(d.note)}</p>` : ''}</section>
       </div>
+      <section class="card gy-chat"><h3>Trao đổi</h3>
+        ${rs.length ? `<div class="gy-replies">${rs.map(repHtml).join('')}</div>` : '<p class="gy-note gy-empty">Chưa có trao đổi. Nhắn bên dưới để hỏi thêm hoặc bổ sung thông tin.</p>'}
+        <form class="gy-chat-f"><textarea name="msg" rows="2" maxlength="2000" placeholder="Nhắn trao đổi hoặc bổ sung thông tin..."></textarea><button type="submit" class="btn primary sm">Gửi</button></form>
+      </section>
       <details class="card gy-more"><summary>Nhật ký</summary><ol class="gy-log">${(f.log || []).map(l => `<li><b>${esc(ev(l))}</b><span>${esc(l.name || nameOf(l.by))} · ${esc(D().fmtDT(l.at))}</span></li>`).join('')}
         ${st !== 'moi' ? `<li><b>Trợ lý nhắn ${esc(author(f))}</b><span>${f.seen_at && f.seen_at >= f.status_at ? 'đã đọc lúc ' + esc(D().fmtDT(f.seen_at)) : 'chưa đọc'}</span></li>` : ''}</ol>
         ${mgr || canEdit ? '<button type="button" class="gy-link danger" data-rmfb>Xoá góp ý</button>' : ''}</details>`;
@@ -559,6 +562,13 @@
     $('[data-delall]')?.addEventListener('click', async () => { if (await D().confirm('Xoá hết tệp đính kèm?', 'Mô tả và kết quả vẫn giữ. Không lấy lại tệp được.', 'Xoá tệp')) act(() => api.dropFiles(f, f.files.map(i => i.path + '|' + i.name)), 'Đã xoá tệp'); });
     $('[data-rmfb]')?.addEventListener('click', async () => {
       if (await D().confirm(`Xoá góp ý ${esc(code)}?`, 'Xoá cả tệp và nhật ký. Không lấy lại được.', 'Xoá')) { try { await api.remove(f); D().toast('Đã xoá góp ý'); await load(true); location.hash = '#/gop-y'; } catch (e) { D().toast(vi(e), 'bad'); } }
+    });
+    const cf = $('.gy-chat-f');
+    cf?.msg?.addEventListener('keydown', e => { if (isSend(e)) { e.preventDefault(); cf.requestSubmit(); } });
+    cf?.addEventListener('submit', e => {
+      e.preventDefault();
+      const b = clean(cf.msg.value); if (!b) { cf.msg.focus(); return; }
+      act(async () => { await api.reply(f.id, b); await load(true); }, 'Đã gửi trao đổi');
     });
     $('[data-edit]')?.addEventListener('click', () => D().sheet({ title: `Sửa góp ý ${esc(code)}`, body: `<label class="field"><span>Nội dung</span><textarea name="b" rows="5" maxlength="4000">${esc(f.body)}</textarea></label>`,
       onOpen: fm => { fm.addEventListener('keydown', e => { if (isSend(e)) { e.preventDefault(); fm.requestSubmit(); } }); },
