@@ -16,7 +16,7 @@
   const DAYS = 7, DEMO_K = 'leandms-gopy', PURGE_K = 'leandms-gopy-don', BAO_K = 'leandms-gopy-bao', BUCKET = 'gop-y';
   const MAX_FILE = 10 * 1024 * 1024, MAX_DEMO = 1.5 * 1024 * 1024, MAX_FILES = 6;
   const ST = { moi: 'Yêu cầu', duyet: 'Tiếp nhận', cho_xac_nhan: 'Cần xác nhận', nguoi_dung_phan_hoi: 'Người dùng phản hồi', da_lam: 'Hoàn thành', tu_choi: 'Từ chối' };
-  const STC = { moi: 'var(--accent)', duyet: 'var(--indigo)', cho_xac_nhan: 'var(--warn)', nguoi_dung_phan_hoi: 'var(--good)', da_lam: 'var(--good)', tu_choi: 'var(--gray)' };
+  const STC = { moi: 'var(--gray)', duyet: 'var(--indigo)', cho_xac_nhan: 'var(--warn)', nguoi_dung_phan_hoi: 'var(--accent)', da_lam: 'var(--good)', tu_choi: 'var(--gray)' };
   const isOpen = s => s === 'moi' || s === 'duyet' || s === 'cho_xac_nhan' || s === 'nguoi_dung_phan_hoi';
   const KIND = { giao_dien: 'Giao diện, bố cục', truong: 'Trường dữ liệu (thêm, sửa, bỏ ô)', logic: 'Logic nghiệp vụ, công thức', in_bao_cao: 'Bản in, báo cáo, xuất file', loi: 'Sửa lỗi', quyen: 'Phân quyền', du_lieu: 'Dữ liệu (nhập, sửa số liệu)', khac: 'Khác' };
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

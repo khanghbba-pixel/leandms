@@ -209,9 +209,9 @@ body.printing .gy-root,body.print-page .gy-root{display:none!important}
 .gy-bar-track i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--accent)}
 .gy-bar-track i.s-da_lam{background:var(--good)}
 .gy-bar-track i.s-cho_xac_nhan{background:#d97706}
-.gy-bar-track i.s-nguoi_dung_phan_hoi{background:#7c3aed}
+.gy-bar-track i.s-nguoi_dung_phan_hoi{background:var(--accent)}
 .gy-bar-track i.s-duyet{background:#2563eb}
-.gy-bar-track i.s-moi{background:#0ea5e9}
+.gy-bar-track i.s-moi{background:var(--gray)}
 .gy-bar-track i.s-tu_choi{background:var(--gray)}
 .gy-bar-track i.s-tot{background:#cbd5e1}
 .gy-bar-track i.s-score{background:linear-gradient(90deg,#7c3aed,#2563eb)}

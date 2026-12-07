@@ -177,6 +177,7 @@
             ${pending || isNew ? `<label class="frow"><span>Ngày dự kiến</span><span class="fval"><input name="pick_date" type="date" value="${esc(p.pick_date || D.today())}" ${dis}></span></label>`
               : `<div class="frow"><span>Ngày ghi sổ</span><span class="fval ro-val">${p.done_at ? D.fmtDT(p.done_at) : fmtDate(p.pick_date)}</span></div>`}
             <label class="frow"><span>${p.type === 'nhap' ? 'Nhà cung cấp / người giao' : 'Đối tác / người nhận'}</span><span class="fval"><input name="partner_name" value="${esc(p.partner_name || '')}" placeholder="Không bắt buộc" ${dis}></span></label>
+            ${(() => { const ord = p.src_type === 'order' ? S.orders.find(x => x.id === p.src_id) : null; const cus = ord ? S.customers.find(x => x.id === ord.partner_id) : null; return ord ? `<div class="frow"><span>SĐT khách</span><span class="fval ro-val">${esc(cus?.phone || 'Chưa có')}</span></div><div class="frow"><span>Điểm giao</span><span class="fval ro-val">${esc(ord.delivery_address || cus?.address || 'Chưa có')}</span></div><div class="frow"><span>NV bán hàng</span><span class="fval ro-val">${esc(D.nameOf(D.salesOf?.(ord) || ord.salesperson_id) || 'Chưa giao')}</span></div>${ord.note ? `<div class="frow"><span>Ghi chú đơn</span><span class="fval ro-val">${esc(ord.note)}</span></div>` : ''}` : ''; })()}
             ${!isNew ? `<div class="frow"><span>Người tạo</span><span class="fval ro-val">${esc(D.nameOf(p.created_by))}</span></div>` : ''}
             ${!isNew && p.updated_at ? `<div class="frow"><span>Sửa lần cuối</span><span class="fval ro-val">${D.fmtDT(p.updated_at)}</span></div>` : ''}
             <label class="frow"><span>Ghi chú</span><span class="fval"><textarea name="note" rows="2" ${dis} placeholder="${p.type === 'xuat' ? 'Hàng lỗi, tặng khách...' : 'Tồn đầu kỳ, hàng mẫu được tặng...'}">${esc(p.note || '')}</textarea></span></label>
@@ -186,7 +187,7 @@
         <div class="split-r">
           <nav class="ftabs" role="tablist">
             <button type="button" data-tab="lines">Dòng hàng<span class="c">${p.items.length || ''}</span></button>
-            ${!isNew ? `<button type="button" data-tab="ops">Chi tiết thao tác<span class="c">${nOps || ''}</span></button><button type="button" data-tab="chat">Trao đổi<span class="c">${nChat || ''}</span></button>` : ''}
+            ${!isNew ? `<button type="button" data-tab="chat">Trao đổi<span class="c">${nChat || ''}</span></button>` : ''}
           </nav>
           <div class="card fpanel" data-panel="lines">
             ${editable ? `<div class="li-head pk"><span>Sản phẩm</span><span>SL</span>${p.type === 'nhap' ? '<span>Giá vốn / đơn vị</span>' : '<span></span>'}<span style="text-align:right">Tồn hiện tại</span><span></span></div>
@@ -195,7 +196,7 @@
                 ${p.items.map(i => `<tr><td>${i.product_id ? `<a href="#/san-pham/${i.product_id}">${esc(i.product_name)}</a>` : esc(i.product_name)}<small>${esc(i.unit || '')}</small></td><td class="r"><b>${p.type === 'nhap' ? '+' : p.type === 'xuat' ? '-' : ''}${num(i.qty)}</b></td><td class="r muted">${i.product_id ? num(D.calc.qty(i.product_id)) : ''}</td><td class="r cc muted">${money(costOf(i))}</td><td class="r cc">${money(i.qty * costOf(i))}</td></tr>`).join('')}
               </tbody></table></div>`}
           </div>
-          ${!isNew ? '<div class="card fpanel" data-panel="ops" hidden></div><div class="card fpanel" data-panel="chat" hidden><div id="chat"></div></div>' : ''}
+          ${!isNew ? '<div class="card fpanel" data-panel="chat" hidden><div id="chat"></div></div>' : ''}
         </div>
       </form>`;
     // Tab bên phải
@@ -275,6 +276,10 @@
       if (dirty && !(await save())) return;
       if (D.opsDirty && !(await D.opsDirty())) return;
       const live = S.pickings.find(x => x.id === p.id) || p;
+      if (p.type === 'xuat' && !(S.messages || []).some(m => m.model === 'picking' && m.res_id === p.id && m.values?.files?.length)) {
+        D.toast('Cần đính kèm ảnh phiếu giao nhận có ký của KH hoặc chành xe trong tab Trao đổi trước khi Hoàn tất', 'bad');
+        showTab('chat'); return;
+      }
       if (!(await D.confirm(p.type === 'nhap' ? 'Nhập kho?' : noi ? 'Chuyển kho?' : 'Xuất kho?', `${p.type === 'nhap' ? 'Cộng' : noi ? 'Chuyển' : 'Trừ'} ${num(sum(live.items, 'qty'))} đơn vị ${p.type === 'nhap' ? 'vào' : noi ? 'giữa các vị trí trong' : 'khỏi'} tồn kho${linked ? ` và chuyển ${p.src_code} sang "${cfg.STATUS[cfg.stockOn[0]].label}"` : ''}. Phiếu đã ghi sổ không sửa được.`, 'Xác nhận', false))) return;
       if (await D.attempt(() => D.Store.pickingAction(p.id, 'validate'), `${p.code}: đã ${p.type === 'nhap' ? 'nhập' : noi ? 'chuyển' : 'xuất'} kho`)) await D.refresh(true);
       D.route();

@@ -178,25 +178,119 @@
       else acts.push('<button type="button" class="btn" data-pst="dang_chay">Mở lại</button>');
       acts.push('<button type="button" class="btn danger" data-pdel>Xoá</button>');
     }
-    const kmFunnel = isNew && km ? `<div class="card" style="margin-bottom:12px;padding:12px 14px">
-      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px">
-        <span><b>Nhập nhiều CTKM cùng lúc:</b> điền từng dòng chạy ra bảng bên dưới, dán từ Google Sheet hoặc nạp file Excel.</span>
-        <span style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn sm" id="km-tpl">Tải Excel mẫu</button><label class="btn sm tint">Nạp từ Excel<input type="file" accept=".xlsx,.xls,.csv" hidden id="km-xls"></label><button type="button" class="btn sm" id="km-gs">Dán Google Sheet</button></span>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:8px" id="km-qform">
-        <input id="kq-name" placeholder="Tên CTKM *" style="font-size:16px">
-        <select id="kq-apply" style="font-size:16px"><option value="brand">Theo Brand</option><option value="categ">Theo Danh mục</option></select>
-        <input id="kq-obj" placeholder="Tên Brand / Danh mục" style="font-size:16px" list="kq-objs">
-        <select id="kq-kind" style="font-size:16px"><option value="chiet_khau">Chiết khấu (%)</option><option value="giam_tien">Giảm tiền (đ)</option><option value="tang_hang">Tặng hàng</option></select>
-        <input id="kq-val" type="number" min="0" placeholder="Giá trị (% hoặc đ)" style="font-size:16px">
-        <button type="button" class="btn sm primary" id="kq-add">+ Thêm vào bảng</button>
-      </div>
-      <datalist id="kq-objs">${[...S.brands.map(b => b.name), ...S.product_categories.map(c => c.name)].map(x => `<option value="${esc(x)}">`).join('')}</datalist>
-      <div id="km-tbl"></div>
-    </div>` : '';
+    if (isNew && km) {
+      const kmRows = [];
+      const nextKmCode = i => nextCode('KM').replace(/\d+$/, m => String(Number(m) + i).padStart(m.length, '0'));
+      v.innerHTML = `<div class="bc"><a href="#/chuong-trinh">Chương trình bán hàng</a><span>/</span><b>${esc(FORM_T.km)}</b></div>
+        <div class="page-head"><div><h1>Tạo CTKM nhóm sản phẩm</h1><p class="sub">Nhập từng dòng vào bảng bên dưới để chỉnh sửa trực tiếp, hoặc tải mẫu / nạp từ Excel, Google Sheet.</p></div>
+          <div class="acts"><button type="button" class="btn sm" id="km-tpl">Tải mẫu Excel</button><label class="btn sm tint">Nạp Excel<input type="file" accept=".xlsx,.xls,.csv" hidden id="km-xls"></label><button type="button" class="btn sm" id="km-gs">Dán Google Sheet</button></div></div>
+        <div class="card" style="margin-bottom:14px;padding:14px 16px">
+          <h3 style="margin:0 0 10px;font-size:15px">1. Nhập dòng CTKM</h3>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px" id="km-qform">
+            <label class="field"><span>Mã CTKM</span><input id="kq-code" value="${esc(nextKmCode(0))}" style="font-size:16px"></label>
+            <label class="field"><span>Tên CTKM *</span><input id="kq-name" placeholder="vd KM Pin M21 tháng 12" style="font-size:16px"></label>
+            <label class="field"><span>Áp dụng</span><select id="kq-apply" style="font-size:16px"><option value="brand">Theo Brand</option><option value="categ">Theo Danh mục</option></select></label>
+            <label class="field"><span>Brand / Danh mục</span><input id="kq-obj" placeholder="Chọn hoặc gõ tên" style="font-size:16px" list="kq-objs"></label>
+            <label class="field"><span>Hình thức</span><select id="kq-kind" style="font-size:16px"><option value="chiet_khau">Chiết khấu (%)</option><option value="giam_tien">Giảm tiền (đ)</option><option value="tang_hang">Tặng hàng</option></select></label>
+            <label class="field"><span>Giá trị (% hoặc đ)</span><input id="kq-val" type="number" min="0" placeholder="0" style="font-size:16px"></label>
+            <label class="field"><span>Từ ngày</span><input id="kq-from" type="date" value="${D.today()}" style="font-size:16px"></label>
+            <label class="field"><span>Đến ngày</span><input id="kq-to" type="date" style="font-size:16px"></label>
+          </div>
+          <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn primary" id="kq-add">+ Thêm vào bảng CT</button></div>
+          <datalist id="kq-objs">${[...S.brands.map(b => b.name), ...S.product_categories.map(c => c.name)].map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+        </div>
+        <div class="card" style="padding:14px 16px"><h3 style="margin:0 0 10px;font-size:15px">2. Bảng CTKM đang soạn <span class="muted small" style="font-weight:400">(sửa trực tiếp trong bảng)</span></h3><div id="km-tbl"><p class="muted small">Chưa có dòng nào. Nhập ở trên hoặc nạp từ Excel / Google Sheet.</p></div></div>`;
+      const renderKmTbl = () => {
+        const box = $('#km-tbl', v);
+        if (!kmRows.length) { box.innerHTML = '<p class="muted small">Chưa có dòng nào. Nhập ở trên hoặc nạp từ Excel / Google Sheet.</p>'; return; }
+        box.innerHTML = `<div class="tbl-wrap" style="margin:8px 0"><table class="tbl"><thead><tr><th>Mã CTKM</th><th>Tên CTKM</th><th>Áp dụng</th><th>Đối tượng</th><th>Hình thức</th><th>Giá trị</th><th>Từ ngày</th><th>Đến ngày</th><th></th></tr></thead><tbody>${kmRows.map((r, i) => `
+          <tr data-ki="${i}">
+            <td><input data-kf="code" value="${esc(r.code)}" style="min-width:74px;font-size:14px"></td>
+            <td><input data-kf="name" value="${esc(r.name)}" style="min-width:160px;font-size:14px"></td>
+            <td><select data-kf="apply" style="font-size:14px"><option value="brand" ${r.apply === 'brand' ? 'selected' : ''}>Brand</option><option value="categ" ${r.apply === 'categ' ? 'selected' : ''}>Danh mục</option></select></td>
+            <td><input data-kf="obj" value="${esc(r.obj)}" list="kq-objs" style="min-width:110px;font-size:14px"></td>
+            <td><select data-kf="kind" style="font-size:14px"><option value="chiet_khau" ${r.kind === 'chiet_khau' ? 'selected' : ''}>Chiết khấu %</option><option value="giam_tien" ${r.kind === 'giam_tien' ? 'selected' : ''}>Giảm tiền</option><option value="tang_hang" ${r.kind === 'tang_hang' ? 'selected' : ''}>Tặng hàng</option></select></td>
+            <td><input data-kf="val" type="number" min="0" value="${Number(r.val || 0)}" style="width:84px;text-align:right;font-size:14px"></td>
+            <td><input data-kf="from_date" type="date" value="${esc(r.from_date || '')}" style="font-size:14px"></td>
+            <td><input data-kf="to_date" type="date" value="${esc(r.to_date || '')}" style="font-size:14px"></td>
+            <td><button type="button" class="btn sm" data-krm="${i}">Xoá</button></td>
+          </tr>`).join('')}</tbody></table></div>
+          <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+            <button type="button" class="btn" id="km-exp">Xuất bảng ra Excel</button>
+            <button type="button" class="btn primary" id="km-saveall">Lưu tất cả (${kmRows.length} CTKM)</button>
+          </div>`;
+        box.querySelectorAll('[data-kf]').forEach(el => {
+          el.onchange = () => { const i = Number(el.closest('tr').dataset.ki), k = el.dataset.kf; kmRows[i][k] = k === 'val' ? Number(el.value || 0) : el.value.trim(); };
+        });
+        box.querySelectorAll('[data-krm]').forEach(b => { b.onclick = () => { kmRows.splice(Number(b.dataset.krm), 1); renderKmTbl(); }; });
+        $('#km-exp', box)?.addEventListener('click', () => {
+          if (!window.XLSX) return D.toast('Chưa tải được thư viện Excel', 'bad');
+          const ws = window.XLSX.utils.json_to_sheet(kmRows.map(r => ({ 'Mã CTKM': r.code, 'Tên CTKM': r.name, 'Áp dụng (brand/categ)': r.apply, 'Tên đối tượng': r.obj, 'Hình thức (chiet_khau/giam_tien/tang_hang)': r.kind, 'Giá trị (% hoặc đ)': r.val, 'Từ ngày': r.from_date, 'Đến ngày': r.to_date })));
+          const wb = window.XLSX.utils.book_new(); window.XLSX.utils.book_append_sheet(wb, ws, 'CTKM');
+          window.XLSX.writeFile(wb, 'bang-ctkm-nhom-sp.xlsx');
+        });
+        $('#km-saveall', box)?.addEventListener('click', async () => {
+          if (kmRows.some(r => !r.name)) return D.toast('Tên CTKM không được để trống', 'bad');
+          let n = 0;
+          for (const r of kmRows) {
+            const obj = r.obj.toLowerCase();
+            const brand_id = r.apply === 'brand' ? (S.brands.find(b => b.name.toLowerCase() === obj)?.id || null) : null;
+            const categ_id = r.apply === 'categ' ? (S.product_categories.find(c => c.name.toLowerCase() === obj)?.id || null) : null;
+            await D.Store.saveRow('sales_programs', { code: r.code || nextKmCode(n), name: r.name, apply: r.apply, brand_id, categ_id, kind: r.kind, reward_percent: r.kind === 'chiet_khau' ? r.val : null, reward_amount: r.kind === 'giam_tien' ? r.val : null, from_date: r.from_date || null, to_date: r.to_date || null, state: 'nhap', min_qty: 0, min_amount: 0 });
+            n++;
+          }
+          D.toast(`Đã lưu ${n} CTKM`, 'good'); await D.refresh(true); D.go('chuong-trinh');
+        });
+      };
+      $('#kq-add', v)?.addEventListener('click', () => {
+        const name = ($('#kq-name', v)?.value || '').trim(); if (!name) return D.toast('Nhập tên CTKM', 'bad');
+        kmRows.push({ code: ($('#kq-code', v)?.value || '').trim() || nextKmCode(kmRows.length), name, apply: $('#kq-apply', v)?.value || 'brand', obj: ($('#kq-obj', v)?.value || '').trim(), kind: $('#kq-kind', v)?.value || 'chiet_khau', val: Number($('#kq-val', v)?.value || 0), from_date: $('#kq-from', v)?.value || D.today(), to_date: $('#kq-to', v)?.value || '' });
+        $('#kq-code', v).value = nextKmCode(kmRows.length); $('#kq-name', v).value = ''; $('#kq-obj', v).value = ''; $('#kq-val', v).value = '';
+        renderKmTbl();
+      });
+      $('#km-gs', v)?.addEventListener('click', () => D.sheet({
+        title: 'Dán bảng từ Google Sheet / Excel',
+        body: `<p class="small muted">Dán các dòng theo cột của form: <b>Mã CTKM | Tên CTKM | brand/categ | Tên đối tượng | chiet_khau/giam_tien/tang_hang | Giá trị | Từ ngày | Đến ngày</b> (ngăn cách bằng Tab hoặc dấu phẩy).</p><textarea name="tsv" rows="6" placeholder="KM001&#9;KM Pin M21&#9;brand&#9;YMS&#9;chiet_khau&#9;3&#9;${D.today()}&#9;"></textarea>`,
+        submit: 'Nạp vào bảng',
+        onSubmit: fm => {
+          (fm.tsv.value || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean).forEach(ln => {
+            const c = ln.includes('\t') ? ln.split('\t') : ln.split(',');
+            const hasCode = /^KM/i.test((c[0] || '').trim());
+            const off = hasCode ? 1 : 0;
+            const name = (c[off] || '').trim(); if (!name || /^tên/i.test(name)) return;
+            kmRows.push({ code: hasCode ? c[0].trim() : nextKmCode(kmRows.length), name, apply: (c[off + 1] || 'brand').trim() === 'categ' ? 'categ' : 'brand', obj: (c[off + 2] || '').trim(), kind: KM_KIND.includes((c[off + 3] || '').trim()) ? (c[off + 3] || '').trim() : 'chiet_khau', val: Number(c[off + 4] || 0), from_date: (c[off + 5] || '').slice(0, 10) || D.today(), to_date: (c[off + 6] || '').slice(0, 10) || '' });
+          });
+          renderKmTbl(); return true;
+        }
+      }));
+      $('#km-tpl', v)?.addEventListener('click', () => {
+        if (!window.XLSX) return D.toast('Chưa tải được thư viện Excel', 'bad');
+        const src = kmRows.length ? kmRows.map(r => ({ 'Mã CTKM': r.code, 'Tên CTKM': r.name, 'Áp dụng (brand/categ)': r.apply, 'Tên đối tượng': r.obj, 'Hình thức (chiet_khau/giam_tien/tang_hang)': r.kind, 'Giá trị (% hoặc đ)': r.val, 'Từ ngày': r.from_date, 'Đến ngày': r.to_date }))
+          : [{ 'Mã CTKM': 'KM001', 'Tên CTKM': 'KM Pin M21 tháng 12', 'Áp dụng (brand/categ)': 'brand', 'Tên đối tượng': 'YMS', 'Hình thức (chiet_khau/giam_tien/tang_hang)': 'chiet_khau', 'Giá trị (% hoặc đ)': 3, 'Từ ngày': D.today(), 'Đến ngày': '' }];
+        const ws = window.XLSX.utils.json_to_sheet(src);
+        const wb = window.XLSX.utils.book_new(); window.XLSX.utils.book_append_sheet(wb, ws, 'CTKM');
+        window.XLSX.writeFile(wb, 'mau-ctkm-nhom-sp.xlsx');
+      });
+      $('#km-xls', v)?.addEventListener('change', async e => {
+        const file = e.target.files?.[0]; if (!file || !window.XLSX) return;
+        try {
+          const wb = window.XLSX.read(await file.arrayBuffer(), { type: 'array' });
+          const rows = window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]] || {});
+          if (!rows.length) return D.toast('File Excel trống', 'bad');
+          rows.forEach(r => {
+            const name = String(r['Tên CTKM'] || r.name || '').trim(); if (!name) return;
+            const apply = String(r['Áp dụng (brand/categ)'] || r.apply || 'brand').trim() === 'categ' ? 'categ' : 'brand';
+            const kind = String(r['Hình thức (chiet_khau/giam_tien/tang_hang)'] || r.kind || 'chiet_khau').trim();
+            kmRows.push({ code: String(r['Mã CTKM'] || nextKmCode(kmRows.length)).trim(), name, apply, obj: String(r['Tên đối tượng'] || '').trim(), kind: KM_KIND.includes(kind) ? kind : 'chiet_khau', val: Number(r['Giá trị (% hoặc đ)'] || r.value || 0), from_date: String(r['Từ ngày'] || '').slice(0, 10) || D.today(), to_date: String(r['Đến ngày'] || '').slice(0, 10) || '' });
+          });
+          renderKmTbl(); D.toast(`Đã nạp ${rows.length} dòng vào bảng để kiểm tra trước khi lưu`, 'good');
+        } catch (err) { D.toast(err?.message || 'Không đọc được file Excel', 'bad'); }
+      });
+      return;
+    }
     D.recordForm(v, {
       crumbs: [['#/chuong-trinh', 'Chương trình bán hàng']].concat(km ? [['#/chuong-trinh', FORM_T.km]] : []), titleKey: 'name', titleLabel: km ? 'Tên CTKM nhóm sản phẩm' : 'Tên chương trình', record: p, isNew, editable: mgr,
-      fields, summary: kmFunnel + summary, actions: acts.join(''), tabKey: 'program',
+      fields, summary, actions: acts.join(''), tabKey: 'program',
       tabs: [['joins', `Khách tham gia <span class="c">${num(js.length)}</span>`], ['act', 'Hoạt động'], ['chat', 'Trao đổi']],
       renderTab: (k, el) => {
         if (k === 'joins') joinsTab(el, p);
