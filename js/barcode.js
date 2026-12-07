@@ -201,4 +201,61 @@
       }
     });
   };
+  D.routes['quet-ma'] = v => {
+    v.innerHTML = `<div class="page-head"><div><h1>Quét mã QR / Barcode</h1><p class="sub">Quét camera trực tiếp, chọn ảnh hoặc file PDF, dán ảnh (Ctrl+V) hoặc nhập mã phiếu.</p></div></div>
+      <section class="card doc-sheet" style="max-width:640px">
+        <div class="scan-wrap" id="qr-page">
+          <div class="scan-cam" id="scan-cam"><video id="scan-vid" playsinline muted></video><div class="scan-line"></div></div>
+          <p class="small muted" id="scan-st">Đang mở camera...</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <label class="btn sm tint">Chọn ảnh hoặc PDF<input type="file" accept="image/*,.pdf,application/pdf" hidden id="scan-file"></label>
+            <span class="small muted">Hoặc dán ảnh (Ctrl+V / Cmd+V) trực tiếp vào trang này</span>
+          </div>
+          <form id="qr-f" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+            <label class="field" style="flex:1;min-width:200px"><span>Hoặc nhập / dán mã phiếu, SKU, link</span><input name="code" id="scan-in" placeholder="vd DH00001, PX00172, GY-1226-501..." autocomplete="off" style="font-size:16px"></label>
+            <button type="submit" class="btn primary">Mở phiếu</button>
+          </form>
+        </div>
+      </section>`;
+    let stream = null, timer = null, dead = false;
+    const stopCam = () => { dead = true; if (timer) { clearInterval(timer); timer = null; } if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } };
+    const box = v.querySelector('#qr-page'), vid = v.querySelector('#scan-vid'), st = v.querySelector('#scan-st'), inp = v.querySelector('#scan-in'), fIn = v.querySelector('#scan-file');
+    const openFound = val => { const r = D.resolveScan(val); if (!r) return false; stopCam(); D.go(r); D.toast('Đã mở ' + val, 'good'); return true; };
+    const mo = new MutationObserver(() => { if (!box.isConnected) { stopCam(); mo.disconnect(); } });
+    mo.observe(document.getElementById('view'), { childList: true });
+    const scanFile = async file => {
+      if (!file) return;
+      if (/pdf/i.test(file.type) || /\.pdf$/i.test(file.name || '')) {
+        try {
+          st.textContent = 'Đang đọc mã phiếu trong file PDF...';
+          const raw = new TextDecoder('latin1').decode(await file.arrayBuffer());
+          const m = raw.match(/\b(LDMS-[A-Z0-9]+-\d+|(?:DH|BG|PO|PX|PN|PT|PC|BH)\d{4,}|GY-\d{4}-\d+)\b/i);
+          if (m && openFound(m[1])) return;
+          st.textContent = 'Không tìm thấy mã phiếu dạng chữ trong PDF.'; D.toast('Chưa đọc được mã từ file PDF này', 'bad');
+        } catch (_) { st.textContent = 'Không đọc được file PDF.'; }
+        return;
+      }
+      if (!('BarcodeDetector' in window)) { st.textContent = 'Trình duyệt chưa hỗ trợ đọc mã từ ảnh. Anh nhập mã vào ô bên dưới nhé.'; return D.toast('Trình duyệt chưa hỗ trợ đọc mã từ ảnh', 'bad'); }
+      try {
+        st.textContent = 'Đang đọc mã từ ảnh...';
+        const bmp = await createImageBitmap(file), det = new window.BarcodeDetector({ formats: ['qr_code', 'code_128', 'ean_13', 'ean_8', 'code_39'] }), res = await det.detect(bmp);
+        bmp.close?.();
+        if (res?.length && res[0].rawValue) { inp.value = res[0].rawValue; if (!openFound(res[0].rawValue)) st.textContent = `Đã đọc từ ảnh: ${res[0].rawValue} (không khớp phiếu nào)`; }
+        else { st.textContent = 'Không tìm thấy mã QR / Barcode rõ nét trong ảnh.'; D.toast('Không đọc được mã từ ảnh này', 'bad'); }
+      } catch (_) { st.textContent = 'Không đọc được ảnh.'; }
+    };
+    fIn?.addEventListener('change', e => { const fl = e.target.files?.[0]; e.target.value = ''; scanFile(fl); });
+    box.addEventListener('paste', e => { const fl = [...(e.clipboardData?.files || [])].find(x => /^image\//i.test(x.type) || /pdf/i.test(x.type)); if (fl) { e.preventDefault(); scanFile(fl); } });
+    v.querySelector('#qr-f').onsubmit = e => { e.preventDefault(); const val = (inp.value || '').trim(); if (!val) return D.toast('Nhập hoặc quét mã phiếu', 'bad'); if (!openFound(val)) D.toast('Không tìm thấy phiếu/bản ghi có mã: ' + val, 'bad'); };
+    if (!navigator.mediaDevices?.getUserMedia) { st.textContent = 'Trình duyệt chưa mở được camera, anh chọn ảnh/PDF hoặc nhập mã bên dưới nhé.'; v.querySelector('#scan-cam').hidden = true; return; }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(async s => {
+      if (dead) { s.getTracks().forEach(t => t.stop()); return; }
+      stream = s; vid.srcObject = s; await vid.play();
+      if ('BarcodeDetector' in window) {
+        st.textContent = 'Đang quét tự động...';
+        const det = new window.BarcodeDetector({ formats: ['qr_code', 'code_128', 'ean_13', 'ean_8', 'code_39'] });
+        timer = setInterval(async () => { if (dead || vid.readyState < 2) return; try { const res = await det.detect(vid); if (res?.length && res[0].rawValue) { inp.value = res[0].rawValue; if (!openFound(res[0].rawValue)) st.textContent = `Đã đọc: ${res[0].rawValue}`; } } catch (_) {} }, 200);
+      } else st.textContent = 'Camera đã bật. Thiết bị chưa hỗ trợ tự nhận diện mã: anh nhập mã hoặc chọn ảnh/PDF bên dưới.';
+    }).catch(() => { st.textContent = 'Không mở được camera (chưa cấp quyền). Anh chọn ảnh/PDF hoặc nhập mã bên dưới nhé.'; v.querySelector('#scan-cam').hidden = true; });
+  };
 })();

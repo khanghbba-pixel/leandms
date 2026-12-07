@@ -16,6 +16,7 @@
     contacts: '<rect x="13" y="10" width="38" height="46" rx="6" fill="#fff"/><rect x="9" y="17" width="5" height="7" rx="2" fill="#fff" fill-opacity=".6"/><rect x="9" y="29" width="5" height="7" rx="2" fill="#fff" fill-opacity=".6"/><rect x="9" y="41" width="5" height="7" rx="2" fill="#fff" fill-opacity=".6"/><circle cx="32" cy="27" r="6.5" fill="currentColor"/><path d="M20.5 46a11.5 11.5 0 0 1 23 0z" fill="currentColor"/>',
     shield: '<path d="M32 9 51 16v15c0 12-8 20-19 25-11-5-19-13-19-25V16z" fill="#fff"/><path d="M23.5 32.5l6 6L41.5 26" stroke="currentColor" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
     payroll: '<rect x="12" y="14" width="40" height="36" rx="5" fill="#fff"/><circle cx="25" cy="27" r="5" fill="#0b6e4f"/><path d="M17 41c1.5-5 5-7 8-7s6.5 2 8 7" fill="#0b6e4f"/><path d="M38 25h9M38 32h9M38 39h6" stroke="#0b6e4f" stroke-width="3" stroke-linecap="round"/>',
+    qr: '<rect x="13" y="13" width="16" height="16" rx="3" fill="#fff"/><rect x="35" y="13" width="16" height="16" rx="3" fill="#fff"/><rect x="13" y="35" width="16" height="16" rx="3" fill="#fff"/><rect x="18" y="18" width="6" height="6" rx="1" fill="currentColor"/><rect x="40" y="18" width="6" height="6" rx="1" fill="currentColor"/><rect x="18" y="40" width="6" height="6" rx="1" fill="currentColor"/><path d="M35 35h7v7h-7zM44 35h7v7M35 45h16M45 45v6" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round"/>',
     settings: '<path d="M32 13l4 4 5.6-1.2 1.6 5.4 5.4 1.6L47.4 28l4 4-4 4 1.2 5.6-5.4 1.6-1.6 5.4L36 47.4l-4 4-4-4-5.6 1.2-1.6-5.4-5.4-1.6 1.2-5.6-4-4 4-4-1.2-5.6 5.4-1.6 1.6-5.4L28 17z" fill="#fff"/><circle cx="32" cy="32" r="7" fill="currentColor"/>'
   };
   D.appIcon = (g, color, size = 56) => `<svg class="appic" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true" style="color:${color}">
@@ -63,6 +64,8 @@
       // Bản 1.1.20: góp ý ghim trên màn hình (js/gop-y.js). Quản lý xem tất cả, nhân viên xem góp ý của mình
       { k: 'gy', t: 'Góp ý', g: 'mail', c: '#7c3aed', home: 'gop-y', pages: ['gop-y'],
         menu: [{ t: 'Tất cả góp ý', h: 'gop-y' }, { t: 'Báo cáo', h: 'gop-y?tab=bao-cao' }] },
+      { k: 'qr', t: 'Quét mã', g: 'qr', c: '#2563eb', home: 'quet-ma', pages: ['quet-ma'],
+        menu: [{ t: 'Quét QR / Barcode', h: 'quet-ma' }] },
       { k: 'cd', t: 'Cài đặt', g: 'settings', c: '#5f6368', home: 'tai-khoan', pages: ['tai-khoan', 'thanh-vien', 'nhap-du-lieu', 'nhat-ky'],
         menu: [{ t: 'Tài khoản', h: 'tai-khoan' }, { t: 'Thành viên', h: 'thanh-vien', mgr: true, set: true }, { t: 'Nhật ký hệ thống', h: 'nhat-ky', mgr: true, set: true }, { t: 'Nhập dữ liệu từ Excel', h: 'nhap-du-lieu', mgr: true, set: true }] },
       { k: 'ht', t: 'Hệ thống', g: 'chart', c: '#0f766e', home: 'he-thong', pages: ['he-thong'], adm: true,
@@ -109,7 +112,7 @@
     clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
     bell: '<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2h-14z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
     mail: '<rect x="3.5" y="6" width="17" height="12" rx="2"/><path d="m4 7.5 8 6 8-6"/>',
-    cart: '<path d="M3.5 5h2.5l2 10h9.5l1.8-7H7"/><circle cx="9.5" cy="18.5" r="1.3"/><circle cx="16.5" cy="18.5" r="1.3"/>',
+    cart: '<path d="M3 4.5h2.8l2.2 10.5h9.8l2-7.5H6.8" stroke-width="2"/><circle cx="9.5" cy="19" r="1.5" fill="currentColor"/><circle cx="16.5" cy="19" r="1.5" fill="currentColor"/><path d="M13 8.5v4M11 10.5h4" stroke-width="2"/>',
     tag: '<path d="M4 12.5V5a1 1 0 0 1 1-1h7.5l7.5 7.5-8.5 8.5z"/><circle cx="8.5" cy="8.5" r="1.3"/>',
     out: '<path d="M12 3.5 19.5 7.5v9L12 20.5 4.5 16.5v-9z"/><path d="M12 15V9M9.5 11.5 12 9l2.5 2.5"/>',
     in: '<path d="M12 3.5 19.5 7.5v9L12 20.5 4.5 16.5v-9z"/><path d="M12 9v6M9.5 12.5 12 15l2.5-2.5"/>',
@@ -156,7 +159,6 @@
   // Thao tác nhanh: nút + nổi trên điện thoại, hàng nút trên Trang chủ
   D.QUICK = () => [
     { t: 'Tạo đơn bán', i: 'cart', h: 'ban-hang/moi' },
-    { t: 'Quét mã', i: 'qr', run: () => D.scanQuick?.() },
     // Bản 1.1.5 (GY-1226-005): đang ở khách nào thì ô này thành "Đang ở <khách>", bấm là check-out
     ...[(o => (o ? { t: 'Check-out', sub: 'Đang ở ' + o.partner_name, i: 'pin', run: () => D.checkOut(), on: true } : { t: 'Check-in khách', i: 'pin', h: 'vieng-tham/chon' }))(D.openVisit?.())],
     { t: 'Thu tiền', i: 'cash', run: () => D.paymentSheet?.({ direction: 'thu', quick: true }) },
