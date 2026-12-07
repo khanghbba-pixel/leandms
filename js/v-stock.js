@@ -163,6 +163,7 @@
       <form id="pkf" class="split ${editable ? '' : 'ro'}" novalidate>
         <div class="card split-l doc-sheet ${editable ? '' : 'ro'}">
           <div class="doc-title"><span class="small">${typeName(p.type)}${isNew ? '' : ' · ' + pickPill(p)}</span><h1>${isNew ? 'Mới' : esc(p.code)}</h1></div>
+          ${!isNew && D.barcodeBlock ? D.barcodeBlock('kho/phieu', p.id, p.code) : ''}
           <div class="smart col">
             <div><span class="k">Số lượng</span><b id="sq">${num(sum(p.items, 'qty'))}</b></div>
             <div class="cc"><span class="k">Giá trị${p.status === 'hoan_tat' ? '' : ' (ước tính)'}</span><b id="sv">${money(val)}</b></div>

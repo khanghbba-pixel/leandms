@@ -89,6 +89,7 @@
       ${cfg.tabs && !cfg.isNew ? '<div class="split">' : ''}
       <form class="card doc-sheet rec ${cfg.tabs && !cfg.isNew ? 'split-l' : ''} ${cfg.editable ? '' : 'ro'}" novalidate>
         <div class="rec-title">${cfg.avatar || ''}<input class="title-in" name="${cfg.titleKey}" value="${esc(r[cfg.titleKey] || '')}" placeholder="${esc(cfg.titleLabel)} *" aria-label="${esc(cfg.titleLabel)} (bắt buộc)" required aria-required="true" ${dis}></div>
+        ${!cfg.isNew && r.id && D.barcodeBlock ? D.barcodeBlock(cfg.tabKey || '', r.id, r.code || r.sku || '') : ''}
         ${cfg.summary || ''}
         <div class="fgrid">${(() => { let sec = null; return cfg.fields.map(f => {
           if (f.type === 'sec') {

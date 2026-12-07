@@ -99,7 +99,7 @@
     const tot = (k, v, cls = '') => `<div class="${cls}"><span>${esc(k)}</span><b>${money(v)}</b></div>`;
     D.printHtml(`${head()}
       <div class="pr-top">${party(thu ? 'Khách hàng' : 'Nhà cung cấp', o.partner_name, [o.address || partner.address, (o.phone || partner.phone) && 'Điện thoại: ' + (o.phone || partner.phone), partner.tax_code && 'Mã số thuế: ' + partner.tax_code])}
-        <div class="pr-doc"><h1>${title}</h1><b>${esc(o.code)}</b></div></div>
+        <div class="pr-doc"><h1>${title}</h1><b>${esc(o.code)}</b>${D.barcodeSvg?.(o.code, { height: 24, width: 156 }) || ''}</div></div>
       ${info([[quote ? 'Ngày báo giá' : thu ? 'Ngày đơn' : 'Ngày đặt', fmtDate(o.order_date)], [thu ? 'Ngày giao dự kiến' : 'Ngày nhận dự kiến', o.expected_date && fmtDate(o.expected_date)],
         [thu ? 'Nhân viên bán hàng' : 'Người mua', D.nameOf(thu ? D.salesOf(o) : o.created_by)], ['Trạng thái', cfg.STATUS[o.status]?.label],
         thu && o.bill_info?.need ? ['Xuất hoá đơn', [o.bill_info.name, o.bill_info.tax_code && 'MST ' + o.bill_info.tax_code, o.bill_info.address, o.bill_info.email].filter(Boolean).join(' · ') || 'Có'] : null])}
@@ -182,7 +182,7 @@
     const loc = id => (S.locations || []).find(l => l.id === id)?.name || '';
     D.printHtml(`${head()}
       <div class="pr-top">${party(p.type === 'nhap' ? 'Giao bởi' : 'Giao cho', p.partner_name || '', [p.address])}
-        <div class="pr-doc"><h1>${title}</h1><b>${esc(p.code)}</b></div></div>
+        <div class="pr-doc"><h1>${title}</h1><b>${esc(p.code)}</b>${D.barcodeSvg?.(p.code, { height: 24, width: 156 }) || ''}</div></div>
       ${info([['Ngày', fmtDate(p.pick_date)], ['Chứng từ gốc', p.src_code], ['Lý do', D.REASON[p.reason]?.label], ['Kho', loc(p.location_id)], ['Kho đến', loc(p.dest_location_id)], ['Trạng thái', D.PICK[p.status]?.label]])}
       <table class="pr-tbl"><thead><tr><th class="c">STT</th><th>Mã hàng</th><th>Tên hàng</th><th class="c">ĐVT</th><th class="r">Số lượng</th><th class="r">Thực ${p.type === 'nhap' ? 'nhập' : 'xuất'}</th><th>Ghi chú</th></tr></thead>
         <tbody>${items.map((i, k) => `<tr><td class="c">${k + 1}</td><td>${esc(skuOf(i.product_id))}</td><td>${esc(i.product_name)}</td><td class="c">${esc(i.unit || S.products.find(x => x.id === i.product_id)?.unit || '')}</td><td class="r">${num(i.qty)}</td><td></td><td>${esc(i.lot || '')}</td></tr>`).join('')}
@@ -198,7 +198,7 @@
     const partner = p.customer_id ? S.customers.find(x => x.id === p.customer_id) : p.supplier_id ? S.suppliers.find(x => x.id === p.supplier_id) : null;
     D.printHtml(`${head()}
       <div class="pr-top">${party(thu ? 'Người nộp tiền' : 'Người nhận tiền', p.partner_name || '', [partner?.address, partner?.phone && 'Điện thoại: ' + partner.phone])}
-        <div class="pr-doc"><h1>${thu ? 'PHIẾU THU' : 'PHIẾU CHI'}</h1><b>${esc(p.code)}</b></div></div>
+        <div class="pr-doc"><h1>${thu ? 'PHIẾU THU' : 'PHIẾU CHI'}</h1><b>${esc(p.code)}</b>${D.barcodeSvg?.(p.code, { height: 24, width: 156 }) || ''}</div></div>
       ${info([['Ngày', fmtDate(p.pay_date)], ['Hình thức', D.METHOD[p.method]], ['Lý do', D.CAT[p.direction]?.[p.category]], ['Chứng từ', doc?.code]])}
       <div class="pr-amount"><span>Số tiền</span><b>${money(p.amount)}</b></div>
       <p class="pr-words">Bằng chữ: <i>${esc(D.moneyWords(p.amount))}</i></p>
@@ -212,7 +212,7 @@
     const L = r.lines || [];
     D.printHtml(`${head()}
       <div class="pr-top">${party('Người mua', r.partner_name, [r.tax_code && 'Mã số thuế: ' + r.tax_code, r.address])}
-        <div class="pr-doc"><h1>ĐỀ NGHỊ XUẤT HOÁ ĐƠN</h1><b>${esc(r.code)}</b></div></div>
+        <div class="pr-doc"><h1>ĐỀ NGHỊ XUẤT HOÁ ĐƠN</h1><b>${esc(r.code)}</b>${D.barcodeSvg?.(r.code, { height: 24, width: 156 }) || ''}</div></div>
       ${info([['Ngày đề nghị', fmtDate(String(r.requested_at || '').slice(0, 10))], ['Đơn hàng', o?.code], ['Lần giao', pk?.code], ['Người đề nghị', D.nameOf(r.requested_by)], ['Số hoá đơn', [r.inv_series, r.inv_no].filter(Boolean).join(' ')]])}
       <table class="pr-tbl"><thead><tr><th class="c">STT</th><th>Mã hàng</th><th>Tên hàng hoá, dịch vụ</th><th class="c">ĐVT</th><th class="r">Số lượng</th><th class="r">Đơn giá</th><th class="r">Thành tiền</th><th class="r">Thuế suất</th><th class="r">Tiền thuế</th></tr></thead>
         <tbody>${L.map((l, k) => `<tr><td class="c">${k + 1}</td><td>${esc(skuOf(l.product_id))}</td><td>${esc(l.product_name)}</td><td class="c">${esc(l.unit || '')}</td><td class="r">${num(l.qty)}</td><td class="r">${money(l.price)}</td><td class="r">${money(l.amount)}</td><td class="r">${num(l.vat_rate)}%</td><td class="r">${money(l.vat)}</td></tr>`).join('')}

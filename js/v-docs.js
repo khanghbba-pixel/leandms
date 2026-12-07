@@ -309,6 +309,7 @@
       <form id="of" class="split ${editable ? '' : 'ro'}" novalidate>
         <div class="card split-l doc-sheet ${editable ? '' : 'ro'}">
           <div class="doc-title"><span class="small">${thu ? (o.status === 'moi' ? 'Báo giá' : 'Đơn bán') : 'Đơn mua'}${!isNew ? ' · ' + D.statusPill(cfg, o.status) + (ps ? ' ' + D.pill(ps.label, ps.c) : '') : ''}</span><h1>${isNew ? 'Mới' : esc(o.code)}</h1></div>
+          ${!isNew && D.barcodeBlock ? D.barcodeBlock(cfg.route, o.id, o.code) : ''}
           ${!isNew ? `<div class="smart col">
             <div><span class="k">${cfg.paidLabel}</span><b>${money(ps?.paid || 0)}</b></div>
             <div><span class="k">${cfg.leftLabel}</span><b class="${ps?.left > 0 ? 'owe' : ''}">${money(ps?.left || 0)}</b></div>

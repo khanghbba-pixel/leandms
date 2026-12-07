@@ -2554,6 +2554,17 @@ body.nocost .gm{display:none!important}
 .vsw,.pg-btns{border-radius:10px}
 .sfield{border-radius:12px}
 .cp-acts .btn,.actbar .btn,.act-more>.btn{border-radius:999px}
+/* Mã định danh, Barcode & Quét nhanh */
+.bc-box{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;margin:8px 0 12px;border:1px dashed var(--line);border-radius:10px;background:var(--fill)}
+.bc-id{display:grid;gap:2px}
+.bc-id small{font-size:11.5px;color:var(--muted)}
+.bc-id b{font-size:14px;font-variant-numeric:tabular-nums}
+.bc-svg{display:block;max-width:100%;height:auto}
+.pr-doc .bc-svg{margin:4px 0 0 auto}
+.scan-wrap{display:grid;gap:10px}
+.scan-cam{position:relative;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4/3;max-height:280px}
+.scan-cam video{width:100%;height:100%;object-fit:cover;display:block}
+.scan-line{position:absolute;left:12%;right:12%;top:50%;height:2px;background:rgba(37,99,235,.9);box-shadow:0 0 8px rgba(37,99,235,.8)}
 @media (max-width:640px){
   .bc{flex-wrap:nowrap;gap:8px;font-size:17px;margin:0 0 10px;min-height:44px}
   .bc>a:not(:last-of-type),.bc>a:not(:last-of-type)+span{display:none}

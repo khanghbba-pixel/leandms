@@ -13,7 +13,7 @@
 (() => {
   'use strict';
   const W = window, doc = document, D = () => W.DMS;
-  const DAYS = 7, DEMO_K = 'leandms-gopy', PURGE_K = 'leandms-gopy-don', BAO_K = 'leandms-gopy-bao', BUCKET = 'gop-y';
+  const DAYS = 30, DEMO_K = 'leandms-gopy', PURGE_K = 'leandms-gopy-don', BAO_K = 'leandms-gopy-bao', BUCKET = 'gop-y';
   const MAX_FILE = 10 * 1024 * 1024, MAX_DEMO = 1.5 * 1024 * 1024, MAX_FILES = 6;
   const ST = { moi: 'Yêu cầu', duyet: 'Tiếp nhận', cho_xac_nhan: 'Cần xác nhận', nguoi_dung_phan_hoi: 'Người dùng phản hồi', da_lam: 'Hoàn thành', tu_choi: 'Từ chối' };
   const STC = { moi: 'var(--gray)', duyet: 'var(--indigo)', cho_xac_nhan: 'var(--warn)', nguoi_dung_phan_hoi: 'var(--accent)', da_lam: 'var(--good)', tu_choi: 'var(--gray)' };
@@ -167,6 +167,11 @@
   const safeUrl = u => (typeof u === 'string' && /^(https:\/\/|data:|blob:|brainstorm\/)/i.test(u) && !/^data:[^;,]*(html|xml|javascript)/i.test(u) ? u : '');
   const fileUrl = i => (demo() ? safeUrl(i.url) : '') || safeUrl(urls[i.path]) || '';
   const isImg = i => /^image\//.test(i.type || '') || /\.(jpe?g|png|webp|gif|heic)$/i.test(i.name || '');
+  const lastTouch = f => Math.max(
+    new Date((f.files?.[0] || {}).at || f.created_at || 0).getTime(),
+    new Date(f.status_at || 0).getTime(),
+    ...replies.filter(r => r.feedback_id === f.id).map(r => new Date(r.created_at || 0).getTime())
+  );
   const ageDays = iso => (Date.now() - new Date(iso).getTime()) / 864e5;
   const unread = f => f.created_by === me().id && f.status !== 'moi' && (!f.seen_at || f.seen_at < f.status_at);
   const newReplies = f => f.created_by === me().id ? replies.filter(r => r.feedback_id === f.id && r.created_by !== me().id && r.created_at > (f.seen_at || f.created_at)) : [];
@@ -175,10 +180,10 @@
   async function load(force) {
     if (!force && Date.now() - loadedAt < 30e3) return;
     const r = await api.list(); items = (r.items || []).map(norm); replies = r.replies || []; loadedAt = Date.now();
-    // Tệp giữ tối đa 7 ngày: Quản lý mở app thì tự dọn tệp quá hạn, mỗi ngày 1 lần (mô tả theo khung vẫn giữ)
+    // Tệp giữ 30 ngày kể từ lần trao đổi / cập nhật gần nhất; có comment mới tự động gia hạn thêm 30 ngày
     try {
       const last = Number(localStorage.getItem(PURGE_K) || 0);
-      const old = items.filter(f => (f.files || []).some(i => i.path !== 'demo' || !i.url?.startsWith('brainstorm/')) && ageDays((f.files[0] || {}).at || f.created_at) >= DAYS);
+      const old = items.filter(f => (f.files || []).some(i => i.path !== 'demo' || !i.url?.startsWith('brainstorm/')) && (Date.now() - lastTouch(f)) / 864e5 >= DAYS);
       if (isMgr() && old.length && Date.now() - last > 864e5) {
         for (const f of old) await api.dropFiles(f, f.files.map(i => i.path + '|' + i.name));
         localStorage.setItem(PURGE_K, String(Date.now()));
@@ -468,6 +473,7 @@
     const mods = [...new Set(items.map(f => f.module).filter(Boolean))].sort();
     D().listView(v.querySelector('#lv'), {
       key: 'gopy', title: 'Góp ý',
+      actions: isMgr() ? '<button type="button" class="btn sm primary" id="gy-prompt">Copy prompt xử lý</button>' : '',
       rows: () => items, rowHref: f => '#/gop-y/' + f.id,
       defaultOrder: (a, b) => String(b.created_at).localeCompare(String(a.created_at)),
       defaultFilters: defaults,
@@ -507,6 +513,25 @@
         { key: 'kind', label: 'Loại chỉnh sửa', get: f => KIND[f.kind] || 'Chưa phân loại' }, { key: 'who', label: 'Người góp ý', get: author }, { key: 'src', label: 'Nguồn', get: srcOf }, { key: 'ver', label: 'Bản', get: f => f.done_version || 'Chưa thực hiện' }],
       pivotRow: 'mod', pivotCol: 'st', pivotMeasure: '__count'
     });
+    v.querySelector('#gy-prompt')?.addEventListener('click', copyPrompt);
+  }
+  function copyPrompt() {
+    const todo = items.filter(f => f.status === 'moi' || f.status === 'duyet' || f.status === 'nguoi_dung_phan_hoi');
+    const wait = items.filter(f => f.status === 'cho_xac_nhan');
+    if (!todo.length && !wait.length) return D().toast('Không còn yêu cầu nào chưa hoàn thành');
+    const lastRep = f => { const rs = replies.filter(r => r.feedback_id === f.id); return rs.length ? rs[rs.length - 1] : null; };
+    const fmt = f => {
+      const lr = lastRep(f);
+      return `- ${codeOf(f).replace(/-/g, '_')} (${ST[f.status]} · ${f.module || 'Chung'}): ${clean(f.body)}${lr ? ` | Trao đổi mới nhất (${lr.author_name || 'Người dùng'}): ${clean(lr.body)}` : ''}`;
+    };
+    const parts = ['Xử lý toàn bộ các góp ý LeanDMS chưa hoàn thành dưới đây (kiểm tra kỹ, sửa code, test và đẩy lên bản mới):'];
+    if (todo.length) parts.push(`\n1. CẦN XỬ LÝ NGAY (${todo.length} phiếu: ${todo.map(f => codeOf(f).replace(/-/g, '_')).join(', ')}):\n${todo.map(fmt).join('\n')}`);
+    if (wait.length) parts.push(`\n2. ĐANG CHỜ XÁC NHẬN (${wait.length} phiếu: ${wait.map(f => codeOf(f).replace(/-/g, '_')).join(', ')}) - rà soát lại, nếu đã đủ thông tin thì xử lý luôn, chưa rõ thì cập nhật câu hỏi rõ ràng hoặc gửi link nhắc xác nhận:\n${wait.map(fmt).join('\n')}`);
+    const txt = parts.join('\n');
+    (navigator.clipboard?.writeText ? navigator.clipboard.writeText(txt) : Promise.reject()).then(
+      () => D().toast(`Đã copy prompt (${todo.length} xử lý, ${wait.length} chờ xác nhận)`, 'good'),
+      () => { D().sheet({ title: 'Copy prompt xử lý', body: `<textarea rows="10" readonly style="width:100%;font-size:13px">${esc(txt)}</textarea>`, submit: 'Đóng', onSubmit: () => true }); }
+    );
   }
 
   // ================= Module Góp ý: trang chi tiết =================
@@ -519,7 +544,7 @@
     if (missPaths.length) api.signed(missPaths).then(() => { if (v.isConnected && location.hash === '#/gop-y/' + id) { const th = v.querySelector('.gy-thumbs'); if (th) { th.innerHTML = filesView(f, canDelFiles); bindFiles(v, f); } } }).catch(() => {});
     const a = f.anchor || {}, d = f.done_detail || {}, mgr = isMgr(), rs = replies.filter(r => r.feedback_id === f.id), code = codeOf(f);
     const canEdit = canEditF(f), canDelFiles = mgr || canEdit, st = f.status;
-    const left = f.files?.length ? Math.max(0, Math.ceil(DAYS - ageDays(f.files[0].at || f.created_at))) : 0;
+    const left = f.files?.length ? Math.max(0, Math.ceil(DAYS - (Date.now() - lastTouch(f)) / 864e5)) : 0;
     const mod = f.module || a.module || 'Chung';
     const scr0 = a.modal ? `khung "${a.modal}"` : a.screen || d.screen || '', scr = scr0 === mod ? '' : scr0;
     const where = a.sel ? `${esc(mod)}${scr ? ' · ' + esc(scr) : ''}${a.txt ? ` · tại "${esc(a.txt)}"` : ''}`
@@ -566,8 +591,7 @@
           <div class="gy-chat-acts"><label class="btn sm" title="Đính kèm tệp hoặc ảnh">${CLIP}<span>Đính kèm</span><input type="file" multiple hidden data-gfile></label><button type="submit" class="btn primary sm">Gửi</button></div></form>
       </section>
       <details class="card gy-more"><summary>Nhật ký</summary><ol class="gy-log">${(f.log || []).map(l => `<li><b>${esc(ev(l))}</b><span>${esc(l.name || nameOf(l.by))} · ${esc(D().fmtDT(l.at))}</span></li>`).join('')}
-        ${st !== 'moi' ? `<li><b>Trợ lý nhắn ${esc(author(f))}</b><span>${f.seen_at && f.seen_at >= f.status_at ? 'đã đọc lúc ' + esc(D().fmtDT(f.seen_at)) : 'chưa đọc'}</span></li>` : ''}</ol>
-        ${mgr || canEdit ? '<button type="button" class="gy-link danger" data-rmfb>Xoá góp ý</button>' : ''}</details>`;
+        ${st !== 'moi' ? `<li><b>Trợ lý nhắn ${esc(author(f))}</b><span>${f.seen_at && f.seen_at >= f.status_at ? 'đã đọc lúc ' + esc(D().fmtDT(f.seen_at)) : 'chưa đọc'}</span></li>` : ''}</ol></details>`;
     const $ = s => v.querySelector(s);
     const redo = () => formPage(v, id);
     const act = async (fn, msg) => { if (busy) return; busy = true; try { await fn(); D().toast(msg); } catch (e) { D().toast(vi(e), 'bad'); } finally { busy = false; } await redo(); };
@@ -580,9 +604,6 @@
     });
     v.querySelectorAll('[data-del][aria-label]').forEach(b => { b.onclick = () => act(() => api.dropFiles(f, [b.dataset.del]), 'Đã xoá tệp'); });
     $('[data-delall]')?.addEventListener('click', async () => { if (await D().confirm('Xoá hết tệp đính kèm?', 'Mô tả và kết quả vẫn giữ. Không lấy lại tệp được.', 'Xoá tệp')) act(() => api.dropFiles(f, f.files.map(i => i.path + '|' + i.name)), 'Đã xoá tệp'); });
-    $('[data-rmfb]')?.addEventListener('click', async () => {
-      if (await D().confirm(`Xoá góp ý ${esc(code)}?`, 'Xoá cả tệp và nhật ký. Không lấy lại được.', 'Xoá')) { try { await api.remove(f); D().toast('Đã xoá góp ý'); await load(true); location.hash = '#/gop-y'; } catch (e) { D().toast(vi(e), 'bad'); } }
-    });
     const cf = $('.gy-chat-f');
     if (cf) {
       let chatPending = [];
@@ -763,7 +784,7 @@
       { k: 'Bảo mật & Chi phí ($0)', s: 9.0, n: 'RLS + hàm máy chủ Supabase, giữ gọn gói miễn phí' }
     ];
     v.innerHTML = `<div class="page-head"><div><h1>Báo cáo Góp ý</h1><p class="sub">Số liệu trực tiếp từ hệ thống (${total} phiếu, ${replies.length} lượt trao đổi)</p></div>
-        <div class="acts"><a class="btn sm" href="#/gop-y">Xem danh sách</a></div></div>
+        <div class="acts">${isMgr() ? '<button type="button" class="btn sm primary" id="gy-prompt">Copy prompt xử lý</button>' : ''}<a class="btn sm" href="#/gop-y">Xem danh sách</a></div></div>
       <div class="gy-kpis">
         <div class="card gy-kpi"><span>Tổng góp ý</span><b>${total}</b><small>${byMod.length} phân hệ</small></div>
         <div class="card gy-kpi ok"><span>Hoàn thành</span><b>${done}</b><small>${pct}% tổng phiếu</small></div>
@@ -796,6 +817,7 @@
             <div class="gy-bar-track"><i class="s-score" style="width:${Math.round(x.s * 10)}%"></i></div>
             <small class="muted">${esc(x.n)}</small></div>`).join('')}</div></section>
       </div>`;
+    v.querySelector('#gy-prompt')?.addEventListener('click', copyPrompt);
   }
 
   const reg = () => { if (D()?.routes) D().routes['gop-y'] = (v, [b], params) => (b ? formPage(v, Number(b)) : params?.get?.('tab') === 'bao-cao' ? reportPage(v) : listPage(v, params)); };

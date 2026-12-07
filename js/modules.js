@@ -115,7 +115,8 @@
     shield: '<path d="M12 3.5 19 6v6c0 4.5-3 7.3-7 8.5-4-1.200-7-4-7-8.500V6z"/><path d="m9 12 2.200 2.200L15 10.500"/>',
     user: '<circle cx="12" cy="8.500" r="3.500"/><path d="M5 19.500a7 7 0 0 1 14 0"/>',
     search: '<circle cx="11" cy="11" r="6"/><path d="m15.500 15.500 4 4"/>',
-    target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.500"/>'
+    target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.500"/>',
+    qr: '<rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 14h2.5v2.5M14 19.5h6.5M18 17.5v2"/>'
   };
   D.tic = (k, cls = '') => `<svg class="tic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${TI[k]}</svg>`;
   // Thanh dưới (điện thoại). Bản 8.6: 5 mục cố định. bản 1.1.24 (anh Hai): 3 mục giữa đổi theo phân hệ đang mở,
@@ -152,6 +153,7 @@
   // Thao tác nhanh: nút + nổi trên điện thoại, hàng nút trên Trang chủ
   D.QUICK = () => [
     { t: 'Tạo đơn bán', i: 'cart', h: 'ban-hang/moi' },
+    { t: 'Quét mã', i: 'qr', run: () => D.scanQuick?.() },
     // Bản 1.1.5 (GY-1226-005): đang ở khách nào thì ô này thành "Đang ở <khách>", bấm là check-out
     ...[(o => (o ? { t: 'Check-out', sub: 'Đang ở ' + o.partner_name, i: 'pin', run: () => D.checkOut(), on: true } : { t: 'Check-in khách', i: 'pin', h: 'vieng-tham/chon' }))(D.openVisit?.())],
     { t: 'Thu tiền', i: 'cash', run: () => D.paymentSheet?.({ direction: 'thu', quick: true }) },
