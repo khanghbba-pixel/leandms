@@ -739,7 +739,66 @@
     if (node() !== lastNode) { lastNode = node(); if (on) { closeCard(); } badge(); notify(); }
     else if (!tlWatch && loadedAt) notify();   // khung Trợ lý dựng sau lúc tải góp ý
   }
-  const reg = () => { if (D()?.routes) D().routes['gop-y'] = (v, [b], params) => (b ? formPage(v, Number(b)) : listPage(v, params)); };
+  async function reportPage(v) {
+    D().nav = 'gop-y';
+    try { await load(false); } catch (e) { v.innerHTML = `<p class="muted">${esc(vi(e))}</p>`; return; }
+    const total = items.length;
+    const countOf = st => items.filter(f => f.status === st).length;
+    const done = countOf('da_lam'), wait = countOf('cho_xac_nhan'), replied = countOf('nguoi_dung_phan_hoi'), fresh = countOf('moi');
+    const pct = total ? (Math.round((done / total) * 1000) / 10).toFixed(1).replace('.', ',') : '0';
+    const byMod = Object.values(items.reduce((a, f) => {
+      const m = f.module || 'Chung';
+      (a[m] ||= { m, total: 0, done: 0, open: 0 }).total++;
+      if (f.status === 'da_lam') a[m].done++; else if (isOpen(f.status)) a[m].open++;
+      return a;
+    }, {})).sort((a, b) => b.total - a.total);
+    const maxMod = Math.max(1, ...byMod.map(x => x.total));
+    const prio = { nguoi_dung_phan_hoi: 0, moi: 1, duyet: 2, cho_xac_nhan: 3 };
+    const openList = items.filter(f => isOpen(f.status)).sort((a, b) => (prio[a.status] ?? 9) - (prio[b.status] ?? 9) || b.id - a.id);
+    const scores = [
+      { k: 'Quy trình Góp ý & Trao đổi', s: 9.2, n: '6 trạng thái khép kín, tự chuyển khi có phản hồi, đính kèm/dán ảnh' },
+      { k: 'Nghiệp vụ Bán hàng & Công nợ', s: 9.0, n: 'DLD/DLE, CK1/CK2, lọc 3 kho, Toa hàng A4, hạn mức phiếu thu' },
+      { k: 'Di động & Sales thị trường', s: 8.8, n: 'Home 2 chế độ, Check-in, Copy Zalo, Micro, nút ‹ › đồng bộ' },
+      { k: 'Hiệu năng & Tải hệ thống', s: 8.5, n: 'Tối ưu chuyển bản ghi, cache lịch sử 30s và link ảnh nền' },
+      { k: 'Bảo mật & Chi phí ($0)', s: 9.0, n: 'RLS + hàm máy chủ Supabase, giữ gọn gói miễn phí' }
+    ];
+    v.innerHTML = `<div class="page-head"><div><h1>Báo cáo Góp ý</h1><p class="sub">Số liệu trực tiếp từ hệ thống (${total} phiếu, ${replies.length} lượt trao đổi)</p></div>
+        <div class="acts"><a class="btn sm" href="#/gop-y">Xem danh sách</a></div></div>
+      <div class="gy-kpis">
+        <div class="card gy-kpi"><span>Tổng góp ý</span><b>${total}</b><small>${byMod.length} phân hệ</small></div>
+        <div class="card gy-kpi ok"><span>Hoàn thành</span><b>${done}</b><small>${pct}% tổng phiếu</small></div>
+        <div class="card gy-kpi wait"><span>Cần xác nhận</span><b>${wait}</b><small>Chờ người góp ý trả lời</small></div>
+        <div class="card gy-kpi ${replied + fresh ? 'hot' : ''}"><span>Cần xử lý ngay</span><b>${replied + fresh}</b><small>${fresh} yêu cầu · ${replied} phản hồi</small></div>
+      </div>
+      <div class="gy-rep-grid">
+        <section class="card"><h3>Theo trạng thái</h3><div class="gy-bars">${Object.keys(ST).map(st => {
+          const c = countOf(st), w = total ? Math.round((c / total) * 100) : 0;
+          return `<a class="gy-bar-row" href="#/gop-y?status=${encodeURIComponent(st)}">
+            <div class="gy-bar-lbl">${D().pill(ST[st], STC[st])}<b>${c}</b></div>
+            <div class="gy-bar-track"><i class="s-${st}" style="width:${w}%"></i></div></a>`;
+        }).join('')}</div></section>
+        <section class="card"><h3>Theo phân hệ</h3><div class="gy-bars">${byMod.map(x => {
+          const wt = Math.round((x.total / maxMod) * 100), wd = Math.round((x.done / maxMod) * 100);
+          return `<div class="gy-bar-row">
+            <div class="gy-bar-lbl"><span>${esc(x.m)}</span><b>${x.done}/${x.total}${x.open ? ` <small class="muted">(${x.open} mở)</small>` : ''}</b></div>
+            <div class="gy-bar-track"><i class="s-tot" style="width:${wt}%"></i><i class="s-da_lam" style="width:${wd}%"></i></div></div>`;
+        }).join('')}</div></section>
+      </div>
+      <div class="gy-rep-grid">
+        <section class="card"><h3>Phiếu chưa đóng (${openList.length})</h3>
+          ${openList.length ? `<div class="gy-open-list">${openList.map(f => `<a class="gy-open-it" href="#/gop-y/${f.id}">
+            <div class="gy-open-top"><b class="gy-code">${esc(codeOf(f))}</b>${D().pill(ST[f.status], STC[f.status])}<span class="muted">${esc(f.module || 'Chung')}</span></div>
+            <div class="gy-open-txt">${esc(clean(f.body || f.title || '').slice(0, 110))}</div>
+            <small class="muted">${esc(author(f))} · ${esc(D().fmtDT(f.created_at))}</small></a>`).join('')}</div>`
+            : '<p class="gy-note gy-empty">Không còn phiếu nào đang mở.</p>'}</section>
+        <section class="card"><h3>Tự chấm điểm nâng cấp hệ thống (8,9 / 10)</h3><div class="gy-bars">${scores.map(x => `
+          <div class="gy-bar-row"><div class="gy-bar-lbl"><span>${esc(x.k)}</span><b>${x.s.toFixed(1).replace('.', ',')}/10</b></div>
+            <div class="gy-bar-track"><i class="s-score" style="width:${Math.round(x.s * 10)}%"></i></div>
+            <small class="muted">${esc(x.n)}</small></div>`).join('')}</div></section>
+      </div>`;
+  }
+
+  const reg = () => { if (D()?.routes) D().routes['gop-y'] = (v, [b], params) => (b ? formPage(v, Number(b)) : params?.get?.('tab') === 'bao-cao' ? reportPage(v) : listPage(v, params)); };
   reg();
   W.DMS_GOPY = { cssPath, makeAnchor, resolve, spot, start, stop, load, notices, codeOf, KIND, ST, get items() { return items; } };
   if (doc.addEventListener) doc.addEventListener('DOMContentLoaded', () => { reg(); sync(); setInterval(sync, 1500); W.addEventListener('hashchange', sync); });

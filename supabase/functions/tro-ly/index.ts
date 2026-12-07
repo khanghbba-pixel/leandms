@@ -16,12 +16,17 @@ const corsFor = (origin: string | null) => ({
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
 });
+const SEC_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "Content-Security-Policy": "default-src 'none'",
+  "Cache-Control": "no-store",
+};
 const hits = new Map<string, number[]>();
 
 Deno.serve(async (req) => {
   const origin = req.headers.get("Origin");
   const cors = corsFor(origin);
-  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, ...SEC_HEADERS, "Content-Type": "application/json" } });
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Chỉ nhận POST" }, 405);
   if (origin && !allowed.includes(origin)) return json({ error: "Không được phép" }, 403);
@@ -43,7 +48,7 @@ Deno.serve(async (req) => {
     if (!L.rateOk(hits, who.user.id)) return json({ intent: null, note: "Bạn hỏi nhiều quá, nghỉ chút rồi hỏi tiếp nhé." });
 
     const body = await req.json().catch(() => ({}));
-    const q = String(body.q ?? "").trim();
+    const q = String(body.q ?? "").trim().slice(0, 500);
     if (!q) return json({ error: "Thiếu câu hỏi" }, 400);
 
     const key = Deno.env.get("GEMINI_CHAT_KEY");

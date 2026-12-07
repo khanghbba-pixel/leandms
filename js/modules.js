@@ -62,9 +62,7 @@
         menu: [{ t: 'Phiếu bảo hành', h: 'bao-hanh' }, { t: 'Theo trạng thái (Kanban)', h: 'bao-hanh/kanban' }, { t: 'Tra cứu bảo hành', h: 'bao-hanh/tra-cuu' }, { t: 'Báo cáo', ch: [{ t: 'Phân tích bảo hành', h: 'bao-hanh/phan-tich' }] }] },
       // Bản 1.1.20: góp ý ghim trên màn hình (js/gop-y.js). Quản lý xem tất cả, nhân viên xem góp ý của mình
       { k: 'gy', t: 'Góp ý', g: 'mail', c: '#7c3aed', home: 'gop-y', pages: ['gop-y'],
-        menu: [{ t: 'Tất cả góp ý', h: 'gop-y' }, { t: 'Yêu cầu', h: 'gop-y?status=moi' }, { t: 'Tiếp nhận', h: 'gop-y?status=duyet' },
-          { t: 'Cần xác nhận', h: 'gop-y?status=cho_xac_nhan' }, { t: 'Người dùng phản hồi', h: 'gop-y?status=nguoi_dung_phan_hoi' },
-          { t: 'Hoàn thành', h: 'gop-y?status=da_lam' }, { t: 'Từ chối', h: 'gop-y?status=tu_choi' }, { t: 'Vừa xử lý, chưa đọc', h: 'gop-y?loc=chua-doc' }] },
+        menu: [{ t: 'Tất cả góp ý', h: 'gop-y' }, { t: 'Báo cáo', h: 'gop-y?tab=bao-cao' }] },
       { k: 'cd', t: 'Cài đặt', g: 'settings', c: '#5f6368', home: 'tai-khoan', pages: ['tai-khoan', 'thanh-vien', 'nhap-du-lieu', 'nhat-ky'],
         menu: [{ t: 'Tài khoản', h: 'tai-khoan' }, { t: 'Thành viên', h: 'thanh-vien', mgr: true, set: true }, { t: 'Nhật ký hệ thống', h: 'nhat-ky', mgr: true, set: true }, { t: 'Nhập dữ liệu từ Excel', h: 'nhap-du-lieu', mgr: true, set: true }] }
     ];

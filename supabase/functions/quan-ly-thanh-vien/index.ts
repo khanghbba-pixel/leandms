@@ -12,11 +12,23 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const DEFAULT_ORIGINS = "https://khanghbba-pixel.github.io,http://localhost:8000,http://127.0.0.1:8000";
 const allowed = (Deno.env.get("ALLOWED_ORIGINS") || DEFAULT_ORIGINS).split(",").map((s) => s.trim()).filter(Boolean);
 const corsFor = (origin: string | null) => ({
-  "Access-Control-Allow-Origin": !allowed.length ? "*" : origin && allowed.includes(origin) ? origin : allowed[0],
+  "Access-Control-Allow-Origin": origin && allowed.includes(origin) ? origin : allowed[0],
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
 });
+const SEC_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "Content-Security-Policy": "default-src 'none'",
+  "Cache-Control": "no-store",
+};
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const hits = new Map<string, number[]>();
+function rateOk(uid: string): boolean {
+  const now = Date.now(), arr = (hits.get(uid) ?? []).filter((t) => now - t < 600_000);
+  if (arr.length >= 20) { hits.set(uid, arr); return false; }
+  arr.push(now); hits.set(uid, arr); return true;
+}
 
 const COMMON = ["12345678", "123456789", "password", "matkhau", "qwerty123", "11111111", "88888888", "abc12345", "abcd1234", "admin123", "iloveyou", "leandms", "dolthai"];
 function pwIssues(pw: string, email: string): string[] {
@@ -35,7 +47,7 @@ Deno.serve(async (req) => {
   const origin = req.headers.get("Origin");
   const cors = corsFor(origin);
   const json = (body: unknown, status = 200) =>
-    new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+    new Response(JSON.stringify(body), { status, headers: { ...cors, ...SEC_HEADERS, "Content-Type": "application/json" } });
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Chỉ nhận POST" }, 405);
   if (allowed.length && origin && !allowed.includes(origin)) return json({ error: "Không được phép" }, 403);
@@ -54,6 +66,7 @@ Deno.serve(async (req) => {
     if (!me || me.role !== "quan_ly" || !me.active) return json({ error: "Chỉ Quản lý được làm việc này" }, 403);
     // Bản 9.5: Quản lý không có quyền Cài đặt thì không tạo tài khoản, không đặt lại mật khẩu người khác
     if (me.no_settings) return json({ error: "Tài khoản của bạn không có quyền Cài đặt nên không quản lý thành viên được" }, 403);
+    if (!rateOk(who.user.id)) return json({ error: "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút" }, 429);
 
     const body = await req.json().catch(() => ({}));
     const action = String(body.action ?? "");
@@ -91,13 +104,17 @@ Deno.serve(async (req) => {
       const { error: e2 } = await admin.from("profiles")
         .upsert({ id: data.user.id, email, full_name: fullName, role, active: true, must_change_password: true });
       if (e2) return json({ error: e2.message }, 400);
+      await admin.from("audit_log").insert({
+        actor_id: who.user.id, action: "member_create", model: "profiles",
+        after_data: { target_id: data.user.id, email, role },
+      }).then(() => {}, () => {});
       return json({ ok: true, id: data.user.id });
     }
 
     // 2c. Cấp mật khẩu tạm mới cho một thành viên (quên mật khẩu)
     if (action === "dat_mat_khau") {
-      const id = String(body.id ?? "");
-      if (!id) return json({ error: "Thiếu thành viên" }, 400);
+      const id = String(body.id ?? "").trim();
+      if (!UUID_RE.test(id)) return json({ error: "Mã thành viên không hợp lệ" }, 400);
       const { data: target } = await admin.auth.admin.getUserById(id);
       if (!target?.user) return json({ error: "Không tìm thấy thành viên" }, 404);
       const iss = pwIssues(password, target.user.email ?? "");
@@ -105,6 +122,10 @@ Deno.serve(async (req) => {
       const { error } = await admin.auth.admin.updateUserById(id, { password });
       if (error) return json({ error: error.message }, 400);
       await admin.from("profiles").update({ must_change_password: true }).eq("id", id);
+      await admin.from("audit_log").insert({
+        actor_id: who.user.id, action: "member_reset_pw", model: "profiles",
+        after_data: { target_id: id },
+      }).then(() => {}, () => {});
       return json({ ok: true });
     }
 

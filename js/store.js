@@ -302,11 +302,14 @@
         // Tự giải mã ảnh data: thành tệp. Không dùng fetch(dataUrl): CSP connect-src không cho data:, Safari báo "Load failed", Chrome "Failed to fetch"
         const m = /^data:([^;,]+)(;base64)?,(.*)$/s.exec(String(dataUrl || ''));
         if (!m) throw new Error('Ảnh không hợp lệ, chụp hoặc chọn lại ảnh');
+        const mime = m[1].toLowerCase();
+        if (!/^image\/(jpeg|png|webp|gif)$/.test(mime)) throw new Error('Chỉ nhận ảnh JPG, PNG, WebP hoặc GIF');
         const raw = m[2] ? atob(m[3]) : decodeURIComponent(m[3]);
+        if (raw.length > 10 * 1024 * 1024) throw new Error('Ảnh vượt quá 10 MB');
         const bytes = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-        const blob = new Blob([bytes], { type: m[1] });
-        const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : 'jpg'}`;
-        const { error } = await sb.storage.from('media').upload(path, blob, { contentType: blob.type, upsert: false });
+        const blob = new Blob([bytes], { type: mime });
+        const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : mime === 'image/gif' ? 'gif' : 'jpg'}`;
+        const { error } = await sb.storage.from('media').upload(path, blob, { contentType: mime, upsert: false });
         if (error) throw new Error(/not found|bucket/i.test(error.message) ? 'Chưa tạo kho ảnh "media" trên Supabase (xem HUONG-DAN.md mục 4d)' : viErr(error));
         return sb.storage.from('media').getPublicUrl(path).data.publicUrl;
       },
@@ -317,8 +320,11 @@
       async saveOrderInfo(id, bill) { return chk(await sb.rpc('save_order_info', { p_id: id, p_bill: bill })); },
       // 1.1.19 (GY-1226-036): ảnh CK/UNC ở kho riêng tư "chung-tu-ck", thư mục của người tải; xem bằng link ký 5 phút
       async uploadProof(blob) {
-        const path = `${(await sb.auth.getUser()).data.user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : 'jpg'}`;
-        const { error } = await sb.storage.from('chung-tu-ck').upload(path, blob, { contentType: blob.type || 'image/jpeg', upsert: false });
+        const mime = (blob?.type || 'image/jpeg').toLowerCase();
+        if (!/^image\/(jpeg|png|webp|gif)$/.test(mime)) throw new Error('Chỉ nhận ảnh JPG, PNG, WebP hoặc GIF');
+        if (blob.size > 10 * 1024 * 1024) throw new Error('Ảnh vượt quá 10 MB');
+        const path = `${(await sb.auth.getUser()).data.user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : mime === 'image/gif' ? 'gif' : 'jpg'}`;
+        const { error } = await sb.storage.from('chung-tu-ck').upload(path, blob, { contentType: mime, upsert: false });
         if (error) throw new Error(/not found|bucket/i.test(error.message) ? 'Máy chủ chưa cập nhật kho ảnh chuyển khoản (chờ chạy SQL 22)' : viErr(error));
         return path;
       },

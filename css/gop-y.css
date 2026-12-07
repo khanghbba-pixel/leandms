@@ -191,3 +191,36 @@ body.printing .gy-root,body.print-page .gy-root{display:none!important}
   .gy-grid .gy-dl div,.gy-done .gy-dl div{grid-template-columns:104px minmax(0,1fr)}
   .gy-more{margin-top:12px}
 }
+/* Báo cáo Góp ý */
+.gy-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.gy-kpi{display:grid;gap:4px;padding:14px 16px}
+.gy-kpi span{font-size:13px;color:var(--muted)}
+.gy-kpi b{font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.gy-kpi small{font-size:12.5px;color:var(--muted)}
+.gy-kpi.ok b{color:var(--good)}
+.gy-kpi.wait b{color:#d97706}
+.gy-kpi.hot b{color:var(--bad)}
+.gy-rep-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px}
+.gy-rep-grid h3{margin:0 0 12px;font-size:15px}
+.gy-bars{display:grid;gap:10px}
+.gy-bar-row{display:grid;gap:5px;text-decoration:none;color:inherit}
+.gy-bar-lbl{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13.5px}
+.gy-bar-track{position:relative;height:8px;border-radius:99px;background:var(--fill);overflow:hidden}
+.gy-bar-track i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--accent)}
+.gy-bar-track i.s-da_lam{background:var(--good)}
+.gy-bar-track i.s-cho_xac_nhan{background:#d97706}
+.gy-bar-track i.s-nguoi_dung_phan_hoi{background:#7c3aed}
+.gy-bar-track i.s-duyet{background:#2563eb}
+.gy-bar-track i.s-moi{background:#0ea5e9}
+.gy-bar-track i.s-tu_choi{background:var(--gray)}
+.gy-bar-track i.s-tot{background:#cbd5e1}
+.gy-bar-track i.s-score{background:linear-gradient(90deg,#7c3aed,#2563eb)}
+.gy-open-list{display:grid;gap:8px;max-height:420px;overflow:auto}
+.gy-open-it{display:grid;gap:4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;text-decoration:none;color:inherit;background:var(--surface)}
+.gy-open-it:hover{border-color:var(--accent)}
+.gy-open-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+.gy-open-txt{font-size:13.5px;line-height:1.4}
+@media (max-width:899px){
+  .gy-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .gy-rep-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+}
