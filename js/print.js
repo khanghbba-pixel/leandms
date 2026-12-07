@@ -49,10 +49,13 @@
   // ---- Khung in ----
   const fire = name => {
     document.body.classList.add('printing');
-    const t0 = document.title; if (name) document.title = name;
-    const done = () => { document.title = t0; document.body.classList.remove('printing', 'print-page'); document.getElementById('print-root')?.remove(); window.removeEventListener('afterprint', done); };
+    const t0 = document.title, tStart = Date.now(); if (name) document.title = name;
+    const done = () => {
+      document.title = t0; document.body.classList.remove('printing', 'print-page'); document.getElementById('print-root')?.remove(); window.removeEventListener('afterprint', done);
+      if (Date.now() - tStart < 150 && /iPhone|iPad|iPod/i.test(navigator.userAgent)) D.toast('Trên iPhone, nếu máy chưa mở chọn máy in anh bấm "Xuất PDF" rồi chọn Chia sẻ › In nhé');
+    };
     window.addEventListener('afterprint', done);
-    setTimeout(() => window.print(), 60);
+    window.print();
   };
   D.printHtml = (html, name) => {
     document.getElementById('print-root')?.remove();

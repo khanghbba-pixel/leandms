@@ -100,6 +100,7 @@
     cash: '<rect x="3" y="6.5" width="18" height="11" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 9.5v5M17.5 9.5v5"/>',
     userplus: '<circle cx="10" cy="8.5" r="3.2"/><path d="M4.5 19a5.5 5.5 0 0 1 11 0M18 8v6M15 11h6"/>',
     chart: '<path d="M4 20h16"/><rect x="6" y="11" width="3" height="6" rx="1"/><rect x="11" y="6" width="3" height="11" rx="1"/><rect x="16" y="13" width="3" height="4" rx="1"/>',
+    pie: '<path d="M12 3.5v8.5h8.5A8.5 8.5 0 1 1 12 3.5z"/><path d="M14.5 2.5a8.5 8.5 0 0 1 7 7h-7z"/>',
     chev: '<path d="m10 7 5 5-5 5"/>',
     check: '<rect x="4.5" y="4.5" width="15" height="15" rx="3"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
     clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
@@ -150,7 +151,7 @@
   });
   // Thao tác nhanh: nút + nổi trên điện thoại, hàng nút trên Trang chủ
   D.QUICK = () => [
-    { t: 'Tạo đơn bán', i: 'order', h: 'ban-hang/moi' },
+    { t: 'Tạo đơn bán', i: 'cart', h: 'ban-hang/moi' },
     // Bản 1.1.5 (GY-1226-005): đang ở khách nào thì ô này thành "Đang ở <khách>", bấm là check-out
     ...[(o => (o ? { t: 'Check-out', sub: 'Đang ở ' + o.partner_name, i: 'pin', run: () => D.checkOut(), on: true } : { t: 'Check-in khách', i: 'pin', h: 'vieng-tham/chon' }))(D.openVisit?.())],
     { t: 'Thu tiền', i: 'cash', run: () => D.paymentSheet?.({ direction: 'thu', quick: true }) },
@@ -232,7 +233,7 @@
     v.innerHTML = `${D.updCard ? D.updCard() : ''}<div class="home">
       <div class="home-head"><div><p class="small">${esc(day.charAt(0).toUpperCase() + day.slice(1))}</p><h1>${h < 11 ? 'Chào buổi sáng' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối'}, ${esc(String(S.me.full_name).split(' ').slice(-1)[0])}</h1></div>
         <div class="home-acts"><a class="home-link" href="landing/" target="_blank" rel="noopener" title="Sản phẩm Yamasu và chính sách tuyển Sales (mở tab mới)">Trang tuyển Sales ↗</a>
-          <a class="home-ic" href="#/bao-cao" aria-label="Báo cáo" title="Báo cáo">${D.tic('chart')}</a>
+          <a class="home-ic" href="#/bao-cao" aria-label="Báo cáo" title="Báo cáo">${D.tic('pie')}</a>
           <a class="home-ic" href="#/hoat-dong" aria-label="Hoạt động của tôi${al.due ? `: ${al.due} cần làm` : ''}">${D.tic('clock')}${al.due ? `<span class="st-n">${al.due}</span>` : ''}</a>
           <a class="home-ic" href="#/hop-thu" aria-label="Thông báo${al.unread ? `: ${al.unread} chưa đọc` : ''}">${D.tic('bell')}${al.unread ? `<span class="st-n">${al.unread}</span>` : ''}</a>
           <a class="home-ic av" href="#/tai-khoan" aria-label="Tài khoản"><span class="avatar">${esc(D.initials(S.me.full_name))}</span></a></div></div>

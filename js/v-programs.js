@@ -178,7 +178,22 @@
       else acts.push('<button type="button" class="btn" data-pst="dang_chay">Mở lại</button>');
       acts.push('<button type="button" class="btn danger" data-pdel>Xoá</button>');
     }
-    const kmFunnel = isNew && km ? `<div class="banner info" style="margin-bottom:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"><span><b>Chọn cách nhập CTKM:</b> điền trực tiếp bên dưới hoặc tải file Excel mẫu.</span><span style="display:flex;gap:6px"><button type="button" class="btn sm" id="km-tpl">Tải Excel mẫu</button><label class="btn sm tint">Nạp từ Excel<input type="file" accept=".xlsx,.xls,.csv" hidden id="km-xls"></label></span></div>` : '';
+    const kmFunnel = isNew && km ? `<div class="card" style="margin-bottom:12px;padding:12px 14px">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <span><b>Nhập nhiều CTKM cùng lúc:</b> điền từng dòng chạy ra bảng bên dưới, dán từ Google Sheet hoặc nạp file Excel.</span>
+        <span style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn sm" id="km-tpl">Tải Excel mẫu</button><label class="btn sm tint">Nạp từ Excel<input type="file" accept=".xlsx,.xls,.csv" hidden id="km-xls"></label><button type="button" class="btn sm" id="km-gs">Dán Google Sheet</button></span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:8px" id="km-qform">
+        <input id="kq-name" placeholder="Tên CTKM *" style="font-size:16px">
+        <select id="kq-apply" style="font-size:16px"><option value="brand">Theo Brand</option><option value="categ">Theo Danh mục</option></select>
+        <input id="kq-obj" placeholder="Tên Brand / Danh mục" style="font-size:16px" list="kq-objs">
+        <select id="kq-kind" style="font-size:16px"><option value="chiet_khau">Chiết khấu (%)</option><option value="giam_tien">Giảm tiền (đ)</option><option value="tang_hang">Tặng hàng</option></select>
+        <input id="kq-val" type="number" min="0" placeholder="Giá trị (% hoặc đ)" style="font-size:16px">
+        <button type="button" class="btn sm primary" id="kq-add">+ Thêm vào bảng</button>
+      </div>
+      <datalist id="kq-objs">${[...S.brands.map(b => b.name), ...S.product_categories.map(c => c.name)].map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+      <div id="km-tbl"></div>
+    </div>` : '';
     D.recordForm(v, {
       crumbs: [['#/chuong-trinh', 'Chương trình bán hàng']].concat(km ? [['#/chuong-trinh', FORM_T.km]] : []), titleKey: 'name', titleLabel: km ? 'Tên CTKM nhóm sản phẩm' : 'Tên chương trình', record: p, isNew, editable: mgr,
       fields, summary: kmFunnel + summary, actions: acts.join(''), tabKey: 'program',
@@ -224,6 +239,45 @@
     const del = $('[data-pdel]', v);
     if (del) del.onclick = () => D.sheet({ title: `Xoá chương trình ${p.name}?`, sub: `${num(js.length)} lượt khách tham gia sẽ mất theo. Chương trình đã chạy nên chọn Kết thúc thay vì xoá.`, submit: 'Xoá',
       onSubmit: async () => { const ok = await D.attempt(() => D.Store.deleteRow('sales_programs', p.id), 'Đã xoá'); if (ok) { await D.refresh(true); D.go('chuong-trinh'); } return ok; } });
+    const kmRows = [];
+    const renderKmTbl = () => {
+      const box = $('#km-tbl', v); if (!box) return;
+      if (!kmRows.length) { box.innerHTML = ''; return; }
+      box.innerHTML = `<div class="tbl-wrap" style="margin:8px 0"><table class="tbl"><thead><tr><th>Mã</th><th>Tên CTKM</th><th>Áp dụng</th><th>Đối tượng</th><th>Hình thức</th><th class="r">Giá trị</th><th></th></tr></thead><tbody>${kmRows.map((r, i) => `<tr><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td>${r.apply === 'categ' ? 'Danh mục' : 'Brand'}</td><td>${esc(r.obj)}</td><td>${esc(r.kind)}</td><td class="r">${num(r.val)}</td><td><button type="button" class="btn sm" data-krm="${i}">Xoá</button></td></tr>`).join('')}</tbody></table></div>
+        <button type="button" class="btn primary sm" id="km-saveall">Lưu tất cả (${kmRows.length} CTKM)</button>`;
+      box.querySelectorAll('[data-krm]').forEach(b => { b.onclick = () => { kmRows.splice(Number(b.dataset.krm), 1); renderKmTbl(); }; });
+      $('#km-saveall', box)?.addEventListener('click', async () => {
+        let n = 0;
+        for (const r of kmRows) {
+          const obj = r.obj.toLowerCase();
+          const brand_id = r.apply === 'brand' ? (S.brands.find(b => b.name.toLowerCase() === obj)?.id || null) : null;
+          const categ_id = r.apply === 'categ' ? (S.product_categories.find(c => c.name.toLowerCase() === obj)?.id || null) : null;
+          await D.Store.saveRow('sales_programs', { code: r.code, name: r.name, apply: r.apply, brand_id, categ_id, kind: r.kind, reward_percent: r.kind === 'chiet_khau' ? r.val : null, reward_amount: r.kind === 'giam_tien' ? r.val : null, from_date: D.today(), to_date: null, state: 'nhap', min_qty: 0, min_amount: 0 });
+          n++;
+        }
+        D.toast(`Đã lưu ${n} CTKM`, 'good'); await D.refresh(true); D.go('chuong-trinh');
+      });
+    };
+    $('#kq-add', v)?.addEventListener('click', () => {
+      const name = ($('#kq-name', v)?.value || '').trim(); if (!name) return D.toast('Nhập tên CTKM', 'bad');
+      kmRows.push({ code: nextCode('KM').replace(/\d+$/, m => String(Number(m) + kmRows.length).padStart(m.length, '0')), name, apply: $('#kq-apply', v)?.value || 'brand', obj: ($('#kq-obj', v)?.value || '').trim(), kind: $('#kq-kind', v)?.value || 'chiet_khau', val: Number($('#kq-val', v)?.value || 0) });
+      $('#kq-name', v).value = ''; $('#kq-obj', v).value = ''; $('#kq-val', v).value = '';
+      renderKmTbl();
+    });
+    $('#km-gs', v)?.addEventListener('click', () => D.sheet({
+      title: 'Dán bảng từ Google Sheet / Excel',
+      body: `<p class="small muted">Dán các dòng theo thứ tự cột: <b>Tên CTKM | brand/categ | Tên đối tượng | chiet_khau/giam_tien/tang_hang | Giá trị</b> (ngăn cách bằng Tab hoặc dấu phẩy).</p><textarea name="tsv" rows="6" placeholder="KM Pin M21&#9;brand&#9;YMS&#9;chiet_khau&#9;3"></textarea>`,
+      submit: 'Nạp vào bảng',
+      onSubmit: fm => {
+        const lines = (fm.tsv.value || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        lines.forEach(ln => {
+          const c = ln.includes('\t') ? ln.split('\t') : ln.split(',');
+          const name = (c[0] || '').trim(); if (!name || /^tên/i.test(name)) return;
+          kmRows.push({ code: nextCode('KM').replace(/\d+$/, m => String(Number(m) + kmRows.length).padStart(m.length, '0')), name, apply: (c[1] || 'brand').trim() === 'categ' ? 'categ' : 'brand', obj: (c[2] || '').trim(), kind: KM_KIND.includes((c[3] || '').trim()) ? (c[3] || '').trim() : 'chiet_khau', val: Number(c[4] || 0) });
+        });
+        renderKmTbl(); return true;
+      }
+    }));
     $('#km-tpl', v)?.addEventListener('click', () => {
       if (!window.XLSX) return D.toast('Chưa tải được thư viện Excel', 'bad');
       const ws = window.XLSX.utils.json_to_sheet([{ 'Mã CTKM': 'KM001', 'Tên CTKM': 'KM Pin M21 tháng 12', 'Áp dụng (brand/categ)': 'brand', 'Tên đối tượng': 'YMS', 'Hình thức (chiet_khau/giam_tien/tang_hang)': 'chiet_khau', 'Giá trị (% hoặc đ)': 3, 'Từ ngày': D.today(), 'Đến ngày': '' }]);

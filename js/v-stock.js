@@ -677,15 +677,23 @@
   }
 
   // ================= Sản phẩm =================
-  function products(v) {
+  function products(v, tab = 'all') {
     const mgr = D.isMgr();
     const sold30 = {};
     S.orders.filter(o => D.DOCS.order.counted.includes(o.status) && D.daysSince(o.order_date) < 30).forEach(o => o.items.forEach(i => { if (i.product_id) sold30[i.product_id] = (sold30[i.product_id] || 0) + Number(i.qty); }));
-    v.innerHTML = `<div class="page-head"><div><h1>Sản phẩm</h1><p class="sub">${mgr ? 'Giá bán là giá gợi ý khi lập báo giá. Giá vốn tự cập nhật bình quân mỗi lần nhập kho.' : 'Chỉ Quản lý thêm, sửa sản phẩm và giá.'}</p></div></div><div id="lv"></div>`;
     const pendOutOf = pid => S.orders.filter(o => o.status === 'da_xac_nhan').reduce((s, o) => s + (o.items || []).filter(i => i.product_id === pid).reduce((a, i) => a + Number(i.qty || 0), 0), 0);
     const retOf = pid => (S.pickings || []).filter(k => k.reason === 'tra_hang' && k.status !== 'huy').reduce((s, k) => s + (k.items || []).filter(i => i.product_id === pid).reduce((a, i) => a + Number(i.qty || 0), 0), 0);
+    const nDat = S.products.filter(p => pendOutOf(p.id) > 0).length;
+    const nTra = S.products.filter(p => retOf(p.id) > 0).length;
+    v.innerHTML = `<div class="page-head"><div><h1>Sản phẩm</h1><p class="sub">${mgr ? 'Giá bán là giá gợi ý khi lập báo giá. Giá vốn tự cập nhật bình quân mỗi lần nhập kho.' : 'Chỉ Quản lý thêm, sửa sản phẩm và giá.'}</p></div></div>
+      <div class="tabs" id="prd-tabs" style="margin-bottom:10px">
+        <button type="button" class="tab ${tab === 'all' ? 'on' : ''}" data-pt="all">Tất cả <span class="c">${num(S.products.length)}</span></button>
+        <button type="button" class="tab ${tab === 'dat' ? 'on' : ''}" data-pt="dat">Hàng đặt <span class="c">${num(nDat)}</span></button>
+        <button type="button" class="tab ${tab === 'tra' ? 'on' : ''}" data-pt="tra">Hàng trả <span class="c">${num(nTra)}</span></button>
+      </div><div id="lv"></div>`;
+    $$('#prd-tabs [data-pt]', v).forEach(b => { b.onclick = () => products(v, b.dataset.pt); });
     D.listView($('#lv', v), {
-      key: 'products', title: 'Sản phẩm',
+      key: 'products_' + tab, title: tab === 'dat' ? 'Hàng đặt' : tab === 'tra' ? 'Hàng trả' : 'Sản phẩm',
       model: 'product', resName: p => `[${p.sku}] ${p.name}`,
       massEdit: [
         { key: 'price', label: 'Giá bán', type: 'price', mgr: true, apply: (r, x) => D.Store.saveRow('products', { id: r.id, price: Math.max(0, Math.round(x.mode === 'set' ? x.n : Number(r.price) * (1 + (x.mode === 'up' ? 1 : -1) * x.n / 100))) }) },
@@ -705,8 +713,8 @@
           run: rs => D.bulkRun(rs, p => D.Store.deleteRow('products', p.id), 'Đã xoá') }
       ],
       actions: mgr ? '<a class="btn primary" href="#/san-pham/moi">+ Tạo mới</a>' : '',
-      rows: () => S.products,
-      defaultFilters: ['act:1'],
+      rows: () => (tab === 'dat' ? S.products.filter(p => pendOutOf(p.id) > 0) : tab === 'tra' ? S.products.filter(p => retOf(p.id) > 0) : S.products),
+      defaultFilters: tab === 'all' ? ['act:1'] : [],
       defaultOrder: (a, b) => a.name.localeCompare(b.name, 'vi'),
       rowHref: p => `#/san-pham/${p.id}`,
       phoneAmt: 'qty',
