@@ -289,7 +289,7 @@
           ${thu && o.help_reason && (mgr || o.help_to === S.me.id || o.help_by === S.me.id) ? '<button class="btn tint" id="helpok">Đã hỗ trợ xong</button>' : ''}
           ${canEdit && !isFinal ? '<button class="btn danger" data-to="huy">Huỷ</button>' : ''}
           ${mgr && isFinal ? `<button class="btn" data-to="${cfg.flow[0]}">Mở lại</button>` : ''}
-          <button type="button" class="btn" id="print">In</button>
+          <button type="button" class="btn" id="print">In</button>${thu && !isNew ? '<button type="button" class="btn" id="zalo">Copy Zalo</button>' : ''}
           ${mgr ? '<button class="btn" id="del">Xoá</button>' : ''}
         </div>
         <div class="statusbar">${o.status === 'huy' ? `<span class="cur cancel">Đã huỷ${live.lost_reason ? ' · ' + esc(D.LOST[live.lost_reason] || '') : ''}</span>` : thu
@@ -777,6 +777,15 @@
     const pb = $('#pay', v);
     if (pb) pb.onclick = async () => { if (!(await saveFirst())) return; const L = S[cfg.listKey].find(x => x.id === id); D.paymentSheet({ direction: cfg.payDir, partnerId: L.partner_id, partnerName: L.partner_name, docId: id, amount: D.calc.payState(cfg, L).left }); };
     $('#print', v)?.addEventListener('click', () => D.printDoc(cfg, live || o));
+    $('#zalo', v)?.addEventListener('click', async () => {
+      const doc = live || o, c = S.customers.find(x => x.id === doc.partner_id) || {};
+      const lines = (doc.items || []).map((i, k) => `${k + 1}. ${i.product_name} x ${num(i.qty)} = ${money(D.lineAmt(i))}`).join('\n');
+      const bank = D.company?.().bank ? `\nSTK: ${D.company().bank}` : '';
+      const msg = `${doc.status === 'moi' ? 'Báo giá' : 'Đơn hàng'} ${doc.code} - ${doc.partner_name}\n${lines}\nTổng cộng: ${money(doc.total)}${bank}`;
+      try { await navigator.clipboard.writeText(msg); D.toast('Đã copy tin nhắn gửi Zalo', 'good'); } catch (_) { D.toast('Không copy được tự động', 'bad'); }
+      const zl = String(doc.phone || c.phone || '').replace(/^\+?84/, '0').replace(/\D/g, '');
+      if (zl) window.open('https://zalo.me/' + zl, '_blank', 'noopener');
+    });
     const del = $('#del', v);
     if (del) del.onclick = async () => {
       if (!(await D.confirm(`Xoá ${o.code}?`, 'Xoá hẳn chứng từ và dòng hàng, không khôi phục được. Chứng từ đã xuất/nhập kho phải Huỷ trước. Nếu chỉ muốn dừng, dùng Huỷ.', 'Xoá vĩnh viễn'))) return;

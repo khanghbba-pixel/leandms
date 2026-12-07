@@ -153,13 +153,32 @@
       title: 'Check-in đại lý', submit: 'Check-in',
       body: `<div class="form-grid">
         <label class="field wide"><span>Đại lý / khách hàng</span><input name="cust" placeholder="Gõ tên hoặc số điện thoại" value="${esc(cust?.name || '')}"></label>
+        <div class="wide ci-brief" id="vbrief" hidden></div>
         <div class="field wide"><span>Ảnh tại đại lý (bắt buộc)</span><div class="img-row"><span id="vph">${D.thumb('', '?', 72)}</span><button type="button" class="btn sm" id="vshot">Chụp ảnh</button></div></div>
         <div class="field wide"><span>Vị trí GPS (bắt buộc)</span><div class="img-row"><span id="vgps" class="small muted">Chưa lấy vị trí</span><button type="button" class="btn sm" id="vloc">Lấy vị trí</button></div><p id="vdist" class="small" style="margin:6px 0 0" hidden></p></div>
         <div class="field wide"><span>Kết quả làm việc</span><div class="vr-chips">${Object.entries(RESULT).map(([k, t]) => `<label class="chip"><input type="radio" name="res" value="${k}"><span>${esc(t)}</span></label>`).join('')}</div></div>
         <label class="field wide"><span>Ghi chú</span><textarea name="note" rows="2" placeholder="Nội dung trao đổi, nhu cầu, hẹn ngày..."></textarea></label></div>`,
       onOpen: form => {
+        const showBrief = () => {
+          const box = $('#vbrief', form);
+          if (!cust) { box.hidden = true; return; }
+          const bal = D.calc.balanceOf('customer', cust.id);
+          const mks = (S.customer_markets || []).filter(m => m.customer_id === cust.id).sort((a, b) => String(b.seen_date || '').localeCompare(String(a.seen_date || '')));
+          const lastMk = mks[0];
+          const prodMap = {};
+          (S.orders || []).filter(o => o.partner_id === cust.id && D.DOCS.order.counted.includes(o.status))
+            .forEach(o => (o.items || []).forEach(i => { prodMap[i.product_name] = (prodMap[i.product_name] || 0) + Number(i.qty || 0); }));
+          const top3 = Object.entries(prodMap).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, q]) => `${n} (${num(q)})`).join(', ');
+          box.innerHTML = `<b>Nhắc nhanh trước khi vào gặp</b>
+            <span>Công nợ: <b class="${bal > 0 ? 'owe' : ''}">${bal > 0 ? money(bal) : 'Không có nợ'}</b></span>
+            ${lastMk ? `<span>Thị trường gần nhất (${fmtDate(lastMk.seen_date)}): ${esc(lastMk.supplier_name || lastMk.product_name)}${lastMk.note ? ' · ' + esc(lastMk.note.split('\n')[0]) : ''}</span>` : ''}
+            ${top3 ? `<span>Hay mua nhất: ${esc(top3)}</span>` : ''}`;
+          box.hidden = false;
+        };
         const showDist = () => { const r = distCheck(cust, pos), el = $('#vdist', form); el.hidden = !r; if (r) { el.textContent = r.txt; el.style.color = r.ok ? 'var(--good)' : 'var(--bad)'; } };
-        D.m2o(form.cust, { items: () => S.customers, value: cust?.id, label: c => c.name, sub: c => [c.phone, c.province].filter(Boolean).join(' · '), onPick: c => { cust = c; showDist(); } });
+        D.m2o(form.cust, { items: () => S.customers, value: cust?.id, label: c => c.name, sub: c => [c.phone, c.province].filter(Boolean).join(' · '), onPick: c => { cust = c; showDist(); showBrief(); } });
+        showBrief();
+        D.micAttach?.(form.note);
         const loc = async () => { const b = $('#vloc', form); b.disabled = true; $('#vgps', form).textContent = 'Đang lấy vị trí...'; try { pos = await getPos(); $('#vgps', form).innerHTML = `<a href="${mapUrl(pos.lat, pos.lng)}" target="_blank" rel="noopener">${pos.lat}, ${pos.lng}</a> · sai số ${num(pos.acc)} m`; } catch (e) { $('#vgps', form).textContent = e.message; } finally { b.disabled = false; showDist(); } };
         $('#vloc', form).onclick = loc;
         $('#vshot', form).onclick = async () => { try { const raw = await takePhoto(); photo = await D.saveImage('visits', raw, 900); $('#vph', form).innerHTML = `<img class="thumb" src="${esc(photo)}" alt="" width="72" height="72">`; } catch (e) { D.toast(e.message, 'bad'); } };

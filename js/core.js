@@ -236,6 +236,24 @@
     dang_mua: { label: 'Đang mua', c: 'var(--good)', d: 'Mua đều theo chu kỳ' }, ngu_dong: { label: 'Ngủ đông', c: 'var(--indigo)', d: 'Trên 60 ngày không mua' },
     nguy_co: { label: 'Có nguy cơ', c: 'var(--orange)', d: 'Trên 45 ngày không mua' }, mat: { label: 'Mất giao dịch', c: 'var(--bad)', d: 'Trên 90 ngày không mua' }
   };
+  // Nút Micro nhập giọng nói tiếng Việt miễn phí (Web Speech API) cho Sales đi thị trường
+  D.micAttach = ta => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR || !ta || ta.parentElement?.querySelector('.mic-btn')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'btn sm mic-btn'; btn.title = 'Nói tiếng Việt để nhập chữ'; btn.textContent = '🎤 Nói';
+    let rec = null;
+    btn.onclick = () => {
+      if (rec) { rec.stop(); return; }
+      rec = new SR(); rec.lang = 'vi-VN'; rec.interimResults = false;
+      btn.textContent = '⏹ Đang nghe...'; btn.classList.add('primary');
+      rec.onresult = e => { const t = e.results?.[0]?.[0]?.transcript || ''; if (t) ta.value = (ta.value ? ta.value.trimEnd() + ' ' : '') + t; ta.dispatchEvent(new Event('input', { bubbles: true })); };
+      rec.onerror = () => D.toast('Không nghe rõ hoặc chưa cấp quyền Micro', 'bad');
+      rec.onend = () => { rec = null; btn.textContent = '🎤 Nói'; btn.classList.remove('primary'); };
+      rec.start();
+    };
+    ta.after(btn);
+  };
   D.custStats = c => {
     const os = (D.S.orders || []).filter(o => o.partner_id === c.id && D.DOCS.order.counted.includes(o.status)).sort((a, b) => a.order_date.localeCompare(b.order_date));
     const dates = [...new Set(os.map(o => o.order_date))];

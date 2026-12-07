@@ -309,6 +309,7 @@
       bindActs(host, draw);
       const ta = $('.composer textarea', host);
       if (ta) {
+        D.micAttach?.(ta);
         const ment = $('.ment', host);
         const sugg = () => {
           const pre = ta.value.slice(0, ta.selectionStart), mt = pre.match(/@([^\s@]*)$/);

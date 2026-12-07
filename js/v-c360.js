@@ -60,15 +60,24 @@
     const latest = {};
     rows.forEach(m => { const k = [m.supplier_name, m.product_name].join('|').toLowerCase(); if (!latest[k]) latest[k] = m; });
     const est = Object.values(latest).filter(m => m.qty != null && m.qty !== '' && PER_MONTH[m.period || 'thang']);
-    const byUnit = {}; let val = 0;
-    est.forEach(m => { const q = Number(m.qty) * (PER_MONTH[m.period] || 1); const u = m.unit || 'đơn vị'; byUnit[u] = (byUnit[u] || 0) + q; if (m.price != null && m.price !== '') val += q * Number(m.price); });
+    const byUnit = {}; let val = 0, totalQty = 0;
+    est.forEach(m => { const q = Number(m.qty) * (PER_MONTH[m.period] || 1); totalQty += q; const u = m.unit || 'đv'; byUnit[u] = (byUnit[u] || 0) + q; if (m.price != null && m.price !== '') val += q * Number(m.price); });
+    const supList = Object.entries(sup).sort((a, b) => b[1] - a[1]);
+    const topProds = Object.values(latest).map(m => ({ name: m.product_name, v: (Number(m.qty || 0) * (PER_MONTH[m.period || 'thang'] || 1)) * Number(m.price || 0) })).filter(x => x.name).sort((a, b) => b.v - a.v).slice(0, 4);
+    const apNote = rows.map(r => (r.note || '').match(/(?:^|\n)Kế hoạch:\s*([^\n]+)/)?.[1]).find(Boolean);
+    const suggest = [
+      apNote ? `Kế hoạch đã ghi: ${apNote}` : '',
+      topProds[0] ? `Chào giá cạnh tranh cho mã chủ lực "${topProds[0].name}"` : '',
+      D.calc.balanceOf('customer', c.id) > 0 ? `Nhắc thu công nợ ${money(D.calc.balanceOf('customer', c.id))}` : ''
+    ].filter(Boolean).join(' · ') || 'Cập nhật giá net đối thủ và sản phẩm chủ lực để app gợi ý chào hàng.';
     const groups = groupsOf(rows);
     el.innerHTML = `<div class="mk-head"><div><h2>Thị trường của khách</h2><p class="small">Khách đang lấy hàng của NCC nào, sản phẩm nào bán chạy, giá net bao nhiêu. Sales ghi khi đi thị trường.</p></div>
-        <button type="button" class="btn primary" data-mknew>+ Ghi nhận</button></div>
+        <div class="acts">${rows.length ? '<button type="button" class="btn" data-mkxls>Xuất Excel</button>' : ''}<button type="button" class="btn primary" data-mknew>+ Ghi nhận</button></div></div>
       ${rows.length ? `<div class="c360-kpi mk-sum">
-        <div><span class="k">Đang lấy hàng của</span><b>${Object.keys(sup).length ? Object.entries(sup).map(([n, p]) => esc(n) + (p ? ` <small>${num(p)}%</small>` : '')).join(', ') : '<span class="muted">Chưa ghi</span>'}</b></div>
-        <div><span class="k">Sản phẩm chủ lực</span><b>${num(Object.keys(latest).length)} sản phẩm</b></div>
-        <div><span class="k">Sản lượng ước / tháng</span><b>${Object.keys(byUnit).length ? Object.entries(byUnit).map(([u, q]) => `${qtyTxt(Math.round(q * 10) / 10)} ${esc(u)}`).join(' · ') : '<span class="muted">Chưa ghi số lượng</span>'}</b><small>${val ? 'khoảng ' + money(Math.round(val)) + ' / tháng' : ''}</small></div>
+        <div><span class="k">Đang lấy hàng của</span><b>${supList.length ? supList.map(([n, p]) => `${esc(n)}${p ? ` <small>${num(p)}%</small>` : ''}`).join('<br>') : '<span class="muted">Chưa ghi</span>'}</b></div>
+        <div><span class="k">Sản phẩm chủ lực</span><b>${topProds.length ? topProds.map(x => esc(x.name)).join('<br>') : '<span class="muted">Chưa ghi</span>'}</b></div>
+        <div><span class="k">Sản lượng ước / tháng</span><b>${totalQty ? `Tổng sl ${qtyTxt(Math.round(totalQty * 10) / 10)} đv${val ? ` chiếm ${Math.round(val / 1e6)}tr/thg` : ''}` : '<span class="muted">Chưa ghi số lượng</span>'}</b></div>
+        <div class="wide"><span class="k">Gợi ý hành động</span><b>${esc(suggest)}</b></div>
       </div>` : ''}
       ${rows.length ? `<div class="sp-wrap"><table class="lines mk-tbl no-card"><thead><tr><th>Nhà cung cấp</th><th>Sản phẩm chủ lực</th><th class="r">Giá net đang mua</th><th class="r">Sản lượng</th><th class="r">Chiếm</th><th>Ngày, người ghi</th><th>Ghi chú</th></tr></thead>
         ${groups.map(list => { const h = list[0], n = list.length; return `<tbody class="mk-g">${list.map((m, i) => `<tr data-mk="${m.id}" tabindex="0" role="button" aria-label="Mở ghi nhận ${esc(h.supplier_name || m.product_name || '')}">
@@ -79,6 +88,12 @@
           ${i ? '' : `<td class="r" rowspan="${n}">${h.share_pct != null && h.share_pct !== '' ? num(h.share_pct) + '%' : ''}</td><td rowspan="${n}">${fmtDate(h.seen_date)}<small>${esc(D.nameOf(h.created_by))}</small></td><td rowspan="${n}">${esc(h.note || '')}</td>`}</tr>`).join('')}</tbody>`; }).join('')}</table></div>`
         : `<div class="mk-empty">${D.empty('Chưa có ghi nhận thị trường')}<p class="small muted">Ví dụ: khách lấy hàng của NCC Minh Phát, bán chạy máy khoan pin 20V khoảng 20 cái mỗi tháng, giá net 1.200.000 ₫.</p></div>`}`;
     $('[data-mknew]', el).onclick = () => marketSheet(c, null, () => marketTab(el, c));
+    $('[data-mkxls]', el)?.addEventListener('click', () => {
+      if (!window.XLSX) return D.toast('Chưa tải được thư viện Excel', 'bad');
+      const ws = window.XLSX.utils.json_to_sheet(rows.map(r => ({ 'Nhà cung cấp': r.supplier_name, 'Sản phẩm': r.product_name, 'Giá net': r.price, 'Sản lượng': r.qty, 'Kỳ': PERIOD[r.period] || r.period, 'Tỉ trọng %': r.share_pct, 'Ngày ghi': r.seen_date, 'Ghi chú': r.note })));
+      const wb = window.XLSX.utils.book_new(); window.XLSX.utils.book_append_sheet(wb, ws, 'ThiTruong');
+      window.XLSX.writeFile(wb, `thi-truong-${c.code || c.id}.xlsx`);
+    });
     $$('[data-mk]', el).forEach(b => {
       b.onclick = () => { const m = rows.find(x => x.id === Number(b.dataset.mk)); marketSheet(c, rows.filter(x => gkey(x) === gkey(m)).sort((x, y) => x.id - y.id), () => marketTab(el, c)); };
       b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.click(); } };
@@ -102,9 +117,10 @@
           <label class="mk-f"><span>Sản lượng</span><input name="q" inputmode="decimal" value="${esc(m.qty != null ? qtyTxt(m.qty) : '')}" placeholder="vd 20" ${dis}></label>
           <label class="mk-f"><span>Mỗi</span><select name="k" ${dis}>${Object.entries(m.period && !per[m.period] ? { ...per, [m.period]: PERIOD[m.period] } : per).map(([k, t]) => `<option value="${k}" ${(m.period || 'thang') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         </div></div>`;
-    const rawNote = h?.note || '', apMatch = rawNote.match(/(?:^|\n)Kế hoạch:\s*([^\n]+)/);
+    const rawNote = h?.note || '', apMatch = rawNote.match(/(?:^|\n)Kế hoạch:\s*([^\n]+)/), ctMatch = rawNote.match(/(?:^|\n)CT khác:\s*([^\n]+)/);
     const initAction = apMatch ? apMatch[1].trim() : '';
-    const initNote = rawNote.replace(/(?:^|\n)Kế hoạch:\s*[^\n]+/, '').trim();
+    const initCt = ctMatch ? ctMatch[1].trim() : '';
+    const initNote = rawNote.replace(/(?:^|\n)(?:Kế hoạch|CT khác):\s*[^\n]+/g, '').trim();
     D.sheet({
       title: isNew ? 'Ghi nhận thị trường' : 'Thị trường: ' + (h.supplier_name ? nccTxt(h.supplier_name) : 'chưa ghi NCC'),
       sub: isNew ? esc(c.name) : `${esc(D.nameOf(h.created_by))} ghi ${fmtDate(h.seen_date)}${can ? '' : '. Chỉ người ghi hoặc Quản lý sửa được.'}`,
@@ -113,12 +129,13 @@
       body: `<div class="form-grid">
         <div class="mk-step mk-s1 wide">1. Nhà cung cấp</div>
         <label class="field wide"><span>NCC khách đang lấy hàng</span><input name="supplier_name" list="mk-sup" value="${esc(h?.supplier_name || '')}" placeholder="Có thể là đối thủ hoặc chính mình" ${dis}>${dl('mk-sup', all.map(x => x.supplier_name))}</label>
-        <label class="field"><span>Tỉ trọng NCC này trong cửa hàng (%)</span><input name="share_pct" inputmode="decimal" value="${esc(h?.share_pct ?? '')}" placeholder="vd 40" ${dis}></label>
         <label class="field"><span>Số ngày thanh toán</span><input name="pay_days" inputmode="numeric" value="${esc(h?.pay_days ?? '')}" placeholder="${D.cap20 === false ? 'Chờ cập nhật máy chủ' : 'NCC cho khách nợ bao nhiêu ngày, vd 30'}" ${D.cap20 === false ? 'disabled' : dis}></label>
-        <div class="mk-step mk-s2 wide">2. Sản phẩm kinh doanh chủ lực <small class="muted">bán chạy nhất ghi trước</small></div>
+        <div class="mk-step mk-s2 wide">2. Sản phẩm KD chủ lực</div>
         <div class="field wide"><div class="mk-lines">${(isNew ? [{}] : list).map(line).join('')}</div>
           ${can ? '<button type="button" class="btn sm mk-add">+ Thêm sản phẩm</button>' : ''}
           ${dl('mk-pr', [...all.map(x => x.product_name), ...(S.products || []).map(p => p.name)])}</div>
+        <label class="field wide"><span>Chương trình khác (nếu có)</span><input name="other_prog" value="${esc(initCt)}" placeholder="vd 300tr/tháng tặng vé du lịch..." ${dis}></label>
+        <label class="field"><span>Tỉ trọng NCC này trong cửa hàng (%)</span><input name="share_pct" inputmode="decimal" value="${esc(h?.share_pct ?? '')}" placeholder="vd 40" ${dis}></label>
         <div class="mk-step mk-s3 wide">3. Kế hoạch hành động (nếu có)</div>
         <label class="field wide"><span>Kế hoạch tiếp theo</span><input name="action_plan" value="${esc(initAction)}" placeholder="vd gửi báo giá, hẹn gặp tuần sau..." ${dis}></label>
         <div class="mk-step mk-s4 wide">4. Ngày và ghi chú</div>
@@ -126,6 +143,7 @@
         <label class="field wide"><span>Ghi chú</span><textarea name="note" rows="2" placeholder="vd khách sắp đổi NCC, đang chê giá, cần chương trình..." ${dis}>${esc(initNote)}</textarea></label></div>`,
       onOpen: form => {
         D.moneyBlur?.(form);
+        D.micAttach?.(form.note);
         const tb = $('.mk-lines', form);
         const wire = r => { const d = $('.mk-del', r); if (d) d.onclick = () => { if ($$('.mk-ln', tb).length > 1) r.remove(); else $$('input', r).forEach(x => { x.value = ''; }); }; };
         $$('.mk-ln', tb).forEach(wire);
@@ -141,8 +159,8 @@
       onSubmit: async form => {
         if (!can) return true;
         const n = x => { const s = String(x || '').trim().replace(',', '.'); return s === '' ? null : Number(s); };
-        const ap = form.action_plan?.value.trim() || '', nt = form.note.value.trim();
-        const fullNote = [nt, ap ? `Kế hoạch: ${ap}` : ''].filter(Boolean).join('\n');
+        const ap = form.action_plan?.value.trim() || '', ct = form.other_prog?.value.trim() || '', nt = form.note.value.trim();
+        const fullNote = [nt, ct ? `CT khác: ${ct}` : '', ap ? `Kế hoạch: ${ap}` : ''].filter(Boolean).join('\n');
         const head = { customer_id: c.id, supplier_name: form.supplier_name.value.trim(), brand_name: '', share_pct: n(form.share_pct.value), seen_date: form.seen_date.value || D.today(), note: fullNote };
         // Số ngày thanh toán (cột mới ở SQL 20): chỉ gửi khi có nhập hoặc trước đó đã có, để chưa chạy SQL 20 vẫn lưu được như cũ
         const pd = n(form.pay_days.value);
