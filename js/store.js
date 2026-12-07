@@ -404,6 +404,13 @@
       async pushSubscribe(sub, device) { const k = sub.keys || {}; chk(await sb.rpc('push_subscribe', { p_endpoint: sub.endpoint, p_p256dh: k.p256dh || '', p_auth: k.auth || '', p_device: device || '' })); },
       async pushUnsubscribe(endpoint) { chk(await sb.rpc('push_unsubscribe', { p_endpoint: endpoint })); },
       async pushTest() { chk(await sb.rpc('push_test')); },
+      async systemMetrics() {
+        const t0 = performance.now();
+        const r = await sb.rpc('system_metrics');
+        const pingMs = Math.round(performance.now() - t0);
+        if (r.error) return { ok: false, pingMs, error: r.error.message || '' };
+        return { ok: true, pingMs, ...r.data };
+      },
       async reopenPeriod(id) { chk(await sb.from('period_closings').delete().eq('id', id).select().single()); },
 
       async exportAll() {
@@ -1233,6 +1240,12 @@
     const api = {
       mode: 'demo', pendingAuthType: null, dataset: DATASET,
       async hasCol() { return true; },
+      async systemMetrics() {
+        const tables = Object.keys(db).filter(k => Array.isArray(db[k])).map(name => ({ name, rows: db[name].length, bytes: JSON.stringify(db[name]).length * 2 })).sort((a, b) => b.bytes - a.bytes).slice(0, 16);
+        const dbBytes = tables.reduce((s, x) => s + x.bytes, 0);
+        return { ok: true, demo: true, pingMs: 1, db_bytes: dbBytes, db_limit_bytes: 524288000, storage_bytes: 0, storage_limit_bytes: 1073741824, buckets: [], tables,
+          workload: { active_users: (db.profiles || []).filter(p => p.active).length, orders_24h: (db.orders || []).length, orders_7d: (db.orders || []).length, pickings_24h: (db.pickings || []).length, pickings_7d: (db.pickings || []).length, payments_24h: (db.payments || []).length, feedback_total: 0, feedback_open: 0, replies_24h: 0, messages_24h: (db.messages || []).length, notifications_unread: (db.notifications || []).filter(n => !n.read).length, measured_at: new Date().toISOString() } };
+      },
       demoUsers: () => clone(db.profiles.filter(p => p.active)),
       resetDemo() { fresh(); },
       async user() { return me() ? { id: uid, email: me().email } : null; },

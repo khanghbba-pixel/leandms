@@ -64,11 +64,14 @@
       { k: 'gy', t: 'Góp ý', g: 'mail', c: '#7c3aed', home: 'gop-y', pages: ['gop-y'],
         menu: [{ t: 'Tất cả góp ý', h: 'gop-y' }, { t: 'Báo cáo', h: 'gop-y?tab=bao-cao' }] },
       { k: 'cd', t: 'Cài đặt', g: 'settings', c: '#5f6368', home: 'tai-khoan', pages: ['tai-khoan', 'thanh-vien', 'nhap-du-lieu', 'nhat-ky'],
-        menu: [{ t: 'Tài khoản', h: 'tai-khoan' }, { t: 'Thành viên', h: 'thanh-vien', mgr: true, set: true }, { t: 'Nhật ký hệ thống', h: 'nhat-ky', mgr: true, set: true }, { t: 'Nhập dữ liệu từ Excel', h: 'nhap-du-lieu', mgr: true, set: true }] }
+        menu: [{ t: 'Tài khoản', h: 'tai-khoan' }, { t: 'Thành viên', h: 'thanh-vien', mgr: true, set: true }, { t: 'Nhật ký hệ thống', h: 'nhat-ky', mgr: true, set: true }, { t: 'Nhập dữ liệu từ Excel', h: 'nhap-du-lieu', mgr: true, set: true }] },
+      { k: 'ht', t: 'Hệ thống', g: 'chart', c: '#0f766e', home: 'he-thong', pages: ['he-thong'], adm: true,
+        menu: [{ t: 'Dung lượng & Tải', h: 'he-thong', adm: true }] }
     ];
     const gmOk = D.canSeeMargin();
     const setOk = D.canSettings();
-    const ok = x => (mgr || !x.mgr) && (gmOk || !x.gm) && (setOk || !x.set);   // set: mục Cài đặt, Quản lý có cờ no_settings không thấy   // gm: mục lợi nhuận, chỉ tài khoản có cờ Xem lợi nhuận
+    const admOk = D.isAdmin();
+    const ok = x => (mgr || !x.mgr) && (gmOk || !x.gm) && (setOk || !x.set) && (admOk || !x.adm);   // set: mục Cài đặt, Quản lý có cờ no_settings không thấy   // gm: mục lợi nhuận, chỉ tài khoản có cờ Xem lợi nhuận
     return mods.filter(ok).map(m => ({ ...m, menu: m.menu.filter(ok).map(i => (i.ch ? { ...i, ch: i.ch.filter(ok) } : i)) }));
   };
   D.moduleOf = page => D.MODULES().find(m => m.pages.includes(page)) || null;
