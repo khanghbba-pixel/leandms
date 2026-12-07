@@ -221,11 +221,11 @@
         <label class="field wide pf"><span>Gắn vào chứng từ</span><select name="doc"></select></label>
         <label class="field wide nf"><span>${thu ? 'Người nộp / nguồn thu' : 'Người nhận / đơn vị'} (không bắt buộc)</span><input name="pname" value="${esc(e && !kindOf(catInit) ? e.partner_name : '')}"></label>
         <label class="field"><span>Số tiền</span><input name="amount" class="money" inputmode="numeric" required value="${D.fmtMoneyInput(e ? e.amount : opts.amount)}"></label>
-        <label class="field"><span>Ngày</span><input name="pay_date" type="date" required value="${esc(e ? e.pay_date : D.today())}"></label>
-        <label class="field"><span>Hình thức</span><select name="method">${Object.entries(D.METHOD).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
+        <label class="field"><span>${thu ? 'Ngày lập phiếu thu' : 'Ngày lập phiếu chi'}</span><input name="pay_date" type="date" required value="${esc(e ? e.pay_date : D.today())}"></label>
+        <label class="field"><span>${thu ? 'Hình thức khách thanh toán' : 'Hình thức'}</span><select name="method">${Object.entries(D.METHOD).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
         <label class="field ck" hidden><span>Ngày khách chuyển</span><input name="transfer_date" type="date" value="${esc(e?.transfer_date || '')}"></label>
         <div class="field ckpf" hidden><span class="ckpf-l">Ảnh CK/UNC</span><label class="btn sm ck-up">${e?.proof_path ? 'Đổi ảnh' : 'Chọn ảnh'}<input type="file" name="proof" accept="image/*" hidden></label><img class="ck-th" alt="Ảnh chuyển khoản" hidden></div>
-        <p class="wide small ck" hidden>Ngày khách chuyển: trong vòng 2 ngày trước ngày lập phiếu. Ảnh lưu riêng tư, chỉ người trong đội xem.</p>
+        <p class="wide small ck" hidden>Ngày khách chuyển: tối đa 1 ngày trước ngày lập phiếu. Ảnh lưu riêng tư, chỉ người trong đội xem.</p>
         <label class="field"><span>Ghi chú</span><input name="note" value="${esc(e ? e.note : '')}"></label>
         <div class="wide pay-bal" id="bal"></div>${e ? '<div class="wide"><button type="button" class="btn sm" id="prn">In phiếu</button></div>' : ''}</div>`,
       submit: e ? 'Lưu' : thu ? 'Lập phiếu thu' : 'Lập phiếu chi',
@@ -280,7 +280,9 @@
           const m = form.method.value, ck = form._ck && m === 'chuyen_khoan', cash = form._ck && m === 'tien_mat' && custThu();
           $$('.ck', form).forEach(x => { x.hidden = !ck; });
           $('.ckpf', form).hidden = !(ck || cash);
-          $('.ckpf-l', form).textContent = ck ? (custThu() ? 'Ảnh UNC / màn hình chuyển thành công (bắt buộc)' : 'Ảnh CK/UNC (không bắt buộc)') : 'Ảnh bàn giao tiền có ký của khách và sales (không bắt buộc)';
+          const pfL = $('.ckpf-l', form);
+          pfL.textContent = ck ? (custThu() ? 'Ảnh UNC / màn hình chuyển thành công (bắt buộc)' : 'Ảnh CK/UNC (không bắt buộc)') : 'Ảnh bàn giao tiền có ký của khách và sales (không bắt buộc)';
+          pfL.classList.toggle('req', !!(ck && custThu()));
         };
         form.category.addEventListener('change', syncCk);
         form.method.addEventListener('change', syncCk);
@@ -311,7 +313,7 @@
           if (!td) { D.toast('Nhập ngày khách chuyển khoản', 'bad'); form.transfer_date.focus(); return false; }
           const lech = (new Date(form.pay_date.value || D.today()) - new Date(td)) / 864e5;
           if (lech < 0) { D.toast('Ngày khách chuyển không được sau ngày lập phiếu thu', 'bad'); form.transfer_date.focus(); return false; }
-          if (lech > 2) { D.toast('Ngày khách chuyển phải trong vòng 2 ngày trước ngày lập phiếu', 'bad'); form.transfer_date.focus(); return false; }
+          if (lech > 1) { D.toast('Ngày lập phiếu thu chỉ cho phép trễ tối đa 1 ngày so với ngày khách chuyển', 'bad'); form.transfer_date.focus(); return false; }
           if (thu && kind === 'customer' && !form._proof && !e?.proof_path) { D.toast('Tải ảnh UNC hoặc màn hình chuyển khoản thành công', 'bad'); return false; }
         }
         const cashPf = form._ck && thu && kind === 'customer' && form.method.value === 'tien_mat';

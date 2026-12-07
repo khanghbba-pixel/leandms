@@ -2716,5 +2716,6 @@ tr.dr.is-trial>td:nth-child(2)::before,.ml-row.is-trial .ml-t::before,.kb-card.i
   nav.dock a.on .tic{color:var(--dc)}
 }
 .pay-bal{font-size:15px;font-weight:600;color:var(--muted)}
-.pay-bal[data-k=no]{color:var(--bad);font-size:17px;font-weight:700;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--bad) 9%,transparent)}
+.pay-bal[data-k=no]{color:var(--bad);font-size:15px;font-weight:700;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--bad) 9%,transparent)}
+.ckpf-l.req{color:var(--bad);font-weight:600}
 .pay-bal[data-k=tra-truoc]{color:var(--good);padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--good) 9%,transparent)}
