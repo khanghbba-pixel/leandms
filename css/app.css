@@ -1236,7 +1236,20 @@ h3{font-size:14.5px}
 :root{--fs-title:19px;--fs-body:14px;--fs-sm:12.5px;--fs-h2:16px;--r-card:16px;--r-inner:10px;--r-ctl:9px;--gap:16px;--pad-card:16px}
 /* Tiêu đề trang: 1 kiểu cho cả trang danh sách (trong thanh điều khiển), trang báo cáo và form */
 .page-head{align-items:center;margin:0 0 12px;gap:12px;position:sticky;top:0;z-index:12;background:var(--bg);padding:6px 0}
-.ftabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.subnav a[aria-current="page"]{background:var(--accent);color:#fff;font-weight:600}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff;font-weight:600}
+.smart.col>div{padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--accent) 5%,var(--surface));border:1px solid var(--line)}
+.card-head h2,.fs legend{color:var(--accent)}
+.vr-chips .chip:has(:checked){background:color-mix(in srgb,var(--accent) 14%,transparent);border-color:var(--accent);color:var(--accent)}
+.home-head{position:sticky;top:0;z-index:12;background:var(--bg);padding:6px 0}
+.home-seg{margin-left:auto}
+.quick .qa:nth-child(1) svg{color:var(--accent)}
+.quick .qa:nth-child(2) svg{color:var(--good)}
+.quick .qa:nth-child(3) svg{color:var(--warn)}
+.quick .qa:nth-child(4) svg{color:var(--indigo)}
+.quick .qa:nth-child(5) svg{color:var(--orange)}
+.quick .qa:nth-child(6) svg{color:var(--bad)}
+.todo-row.ord{border-left:3px solid var(--accent);padding-left:10px}
 .page-head h1,.cp-title,.home-head h1{font-size:var(--fs-title);font-weight:600;letter-spacing:-.01em;line-height:1.25}
 .page-head .sub{font-size:var(--fs-sm);max-width:900px}
 .bc{font-size:var(--fs-title);font-weight:400;margin:0 0 10px}

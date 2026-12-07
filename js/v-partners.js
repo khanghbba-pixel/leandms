@@ -333,11 +333,11 @@
     // Bản 9.1 (điện thoại): hàng nút lớn ngay dưới tên khách: Gọi, Zalo, Báo giá, Check-in
     const tel = String(p.phone || '').replace(/[^\d+]/g, ''), zl = tel.replace(/^\+?84/, '0').replace(/\D/g, '');
     const quick = pc.kind === 'customer' ? `<div class="cq">${tel ? `<a class="btn" href="tel:${esc(tel)}">Gọi</a><a class="btn" href="https://zalo.me/${esc(zl)}" target="_blank" rel="noopener">Zalo</a>` : ''}<a class="btn tint" href="#/${cfg.route}/moi?doi_tac=${p.id}">Báo giá</a>${D.checkInAt ? `<button type="button" class="btn${D.openVisit?.()?.customer_id === p.id ? ' primary' : ''}" data-cq-chk>${D.openVisit?.()?.customer_id === p.id ? 'Check-out' : 'Check-in'}</button>` : ''}</div>` : '';
-    const summary = quick + `<div class="smart col">
+    const summary = quick + D.profileScoreHtml(p, pc.kind) + `<div class="smart col">
         <div><span class="k">${pc.buyLabel}</span><b>${money(r.debit)}</b></div>
         <div><span class="k">${pc.kind === 'customer' ? 'Đã thu' : 'Đã trả'}</span><b>${money(r.credit)}</b></div>
         <div><span class="k">${r.balance >= 0 ? pc.debtLabel : 'Trả trước'}</span><b class="${r.balance > 0 ? 'owe' : ''}">${money(Math.abs(r.balance))}</b></div>
-        <div><span class="k">Năm nay</span><b>${money(sum(r.docs.filter(d => d.order_date.startsWith(thisYear)), 'total'))}</b></div></div>` + D.profileScoreHtml(p, pc.kind);
+        <div><span class="k">Năm nay</span><b>${money(sum(r.docs.filter(d => d.order_date.startsWith(thisYear)), 'total'))}</b></div></div>`;
     const renderTab = (k, el) => {
       if (pc.kind === 'customer' && D.c360Render?.(k, el, p)) return;
       if (k === 'c360') { if (pc.kind === 'customer') c360(el, p, r); else s360(el, p, r); return; }

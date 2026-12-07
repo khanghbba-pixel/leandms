@@ -233,6 +233,7 @@
     v.innerHTML = `${D.updCard ? D.updCard() : ''}<div class="home">
       <div class="home-head"><div><p class="small">${esc(day.charAt(0).toUpperCase() + day.slice(1))}</p><h1>${h < 11 ? 'Chào buổi sáng' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối'}, ${esc(String(S.me.full_name).split(' ').slice(-1)[0])}</h1></div>
         <div class="home-acts"><a class="home-link" href="landing/" target="_blank" rel="noopener" title="Sản phẩm Yamasu và chính sách tuyển Sales (mở tab mới)">Trang tuyển Sales ↗</a>
+          <a class="home-ic" href="#/bao-cao" aria-label="Báo cáo" title="Báo cáo">${D.tic('chart')}</a>
           <a class="home-ic" href="#/hoat-dong" aria-label="Hoạt động của tôi${al.due ? `: ${al.due} cần làm` : ''}">${D.tic('clock')}${al.due ? `<span class="st-n">${al.due}</span>` : ''}</a>
           <a class="home-ic" href="#/hop-thu" aria-label="Thông báo${al.unread ? `: ${al.unread} chưa đọc` : ''}">${D.tic('bell')}${al.unread ? `<span class="st-n">${al.unread}</span>` : ''}</a>
           <a class="home-ic av" href="#/tai-khoan" aria-label="Tài khoản"><span class="avatar">${esc(D.initials(S.me.full_name))}</span></a></div></div>
@@ -282,17 +283,20 @@
   };
   function monthTiles() {
     const t = D.today();
-    const per = D.filter('home-per', { p: 'm' });
+    const per = D.filter('home-per', { p: 'm', seg: 'all' });
     if (!MPER[per.p]) per.p = 'm';
+    const seg = per.seg || 'all';
     const { cur0, cur1, prev0, prev1 } = perRange(per.p, t);
     const inCur = d => d && d >= cur0 && d <= cur1, inPrev = d => d && d >= prev0 && d <= prev1;
-    const mine = o => D.isMgr() || o.created_by === S.me.id || D.salesOf?.(o) === S.me.id;
+    const custOf = id => (S.customers || []).find(c => c.id === id);
+    const segOk = c => seg === 'all' ? true : seg === 'du_an' ? /^DA/i.test(c?.cust_group || '') : !/^DA/i.test(c?.cust_group || '');
+    const mine = o => (D.isMgr() || o.created_by === S.me.id || D.salesOf?.(o) === S.me.id) && segOk(custOf(o.partner_id));
     const counted = D.DOCS.order.counted;
     const ords = S.orders.filter(o => counted.includes(o.status) && mine(o));
     const pick = f => ords.filter(o => f(String(o.order_date || '').slice(0, 10)));
     const oc = pick(inCur), op = pick(inPrev);
     const buyers = l => new Set(l.map(o => o.partner_id || o.customer_id || o.partner_name)).size;
-    const custs = S.customers || [];
+    const custs = (S.customers || []).filter(segOk);
     const newC = f => custs.filter(c => f(String(c.created_at || '').slice(0, 10)) && (D.isMgr() || c.created_by === S.me.id)).length;
     const sum = l => D.sum(l, o => Number(o.total) || 0);
     const tiles = [
@@ -306,9 +310,25 @@
     const delta = (v, p, e) => !v ? `<span class="mt-d mt-none">${esc(e || 'Chưa có đơn trong kỳ')}</span>` : !p ? '<span class="mt-d up">Mới</span>'
       : (() => { const x = Math.round((v - p) / p * 100); return x === 0 ? '<span class="mt-d">Bằng kỳ trước</span>' : `<span class="mt-d ${x > 0 ? 'up' : 'down'}">${x > 0 ? '▲' : '▼'} ${Math.abs(x)}%</span>`; })();
     // Bản 9.1: chọn kỳ bằng 1 ô thả xuống thay cho dãy nút
-    return `<section class="mtiles-w"><div class="mtiles-h"><select class="mt-sel" data-mpersel aria-label="Chọn kỳ">${Object.entries(MPER).map(([k, [l]]) => `<option value="${k}" ${per.p === k ? 'selected' : ''}>${l}</option>`).join('')}</select><span class="small muted">so với ${MPER[per.p][1]}</span></div>
+    return `<section class="mtiles-w"><div class="mtiles-h"><select class="mt-sel" data-mpersel aria-label="Chọn kỳ">${Object.entries(MPER).map(([k, [l]]) => `<option value="${k}" ${per.p === k ? 'selected' : ''}>${l}</option>`).join('')}</select><span class="small muted">so với ${MPER[per.p][1]}</span>
+        <div class="seg home-seg" role="group" aria-label="Chế độ xem">${[['all', 'Tất cả'], ['dai_ly', 'Đại lý'], ['du_an', 'Dự án']].map(([k, l]) => `<button type="button" data-hseg="${k}" aria-pressed="${seg === k}">${l}</button>`).join('')}</div></div>
       <div class="mtiles">${tiles.map((x, i) => `<a class="mt mt-c${i}" href="#/${x.h}"><span class="mt-t">${esc(x.t)}</span><b class="mt-v num">${esc(x.f(x.v))}</b>${delta(x.v, x.p, x.e)}</a>`).join('')}</div></section>`;
   }
+  document.addEventListener('click', e => {
+    const b = e.target.closest?.('[data-hseg]'); if (!b) return;
+    D.filter('home-per', { p: 'm', seg: 'all' }).seg = b.dataset.hseg;
+    const sec = b.closest('.mtiles-w'); if (sec) sec.outerHTML = monthTiles();
+  });
+  let sx = 0;
+  document.addEventListener('touchstart', e => { if (e.target.closest?.('.mtiles-w')) sx = e.touches[0]?.clientX || 0; }, { passive: true });
+  document.addEventListener('touchend', e => {
+    const sec = e.target.closest?.('.mtiles-w'); if (!sec || !sx) return;
+    const dx = (e.changedTouches[0]?.clientX || 0) - sx; sx = 0;
+    if (Math.abs(dx) < 50) return;
+    const f = D.filter('home-per', { p: 'm', seg: 'all' }), ord = ['all', 'dai_ly', 'du_an'];
+    f.seg = ord[(ord.indexOf(f.seg || 'all') + (dx < 0 ? 1 : 2)) % 3];
+    sec.outerHTML = monthTiles();
+  }, { passive: true });
   document.addEventListener('change', e => {
     const s = e.target.closest?.('[data-mpersel]'); if (!s) return;
     D.filter('home-per', { p: 'm' }).p = s.value;
