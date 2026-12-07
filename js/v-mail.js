@@ -176,8 +176,55 @@
   // ---------- Trao đổi (chatter) ----------
   const HIST = { tao: 'Tạo chứng từ', sua: 'Cập nhật chứng từ' };
   D.chatter = (host, model, res_id, res_name = '', opts = {}) => {
-    // Bản 9.0: ô ghi chú nội bộ mở sẵn; ghi chú chỉ lưu lại, không gửi tin cho ai
-    let mode = 'note', hist = null;
+    // Bản 9.0: ô ghi chú nội bộ mở sẵn; bản 1.1.34: đính kèm mọi tệp và xem trước trực tiếp
+    let mode = 'note', hist = null, pendingFiles = [];
+    const fmtSize = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n > 1024 ? Math.round(n / 1024) + ' KB' : n + ' B';
+    const fileKind = f => {
+      const t = (f.type || '').toLowerCase(), n = (f.name || '').toLowerCase();
+      if (t.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg|bmp)$/.test(n)) return 'image';
+      if (t === 'application/pdf' || n.endsWith('.pdf')) return 'pdf';
+      if (t.startsWith('video/') || /\.(mp4|webm|mov|m4v)$/.test(n)) return 'video';
+      if (t.startsWith('audio/') || /\.(mp3|wav|ogg|m4a)$/.test(n)) return 'audio';
+      if (/\.(xlsx?|csv)$/.test(n)) return 'sheet';
+      if (t.startsWith('text/') || /\.(txt|json|xml|md|log|csv)$/.test(n)) return 'text';
+      return 'other';
+    };
+    const readUrlBytes = async url => {
+      if (url.startsWith('data:')) {
+        const [head, raw] = url.split(',');
+        if (/;base64/i.test(head)) { const b = atob(raw), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }
+        return new TextEncoder().encode(decodeURIComponent(raw)).buffer;
+      }
+      return fetch(url).then(r => r.arrayBuffer());
+    };
+    const previewFile = async f => {
+      try {
+        const url = await D.Store.chatFileUrl(f.path);
+        const k = fileKind(f);
+        let body = `<div class="chat-prev-empty"><p>Không xem trước trực tiếp được loại tệp này.</p></div>`;
+        if (k === 'image') body = `<img class="chat-prev-img" src="${esc(url)}" alt="${esc(f.name)}">`;
+        else if (k === 'pdf') body = `<iframe class="chat-prev-fr" src="${esc(url)}" title="${esc(f.name)}"></iframe>`;
+        else if (k === 'video') body = `<video class="chat-prev-vid" controls src="${esc(url)}"></video>`;
+        else if (k === 'audio') body = `<audio controls src="${esc(url)}" style="width:100%"></audio>`;
+        else if (k === 'text') {
+          const txt = new TextDecoder().decode(await readUrlBytes(url));
+          body = `<pre class="chat-prev-pre">${esc(txt.slice(0, 50000))}</pre>`;
+        } else if (k === 'sheet' && window.XLSX) {
+          const buf = await readUrlBytes(url);
+          const wb = window.XLSX.read(buf, { type: 'array' });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          body = `<div class="tbl-wrap chat-prev-tbl">${window.XLSX.utils.sheet_to_html(ws)}</div>`;
+        }
+        D.sheet({
+          title: f.name || 'Xem tệp',
+          sub: `${fmtSize(f.size || 0)} · ${f.type || 'Tệp đính kèm'}`,
+          wide: true,
+          submit: 'Đóng',
+          body: `${body}<div class="chat-prev-acts"><a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">Mở tab mới</a><a class="btn sm tint" href="${esc(url)}" download="${esc(f.name || 'tep')}">Tải về</a></div>`,
+          onSubmit: () => true
+        });
+      } catch (e) { D.toast(e?.message || 'Không mở được tệp', 'bad'); }
+    };
     const isDoc = model === 'order' || model === 'purchase';
     const load = async () => { if (isDoc && hist === null) { try { hist = await D.Store.history(model, res_id); } catch (_) { hist = []; } } };
     const draw = async () => {
@@ -202,10 +249,16 @@
         lastDay = day;
         let inner;
         if (it.m) {
-          const m = it.m;
+          const m = it.m, files = Array.isArray(m.values?.files) ? m.values.files : [];
+          const fHtml = files.length ? `<div class="msg-files">${files.map((f, idx) => {
+            const k = fileKind(f);
+            return `<button type="button" class="msg-f ${k === 'image' ? 'is-img' : ''}" data-cf="${m.id}:${idx}" title="Bấm để xem trước ${esc(f.name)}">
+              ${k === 'image' ? `<img data-cpath="${esc(f.path)}" alt="${esc(f.name)}">` : `<span class="msg-fic">${k.toUpperCase()}</span>`}
+              <span class="msg-fn">${esc(f.name)}</span><small>${fmtSize(f.size || 0)}</small></button>`;
+          }).join('')}</div>` : '';
           inner = m.kind === 'tracking' ? valsHtml(m.values)
-            : m.kind === 'activity_done' ? `<div class="trk">${svg('check', 'ok')} Hoàn thành <b>${esc(D.ACT[m.values?.[0]?.label]?.label || 'hoạt động')}</b>: ${esc(m.values?.[0]?.new || '')}</div>${m.body ? `<div class="msg-b">${bodyHtml(m.body)}</div>` : ''}`
-              : `<div class="msg-b ${m.kind === 'note' ? 'note' : ''}">${bodyHtml(m.body)}</div>`;
+            : m.kind === 'activity_done' ? `<div class="trk">${svg('check', 'ok')} Hoàn thành <b>${esc(D.ACT[m.values?.[0]?.label]?.label || 'hoạt động')}</b>: ${esc(m.values?.[0]?.new || '')}</div>${m.body ? `<div class="msg-b">${bodyHtml(m.body)}</div>` : ''}${fHtml}`
+              : `${m.body ? `<div class="msg-b ${m.kind === 'note' ? 'note' : ''}">${bodyHtml(m.body)}</div>` : ''}${fHtml}`;
         } else {
           const h = it.h;
           inner = h.action === 'doi_trang_thai' ? `<div class="trk">Trạng thái: <span class="muted">${esc(DOC?.STATUS[h.from_status]?.label || h.from_status || '')}</span> → <b>${esc(DOC?.STATUS[h.to_status]?.label || h.to_status)}</b></div>` : `<div class="trk">${HIST[h.action] || h.action}</div>`;
@@ -228,8 +281,9 @@
           </span>
         </div>
         <div class="composer note">
-          <div class="cmp-wrap"><textarea rows="3" placeholder="Ghi lại thông tin nội bộ, vd khách hẹn tuần sau lấy thêm hàng" aria-label="Ghi chú nội bộ"></textarea><div class="ment" hidden></div></div>
-          <div class="cmp-foot"><span class="small">Chỉ lưu nội bộ, không gửi tin cho ai.</span><button type="button" class="btn sm primary" data-send>Lưu ghi chú</button></div></div>
+          <div class="cmp-wrap"><textarea rows="3" placeholder="Ghi lại thông tin nội bộ, vd khách hẹn tuần sau lấy thêm hàng (có thể dán hoặc kéo thả tệp)" aria-label="Ghi chú nội bộ"></textarea><div class="ment" hidden></div></div>
+          <div class="cmp-files" hidden></div>
+          <div class="cmp-foot"><span class="small">Chỉ lưu nội bộ, không gửi tin cho ai.</span><span class="cmp-btns"><label class="btn sm" title="Đính kèm tệp hoặc ảnh">${svg('clip') || '📎'} Đính kèm<input type="file" multiple hidden data-cfile></label><button type="button" class="btn sm primary" data-send>Lưu ghi chú</button></span></div></div>
         ${acts.length && !opts.noActs ? `<div class="chat-acts"><h4>Hoạt động đã lên lịch <span class="c">${acts.length}</span></h4>${acts.map(a => actRow(a)).join('')}</div>` : ''}
         <div class="chat-tl">${items.map(line).join('') || '<p class="muted">Chưa có trao đổi nào.</p>'}</div>
       </div>`;
@@ -260,15 +314,51 @@
           $$('[data-mn]', ment).forEach(b => { b.onmousedown = e => { e.preventDefault(); const pos = ta.selectionStart; const before = ta.value.slice(0, pos).replace(/@([^\s@]*)$/, '@' + b.dataset.mn + ' '); ta.value = before + ta.value.slice(pos); ta.setSelectionRange(before.length, before.length); ment.hidden = true; ta.focus(); }; });
         };
         ta.addEventListener('input', sugg);
+        const cfBox = $('.cmp-files', host);
+        const renderPending = () => {
+          cfBox.hidden = !pendingFiles.length;
+          cfBox.innerHTML = pendingFiles.map((f, i) => `<span class="cmp-chip"><span>${esc(f.name)}</span> <small>${fmtSize(f.size)}</small><button type="button" data-crm="${i}" aria-label="Bỏ tệp">×</button></span>`).join('');
+          $$('[data-crm]', cfBox).forEach(b => { b.onclick = () => { pendingFiles.splice(Number(b.dataset.crm), 1); renderPending(); }; });
+        };
+        const addFiles = fs => {
+          for (const f of fs || []) {
+            if (f.size > 10 * 1024 * 1024) { D.toast(`${f.name}: tối đa 10 MB`, 'bad'); continue; }
+            pendingFiles.push(f);
+          }
+          renderPending();
+        };
+        renderPending();
+        $('[data-cfile]', host)?.addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
+        const cmp = $('.composer', host);
+        cmp.addEventListener('dragover', e => { e.preventDefault(); cmp.classList.add('drag'); });
+        cmp.addEventListener('dragleave', () => cmp.classList.remove('drag'));
+        cmp.addEventListener('drop', e => { e.preventDefault(); cmp.classList.remove('drag'); if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files); });
+        ta.addEventListener('paste', e => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length) addFiles(fs); });
         ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('[data-send]', host).click(); } if (e.key === 'Escape') ment.hidden = true; });
         $('[data-send]', host).onclick = async e => {
-          const body = ta.value.trim(); if (!body) return D.toast('Nhập nội dung', 'bad');
+          const body = ta.value.trim();
+          if (!body && !pendingFiles.length) return D.toast('Nhập nội dung hoặc đính kèm tệp', 'bad');
           e.target.disabled = true;
-          const ok = await D.attempt(() => D.Store.postMessage({ model, res_id, kind: mode, body }), mode === 'note' ? 'Đã lưu ghi chú' : 'Đã gửi');
+          const ok = await D.attempt(async () => {
+            const uploaded = [];
+            for (const f of pendingFiles) uploaded.push(await D.Store.uploadChatFile(f));
+            await D.Store.postMessage({ model, res_id, kind: mode, body, values: uploaded.length ? { files: uploaded } : undefined });
+            pendingFiles = [];
+          }, mode === 'note' ? 'Đã lưu ghi chú' : 'Đã gửi');
           e.target.disabled = false;
           if (ok) after(draw);
         };
       }
+      // Tải thumbnail ảnh và gắn sự kiện xem trước cho mọi tệp
+      $$('img[data-cpath]', host).forEach(img => { D.Store.chatFileUrl(img.dataset.cpath).then(u => { if (u) img.src = u; }).catch(() => {}); });
+      $$('[data-cf]', host).forEach(btn => {
+        btn.onclick = () => {
+          const [mid, idx] = btn.dataset.cf.split(':');
+          const m = msgs.find(x => String(x.id) === mid);
+          const f = m?.values?.files?.[Number(idx)];
+          if (f) previewFile(f);
+        };
+      });
     };
     if (!D._folClose) { document.addEventListener('click', () => $$('.fol-pop').forEach(p => { p.hidden = true; })); D._folClose = true; }
     // Gõ tin nhắn không tính là sửa form chứng từ bên ngoài

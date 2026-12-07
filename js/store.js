@@ -361,7 +361,27 @@
       async saveActivity(a) { const { id, ...r } = a; fillNN('activities', r); return id ? chk(await sb.from('activities').update(r).eq('id', id).select().single()) : chk(await sb.from('activities').insert(r).select().single()); },
       async doneActivity(id, feedback) { chk(await sb.rpc('done_activity', { p_id: id, p_feedback: feedback || '' })); },
       async deleteActivity(id) { chk(await sb.from('activities').delete().eq('id', id).select().single()); },
-      async postMessage(m) { return chk(await sb.from('messages').insert({ model: m.model, res_id: m.res_id, kind: m.kind, body: m.body }).select().single()); },
+      async postMessage(m) {
+        const row = { model: m.model, res_id: m.res_id, kind: m.kind, body: m.body || '' };
+        if (m.values) row.values = m.values;
+        return chk(await sb.from('messages').insert(row).select().single());
+      },
+      async uploadChatFile(file) {
+        if (!file || file.size > 10 * 1024 * 1024) throw new Error('Tệp tối đa 10 MB');
+        const u = (await sb.auth.getSession()).data.session?.user?.id;
+        if (!u) throw new Error('Chưa đăng nhập');
+        const safe = (file.name || 'tep').replace(/[^A-Za-z0-9._-]+/g, '_').slice(-60) || 'tep';
+        const path = `${u}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${safe}`;
+        const { error } = await sb.storage.from('chatter').upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false });
+        if (error) throw new Error(viErr(error));
+        return { path, name: file.name || safe, type: file.type || 'application/octet-stream', size: file.size || 0 };
+      },
+      async chatFileUrl(path) {
+        if (!path || /^(https:\/\/|data:)/.test(path)) return path || '';
+        const { data, error } = await sb.storage.from('chatter').createSignedUrl(path, 600);
+        if (error) throw new Error(viErr(error));
+        return data.signedUrl;
+      },
       async follow(model, res_id, on, profile_id) {
         const u = profile_id || (await sb.auth.getSession()).data.session?.user?.id;
         if (on) chk(await sb.from('followers').upsert({ model, res_id, profile_id: u }, { onConflict: 'model,res_id,profile_id' }).select());
@@ -1443,6 +1463,13 @@
       // Bản chạy thử: ảnh CK lưu thẳng dạng data: (đã thu nhỏ) trong proof_path
       async uploadProof(blob) { need(true); return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob); }); },
       async proofUrl(path) { return path; },
+      async uploadChatFile(file) {
+        need(true);
+        if (!file || file.size > 10 * 1024 * 1024) throw new Error('Tệp tối đa 10 MB');
+        const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); });
+        return { path: data, name: file.name || 'tep', type: file.type || 'application/octet-stream', size: file.size || 0 };
+      },
+      async chatFileUrl(path) { return path || ''; },
       async saveDoc(type, head, items) {
         need(true);
         if (head.id) { const d = db[DOC[type].table].find(x => x.id === head.id); need(d && canEditDoc(type, d)); }
@@ -1722,9 +1749,10 @@
       },
       async postMessage(m) {
         need(true);
-        if (!String(m.body || '').trim()) throw new Error('Nhập nội dung');
+        const hasFiles = Array.isArray(m.values?.files) && m.values.files.length > 0;
+        if (!String(m.body || '').trim() && !hasFiles) throw new Error('Nhập nội dung hoặc đính kèm tệp');
         if (m.kind === 'comment') followRaw(m.model, m.res_id, uid);
-        const r = postRaw({ model: m.model, res_id: m.res_id, kind: m.kind === 'note' ? 'note' : 'comment', body: String(m.body).trim() });
+        const r = postRaw({ model: m.model, res_id: m.res_id, kind: m.kind === 'note' ? 'note' : 'comment', body: String(m.body || '').trim(), values: m.values || [] });
         save(); return delay(r);
       },
       async follow(model, res_id, on, profile_id) {
