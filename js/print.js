@@ -63,11 +63,13 @@
     document.body.appendChild(root); fire(name);
   };
   // Bản 1.1.15 (GY-1226-028, anh Hai: "thiếu xuất pdf"): khung xem trước có 2 nút riêng In và Xuất PDF; Xuất PDF đặt sẵn tên file theo loại, khách, kỳ
-  const pdfName = (kind, o) => [kind, o.partner?.name, o.period].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120);
+  const printStamp = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`; };
+  const cleanName = (...parts) => [...parts.filter(Boolean), printStamp()].join(' - ').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 120);
+  const pdfName = (kind, o) => cleanName(kind, o.partner?.name, o.period);
   const preview = (title, kind, o, html) => D.sheet({ title, sub: `${esc(o.partner?.name || '')} · ${esc(o.period)}`, wide: true, submit: 'Xuất PDF',
     body: `<div class="pr-paper"><div class="pr">${html}</div></div><p class="small muted">Xuất PDF: trên máy tính chọn "Lưu dưới dạng PDF"; trên iPhone bấm nút Chia sẻ rồi chọn Lưu vào Tệp hoặc gửi Zalo. In: chọn máy in như thường.</p>`,
     onOpen: f => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = 'In';
-      b.onclick = () => { f.closest('#modal').innerHTML = ''; D.printHtml(html); };
+      b.onclick = () => { f.closest('#modal').innerHTML = ''; D.printHtml(html, pdfName(kind, o)); };
       f.querySelector('.foot button[type=submit]').before(b); },
     onSubmit: () => { D.printHtml(html, pdfName(kind, o)); return true; } });
   // In nguyên trang báo cáo đang mở (ẩn menu, nút bấm; thêm đầu trang công ty)
@@ -75,7 +77,7 @@
     document.getElementById('print-root')?.remove();
     const root = document.createElement('div'); root.id = 'print-root'; root.innerHTML = `<div class="pr">${head()}<h1 class="pr-title">${esc(title)}</h1><p class="pr-sub">In lúc ${D.fmtDT(new Date().toISOString())} bởi ${esc(S.me?.full_name || '')}</p></div>`;
     document.body.insertBefore(root, document.body.firstChild);
-    document.body.classList.add('print-page'); fire();
+    document.body.classList.add('print-page'); fire(cleanName(title || 'Bao cao'));
   };
 
   const head = () => { const c = D.company(), coName = S.settings?.company?.name || ''; if (!coName && !c.address && !c.phone && !c.tax) return ''; return `<header class="pr-co"><div>${coName ? `<b>${esc(coName)}</b>` : ''}${c.address ? `<span>${esc(c.address)}</span>` : ''}<span>${[c.phone && 'Điện thoại: ' + esc(c.phone), c.tax && 'Mã số thuế: ' + esc(c.tax)].filter(Boolean).join(' · ')}</span></div></header>`; };
@@ -112,7 +114,7 @@
           ${ps && ps.paid ? tot(thu ? 'Đã thu' : 'Đã trả', ps.paid) + tot(thu ? 'Nợ còn lại phải thu' : 'Còn phải trả', ps.left) : ''}</div></div>
       <p class="pr-words">Bằng chữ: <i>${esc(D.moneyWords(o.total))}</i></p>
       ${quote ? '<p class="pr-words">Báo giá có hiệu lực 7 ngày kể từ ngày báo giá, trừ khi có thoả thuận khác.</p>' : ''}
-      ${signs(thu ? ['Khách hàng', 'Người giao hàng', 'Người lập'] : ['Nhà cung cấp', 'Người nhận hàng', 'Người lập'])}${foot()}`);
+      ${signs(thu ? ['Khách hàng', 'Người giao hàng', 'Người lập'] : ['Nhà cung cấp', 'Người nhận hàng', 'Người lập'])}${foot()}`, cleanName(o.code || title, o.partner_name));
   };
 
   // ---- Sổ công nợ / đối chiếu công nợ (bản 9.6, góp ý anh Thái: xem toa trước rồi xuất PDF) ----
@@ -188,7 +190,7 @@
         <tbody>${items.map((i, k) => `<tr><td class="c">${k + 1}</td><td>${esc(skuOf(i.product_id))}</td><td>${esc(i.product_name)}</td><td class="c">${esc(i.unit || S.products.find(x => x.id === i.product_id)?.unit || '')}</td><td class="r">${num(i.qty)}</td><td></td><td>${esc(i.lot || '')}</td></tr>`).join('')}
         <tr class="sum"><td colspan="4" class="r">Tổng số lượng</td><td class="r">${num(items.reduce((s, i) => s + Number(i.qty), 0))}</td><td></td><td></td></tr></tbody></table>
       ${p.note ? `<div class="pr-note"><b>Ghi chú</b><p>${esc(p.note)}</p></div>` : ''}
-      ${signs(['Người lập phiếu', p.type === 'nhap' ? 'Người giao hàng' : 'Người nhận hàng', 'Thủ kho'])}${foot()}`);
+      ${signs(['Người lập phiếu', p.type === 'nhap' ? 'Người giao hàng' : 'Người nhận hàng', 'Thủ kho'])}${foot()}`, cleanName(p.code || title, p.partner_name));
   };
 
   // ---- Phiếu thu / phiếu chi ----
@@ -203,7 +205,7 @@
       <div class="pr-amount"><span>Số tiền</span><b>${money(p.amount)}</b></div>
       <p class="pr-words">Bằng chữ: <i>${esc(D.moneyWords(p.amount))}</i></p>
       ${p.note ? `<div class="pr-note"><b>Diễn giải</b><p>${esc(p.note)}</p></div>` : ''}
-      ${signs(thu ? ['Người nộp tiền', 'Người lập phiếu', 'Thủ quỹ'] : ['Người nhận tiền', 'Người lập phiếu', 'Thủ quỹ'])}${foot()}`);
+      ${signs(thu ? ['Người nộp tiền', 'Người lập phiếu', 'Thủ quỹ'] : ['Người nhận tiền', 'Người lập phiếu', 'Thủ quỹ'])}${foot()}`, cleanName(p.code || (thu ? 'Phieu thu' : 'Phieu chi'), p.partner_name));
   };
 
   // ---- Đề nghị xuất hoá đơn (8.4) ----
@@ -220,6 +222,6 @@
         <tr class="sum"><td colspan="6" class="r">Tổng cộng thanh toán</td><td class="r" colspan="3"><b>${money(r.total)}</b></td></tr></tbody></table>
       <p class="pr-words">Bằng chữ: <i>${esc(D.moneyWords(r.total))}</i></p>
       ${r.note ? `<div class="pr-note"><b>Ghi chú</b><p>${esc(r.note)}</p></div>` : ''}
-      ${signs(['Người đề nghị', 'Kế toán'])}${foot()}`);
+      ${signs(['Người đề nghị', 'Kế toán'])}${foot()}`, cleanName(r.code || 'De nghi xuat hoa don', r.partner_name));
   };
 })();
