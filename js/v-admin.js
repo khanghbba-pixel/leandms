@@ -196,7 +196,7 @@
       <div class="grid g2">
         <div class="card"><div style="display:flex;gap:14px;align-items:center;margin-bottom:16px"><span class="avatar lg">${esc(D.initials(S.me.full_name))}</span>
           <div><h2 style="margin:0">${esc(S.me.full_name)}</h2><span class="muted">${esc(D.loginName(S.me.email))} · ${D.ROLE[S.me.role]}</span></div></div>
-          <div class="actbar"><button class="btn" id="name">Sửa họ tên</button>${D.canSettings() ? '<a class="btn" href="#/thanh-vien">Thành viên</a><button class="btn" id="co">Thông tin công ty</button>' : ''}<button class="btn danger" id="out">Đăng xuất</button></div></div>
+          <div class="actbar"><button class="btn" id="name">Sửa họ tên</button>${D.canSettings() ? '<a class="btn" href="#/thanh-vien">Thành viên</a><button class="btn" id="co">Thông tin công ty</button>' : ''}<button class="btn danger" id="out" data-act-stay>Đăng xuất</button></div></div>
         <div class="card"><h2>Bảo mật</h2>
           <dl class="kv"><dt>Lần đăng nhập</dt><dd>${S.me.last_sign_in_at ? D.fmtDT(S.me.last_sign_in_at) : 'Không rõ'}</dd>
             <dt>Ghi nhớ</dt><dd>${(() => { try { return localStorage.getItem('leandms-remember') !== '0'; } catch (_) { return true; } })() ? 'Có, trên máy này' : 'Không, đóng trình duyệt là đăng xuất'}</dd>
@@ -219,7 +219,7 @@
       box.innerHTML = `<h2>Thiết bị đang đăng nhập (${ls.length})</h2>${ls.length ? `<div style="display:grid;gap:8px">${ls.map(s => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px">
         <div><b>${esc(s.device_label || 'Thiết bị')}</b> ${s.device_id === curDid ? D.pill('Máy này', 'var(--good)') : ''}<div class="small muted">${isOnline(s.last_seen_at) ? 'Đang online' : 'Hoạt động: ' + esc(D.fmtDT(s.last_seen_at))}${s.app_version ? ' · bản ' + esc(s.app_version) : ''}</div></div></div>`).join('')}</div>` : '<p class="small muted">Chưa ghi nhận thiết bị nào (chạy SQL 32 hoặc tải lại app).</p>'}`;
     }).catch(() => {});
-    $('#out', v).onclick = async () => { await D.Store.signOut(); };
+    $('#out', v).onclick = () => D.signOut();
     const ib = $('#install', v); if (ib) ib.onclick = () => D.installApp();
     $('#others', v).onclick = async () => {
       if (!(await D.confirm('Đăng xuất khỏi mọi máy khác?', 'Máy này vẫn giữ đăng nhập. Các điện thoại, máy tính khác đang đăng nhập tài khoản của bạn sẽ phải đăng nhập lại.', 'Đăng xuất máy khác', false))) return;
@@ -237,7 +237,7 @@
       }
     });
     if (demo) {
-      $('#switch', v).onclick = async () => { await D.Store.signOut(); };
+      $('#switch', v).onclick = () => D.signOut();
       $('#reset', v).onclick = async () => {
         if (!(await D.confirm('Tạo lại dữ liệu mẫu?', 'Mọi thay đổi trong bản chạy thử sẽ mất.', 'Tạo lại'))) return;
         D.Store.resetDemo(); await D.loadAll(); D.toast('Đã tạo lại dữ liệu mẫu', 'good'); D.go(D.isMgr() ? 'tong-quan' : 'ban-hang');

@@ -145,7 +145,8 @@
     // Chế độ dùng thử (1.1.4): bật trên máy này thì mọi yêu cầu gửi kèm header x-leandms-trial; máy chủ đánh dấu dòng tạo ra,
     // chặn sửa / xoá dữ liệu thật và ẩn dòng dùng thử khỏi phiên thường (supabase/17-che-do-dung-thu.sql)
     const trial = (() => { try { return localStorage.getItem(TRIAL_K) === '1'; } catch (_) { return false; } })();
-    const sb = window.supabase.createClient(C.supabaseUrl, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage },
+    const storageKey = `sb-${new URL(C.supabaseUrl).hostname.split('.')[0]}-auth-token`;
+    const sb = window.supabase.createClient(C.supabaseUrl, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage, storageKey },
       global: { headers: trial ? { 'x-leandms-trial': '1' } : {} } });
     const chk = ({ data, error }) => { if (error) throw new Error(viErr(error)); return data; };
     const appUrl = () => location.origin + location.pathname;
@@ -189,15 +190,44 @@
       async user() { const { data } = await sb.auth.getSession(); return data.session?.user || null; },
       onAuth(cb) { sb.auth.onAuthStateChange(ev => cb(ev)); },
       async signIn(email, password, remember = true) { setRemember(remember); chk(await sb.auth.signInWithPassword({ email: email.trim(), password })); this.logEvent('dang_nhap'); },
-      async signOut() {
-        await this.logEvent('dang_xuat');
-        // 1.1.24: máy dùng chung thì người sau không nhận thông báo của người trước
-        try {
-          const reg = 'serviceWorker' in navigator && await navigator.serviceWorker.getRegistration();
-          const sub = reg && reg.pushManager && await reg.pushManager.getSubscription();
-          if (sub) { await sb.rpc('push_unsubscribe', { p_endpoint: sub.endpoint }); await sub.unsubscribe(); }
-        } catch (_) { /* bỏ qua: vẫn đăng xuất */ }
-        await sb.auth.signOut();
+      async signOut({ revoked = false } = {}) {
+        if (!revoked) {
+          const abort = new AbortController();
+          const cleanup = Promise.allSettled([
+            sb.rpc('log_event', { p_action: 'dang_xuat', p_detail: null }).abortSignal(abort.signal),
+            (async () => {
+              const reg = 'serviceWorker' in navigator && await navigator.serviceWorker.getRegistration();
+              const sub = await reg?.pushManager?.getSubscription();
+              if (sub && !abort.signal.aborted) {
+                await sb.rpc('push_unsubscribe', { p_endpoint: sub.endpoint }).abortSignal(abort.signal);
+                if (!abort.signal.aborted) await sub.unsubscribe();
+              }
+            })()
+          ]);
+          let timer;
+          await Promise.race([cleanup, new Promise(resolve => { timer = setTimeout(resolve, 1200); })]);
+          clearTimeout(timer);
+          abort.abort();
+        }
+        const { error } = await sb.auth.signOut({ scope: 'local' });
+        if (!error) return;
+        if (revoked) {
+          storage.removeItem(storageKey);
+          storage.removeItem(`${storageKey}-code-verifier`);
+          location.reload();
+          return;
+        }
+        throw new Error('Chưa đăng xuất được. Kiểm tra kết nối rồi thử lại.');
+      },
+      async sessionRevoked() {
+        const { error } = await sb.from('profiles').select('id').limit(1);
+        return error?.code === 'PT401' && error.message === 'Phiên đăng nhập đã kết thúc';
+      },
+      async signOutEveryone() {
+        const { error } = await sb.rpc('sign_out_all_members');
+        if (error?.code === 'PGRST202') throw new Error('Máy chủ chưa bật đăng xuất tất cả. Báo quản trị viên chạy SQL 33 rồi thử lại.');
+        chk({ error });
+        await this.signOut({ revoked: true });
       },
       // ----- Nhật ký hệ thống: dòng thay đổi dữ liệu do trigger trong cơ sở dữ liệu ghi; ở đây chỉ đọc và ghi sự kiện giao diện -----
       async auditList({ limit = 500, before } = {}) { let q = sb.from('audit_log').select('*').order('id', { ascending: false }).limit(limit); if (before) q = q.lt('id', before); return chk(await q); },
@@ -446,6 +476,7 @@
   // ===================== CHẠY THỬ =====================
   function demoAdapter() {
     const KEY = 'dolthai-demo-v5', SKEY = 'dolthai-demo-user';
+    const REVOKE_KEY = 'leandms-demo-signout-all';
     // Bộ dữ liệu: 'ntk' = dữ liệu thật của NTK (file js/ntk-data.js chỉ có trên máy), 'sample' = dữ liệu mẫu cho kiểm thử, 'empty' = trống
     const DATASET = (() => { try { if (localStorage.getItem('leandms-sample') === '1') return 'sample'; } catch (_) { /* bỏ qua */ } return window.DMS_NTK_DATA ? 'ntk' : 'empty'; })();
     const ls = {
@@ -460,7 +491,7 @@
     const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
     const nextId = t => (db.seq[t] = (db.seq[t] || 0) + 1);
     const me = () => db.profiles.find(p => p.id === uid && p.active);
-    const isMgr = () => me()?.role === 'quan_ly';
+    const isMgr = () => ['quan_ly', 'admin'].includes(me()?.role);
     const need = ok => { if (!me()) throw new Error('Phiên đăng nhập đã hết'); if (!ok) throw new Error(DENY); };
     const delay = v => new Promise(r => setTimeout(() => r(clone(v)), 40));
     const pad = n => String(n).padStart(5, '0');
@@ -996,6 +1027,11 @@
       [['order', 'orders'], ['purchase', 'purchases'], ['picking', 'pickings'], ['customer', 'customers'], ['supplier', 'suppliers'], ['product', 'products']].forEach(([m, t]) => db[t].forEach(r => followRaw(m, r.id, r.created_by)));
       seedMail(); save();
     }
+    const demoAdmin = window.DMS_DEMO_USERS?.find(u => u.id === 'demo-admin');
+    if (demoAdmin && !db.profiles.some(p => p.id === demoAdmin.id || p.email === demoAdmin.email)) {
+      db.profiles.push({ ...demoAdmin, active: true, created_at: nowIso() });
+      save();
+    }
     // Bản 6.6: danh mục sản phẩm cha / con kiểu Odoo; dữ liệu cũ tự phân nhóm 1 lần theo tên sản phẩm
     if (db && !db.product_categories) { db.product_categories = []; autoCateg(); save(); }
     // Bản 6.8: lương thưởng Sales (viếng thăm, chỉ tiêu tháng, bảng lương)
@@ -1284,7 +1320,12 @@
       demoUsers: () => clone(db.profiles.filter(p => p.active)),
       resetDemo() { fresh(); },
       async user() { return me() ? { id: uid, email: me().email } : null; },
-      onAuth(cb) { authCb = cb; },
+      onAuth(cb) {
+        authCb = cb;
+        window.addEventListener('storage', e => {
+          if (e.key === REVOKE_KEY && e.newValue && uid) api.signOut();
+        });
+      },
       async signIn(email, password, remember = true) {
         const p = db.profiles.find(x => x.email.toLowerCase() === String(email).trim().toLowerCase());
         if (!p || !password) throw new Error('Sai email hoặc mật khẩu');
@@ -1294,6 +1335,11 @@
         p.last_sign_in_at = nowIso(); save();
       },
       async signOut() { uid = null; ls.del(SKEY); try { sessionStorage.removeItem(SKEY); } catch (_) { /* bỏ qua */ } authCb('SIGNED_OUT'); },
+      async signOutEveryone() {
+        need(me()?.role === 'admin');
+        ls.set(REVOKE_KEY, String(Date.now()));
+        await this.signOut();
+      },
       async sendReset() { /* chạy thử: không gửi email */ },
       async setPassword(pw) { need(true); checkPw(pw, me().email); me().must_change_password = false; save(); },
       async changePassword(current, next) { need(true); if (!current) throw new Error('Mật khẩu hiện tại không đúng'); checkPw(next, me().email); },

@@ -36,7 +36,7 @@
       if (ev === 'SIGNED_OUT') { D.wipe(); idle.stop(); viewLogin(idle.msg || ''); idle.msg = ''; }
     });
     let u = null;
-    try { u = await D.Store.user(); } catch (_) { u = null; }
+    try { u = await D.Store.user(); if (u && await leaveRevokedSession()) return; } catch (_) { u = null; }
     if (u && (D.Store.pendingAuthType === 'recovery' || D.Store.pendingAuthType === 'invite')) return viewSetPassword(D.Store.pendingAuthType);
     if (u) return enter();
     viewLogin();
@@ -84,6 +84,7 @@
       ${demo ? `<div class="demo-users"><p>Chạy thử: bấm để vào nhanh với vai trò</p>${users.map(u => `
         <button type="button" data-email="${esc(u.email)}"><span class="avatar">${esc(D.initials(u.full_name))}</span><span><b>${esc(u.full_name)}</b><span>${D.ROLE[u.role]} · ${esc(u.email)}</span></span></button>`).join('')}</div>` : ''}
     </div></div>`;
+    document.dispatchEvent(new Event('leandms:account'));
     const f = $('#login'), err = $('.err', f);
     D.pwBind(f);
     const doLogin = async (email, password) => {
@@ -131,7 +132,7 @@
     const f = $('#setpw');
     const ctx = { email: S.me?.email || '' };
     D.pwBind(f, ctx);
-    const so = $('#spout'); if (so) so.onclick = () => D.Store.signOut();
+    const so = $('#spout'); if (so) so.onclick = () => D.signOut();
     f.onsubmit = async e => {
       e.preventDefault();
       const err = $('.err', f);
@@ -146,9 +147,67 @@
     };
   }
 
+  // ---------- Menu tài khoản dùng chung cho thanh trên và Trang chủ điện thoại ----------
+  let signingOut = false;
+  D.signOut = async (all = false) => {
+    if (signingOut || (all && S.me?.role !== 'admin')) return;
+    signingOut = true;
+    try {
+      if (all && !(await D.confirm('Đăng xuất tất cả người dùng?',
+        D.Store.mode === 'demo'
+          ? 'Các tab đang chạy thử trên trình duyệt này, kể cả tab của bạn, sẽ phải đăng nhập lại.'
+          : 'Mọi thành viên, kể cả bạn, sẽ bị đăng xuất khỏi LeanDMS trên toàn bộ điện thoại và máy tính. Sau đó mọi người có thể đăng nhập lại.',
+        'Đăng xuất tất cả'))) return;
+      await D.Store[all ? 'signOutEveryone' : 'signOut']();
+    } catch (e) { D.toast(D.Store.viErr(e), 'bad'); }
+    finally { signingOut = false; }
+  };
+  D.profileMenu = mobile => {
+    const { full_name, email, role } = S.me;
+    const name = esc(full_name || D.loginName(email));
+    const avatar = `<span class="avatar" aria-hidden="true">${esc(D.initials(full_name))}</span>`;
+    const id = mobile ? 'home-profile-panel' : 'top-profile-panel';
+    return `<div class="profile-menu${mobile ? ' home-profile' : ''}">
+      <button type="button" class="${mobile ? 'home-ic av' : 'me-btn'}" data-profile-toggle
+        aria-label="Menu tài khoản" aria-expanded="false" aria-controls="${id}">${avatar}${mobile ? '' : `<span class="nm">${name}</span>`}</button>
+      <div id="${id}" class="profile-panel" hidden>
+        <a class="profile-account" href="#/tai-khoan">${avatar}<span><strong>${name}</strong>
+          <small>${esc(D.loginName(email))} · ${esc(D.ROLE[role])}</small><span class="profile-link">Tài khoản</span></span></a>
+        <button type="button" class="profile-action" data-profile-out="self">Đăng xuất</button>
+        ${role === 'admin' ? '<button type="button" class="profile-action profile-danger" data-profile-out="all">Đăng xuất tất cả người dùng</button>' : ''}
+      </div>
+    </div>`;
+  };
+  function setProfileMenu(toggle, open) {
+    toggle.setAttribute('aria-expanded', String(open));
+    const panel = document.getElementById(toggle.getAttribute('aria-controls'));
+    panel.hidden = !open;
+    const all = $('[data-profile-out="all"]', panel);
+    if (all) all.hidden = S.me?.role !== 'admin';
+  }
+  const openProfile = () => $('[data-profile-toggle][aria-expanded="true"]');
+  function closeProfile() { const toggle = openProfile(); if (toggle) setProfileMenu(toggle, false); }
+  document.addEventListener('click', e => { if (!e.target.closest('.profile-menu')) closeProfile(); }, true);
+  document.addEventListener('click', e => {
+    const toggle = e.target.closest('[data-profile-toggle]');
+    if (toggle) {
+      const open = toggle.getAttribute('aria-expanded') === 'false';
+      closeProfile();
+      setProfileMenu(toggle, open);
+      return;
+    }
+    const action = e.target.closest('[data-profile-out]');
+    if (action || e.target.closest('.profile-account')) closeProfile();
+    if (action) D.signOut(action.dataset.profileOut === 'all');
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const toggle = openProfile();
+    if (toggle) { closeProfile(); toggle.focus(); }
+  });
+
   // ---------- Khung: thanh trên cùng theo module (như Odoo) ----------
   function shell() {
-    const me = `<span class="avatar">${esc(D.initials(S.me.full_name))}</span>`;
     $('#app').innerHTML = `
       <header class="mtop"><div class="mbar glass">
         <a class="apps-btn" href="#/" title="Ứng dụng" aria-label="Về trang ứng dụng"><svg viewBox="0 0 24 24" aria-hidden="true">${[4, 10.5, 17].flatMap(y => [4, 10.5, 17].map(x => `<rect x="${x}" y="${y}" width="4" height="4" rx="1.2"/>`)).join('')}</svg></a>
@@ -156,7 +215,7 @@
         <nav class="mmenu" aria-label="Menu module"></nav>
         <button type="button" class="mburger" aria-label="Mở menu module"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
         <div class="systray"></div>
-        <a class="me-btn" href="#/tai-khoan" title="Tài khoản">${me}<span class="nm">${esc(S.me.full_name)}</span></a>
+        ${D.profileMenu(false)}
       </div></header>
       <div class="app-main">
         ${D.Store.mode === 'demo' ? `<div class="demo-band"><div><b>${D.Store.dataset === 'ntk' ? 'Dữ liệu thật NTK (trên máy)' : 'Bản chạy thử'}</b> <span class="long">${D.Store.dataset === 'ntk' ? 'Nạp từ file Nhập - Bán - Tồn, chỉ lưu trên trình duyệt này, chưa lên Supabase.' : D.Store.dataset === 'empty' ? 'Chưa có dữ liệu: vào Cài đặt > Nhập dữ liệu từ Excel.' : 'Dữ liệu mẫu chỉ lưu trên trình duyệt này.'}</span> Đang đăng nhập: ${esc(S.me.full_name)} (${D.ROLE[S.me.role]}). <a href="#/tai-khoan">Đổi vai trò</a></div></div>` : ''}
@@ -167,6 +226,7 @@
       <nav class="dock glass" aria-label="Điều hướng chính"></nav>
       <button type="button" class="fab" aria-label="Tạo nhanh: đơn bán, check-in, thu tiền, thêm khách">${D.tic('plus')}</button>`;
     $('.fab').onclick = () => D.quickSheet();
+    document.dispatchEvent(new Event('leandms:account'));
     D.trialMark?.();
     if (!S.ddBound) { document.addEventListener('click', () => $$('.dd.open').forEach(x => x.classList.remove('open'))); S.ddBound = true; }
   }
@@ -279,6 +339,7 @@
     document.body.classList.toggle('no-fab', ['vieng-tham/chon', 'luong-thuong/chi-tieu', 'luong-thuong/chinh-sach', 'giao-doanh-so', 'doi-ban-hang', 'cau-hinh/danh-muc', 'cau-hinh/cong-no'].includes(two) || page === 'giao-doanh-so' || page === 'doi-ban-hang' || page === 'ke-hoach-hanh-dong');
     markNav(qs && params.get('status') ? raw : ['kho', 'cong-no', 'hoa-hong', 'tong-quan', 'lien-he', 'ke-toan', 'hoat-dong'].includes(page) ? two : page);
     $$('.dd.open').forEach(x => x.classList.remove('open'));
+    closeProfile();
     $('#modal').innerHTML = '';
     const v = $('#view');
     if (!v) return;
@@ -288,7 +349,7 @@
     D.trailStep?.(route.last, raw);
     route.last = raw;
     try {
-      // Chưa có dữ liệu thì chờ tải; đã có thì vẽ ngay bằng dữ liệu đang có, dữ liệu cũ hơn 20 giây thì tải lại ở nền
+      // Chưa có dữ liệu thì chờ tải; đã có thì vẽ ngay và làm mới dữ liệu cũ ở nền.
       // (trước đây mỗi lần đổi màn phải chờ tải lại toàn bộ 35-40 bảng: 0,4-2 giây đứng hình)
       if (!S.loadedAt) await D.refresh();
       D.nav = null;
@@ -298,6 +359,7 @@
       D.trailApply?.(true);
       D.recPager?.();
       D.systray?.();
+      document.dispatchEvent(new Event('leandms:view'));
       D.revalidate().then(changed => { if (changed && route.last === raw && quiet(v)) repaint(v, fn, parts, params); });
     } catch (e) {
       console.error(e);
@@ -312,7 +374,7 @@
     if (/(^|\/)moi(\/|$|\?)/.test(route.last || '')) return false;     // đang tạo bản ghi mới (formGuard không tính bản ghi mới)
     if (v.querySelector('.savebar:not([hidden])')) return false;         // có thay đổi chưa lưu (thanh Lưu đang hiện)
     if ($('#modal').innerHTML.trim()) return false;                     // đang mở bảng trượt / hộp thoại
-    if (document.querySelector('.m2o-menu, .dd.open')) return false;     // đang mở danh sách chọn
+    if (openProfile() || document.querySelector('.m2o-menu, .dd.open')) return false;
     const a = document.activeElement;                                   // đang gõ trong ô nhập
     if (a && v.contains(a) && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return false;
     if (v.querySelector('tr.sel, .kb-card.sel, input[type=checkbox]:checked[data-sel], .ck-row:checked')) return false; // đang chọn dòng để làm hàng loạt
@@ -328,6 +390,7 @@
       D.trailApply?.(true);
       D.recPager?.();
       D.systray?.();
+      document.dispatchEvent(new Event('leandms:view'));
       window.scrollTo(0, y);
     } catch (e) { console.error(e); }
   }
@@ -348,6 +411,18 @@
     };
   })();
 
+  let checkingSession = false;
+  async function leaveRevokedSession() {
+    if (!D.Store.sessionRevoked || checkingSession) return false;
+    checkingSession = true;
+    try {
+      if (!(await D.Store.sessionRevoked())) return false;
+      idle.msg = 'Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại.';
+      await D.Store.signOut({ revoked: true });
+      return true;
+    } finally { checkingSession = false; }
+  }
+
   // ---------- Tự đăng xuất khi không dùng (Quản lý đặt số phút ở Thành viên > Chính sách bảo mật) ----------
   const idle = (() => {
     const K = 'leandms-last-active';
@@ -358,7 +433,8 @@
     const onAct = () => { const n = Date.now(); if (n - last > 15000) { last = n; touch(); } };
     const EV = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
     const check = async () => {
-      const m = mins(); if (!m || !S.me) return;
+      if (!S.me || document.hidden || await leaveRevokedSession().catch(() => false) || !S.me) return;
+      const m = mins(); if (!m) return;
       let t = Date.now(); try { t = Number(localStorage.getItem(K)) || t; } catch (_) { /* bỏ qua */ }
       const left = m * 60000 - (Date.now() - t);
       if (left <= 0) { api.msg = `Đã tự đăng xuất sau ${m} phút không dùng để bảo vệ dữ liệu.`; await D.Store.signOut().catch(() => {}); }

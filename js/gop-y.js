@@ -765,7 +765,7 @@
 
   // ================= Khởi động =================
   function sync() {
-    const ok = !!(D() && D().S && D().S.me && D().Store && D().canFeedback?.());
+    const ok = !!(D()?.S?.me && D().Store && D().canFeedback?.() && doc.getElementById('view'));
     if (ok && !root) {
       build(); load(true).catch(() => {});
       // Máy chủ chưa chạy SQL 21 (chưa có cột code): ẩn nút Góp ý, không để người dùng gõ xong mới báo lỗi
@@ -841,5 +841,9 @@
   const reg = () => { if (D()?.routes) D().routes['gop-y'] = (v, [b], params) => (b ? formPage(v, Number(b)) : params?.get?.('tab') === 'bao-cao' ? reportPage(v) : listPage(v, params)); };
   reg();
   W.DMS_GOPY = { cssPath, makeAnchor, resolve, spot, start, stop, load, notices, codeOf, KIND, ST, get items() { return items; } };
-  if (doc.addEventListener) doc.addEventListener('DOMContentLoaded', () => { reg(); sync(); setInterval(sync, 1500); W.addEventListener('hashchange', sync); });
+  if (doc.addEventListener) {
+    doc.addEventListener('DOMContentLoaded', reg);
+    doc.addEventListener('leandms:account', sync);
+    W.addEventListener('hashchange', sync);
+  }
 })();

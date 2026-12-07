@@ -5,7 +5,8 @@ window.DMS_DEMO_USERS = [
   { id: 'u2', email: 'nhanvien1@demo.vn', full_name: 'Trần Thu Hà', role: 'nhan_vien' },
   { id: 'u3', email: 'nhanvien2@demo.vn', full_name: 'Lê Hoàng Nam', role: 'nhan_vien' },
   { id: 'u4', email: 'nhanvien3@demo.vn', full_name: 'Phạm Gia Bảo', role: 'nhan_vien' },
-  { id: 'u5', email: 'nhanvien4@demo.vn', full_name: 'Võ Ngọc Lan', role: 'nhan_vien' }
+  { id: 'u5', email: 'nhanvien4@demo.vn', full_name: 'Võ Ngọc Lan', role: 'nhan_vien' },
+  { id: 'demo-admin', email: 'admin@demo.vn', full_name: 'Quản trị viên mẫu', role: 'admin', see_margin: true }
 ];
 // Mô phỏng 90 ngày theo đúng thứ tự thời gian: nhập hàng, bán, giao, thu tiền, trả NCC, kiểm kê,
 // dùng chính bộ máy (engine) của chế độ chạy thử nên tồn kho, giá vốn, công nợ khớp nhau.

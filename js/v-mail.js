@@ -604,6 +604,9 @@
   D.pushDisable = async () => { const sub = await pushSub(); if (!sub) return; await D.Store.pushUnsubscribe(sub.endpoint).catch(() => {}); await sub.unsubscribe().catch(() => {}); };
   // Mở app: máy đã cho phép thì gắn lại máy với người đang đăng nhập (đổi tài khoản trên cùng máy), và cập nhật số trên biểu tượng
   let synced = false;
+  document.addEventListener('leandms:account', () => {
+    if (!S.me) { synced = false; navigator.clearAppBadge?.().catch(() => {}); }
+  });
   D.pushSync = async () => {
     const n = (S.notifications || []).filter(x => !x.read).length;
     if (navigator.setAppBadge) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});

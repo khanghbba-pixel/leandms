@@ -81,7 +81,7 @@
     const lastOf = p => docsOf(p).reduce((m, d) => (d.order_date > m ? d.order_date : m), '');
     const debtState = p => { const b = R(p).balance; return b > 0 ? (D.agingLate(R(p)) > 0 ? 'Nợ ' + D.agingLateTxt() : 'Còn nợ trong hạn') : b < 0 ? 'Trả trước' : 'Hết nợ'; };
     const area = p => (p.address || '').split(',').map(x => x.trim()).filter(Boolean).slice(-2, -1)[0] || 'Chưa rõ';
-    v.innerHTML = `<div class="page-head"><div><h1>${pc.title}</h1><p class="sub">${pc.kind === 'customer' ? 'Khách mới cũng tự được thêm khi tạo báo giá.' : 'NCC mới cũng tự được thêm khi tạo đơn mua.'}</p></div></div><div id="lv"></div>`;
+    v.innerHTML = `<div class="page-head"><div><h1>${pc.title}</h1><p class="sub">${pc.kind === 'customer' ? 'Khách mới cũng tự được thêm khi tạo báo giá.' : 'NCC mới cũng tự được thêm khi tạo đơn mua.'}</p></div></div><div id="lv"${pc.kind === 'customer' ? ' class="sales-list"' : ''}></div>`;
     D.listView($('#lv', v), {
       key: pc.kind, title: pc.title,
       actions: `<a class="btn primary" href="#/${pc.route}/moi">+ Tạo mới</a>`,
@@ -143,7 +143,9 @@
       ],
       // Thẻ điện thoại: số bên phải là công nợ (có nhãn), không phải tổng mua
       phoneAmt: 'balance',
-      ...(pc.kind === 'customer' ? { phoneLine: p => { const g = D.custYearGoal(p.id), tr = x => num(Math.round(Number(x) / 1e5) / 10) + 'tr';
+      ...(pc.kind === 'customer' ? {
+        phoneMeta: p => [p.province || p.province_old, p.cust_group, p.salesperson_id ? D.ownerName(p) : 'Chưa giao'].filter(Boolean).map(esc),
+        phoneLine: p => { const g = D.custYearGoal(p.id), tr = x => num(Math.round(Number(x) / 1e5) / 10) + 'tr';
         const no = '<span class="muted" title="chưa đặt">-</span>';
         const ps = D.profileScore(p, 'customer');
         // Bản 1.1.26 (GY-1226-512): viết tắt cho gọn một dòng, rê chuột / giữ lâu xem tên đầy đủ

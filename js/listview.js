@@ -230,7 +230,7 @@
     $$('.actbar', root).forEach(bar => {
       if (bar.dataset.compact || bar.closest('.act-menu')) return;
       const items = [...bar.children].filter(el => el.matches('a.btn,button.btn') && !el.hidden);
-      const extra = items.filter(el => !el.matches('.primary,.tint,.life-btn'));
+      const extra = items.filter(el => !el.matches('.primary,.tint,.life-btn,[data-act-stay]'));
       if (items.length < 3 || extra.length < 2) return;
       bar.dataset.compact = '1';
       const wrap = document.createElement('div'); wrap.className = 'act-more';
@@ -653,14 +653,17 @@
         // Cột phoneAlways (vd nhân viên bán, người phụ trách): luôn có trên thẻ điện thoại, sau 2 ô đầu
         const always = rest.filter(c => c.phoneAlways).map(c => cellHtml(c, r)).filter(has);
         const pills = [...new Map(parts.filter(h => /class="pill/.test(h)).map(h => [h.replace(/<[^>]*>/g, '').trim(), h])).values()].slice(0, 2);
-        const meta = cfg.phoneMeta ? cfg.phoneMeta.map(k => vc.find(c => c.key === k) || cfg.columns.find(c => c.key === k)).filter(Boolean).map(c => `${esc(c.label)} ${cellHtml(c, r)}`) : [...parts.filter(h => !/class="pill/.test(h)).slice(0, 2), ...always];
+        const meta = typeof cfg.phoneMeta === 'function' ? cfg.phoneMeta(r)
+          : cfg.phoneMeta ? cfg.phoneMeta.map(k => vc.find(c => c.key === k) || cfg.columns.find(c => c.key === k)).filter(Boolean).map(c => `${esc(c.label)} ${cellHtml(c, r)}`)
+          : [...parts.filter(h => !/class="pill/.test(h)).slice(0, 2), ...always];
         const href = cfg.rowHref && cfg.rowHref(r);
         // cfg.phoneSub(r): dòng nhỏ dưới số tiền (HTML, vd "Nợ quá hạn ..."), chuỗi rỗng thì bỏ
         const sub = cfg.phoneSub ? cfg.phoneSub(r) || '' : '';
         const line = cfg.phoneLine ? cfg.phoneLine(r) || '' : ''; // dòng rỗng thì không chèn khối trống
+        const tags = cfg.phoneTags ? cfg.phoneTags(r) : pills.join('');
         return `<div class="ml-row ${r && r.is_trial ? 'is-trial' : ''} ${cfg.rowClass ? cfg.rowClass(r) : ''}" ${href ? `data-href="${esc(href)}"` : cfg.onRow ? `data-ri="${lastRows.indexOf(r)}"` : ''} tabindex="0" role="${href || cfg.onRow ? 'link' : 'listitem'}">
           <div class="ml-main"><div class="ml-t">${cellHtml(c0, r)}</div>${meta.length ? `<div class="ml-m">${meta.join('<i>·</i>')}</div>` : ''}</div>
-          <div class="ml-side">${amt ? `${cfg.phoneAmt ? `<small class="ml-al">${esc(amt.label)}</small>` : ''}<b class="num">${cellHtml(amt, r)}</b>` : ''}${sub ? `<span class="ml-sub">${sub}</span>` : ''}</div>${pills.length ? `<div class="ml-tags">${pills.join('')}</div>` : ''}${line ? `<div class="ml-line">${line}</div>` : ''}</div>`;
+          <div class="ml-side">${amt ? `${cfg.phoneAmt ? `<small class="ml-al">${esc(amt.label)}</small>` : ''}<b class="num">${cellHtml(amt, r)}</b>` : ''}${sub ? `<span class="ml-sub">${sub}</span>` : ''}</div>${tags ? `<div class="ml-tags">${tags}</div>` : ''}${line ? `<div class="ml-line">${line}</div>` : ''}</div>`;
       };
       const body = $('.lv-body', host);
       body.innerHTML = rows.length ? `<div class="ml">${rows.slice(0, lim).map(card).join('')}</div>${rows.length > lim ? `<button type="button" class="btn ml-more" data-more>Xem thêm ${num(Math.min(40, rows.length - lim))} / còn ${num(rows.length - lim)}</button>` : ''}`

@@ -498,16 +498,18 @@
     // Tài khoản bị khoá trong lúc đang mở app: đăng xuất ở lần tải lại kế tiếp
     const me = S.me && S.profiles.find(p => p.id === S.me.id);
     if (S.me && me && me.active === false) { S.f = {}; await D.Store.signOut().catch(() => {}); return; }
+    const roleChanged = me && S.me.role !== me.role;
     if (me) S.me = { ...S.me, role: me.role, see_margin: !!me.see_margin, no_settings: !!me.no_settings };
     if (S.me && !D.isMgr()) D.scopeStaff();
     document.body.classList.toggle('nocost', !D.canSeeMargin());
     D.Store?.touchSession?.(D.deviceInfo?.());
+    if (roleChanged) document.dispatchEvent(new Event('leandms:account'));
   };
   D.refresh = async force => {
     if (force || Date.now() - S.loadedAt > 20000) await D.loadAll();
     D.Store?.touchSession?.(D.deviceInfo?.());
   };
-  // Dữ liệu cũ hơn 20 giây: tải lại ở NỀN, không bắt người dùng chờ. Trả về true nếu có dữ liệu mới khác dữ liệu đang hiện
+  // Dữ liệu cũ hơn 90 giây mới tải lại ở nền khi đổi màn.
   let bg = null;
   const dataSig = () => Object.keys(S).filter(k => Array.isArray(S[k])).map(k => {
     const a = S[k]; let m = '';
@@ -515,7 +517,7 @@
     return k + ':' + a.length + ':' + m;
   }).join('|') + '|' + JSON.stringify(S.settings || {});
   D.revalidate = () => {
-    if (bg || Date.now() - S.loadedAt <= 20000) return bg || Promise.resolve(false);
+    if (bg || Date.now() - S.loadedAt <= 90000) return bg || Promise.resolve(false);
     const before = dataSig();
     bg = D.loadAll().then(ok => ok !== false && dataSig() !== before).catch(() => false).finally(() => { bg = null; });
     return bg;
@@ -846,7 +848,12 @@
     onSubmit: () => true
   });
   // Đăng xuất thì xoá sạch dữ liệu đang giữ trong bộ nhớ trang
-  D.wipe = () => { Object.keys(S).forEach(k => { if (Array.isArray(S[k])) S[k] = []; }); S.f = {}; S.settings = {}; S.me = null; };
+  D.wipe = () => {
+    loadApplied = ++loadSeq;
+    Object.keys(S).forEach(k => { if (Array.isArray(S[k])) S[k] = []; });
+    Object.assign(S, { f: {}, settings: {}, me: null, loadedAt: 0 });
+    D.calc.reset();
+  };
 
   // ---------- Thành phần trang ----------
   // Thanh con của 1 phân hệ (giống menu ngang trong từng app Odoo)
@@ -885,7 +892,13 @@ window.DMS.tabIntoView = b => { const bar = b.parentElement; if (!bar || bar.scr
     });
   };
   const kick = () => { if (!queued) { queued = true; requestAnimationFrame(cardify); } };
-  new MutationObserver(kick).observe(document.documentElement, { childList: true, subtree: true });
+  const observer = new MutationObserver(kick);
+  document.addEventListener('leandms:account', () => {
+    observer.disconnect();
+    const view = document.getElementById('view');
+    if (view) { observer.observe(view, { childList: true }); kick(); }
+  });
+  document.addEventListener('leandms:view', kick);
   mq.addEventListener?.('change', kick);
 })();
 

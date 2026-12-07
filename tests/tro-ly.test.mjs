@@ -46,9 +46,14 @@ t("rateOk: 40 câu/giờ", () => {
 });
 
 // ---- js/tro-ly.js (nạp như trình duyệt, không có DOM) ----
+const FIXTURE_DATE = new Date(2026, 11, 6, 12);
+class FixtureDate extends Date {
+  constructor(...args) { super(...(args.length ? args : [FIXTURE_DATE.getTime()])); }
+  static now() { return FIXTURE_DATE.getTime(); }
+}
 globalThis.window = globalThis;
 new Function(readFileSync(new URL("../js/tro-ly-nlu.js", import.meta.url), "utf8"))();
-new Function(readFileSync(new URL("../js/tro-ly.js", import.meta.url), "utf8"))();
+new Function('Date', readFileSync(new URL("../js/tro-ly.js", import.meta.url), "utf8"))(FixtureDate);
 const N = globalThis.DMS_NLU;
 const T = globalThis.DMS_TROLY;
 const customers = [{ id: 1, name: "Minh Phú - Cà Mau" }, { id: 2, name: "Tín Làm Kỹ Thuật - Bình Dương" }, { id: 3, name: "An" }];
@@ -90,7 +95,7 @@ t("periodRange", () => {
 });
 
 // ---- answer() trên dữ liệu giả lập tối thiểu ----
-const today = new Date(); const ymd = d => d.toISOString().slice(0, 10); const td = ymd(new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12));
+const today = FIXTURE_DATE; const ymd = d => d.toISOString().slice(0, 10); const td = ymd(new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12));
 const S = {
   me: { id: "u1" }, profiles: [{ id: "u1", full_name: "Thái" }, { id: "u2", full_name: "An" }],
   customers: [{ id: 1, name: "Minh Phú - Cà Mau" }],

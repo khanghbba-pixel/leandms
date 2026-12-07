@@ -2000,6 +2000,20 @@ nav.dock,.fab{display:none}
 /* ===== Bản 8.2: điện thoại bỏ thanh trên, thanh dưới đổi theo module ===== */
 .home-acts{display:flex;align-items:center;gap:4px}
 .home-ic{display:none}
+.profile-menu{position:relative;flex:none}
+.home-profile{display:none}
+.mbar .profile-menu{margin-left:6px}
+.mbar .me-btn .nm{max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.profile-panel{position:absolute;z-index:2;top:calc(100% + 8px);right:0;width:min(300px,calc(100vw - 24px));padding:6px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);box-shadow:0 10px 30px rgba(0,0,0,.16)}
+.profile-panel :is(a,button){display:flex;width:100%;align-items:center;gap:10px;border:0;border-radius:var(--r-inner);background:none;color:var(--ink);text-align:left;text-decoration:none;font:inherit;padding:10px;min-height:44px;cursor:pointer}
+.profile-panel :is(a,button):hover,.profile-panel :is(a,button):focus-visible{background:var(--fill)}
+.profile-panel .avatar{flex:none}
+.profile-account>span:last-child{min-width:0;overflow-wrap:anywhere}
+.profile-account small,.profile-link{display:block}
+.profile-account small{color:var(--muted);margin:2px 0 5px}
+.profile-link{color:var(--accent);font-size:var(--fs-sm);font-weight:600}
+.profile-panel .profile-danger{color:var(--bad)}
+@media (min-width:1200px){.mbar .me-btn .nm{display:block}.mbar .me-btn{padding-right:12px}}
 nav.dock a{position:relative}
 .dock-n{position:absolute;top:2px;left:calc(50% + 6px);min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--bad);color:#fff;font:700 10.5px/17px var(--font);font-style:normal;text-align:center}
 @media (max-width:899px){
@@ -2010,13 +2024,17 @@ nav.dock a{position:relative}
   .home-link{display:none}
   .home-head h1{font-size:21px;font-weight:600;letter-spacing:-.02em}
   .home-acts{gap:4px}
+  .home-profile{display:block}
+  .home-profile .av{border:0;padding:0;background:transparent;width:44px;height:44px;cursor:pointer}
   .home-ic{display:grid;place-items:center;position:relative;width:38px;height:38px;border-radius:50%;color:var(--ink);text-decoration:none}
   .home-ic.ic-rep,.home-ic.ic-act,.home-ic.ic-noti{width:38px;height:38px}
   .home-ic.ic-rep svg,.home-ic.ic-act svg,.home-ic.ic-noti svg{width:20px;height:20px}
-  .home-ic.ic-rep{background:#f3e8ff;color:#6d28d9}
-  .home-ic.ic-act{background:#e0f2fe;color:#0369a1}
-  .home-ic.ic-noti{background:#fee2e2;color:#b91c1c}
+  .home-ic.ic-rep{background:#f3e8ff;--home-icon:#6d28d9;color:var(--home-icon)}
+  .home-ic.ic-act{background:#e0f2fe;--home-icon:#0369a1;color:var(--home-icon)}
+  .home-ic.ic-noti{background:#fee2e2;--home-icon:#b91c1c;color:var(--home-icon)}
   .home-ic:active{background:var(--fill)}
+  .home-ic:is(.ic-rep,.ic-act,.ic-noti):is(:active,:focus-visible){background:var(--home-icon);color:#fff}
+  .home-ic:focus-visible{outline:2px solid var(--home-icon,var(--accent));outline-offset:2px}
   .home-ic .st-n{top:4px;right:2px;box-shadow:0 0 0 2px var(--bg)}
   .home-head{flex-wrap:nowrap;align-items:center}
   .home-head>div:first-child{min-width:0}
@@ -2028,6 +2046,8 @@ nav.dock a{position:relative}
 .ml-t .who{display:flex;min-width:0}
 .ml-t .who b,.ml-t>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .ml-side .pill,.ml-tags .pill{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.product-list .ml-tags{column-gap:clamp(6px,2vw,12px);row-gap:4px;font-size:12px}
+.product-list .ml-tags>span{white-space:nowrap}
 /* Điện thoại: đầu trang danh sách như tiêu đề app (tên trang lớn ở trên, nút thao tác hàng dưới), bỏ câu giải thích dài */
 @media (max-width:640px){
   .cp-l{flex-wrap:wrap;row-gap:8px}
@@ -2708,6 +2728,7 @@ tr.dr.is-trial>td:nth-child(2)::before,.ml-row.is-trial .ml-t::before,.kb-card.i
 .msub{display:none}
 @media (max-width:899px){
   .msub:not([hidden]){display:block;position:sticky;top:0;z-index:25;padding:calc(6px + env(safe-area-inset-top)) 0 6px;background:var(--bg)}
+  .msub:not([hidden])+main .sales-list .lv>.cp{top:calc(50px + env(safe-area-inset-top))}
   .msub-in{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:0 16px}
   .msub-in::-webkit-scrollbar{display:none}
   .msub a,.msub-more{flex:none;display:inline-flex;align-items:center;gap:2px;min-height:38px;padding:0 14px;border-radius:999px;border:0;background:var(--surface);box-shadow:0 0 0 .5px var(--line);color:var(--ink);text-decoration:none;font:500 14.5px/1 var(--font);white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}

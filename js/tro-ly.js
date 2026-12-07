@@ -859,7 +859,7 @@
   }
 
   // ---------- Giao diện ----------
-  let root, log, input, busy = false, ctx = null;
+  let root, log, input, busy = false, ctx = null, accountCycle = 0;
   // Bản 9.1.2 (Khang 06/12/2026): bỏ hàng nút ngữ cảnh. Phạm vi theo vai trò: Quản lý xem cả công ty, nhân viên xem của mình (RLS giữ nguyên).
   const STAFF_CHIPS = ['Đơn của tôi', 'Còn máy mài không?', 'Khách nào còn nợ?', 'Doanh số tháng này', 'Phiếu chờ xuất', 'Việc hôm nay'];
   function setCtx() {
@@ -914,29 +914,38 @@
     q = String(q || '').trim();
     if (!q || busy) return;
     busy = true; input.value = '';
+    const cycle = accountCycle;
     say('me', esc(q));
     const wait = say('bot tl-wait', '<span></span><span></span><span></span>');
     try {
       if (!D().S.loadedAt) await D().loadAll?.();
       await ensureNlu();
+      if (cycle !== accountCycle) return;
       const r = await ask(q, ctx);
+      if (cycle !== accountCycle) { resetSes(); return; }
       wait.remove();
       say('bot', r.html + srcHtml(r.sources, r.aiFail && r.intent && r.intent.y !== 'khong_ro' ? 'AI đang bận, câu này hiểu bằng quy tắc trên máy.' : '') +
         (r.goi_y && r.goi_y.length ? `<div class="tl-more">${r.goi_y.map(x => `<button type="button" class="tl-chip">${esc(x)}</button>`).join('')}</div>` : ''));
     } catch (e) {
-      wait.remove(); say('bot', 'Có lỗi khi tra: ' + esc(e.message || e));
+      wait.remove();
+      if (cycle === accountCycle) say('bot', 'Có lỗi khi tra: ' + esc(e.message || e));
     } finally { busy = false; }
   }
   // Chỉ hiện khi đã đăng nhập (D.S.me có), ẩn ở màn đăng nhập
   function sync() {
-    const on = !!(D() && D().S && D().S.me);
+    const on = !!D()?.S?.me && !!document.getElementById('view');
     if (on && !root) build();
+    if (root && !on && !root.hidden) {
+      accountCycle++;
+      root.querySelector('.tl-close').click();
+      log.replaceChildren(); input.value = ''; resetSes();
+    }
     if (root) root.hidden = !on;
     if (root && on && ctx !== (D().isMgr() ? 'quan_ly' : 'ban_hang')) setCtx();   // đổi vai trò thì đổi phạm vi
   }
 
   W.DMS_TROLY = { isMargin, ask, mask, ruleIntent, answer, answerFull, thongKe, srcHtml, periodRange, rangeOf, norm, CTX, ctxFor, autoCtx, ctxList, SK, SES, resetSes, combine, guideOf, goiY, nearCustomers, indexOf };
   if (typeof document !== 'undefined' && document.addEventListener) {
-    document.addEventListener('DOMContentLoaded', () => { sync(); setInterval(sync, 1500); W.addEventListener('hashchange', sync); });
+    document.addEventListener('leandms:account', sync);
   }
 })();

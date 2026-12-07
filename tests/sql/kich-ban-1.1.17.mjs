@@ -12,7 +12,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const dir = root + 'supabase';
 const db = new PGlite();
 await db.exec(BOOT);
-for (const f of readdirSync(dir).filter(f => /^\d\d-.*\.sql$/.test(f) && (f < '21' || f >= '22')).sort()) await db.exec(readFileSync(dir + '/' + f, 'utf8'));
+for (const f of readdirSync(dir).filter(f => /^\d\d-.*\.sql$/.test(f) && f < '21').sort()) await db.exec(readFileSync(dir + '/' + f, 'utf8'));
 
 let pass = 0, fail = 0;
 const ok = (cond, name, extra = '') => { if (cond) { pass++; console.log('  ĐẠT  ' + name); } else { fail++; console.log('  HỎNG ' + name + ' ' + extra); } };

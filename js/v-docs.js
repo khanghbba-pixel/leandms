@@ -49,7 +49,7 @@
     const payFilters = (thu ? ['Chưa thu', 'Thu một phần', 'Đã thu đủ'] : ['Chưa trả', 'Trả một phần', 'Đã trả đủ']).map(t => ({ key: 'pay:' + t, group: 'Thanh toán', label: t, fn: o => payKey(o) === t }));
     v.innerHTML = `${D.subnav(subOf(cfg), cfg.route)}
       <div class="page-head"><div><h1>${cfg.name}</h1><p class="sub">${thu ? 'Báo giá → Xác nhận → Xuất kho → Đã giao. Thu tiền ghi nhận riêng.' : 'Nháp → Đặt hàng → Nhận hàng vào kho. Trả tiền NCC ghi nhận riêng.'}</p></div></div>
-      <div id="lv"></div>`;
+      <div id="lv"${thu ? ' class="sales-list"' : ''}></div>`;
     D.listView($('#lv', v), {
       key: cfg.type, title: cfg.name,
       actions: `<a class="btn primary" href="#/${cfg.route}/moi">+ Tạo mới</a>`,
