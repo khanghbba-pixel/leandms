@@ -28,9 +28,14 @@
   const svg = (k, cls = '') => `<svg class="mi ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SV[k] || ''}</svg>`;
   D.mailIcon = svg;
   D.ACT = {
-    todo: { label: 'Việc cần làm', days: 5 }, call: { label: 'Gọi điện', days: 2 }, zalo: { label: 'Gửi Zalo', days: 1 }, email: { label: 'Gửi email', days: 2 },
-    visit: { label: 'Đi thăm khách', days: 3 },
-    meeting: { label: 'Gặp mặt', days: 3 }, remind: { label: 'Nhắc nhở', days: 1 }, upload: { label: 'Tải chứng từ', days: 5 }
+    todo: { label: 'Việc cần làm', days: 5, c: '#2563eb', bg: '#eff6ff' },
+    call: { label: 'Gọi điện', days: 2, c: '#16a34a', bg: '#f0fdf4' },
+    zalo: { label: 'Gửi Zalo', days: 1, c: '#0284c7', bg: '#e0f2fe' },
+    email: { label: 'Gửi email', days: 2, c: '#7c3aed', bg: '#f5f3ff' },
+    visit: { label: 'Đi thăm khách', days: 3, c: '#ea580c', bg: '#fff7ed' },
+    meeting: { label: 'Gặp mặt', days: 3, c: '#db2777', bg: '#fdf2f8' },
+    remind: { label: 'Nhắc nhở', days: 1, c: '#d97706', bg: '#fffbeb' },
+    upload: { label: 'Tải chứng từ', days: 5, c: '#0d9488', bg: '#f0fdfa' }
   };
   D.MODELS = {
     order: { label: 'Đơn bán', href: 'ban-hang/' }, purchase: { label: 'Đơn mua', href: 'mua-hang/' },
@@ -91,13 +96,16 @@
     D.sheet({
       title: a ? 'Hoạt động' : 'Lên lịch hoạt động',
       sub: targets ? `Tạo cho <b>${targets.length}</b> ${esc(D.MODELS[targets[0]?.model]?.label?.toLowerCase() || 'bản ghi')} đã chọn, mỗi bản ghi 1 hoạt động` : m ? `${esc(D.MODELS[m]?.label || '')}: <b>${esc(nm)}</b>` : 'Việc chung, không gắn chứng từ',
-      body: `<div class="act-types" role="radiogroup" aria-label="Loại hoạt động">${Object.entries(D.ACT).map(([k, t]) => `<button type="button" role="radio" data-t="${k}" aria-checked="${k === type0}">${svg(k)}<span>${t.label}</span></button>`).join('')}</div>
-        <div class="form-grid">
+      body: `<div class="act-sec">1. Loại hoạt động</div>
+        <div class="act-types" role="radiogroup" aria-label="Loại hoạt động">${Object.entries(D.ACT).map(([k, t]) => `<button type="button" role="radio" data-t="${k}" aria-checked="${k === type0}" style="--ic-c:${t.c};--ic-bg:${t.bg}">${svg(k)}<span>${t.label}</span></button>`).join('')}</div>
+        <div class="act-sec">2. Nội dung &amp; Thời hạn</div>
+        <div class="form-grid act-box">
           <label class="field wide"><span>Nội dung</span><input name="summary" value="${esc(a ? a.summary : summary)}" placeholder="Ví dụ: Gọi khách xác nhận giờ giao" ${canEdit ? '' : 'disabled'}></label>
           <label class="field"><span>Hạn</span><input name="due_date" type="date" value="${esc(a ? a.due_date : plus(D.ACT[type0].days))}" ${canEdit ? '' : 'disabled'}></label>
           <label class="field"><span>Giao cho</span><select name="user_id" ${canEdit ? '' : 'disabled'}>${users.map(u => `<option value="${esc(u.id)}" ${(a ? a.user_id : S.me.id) === u.id ? 'selected' : ''}>${esc(u.full_name)}${u.id === S.me.id ? ' (tôi)' : ''}</option>`).join('')}</select></label>
           <label class="field wide"><span>Ghi chú</span><textarea name="note" rows="2" ${canEdit ? '' : 'disabled'}>${esc(a?.note || '')}</textarea></label>
-          ${a ? `<label class="field wide"><span>Kết quả (ghi vào trao đổi khi đánh dấu xong)</span><textarea name="feedback" rows="2" placeholder="Ví dụ: Khách hẹn chiều mai"></textarea></label>
+          ${a ? `<div class="act-sec wide" style="margin-top:6px">3. Kết quả thực hiện</div>
+            <label class="field wide"><span>Kết quả (ghi vào trao đổi khi đánh dấu xong)</span><textarea name="feedback" rows="2" placeholder="Ví dụ: Khách hẹn chiều mai"></textarea></label>
             <p class="small wide" style="margin:0">Giao bởi ${esc(D.nameOf(a.created_by))} · ${fmtDT(a.created_at)}</p>` : ''}
         </div>`,
       submit: a ? 'Lưu' : 'Lên lịch',

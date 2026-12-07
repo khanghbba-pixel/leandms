@@ -64,8 +64,8 @@
       { k: 'bh', t: 'Bảo hành', g: 'shield', c: '#0e7490', home: 'bao-hanh', pages: ['bao-hanh'],
         menu: [{ t: 'Phiếu bảo hành', h: 'bao-hanh' }, { t: 'Theo trạng thái (Kanban)', h: 'bao-hanh/kanban' }, { t: 'Tra cứu bảo hành', h: 'bao-hanh/tra-cuu' }, { t: 'Báo cáo', ch: [{ t: 'Phân tích bảo hành', h: 'bao-hanh/phan-tich' }] }] },
       // Bản 1.1.20: góp ý ghim trên màn hình (js/gop-y.js). Quản lý xem tất cả, nhân viên xem góp ý của mình
-      { k: 'gy', t: 'Góp ý', g: 'mail', c: '#7c3aed', home: 'gop-y', pages: ['gop-y'],
-        menu: [{ t: 'Tất cả góp ý', h: 'gop-y' }, { t: 'Báo cáo', h: 'gop-y?tab=bao-cao' }] },
+      { k: 'gy', t: 'Góp ý', g: 'mail', c: '#7c3aed', home: 'gop-y', pages: ['gop-y'], fb: true,
+        menu: [{ t: 'Tất cả góp ý', h: 'gop-y', fb: true }, { t: 'Báo cáo', h: 'gop-y?tab=bao-cao', fb: true }] },
       { k: 'qr', t: 'Quét mã', g: 'qr', c: '#2563eb', home: 'quet-ma', pages: ['quet-ma'],
         menu: [{ t: 'Quét QR / Barcode', h: 'quet-ma' }] },
       { k: 'cd', t: 'Cài đặt', g: 'settings', c: '#5f6368', home: 'tai-khoan', pages: ['tai-khoan', 'thanh-vien', 'nhap-du-lieu', 'nhat-ky'],
@@ -76,7 +76,8 @@
     const gmOk = D.canSeeMargin();
     const setOk = D.canSettings();
     const admOk = D.isAdmin();
-    const ok = x => (mgr || !x.mgr) && (gmOk || !x.gm) && (setOk || !x.set) && (admOk || !x.adm);   // set: mục Cài đặt, Quản lý có cờ no_settings không thấy   // gm: mục lợi nhuận, chỉ tài khoản có cờ Xem lợi nhuận
+    const fbOk = D.canFeedback();
+    const ok = x => (mgr || !x.mgr) && (gmOk || !x.gm) && (setOk || !x.set) && (admOk || !x.adm) && (fbOk || !x.fb);   // set: mục Cài đặt, Quản lý có cờ no_settings không thấy   // gm: mục lợi nhuận, chỉ tài khoản có cờ Xem lợi nhuận
     return mods.filter(ok).map(m => ({ ...m, menu: m.menu.filter(ok).map(i => (i.ch ? { ...i, ch: i.ch.filter(ok) } : i)) }));
   };
   D.moduleOf = page => D.MODULES().find(m => m.pages.includes(page)) || null;

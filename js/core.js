@@ -430,7 +430,9 @@
   // Giá vốn, lãi gộp, biên lợi nhuận, lời lỗ, giá trị tồn theo giá vốn: chỉ tài khoản có cờ "Xem lợi nhuận" (profiles.see_margin).
   // Quản lý mặc định KHÔNG thấy. Cờ chỉ người đang có cờ bật cho người khác (SQL 13 chặn tự cấp).
   D.canSettings = () => D.isMgr() && !S.me?.no_settings;   // bản 9.5: Quản lý không có quyền Cài đặt
-  D.canSeeMargin = () => !!(S.me && S.me.see_margin && S.me.role === 'quan_ly');
+  D.canSeeMargin = () => D.isAdmin() || !!(S.me && S.me.see_margin && S.me.role === 'quan_ly');
+  // Góp ý: chỉ mở duy nhất cho Admin và tài khoản anh Hai (Mr. Huth); ở chế độ dùng thử cho phép Quản lý test
+  D.canFeedback = () => D.isAdmin() || S.me?.id === '8767931c-f097-4b91-b57c-916d76a96d9e' || !!(D.Store?.trial && D.isMgr());
   // Nhân viên chỉ thấy doanh thu của mình: ngay khi tải dữ liệu, chỉ giữ đơn bán của mình (mình bán hoặc mình tạo),
   // tiền thu, hoa hồng, hoá đơn, lịch sử giai đoạn gắn với các đơn đó. Mọi màn (danh sách, 360 khách, báo cáo, trợ lý) tự tính trên phần này.
   D.scopeStaff = () => {

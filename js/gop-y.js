@@ -465,6 +465,7 @@
   // ================= Module Góp ý: danh sách =================
   async function listPage(v, params) {
     D().nav = 'gop-y';
+    if (!D().canFeedback?.()) { v.innerHTML = `<section class="card">${D().empty('Chỉ Admin và anh Hai mới sử dụng được mục Góp ý', '')}</section>`; return; }
     v.innerHTML = `<div class="page-head"><div><h1>Góp ý</h1><p class="sub">${isMgr() ? 'Mọi góp ý của đội, gồm cả góp ý cũ gửi qua Zalo, Telegram.' : 'Góp ý của bạn.'} Bấm nút ${ICON.replace('<svg', '<svg class="gy-inl"')} cạnh nút Trợ lý để ghim góp ý lên đúng chỗ trên màn hình. Góp ý đã thực hiện thì khoá lại, muốn nói thêm thì gửi góp ý mới.</p></div></div><div id="lv"></div>`;
     if (!ready) { v.querySelector('#lv').innerHTML = '<section class="card"><p>Tính năng góp ý sẽ mở sau khi máy chủ cập nhật. Trong lúc chờ, anh/chị gửi góp ý qua nhóm Telegram như trước nhé.</p></section>'; return; }
     try { await load(false); } catch (e) { v.querySelector('#lv').innerHTML = `<p class="muted">${esc(vi(e))}</p>`; return; }
@@ -538,6 +539,7 @@
   // ================= Module Góp ý: trang chi tiết =================
   async function formPage(v, id) {
     D().nav = 'gop-y';
+    if (!D().canFeedback?.()) { v.innerHTML = `<section class="card">${D().empty('Chỉ Admin và anh Hai mới sử dụng được mục Góp ý', '')}</section>`; return; }
     try { if (!items.find(x => x.id === id)) await load(false); } catch (e) { v.innerHTML = `<p class="muted">${esc(vi(e))}</p>`; return; }
     const f = items.find(x => x.id === id);
     if (!f) { v.innerHTML = `<div class="bc"><a href="#/gop-y">Góp ý</a><span>/</span><b>#${id}</b></div><section class="card"><p>Không tìm thấy góp ý này, hoặc bạn không có quyền xem.</p></section>`; return; }
@@ -762,7 +764,7 @@
 
   // ================= Khởi động =================
   function sync() {
-    const ok = !!(D() && D().S && D().S.me && D().Store);
+    const ok = !!(D() && D().S && D().S.me && D().Store && D().canFeedback?.());
     if (ok && !root) {
       build(); load(true).catch(() => {});
       // Máy chủ chưa chạy SQL 21 (chưa có cột code): ẩn nút Góp ý, không để người dùng gõ xong mới báo lỗi
@@ -776,6 +778,7 @@
   }
   async function reportPage(v) {
     D().nav = 'gop-y?tab=bao-cao';
+    if (!D().canFeedback?.()) { v.innerHTML = `<section class="card">${D().empty('Chỉ Admin và anh Hai mới sử dụng được mục Góp ý', '')}</section>`; return; }
     try { await load(false); } catch (e) { v.innerHTML = `<p class="muted">${esc(vi(e))}</p>`; return; }
     const total = items.length;
     const countOf = st => items.filter(f => f.status === st).length;

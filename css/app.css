@@ -1125,9 +1125,12 @@ h3{font-size:14.5px}
 .act-gh{display:flex;align-items:center;gap:6px;margin:10px 0 2px;font-size:12.5px;color:var(--c)}
 .act-gh .c,.chat-acts h4 .c{color:var(--muted);font-weight:500}
 /* Chọn loại hoạt động */
+.act-sec{font:600 12.5px/1.2 var(--font);color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin:0 0 8px}
+.act-box{padding-top:10px;border-top:1px solid var(--line)}
 .act-types{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:14px}
 .act-types button{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 10px;cursor:pointer;font:inherit;font-size:13px;color:var(--ink);text-align:left}
-.act-types button[aria-checked="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
+.act-types button svg{color:var(--ic-c,var(--muted));flex:none}
+.act-types button[aria-checked="true"]{border-color:var(--ic-c,var(--accent));background:var(--ic-bg,var(--accent-soft));color:var(--ic-c,var(--accent));font-weight:600}
 @media (max-width:480px){.act-types{grid-template-columns:repeat(2,1fr)}}
 /* Trao đổi */
 .chat{display:grid;gap:12px}
@@ -1249,11 +1252,8 @@ h3{font-size:14.5px}
 .quick .qa:nth-child(4) svg{color:var(--indigo)}
 .quick .qa:nth-child(5) svg{color:var(--orange)}
 .quick .qa:nth-child(6) svg{color:var(--bad)}
-.todo-row.ord{border-radius:10px;padding:10px 12px;margin-bottom:6px;border-left:0;background:var(--fill)}
-.todo-row.ord.st-da_giao,.todo-row.ord.st-hoan_tat,.todo-row.ord.st-da_thu{background:#ecfdf5}
-.todo-row.ord.st-da_xac_nhan,.todo-row.ord.st-cho_giao,.todo-row.ord.st-dang_giao{background:#eff6ff}
-.todo-row.ord.st-moi,.todo-row.ord.st-cho_duyet{background:#fffbeb}
-.todo-row.ord.st-huy{background:#f3f4f6}
+.todo-row.ord{border-radius:10px;padding:10px 12px;margin-bottom:6px;border-left:3px solid #cbd5e1;background:#fff}
+.todo-row.ord:nth-child(even){background:#f8fafc;border-left-color:#64748b}
 .page-head h1,.cp-title,.home-head h1{font-size:var(--fs-title);font-weight:600;letter-spacing:-.01em;line-height:1.25}
 .page-head .sub{font-size:var(--fs-sm);max-width:900px}
 .bc{font-size:var(--fs-title);font-weight:400;margin:0 0 10px}
@@ -2420,7 +2420,8 @@ body.pin-on .ftabs{top:122px}
 .hf-it:hover{background:var(--fill)}
 .hf-it small{color:var(--muted);font-size:12px;white-space:nowrap}
 .mtiles-h:has(.mt-sel){align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;margin-bottom:10px}
-.home-seg{margin:0 auto}
+.home-seg{width:100%;display:grid;grid-template-columns:repeat(3,1fr);margin:0 auto}
+.home-seg button{font-size:15.5px;font-weight:600;min-height:42px;padding:8px 10px;text-align:center}
 .mtiles-range{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
 .mtiles-range input{border:1px solid var(--line);border-radius:10px;padding:6px 10px;font:16px var(--font);background:var(--surface);color:var(--ink)}
 
