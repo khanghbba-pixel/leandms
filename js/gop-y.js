@@ -740,7 +740,7 @@
     else if (!tlWatch && loadedAt) notify();   // khung Trợ lý dựng sau lúc tải góp ý
   }
   async function reportPage(v) {
-    D().nav = 'gop-y';
+    D().nav = 'gop-y?tab=bao-cao';
     try { await load(false); } catch (e) { v.innerHTML = `<p class="muted">${esc(vi(e))}</p>`; return; }
     const total = items.length;
     const countOf = st => items.filter(f => f.status === st).length;
