@@ -99,19 +99,56 @@
     };
     D.sheet({
       title: 'Quét nhanh QR / Barcode',
-      sub: 'Đưa camera vào mã vạch trên bản in hoặc gõ/quét bằng máy quét mã.',
+      sub: 'Quét camera, tải ảnh / dán ảnh (Ctrl+V) hoặc nhập mã phiếu.',
       submit: 'Mở phiếu',
       body: `<div class="scan-wrap">
         <div class="scan-cam" id="scan-cam"><video id="scan-vid" playsinline muted></video><div class="scan-line"></div></div>
         <p class="small muted" id="scan-st">Đang mở camera...</p>
-        <label class="field"><span>Hoặc nhập / quét trực tiếp mã phiếu, SKU, link</span><input name="code" id="scan-in" placeholder="vd SO00123, PX00172, GY-1226-501..." autocomplete="off" style="font-size:16px"></label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <label class="btn sm tint">Chọn ảnh QR / Barcode<input type="file" accept="image/*" hidden id="scan-file"></label>
+          <span class="small muted">Hoặc dán ảnh (Ctrl+V / Cmd+V) trực tiếp vào khung này</span>
+        </div>
+        <label class="field"><span>Hoặc nhập / dán mã phiếu, SKU, link</span><input name="code" id="scan-in" placeholder="vd SO00123, PX00172, GY-1226-501..." autocomplete="off" style="font-size:16px"></label>
       </div>`,
       onOpen: async fm => {
-        const vid = fm.querySelector('#scan-vid'), st = fm.querySelector('#scan-st'), inp = fm.querySelector('#scan-in');
+        const vid = fm.querySelector('#scan-vid'), st = fm.querySelector('#scan-st'), inp = fm.querySelector('#scan-in'), fIn = fm.querySelector('#scan-file');
         const mo = new MutationObserver(() => { if (!fm.isConnected) { stopCam(); mo.disconnect(); } });
         mo.observe(document.getElementById('modal'), { childList: true });
+        const scanImageFile = async file => {
+          if (!file) return;
+          if (!('BarcodeDetector' in window)) {
+            st.textContent = 'Trình duyệt này chưa hỗ trợ đọc mã từ ảnh. Anh nhập mã phiếu vào ô bên dưới nhé.';
+            return D.toast('Trình duyệt chưa hỗ trợ đọc mã từ ảnh', 'bad');
+          }
+          try {
+            st.textContent = 'Đang đọc mã từ ảnh...';
+            const bmp = await createImageBitmap(file);
+            const det = new window.BarcodeDetector({ formats: ['qr_code', 'code_128', 'ean_13', 'ean_8', 'code_39'] });
+            const res = await det.detect(bmp);
+            bmp.close?.();
+            if (res?.length && res[0].rawValue) {
+              inp.value = res[0].rawValue;
+              if (!openFound(res[0].rawValue)) st.textContent = `Đã đọc từ ảnh: ${res[0].rawValue} (không khớp phiếu nào)`;
+            } else {
+              st.textContent = 'Không tìm thấy mã QR / Barcode rõ nét trong ảnh.';
+              D.toast('Không đọc được mã từ ảnh này', 'bad');
+            }
+          } catch (_) {
+            st.textContent = 'Không đọc được ảnh. Thử ảnh rõ hơn hoặc nhập mã trực tiếp.';
+          }
+        };
+        fIn?.addEventListener('change', e => { const fl = e.target.files?.[0]; e.target.value = ''; scanImageFile(fl); });
+        fm.addEventListener('paste', e => {
+          const fl = [...(e.clipboardData?.files || [])].find(x => /^image\//i.test(x.type));
+          if (fl) { e.preventDefault(); scanImageFile(fl); }
+        });
+        fm.addEventListener('dragover', e => { e.preventDefault(); });
+        fm.addEventListener('drop', e => {
+          const fl = [...(e.dataTransfer?.files || [])].find(x => /^image\//i.test(x.type));
+          if (fl) { e.preventDefault(); scanImageFile(fl); }
+        });
         if (!navigator.mediaDevices?.getUserMedia) {
-          st.textContent = 'Trình duyệt chưa hỗ trợ camera trực tiếp, anh nhập mã vào ô bên dưới nhé.';
+          st.textContent = 'Trình duyệt chưa mở được camera, anh chọn/dán ảnh hoặc nhập mã bên dưới nhé.';
           fm.querySelector('#scan-cam').hidden = true;
           setTimeout(() => inp?.focus(), 60);
           return;
@@ -135,10 +172,10 @@
               } catch (_) {}
             }, 200);
           } else {
-            st.textContent = 'Camera đã bật. Thiết bị chưa hỗ trợ tự nhận diện mã: anh nhập mã vào ô bên dưới.';
+            st.textContent = 'Camera đã bật. Thiết bị chưa hỗ trợ tự nhận diện mã: anh nhập mã hoặc chọn ảnh bên dưới.';
           }
         } catch (_) {
-          st.textContent = 'Không mở được camera (chưa cấp quyền). Anh nhập mã vào ô bên dưới nhé.';
+          st.textContent = 'Không mở được camera (chưa cấp quyền). Anh chọn/dán ảnh hoặc nhập mã bên dưới nhé.';
           fm.querySelector('#scan-cam').hidden = true;
           setTimeout(() => inp?.focus(), 60);
         }
