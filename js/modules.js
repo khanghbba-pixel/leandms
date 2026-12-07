@@ -238,9 +238,9 @@
     v.innerHTML = `${D.updCard ? D.updCard() : ''}<div class="home">
       <div class="home-head"><div><p class="small">${esc(day.charAt(0).toUpperCase() + day.slice(1))}</p><h1>Hi! ${esc(String(S.me.full_name).split(' ').slice(-1)[0])}</h1></div>
         <div class="home-acts"><a class="home-link" href="landing/" target="_blank" rel="noopener" title="Sản phẩm Yamasu và chính sách tuyển Sales (mở tab mới)">Trang tuyển Sales ↗</a>
-          <a class="home-ic" href="#/bao-cao" aria-label="Báo cáo" title="Báo cáo">${D.tic('pie')}</a>
-          <a class="home-ic" href="#/hoat-dong" aria-label="Hoạt động của tôi${al.due ? `: ${al.due} cần làm` : ''}">${D.tic('clock')}${al.due ? `<span class="st-n">${al.due}</span>` : ''}</a>
-          <a class="home-ic" href="#/hop-thu" aria-label="Thông báo${al.unread ? `: ${al.unread} chưa đọc` : ''}">${D.tic('bell')}${al.unread ? `<span class="st-n">${al.unread}</span>` : ''}</a>
+          <a class="home-ic ic-rep" href="#/bao-cao" aria-label="Báo cáo" title="Báo cáo">${D.tic('pie')}</a>
+          <a class="home-ic ic-act" href="#/hoat-dong" aria-label="Hoạt động của tôi${al.due ? `: ${al.due} cần làm` : ''}" title="Hoạt động của tôi">${D.tic('clock')}${al.due ? `<span class="st-n">${al.due}</span>` : ''}</a>
+          <a class="home-ic ic-noti" href="#/hop-thu" aria-label="Thông báo${al.unread ? `: ${al.unread} chưa đọc` : ''}" title="Thông báo">${D.tic('bell')}${al.unread ? `<span class="st-n">${al.unread}</span>` : ''}</a>
           <a class="home-ic av" href="#/tai-khoan" aria-label="Tài khoản"><span class="avatar">${esc(D.initials(S.me.full_name))}</span></a></div></div>
       <div class="quick">${D.QUICK().map((q, i) => `<button type="button" class="qa${q.on ? ' on' : ''}" data-q="${i}">${D.tic(q.i)}${q.sub ? `<span class="qa-t"><small>${esc(q.sub)}</small><span>${esc(q.t)}</span></span>` : `<span>${esc(q.t)}</span>`}</button>`).join('')}</div>
       ${focusCard()}
@@ -261,22 +261,49 @@
   // ---------- Bản 8.6: 4 ô số trên Trang chủ (chỉ đọc số liệu có sẵn, so với cùng kỳ kỳ trước) ----------
   // Bản 8.8: chọn kỳ nhanh Hôm nay / Tuần này / Tháng này / Quý này / Năm nay
   // Tháng trước và 3 tháng cũ hơn ghi đích danh (vd "Tháng 9/2026"): so cả tháng với cả tháng liền trước
-  const MPER = (() => {
-    const t = new Date(), o = { d: ['Hôm nay', 'hôm qua'], w: ['Tuần này', 'cùng kỳ tuần trước'], m: ['Tháng này', 'cùng kỳ tháng trước'] };
-    [1, 2, 3, 4].forEach(i => { const a = new Date(t.getFullYear(), t.getMonth() - i, 1), b = new Date(t.getFullYear(), t.getMonth() - i - 1, 1); o['m' + i] = [i === 1 ? 'Tháng trước' : `Tháng ${a.getMonth() + 1}/${a.getFullYear()}`, `tháng ${b.getMonth() + 1}/${b.getFullYear()}`]; });
-    return { ...o, q: ['Quý này', 'cùng kỳ quý trước'], y: ['Năm nay', 'cùng kỳ năm trước'] };
-  })();
-  const perRange = (k, t) => {
+  const MPER = {
+    d: ['Hôm nay', 'so với hôm qua'],
+    d1: ['Hôm qua', 'so với hôm trước'],
+    w: ['Tuần này', 'so với cùng kỳ tuần trước'],
+    w1: ['Tuần trước', 'so với tuần trước nữa'],
+    m: ['Tháng này', 'so với cùng kỳ tháng trước'],
+    m1: ['Tháng cùng kỳ trước', 'so với tháng trước nữa'],
+    q: ['Quý này', 'so với cùng kỳ quý trước'],
+    q1: ['Quý cùng kỳ trước', 'so với quý trước nữa'],
+    y: ['Năm nay', 'so với cùng kỳ năm trước'],
+    y1: ['Năm cùng kỳ trước', 'so với năm trước nữa'],
+    custom: ['Khoảng thời gian', 'so với khoảng liền trước']
+  };
+  const perRange = (k, t, per) => {
     const d = new Date(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10));
     const ymd = x => D.ymd(x);
-    let s0, p0, pEnd;
-    if (/^m\d$/.test(k)) {
-      const i = +k[1], a = new Date(d.getFullYear(), d.getMonth() - i, 1), z = new Date(d.getFullYear(), d.getMonth() - i + 1, 0);
-      return { cur0: ymd(a), cur1: ymd(z), prev0: ymd(new Date(d.getFullYear(), d.getMonth() - i - 1, 1)), prev1: ymd(new Date(d.getFullYear(), d.getMonth() - i, 0)) };
+    if (k === 'custom') {
+      const c0 = per?.from || t, c1 = per?.to || t;
+      const a = c0 <= c1 ? c0 : c1, b = c0 <= c1 ? c1 : c0;
+      const da = new Date(a + 'T00:00:00'), db = new Date(b + 'T00:00:00');
+      const len = Math.max(1, Math.round((db - da) / 864e5) + 1);
+      const p1 = new Date(da); p1.setDate(p1.getDate() - 1);
+      const p0 = new Date(p1); p0.setDate(p0.getDate() - len + 1);
+      return { cur0: a, cur1: b, prev0: ymd(p0), prev1: ymd(p1) };
     }
+    let s0, p0, pEnd;
     if (k === 'd') { s0 = new Date(d); p0 = new Date(d); p0.setDate(p0.getDate() - 1); pEnd = new Date(p0); }
+    else if (k === 'd1') { s0 = new Date(d); s0.setDate(s0.getDate() - 1); p0 = new Date(s0); p0.setDate(p0.getDate() - 1); return { cur0: ymd(s0), cur1: ymd(s0), prev0: ymd(p0), prev1: ymd(p0) }; }
     else if (k === 'w') { s0 = new Date(d); s0.setDate(d.getDate() - ((d.getDay() + 6) % 7)); p0 = new Date(s0); p0.setDate(p0.getDate() - 7); pEnd = new Date(p0); pEnd.setDate(pEnd.getDate() + 6); }
-    else {
+    else if (k === 'w1') { const ws = new Date(d); ws.setDate(d.getDate() - ((d.getDay() + 6) % 7)); s0 = new Date(ws); s0.setDate(s0.getDate() - 7); const s1 = new Date(s0); s1.setDate(s1.getDate() + 6); p0 = new Date(s0); p0.setDate(p0.getDate() - 7); const p1 = new Date(p0); p1.setDate(p1.getDate() + 6); return { cur0: ymd(s0), cur1: ymd(s1), prev0: ymd(p0), prev1: ymd(p1) }; }
+    else if (k === 'm1' || k === 'q1' || k === 'y1') {
+      const n = k === 'm1' ? 1 : k === 'q1' ? 3 : 12;
+      const m0 = k === 'm1' ? d.getMonth() : k === 'q1' ? Math.floor(d.getMonth() / 3) * 3 : 0;
+      const curStart = new Date(d.getFullYear(), m0, 1);
+      const days = Math.round((d - curStart) / 864e5);
+      s0 = new Date(d.getFullYear(), m0 - n, 1);
+      const sEnd = new Date(d.getFullYear(), m0, 0);
+      const s1 = new Date(s0); s1.setDate(s1.getDate() + days);
+      p0 = new Date(d.getFullYear(), m0 - 2 * n, 1);
+      const pEnd2 = new Date(d.getFullYear(), m0 - n, 0);
+      const p1 = new Date(p0); p1.setDate(p1.getDate() + days);
+      return { cur0: ymd(s0), cur1: ymd(s1 > sEnd ? sEnd : s1), prev0: ymd(p0), prev1: ymd(p1 > pEnd2 ? pEnd2 : p1) };
+    } else {
       const n = k === 'm' ? 1 : k === 'q' ? 3 : 12;
       const m0 = k === 'm' ? d.getMonth() : k === 'q' ? Math.floor(d.getMonth() / 3) * 3 : 0;
       s0 = new Date(d.getFullYear(), m0, 1); p0 = new Date(d.getFullYear(), m0 - n, 1); pEnd = new Date(d.getFullYear(), m0, 0);
@@ -288,10 +315,10 @@
   };
   function monthTiles() {
     const t = D.today();
-    const per = D.filter('home-per', { p: 'm', seg: 'all' });
+    const per = D.filter('home-per', { p: 'm', seg: 'all', from: t.slice(0, 8) + '01', to: t });
     if (!MPER[per.p]) per.p = 'm';
     const seg = per.seg || 'all';
-    const { cur0, cur1, prev0, prev1 } = perRange(per.p, t);
+    const { cur0, cur1, prev0, prev1 } = perRange(per.p, t, per);
     const inCur = d => d && d >= cur0 && d <= cur1, inPrev = d => d && d >= prev0 && d <= prev1;
     const custOf = id => (S.customers || []).find(c => c.id === id);
     const segOk = c => seg === 'all' ? true : seg === 'du_an' ? /^DA/i.test(c?.cust_group || '') : !/^DA/i.test(c?.cust_group || '');
@@ -315,8 +342,9 @@
     const delta = (v, p, e) => !v ? `<span class="mt-d mt-none">${esc(e || 'Chưa có đơn trong kỳ')}</span>` : !p ? '<span class="mt-d up">Mới</span>'
       : (() => { const x = Math.round((v - p) / p * 100); return x === 0 ? '<span class="mt-d">Bằng kỳ trước</span>' : `<span class="mt-d ${x > 0 ? 'up' : 'down'}">${x > 0 ? '▲' : '▼'} ${Math.abs(x)}%</span>`; })();
     // Bản 9.1: chọn kỳ bằng 1 ô thả xuống thay cho dãy nút
-    return `<section class="mtiles-w"><div class="mtiles-h"><select class="mt-sel" data-mpersel aria-label="Chọn kỳ">${Object.entries(MPER).map(([k, [l]]) => `<option value="${k}" ${per.p === k ? 'selected' : ''}>${l}</option>`).join('')}</select><span class="small muted">so với ${MPER[per.p][1]}</span>
+    return `<section class="mtiles-w"><div class="mtiles-h"><select class="mt-sel" data-mpersel aria-label="Chọn kỳ (${esc(MPER[per.p][1])})" title="${esc(MPER[per.p][0] + ' (' + MPER[per.p][1] + ')')}">${Object.entries(MPER).map(([k, [l, h]]) => `<option value="${k}" ${per.p === k ? 'selected' : ''} title="${esc(h)}">${esc(l)} (${esc(h)})</option>`).join('')}</select>
         <div class="seg home-seg" role="group" aria-label="Chế độ xem">${[['all', 'Tất cả'], ['dai_ly', 'Đại lý'], ['du_an', 'Dự án']].map(([k, l]) => `<button type="button" data-hseg="${k}" aria-pressed="${seg === k}">${l}</button>`).join('')}</div></div>
+      ${per.p === 'custom' ? `<div class="mtiles-range"><input type="date" data-mfrom value="${esc(per.from || t)}" aria-label="Từ ngày"><span>→</span><input type="date" data-mto value="${esc(per.to || t)}" aria-label="Đến ngày"></div>` : ''}
       <div class="mtiles">${tiles.map((x, i) => `<a class="mt mt-c${i}" href="#/${x.h}"><span class="mt-t">${esc(x.t)}</span><b class="mt-v num">${esc(x.f(x.v))}</b>${delta(x.v, x.p, x.e)}</a>`).join('')}</div></section>`;
   }
   document.addEventListener('click', e => {
@@ -335,9 +363,18 @@
     sec.outerHTML = monthTiles();
   }, { passive: true });
   document.addEventListener('change', e => {
-    const s = e.target.closest?.('[data-mpersel]'); if (!s) return;
-    D.filter('home-per', { p: 'm' }).p = s.value;
-    const sec = s.closest('.mtiles-w'); if (sec) { sec.outerHTML = monthTiles(); document.querySelector('[data-mpersel]')?.focus(); }
+    const s = e.target.closest?.('[data-mpersel]');
+    if (s) {
+      D.filter('home-per', { p: 'm' }).p = s.value;
+      const sec = s.closest('.mtiles-w'); if (sec) { sec.outerHTML = monthTiles(); document.querySelector('[data-mpersel]')?.focus(); }
+      return;
+    }
+    const df = e.target.closest?.('[data-mfrom],[data-mto]');
+    if (df) {
+      const f = D.filter('home-per', { p: 'custom' });
+      if (df.hasAttribute('data-mfrom')) f.from = df.value; else f.to = df.value;
+      const sec = df.closest('.mtiles-w'); if (sec) sec.outerHTML = monthTiles();
+    }
   });
   D.monthTiles = monthTiles;
 

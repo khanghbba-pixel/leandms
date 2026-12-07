@@ -71,7 +71,7 @@
     onOpen: f => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = 'In';
       b.onclick = () => { f.closest('#modal').innerHTML = ''; D.printHtml(html, pdfName(kind, o)); };
       f.querySelector('.foot button[type=submit]').before(b); },
-    onSubmit: () => { D.printHtml(html, pdfName(kind, o)); return true; } });
+    onSubmit: () => { D.toast('Chế độ Xuất PDF: chọn "Lưu dưới dạng PDF" hoặc Chia sẻ › Lưu vào Tệp'); D.printHtml(html, pdfName(kind, o)); return true; } });
   // In nguyên trang báo cáo đang mở (ẩn menu, nút bấm; thêm đầu trang công ty)
   D.printPage = title => {
     document.getElementById('print-root')?.remove();
