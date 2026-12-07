@@ -15,8 +15,9 @@
   const W = window, doc = document, D = () => W.DMS;
   const DAYS = 7, DEMO_K = 'leandms-gopy', PURGE_K = 'leandms-gopy-don', BAO_K = 'leandms-gopy-bao', BUCKET = 'gop-y';
   const MAX_FILE = 10 * 1024 * 1024, MAX_DEMO = 1.5 * 1024 * 1024, MAX_FILES = 6;
-  const ST = { moi: 'Yêu cầu', da_lam: 'Đã thực hiện', tu_choi: 'Không duyệt' };
-  const STC = { moi: 'var(--accent)', tu_choi: 'var(--gray)', da_lam: 'var(--good)' };
+  const ST = { moi: 'Yêu cầu', duyet: 'Tiếp nhận', cho_xac_nhan: 'Cần xác nhận', da_lam: 'Hoàn thành', tu_choi: 'Từ chối' };
+  const STC = { moi: 'var(--accent)', duyet: 'var(--indigo)', cho_xac_nhan: 'var(--warn)', da_lam: 'var(--good)', tu_choi: 'var(--gray)' };
+  const isOpen = s => s === 'moi' || s === 'duyet' || s === 'cho_xac_nhan';
   const KIND = { giao_dien: 'Giao diện, bố cục', truong: 'Trường dữ liệu (thêm, sửa, bỏ ô)', logic: 'Logic nghiệp vụ, công thức', in_bao_cao: 'Bản in, báo cáo, xuất file', loi: 'Sửa lỗi', quyen: 'Phân quyền', du_lieu: 'Dữ liệu (nhập, sửa số liệu)', khac: 'Khác' };
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
@@ -36,7 +37,6 @@
   const isMgr = () => !!D().isMgr?.();
   const nameOf = id => (id ? D().nameOf(id) : 'Không rõ');
   const author = f => f.author_name || nameOf(f.created_by);
-  // Trạng thái cũ 'duyet' (đã duyệt, chưa làm) nay gộp vào Yêu cầu
   const norm = f => { if (!ST[f.status]) f.status = 'moi'; return f; };
   const p2 = n => String(n).padStart(2, '0');
   const mmyy = iso => { const d = new Date(iso || Date.now()); return p2(d.getMonth() + 1) + String(d.getFullYear()).slice(2); };
@@ -45,7 +45,7 @@
   const pinNo = f => String(Number(codeOf(f).split('-').pop()) || f.id);
   const srcOf = f => (f.anchor?.src === 'telegram' ? 'Telegram' : f.anchor?.src === 'zalo' ? 'Zalo' : 'Trong app');
   const brief = f => String(f.body || '').replace(/^\(Gửi[^)]*\)\s*/, '');   // danh sách bỏ câu dẫn "(Gửi ảnh qua Telegram...)"
-  const canEditF = f => f.status === 'moi' && (f.created_by === me().id || isMgr());
+  const canEditF = f => isOpen(f.status) && (f.created_by === me().id || isMgr());
   const vi = e => {
     const m = String(e?.message || e || '');
     if (/feedback_replies|anchor|files|schema cache|column|relation|bucket not found|Bucket not found|feedback_seen/i.test(m)) return 'Máy chủ chưa cập nhật tính năng góp ý. Anh/chị gửi tạm qua nhóm Telegram nhé.';
@@ -73,10 +73,10 @@
   function demoPatch(f, patch) {
     const p = { ...patch }, mgr = isMgr(), uid = me().id;
     if (!mgr) {
-      if (f.created_by !== uid || f.status !== 'moi' || (p.status && p.status !== 'moi')) throw new Error('Bạn không có quyền sửa góp ý này');
+      if (f.created_by !== uid || !isOpen(f.status) || (p.status && !isOpen(p.status))) throw new Error('Bạn không có quyền sửa góp ý này');
       ['kind', 'done_detail', 'done_version', 'status_at', 'status_by'].forEach(k => delete p[k]);
     }
-    if (f.status !== 'moi') ['body', 'title', 'anchor', 'node'].forEach(k => delete p[k]);   // đã thực hiện, không duyệt: khoá nội dung
+    if (!isOpen(f.status)) ['body', 'title', 'anchor', 'node'].forEach(k => delete p[k]);   // đã hoàn thành, từ chối: khoá nội dung
     const log = [...(f.log || [])], name = me().full_name || '';
     if (p.status && p.status !== f.status) { Object.assign(p, { status_at: nowIso(), status_by: uid, seen_at: null }); log.push({ at: nowIso(), by: uid, name, ev: 'trang_thai', from: f.status, to: p.status }); }
     if (p.files && p.files.length < (f.files || []).length) { log.push({ at: nowIso(), by: uid, name, ev: 'xoa_tep', n: f.files.length - p.files.length }); if (!p.files.length) p.files_purged_at = nowIso(); }
@@ -249,7 +249,7 @@
   }
   function badge() {
     if (!root) return;
-    const n = items.filter(f => f.node === node() && f.status === 'moi' && f.anchor?.sel).length;
+    const n = items.filter(f => f.node === node() && isOpen(f.status) && f.anchor?.sel).length;
     const b = fab.querySelector('.gy-n'); b.hidden = !n; b.textContent = n;
   }
   async function start() {
@@ -267,7 +267,7 @@
   function loop() { cancelAnimationFrame(raf); const tick = () => { if (!on) return; drawPins(); raf = requestAnimationFrame(tick); }; raf = requestAnimationFrame(tick); }
   function drawPins() {
     // Chỉ ghim góp ý còn là Yêu cầu, đúng màn hình này. Đã thực hiện hoặc không duyệt thì ghim tự ẩn.
-    const here = items.filter(f => f.node === node() && f.status === 'moi' && f.anchor?.sel);
+    const here = items.filter(f => f.node === node() && isOpen(f.status) && f.anchor?.sel);
     let hidden = 0;
     const seen = new Set();
     for (const f of here) {
@@ -444,7 +444,7 @@
   // Kết quả xử lý theo khung: đủ hiểu khi tệp đã xoá
   function resultHtml(f) {
     const d = f.done_detail || {}, row = (k, v) => (v ? `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>` : '');
-    const head = f.status === 'tu_choi' ? 'Không duyệt' : 'Kết quả thực hiện';
+    const head = f.status === 'tu_choi' ? 'Từ chối' : 'Kết quả thực hiện';
     return `<div class="gy-done s-${f.status}"><b>${head}</b><dl class="gy-dl">${row('Module', f.module)}${row('Màn hình', d.screen)}${row('Loại chỉnh sửa', KIND[f.kind])}
       ${row('Hiện trạng', d.before)}${row('Người dùng muốn', d.want)}${row('Đã sửa', d.change)}${row('Lý do', f.status === 'tu_choi' ? d.reason : '')}${row('Bản', f.done_version)}</dl>
       <span>${esc(nameOf(f.status_by))} · ${esc(D().fmtDT(f.status_at))}</span></div>`;
@@ -512,9 +512,12 @@
       : `${esc(mod)}${scr ? ' · ' + esc(scr) : ''}${a.src ? ` (gửi qua ${esc(srcOf(f))}, không ghim vị trí)` : ' (không ghim vị trí)'}`;
     const ev = l => l.ev === 'tao' ? 'Gửi góp ý' : l.ev === 'xoa_tep' ? `Xoá ${l.n || ''} tệp đính kèm` : `${ST[l.from] || 'Yêu cầu'} → ${ST[l.to] || 'Yêu cầu'}`;
     // Hành trình: Yêu cầu -> Đã thực hiện / Không duyệt
-    const step2 = st === 'da_lam' ? `<li class="ok"><i></i><div><b>Đã thực hiện</b><span>${esc(nameOf(f.status_by))} · ${esc(D().fmtDT(f.status_at))}</span>${f.done_version ? `<span>Có từ bản ${esc(f.done_version)}</span>` : ''}</div></li>`
-      : st === 'tu_choi' ? `<li class="off"><i></i><div><b>Không duyệt</b><span>${esc(nameOf(f.status_by))} · ${esc(D().fmtDT(f.status_at))}</span>${d.reason ? `<span>${esc(d.reason)}</span>` : ''}</div></li>`
-        : '<li class="wait"><i></i><div><b>Chờ thực hiện</b><span>Chưa có kết quả</span></div></li>';
+    const openSt = isOpen(st);
+    const step2 = st === 'da_lam' ? `<li class="ok"><i></i><div><b>Hoàn thành</b><span>${esc(nameOf(f.status_by))} · ${esc(D().fmtDT(f.status_at))}</span>${f.done_version ? `<span>Có từ bản ${esc(f.done_version)}</span>` : ''}</div></li>`
+      : st === 'tu_choi' ? `<li class="off"><i></i><div><b>Từ chối</b><span>${esc(nameOf(f.status_by))} · ${esc(D().fmtDT(f.status_at))}</span>${d.reason ? `<span>${esc(d.reason)}</span>` : ''}</div></li>`
+      : st === 'cho_xac_nhan' ? `<li class="wait"><i></i><div><b>Cần xác nhận</b><span>${esc(nameOf(f.status_by))} · ${esc(D().fmtDT(f.status_at))}</span><span>Chờ người góp ý bổ sung / xác nhận thêm</span></div></li>`
+      : st === 'duyet' ? `<li class="ok"><i></i><div><b>Tiếp nhận</b><span>${esc(nameOf(f.status_by))} · ${esc(D().fmtDT(f.status_at))}</span><span>Đã tiếp nhận, đang xử lý</span></div></li>`
+        : '<li class="wait"><i></i><div><b>Chờ tiếp nhận</b><span>Mới gửi, chưa tiếp nhận</span></div></li>';
     v.innerHTML = `<div class="bc"><a href="#/gop-y">Góp ý</a><span>/</span><b>${esc(code)}</b></div>
       <div class="page-head"><div><h1 class="gy-code">${esc(code)}</h1><p class="sub">${esc(mod)}${scr ? ' · ' + esc(scr) : ''}</p></div>
         <div class="acts">${D().pill(ST[st], STC[st])}</div></div>
@@ -523,23 +526,23 @@
           <li class="ok"><i></i><div><b>Yêu cầu</b><span>${esc(author(f))} · ${esc(D().fmtDT(f.created_at))}</span><span>${esc(srcOf(f))}${f.device && f.device !== srcOf(f) ? ' · ' + esc(f.device) : ''}${f.app_version ? ' · bản ' + esc(f.app_version) : ''}</span></div></li>
           ${step2}
         </ol>
-        ${mgr ? `<div class="gy-row gy-go">${st === 'moi' ? '<button type="button" class="btn primary sm" data-go="da_lam">Ghi đã thực hiện</button><button type="button" class="btn sm" data-go="tu_choi">Không duyệt</button>'
+        ${mgr ? `<div class="gy-row gy-go">${openSt ? `${st !== 'duyet' ? '<button type="button" class="btn sm" data-go="duyet">Tiếp nhận</button>' : ''}${st !== 'cho_xac_nhan' ? '<button type="button" class="btn sm" data-go="cho_xac_nhan">Cần xác nhận</button>' : ''}<button type="button" class="btn primary sm" data-go="da_lam">Hoàn thành</button><button type="button" class="btn sm" data-go="tu_choi">Từ chối</button>`
           : `${st === 'da_lam' ? '<button type="button" class="btn sm" data-go="da_lam">Sửa kết quả</button>' : '<button type="button" class="btn sm" data-go="tu_choi">Sửa lý do</button>'}<button type="button" class="btn sm" data-go="moi">Đưa về Yêu cầu</button>`}</div>
           <div class="gy-donebox" hidden></div>` : ''}
-        ${st !== 'moi' ? '<p class="gy-note">Góp ý này đã khoá: không sửa được nữa và ghim đã ẩn trên màn hình. Muốn nói thêm, gửi góp ý mới.</p>' : ''}
+        ${!openSt ? '<p class="gy-note">Góp ý này đã khoá: không sửa được nữa và ghim đã ẩn trên màn hình. Muốn nói thêm, gửi góp ý mới.</p>' : ''}
       </section>
       <div class="gy-grid">
         <section class="card"><h3>Nội dung góp ý</h3><p class="gy-body gy-quote">${esc(f.body)}</p>
           ${canEdit ? '<button type="button" class="gy-link" data-edit>Sửa nội dung</button>' : ''}
           <dl class="gy-dl"><div><dt>Vị trí</dt><dd>${where}</dd></div><div><dt>Người góp ý</dt><dd>${esc(author(f))}</dd></div></dl>
-          ${f.node ? `<div class="gy-row"><button type="button" class="btn sm" data-open>${a.sel && st === 'moi' ? 'Mở đúng chỗ đã ghim' : 'Mở màn hình này'}</button></div>` : ''}
+          ${f.node ? `<div class="gy-row"><button type="button" class="btn sm" data-open>${a.sel && openSt ? 'Mở đúng chỗ đã ghim' : 'Mở màn hình này'}</button></div>` : ''}
           <h3 class="gy-h3">Tệp đính kèm</h3>
           ${f.files?.length ? `<div class="gy-thumbs">${filesView(f, canDelFiles)}</div><p class="gy-note">Tự xoá sau ${left} ngày nữa.${canDelFiles ? ' <button type="button" class="gy-link danger" data-delall>Xoá hết tệp ngay</button>' : ''}</p>`
             : `<p class="gy-note">${f.files_purged_at ? `Tệp đã xoá lúc ${esc(D().fmtDT(f.files_purged_at))}. Xem mô tả ở phần kết quả.` : 'Không có tệp.'}</p>`}
           ${canEdit ? `<label class="btn sm gy-add">${CLIP}<span>Thêm ảnh, tệp</span><input type="file" multiple hidden></label>` : ''}</section>
-        <section class="card"><h3>${st === 'tu_choi' ? 'Lý do không duyệt' : 'Kết quả'}</h3>
-          ${st !== 'moi' ? resultHtml(f) : '<p class="gy-note gy-empty">Chưa thực hiện. Khi làm xong, kết quả ghi ở đây: hiện trạng, người dùng muốn gì, đã sửa thế nào, có từ bản nào.</p>'}
-          ${st === 'moi' && d.note ? `<p class="gy-note"><b>Ghi chú:</b> ${esc(d.note)}</p>` : ''}</section>
+        <section class="card"><h3>${st === 'tu_choi' ? 'Lý do từ chối' : 'Kết quả'}</h3>
+          ${!openSt ? resultHtml(f) : '<p class="gy-note gy-empty">Chưa hoàn thành. Khi làm xong, kết quả ghi ở đây: hiện trạng, người dùng muốn gì, đã sửa thế nào, có từ bản nào.</p>'}
+          ${openSt && d.note ? `<p class="gy-note"><b>Ghi chú:</b> ${esc(d.note)}</p>` : ''}</section>
       </div>
       <section class="card gy-chat"><h3>Trao đổi</h3>
         ${rs.length ? `<div class="gy-replies">${rs.map(repHtml).join('')}</div>` : '<p class="gy-note gy-empty">Chưa có trao đổi. Nhắn bên dưới để hỏi thêm hoặc bổ sung thông tin.</p>'}
@@ -556,7 +559,7 @@
     bindFiles(v, f);
     $('[data-open]')?.addEventListener('click', () => {
       if (f.node !== node()) location.hash = '#/' + f.node;
-      if (a.sel && st === 'moi') setTimeout(() => start().then(() => goPin(f)), 800);
+      if (a.sel && openSt) setTimeout(() => start().then(() => goPin(f)), 800);
     });
     v.querySelectorAll('[data-del][aria-label]').forEach(b => { b.onclick = () => act(() => api.dropFiles(f, [b.dataset.del]), 'Đã xoá tệp'); });
     $('[data-delall]')?.addEventListener('click', async () => { if (await D().confirm('Xoá hết tệp đính kèm?', 'Mô tả và kết quả vẫn giữ. Không lấy lại tệp được.', 'Xoá tệp')) act(() => api.dropFiles(f, f.files.map(i => i.path + '|' + i.name)), 'Đã xoá tệp'); });
@@ -590,9 +593,15 @@
       if (to === 'moi') {
         dbx.innerHTML = `<p class="gy-note">Đưa về Yêu cầu: góp ý mở khoá, ghim hiện lại trên màn hình, kết quả đã ghi vẫn giữ.</p>
           <div class="gy-row"><span class="gy-sp"></span><button type="button" class="btn sm" data-dx>Huỷ</button><button type="button" class="btn primary sm" data-dok>Xác nhận</button></div>`;
+      } else if (to === 'duyet') {
+        dbx.innerHTML = `<label>Ghi chú tiếp nhận (không bắt buộc)<textarea data-k="note" rows="2" maxlength="1000" placeholder="Vd: Đã nhận yêu cầu, sẽ làm ở bản tới">${esc(d.note || '')}</textarea></label>
+          <div class="gy-row"><span class="gy-sp"></span><button type="button" class="btn sm" data-dx>Huỷ</button><button type="button" class="btn primary sm" data-dok>Xác nhận tiếp nhận</button></div>`;
+      } else if (to === 'cho_xac_nhan') {
+        dbx.innerHTML = `<label>Nội dung cần người góp ý xác nhận<textarea data-k="note" rows="2" maxlength="1000" placeholder="Vd: Cần bổ sung ảnh hoặc xác nhận cách xử lý">${esc(d.note || '')}</textarea></label>
+          <div class="gy-row"><span class="gy-sp"></span><button type="button" class="btn sm" data-dx>Huỷ</button><button type="button" class="btn primary sm" data-dok>Chuyển Cần xác nhận</button></div>`;
       } else if (to === 'tu_choi') {
-        dbx.innerHTML = `<label>Lý do không duyệt, trợ lý sẽ nhắn cho ${esc(author(f))}<textarea data-k="reason" rows="3" maxlength="1000" placeholder="Vd: trùng góp ý GY-1226-012, hoặc app đã có sẵn ở Bán hàng > Bảng giá">${esc(d.reason || '')}</textarea></label>
-          <div class="gy-row"><span class="gy-sp"></span><button type="button" class="btn sm" data-dx>Huỷ</button><button type="button" class="btn primary sm" data-dok>Xác nhận không duyệt</button></div>`;
+        dbx.innerHTML = `<label>Lý do từ chối, trợ lý sẽ nhắn cho ${esc(author(f))}<textarea data-k="reason" rows="3" maxlength="1000" placeholder="Vd: trùng góp ý GY_1226_012, hoặc app đã có sẵn ở Bán hàng > Bảng giá">${esc(d.reason || '')}</textarea></label>
+          <div class="gy-row"><span class="gy-sp"></span><button type="button" class="btn sm" data-dx>Huỷ</button><button type="button" class="btn primary sm" data-dok>Xác nhận từ chối</button></div>`;
       } else {
         dbx.innerHTML = `<p class="gy-note">Mô tả theo khung để sau này tệp đã xoá vẫn hiểu. Trợ lý sẽ nhắn lại cho ${esc(author(f))}. Xác nhận xong thì góp ý khoá lại và ghim ẩn đi.</p>
           <div class="gy-2"><label>Module<input data-k="module" maxlength="60" value="${esc(f.module || a.module || '')}"></label><label>Màn hình<input data-k="screen" maxlength="80" value="${esc(d.screen || a.modal || a.screen || '')}"></label></div>
@@ -601,16 +610,17 @@
           <label>Hiện trạng (trước khi sửa)<textarea data-k="before" rows="2" maxlength="1000" placeholder="Vd: Sổ công nợ chỉ có nút In, không thấy chỗ xuất PDF">${esc(d.before || '')}</textarea></label>
           <label>Người dùng muốn<textarea data-k="want" rows="2" maxlength="1000" placeholder="Vd: có nút xuất PDF riêng để gửi Zalo cho khách">${esc(d.want || '')}</textarea></label>
           <label>Đã sửa thế nào<textarea data-k="change" rows="3" maxlength="2000" placeholder="Vd: thêm nút Xuất PDF ở bản xem trước, file tự đặt tên theo khách và ngày">${esc(d.change || '')}</textarea></label>
-          <div class="gy-row"><span class="gy-sp"></span><button type="button" class="btn sm" data-dx>Huỷ</button><button type="button" class="btn primary sm" data-dok>Xác nhận đã thực hiện</button></div>`;
+          <div class="gy-row"><span class="gy-sp"></span><button type="button" class="btn sm" data-dx>Huỷ</button><button type="button" class="btn primary sm" data-dok>Xác nhận hoàn thành</button></div>`;
       }
       dbx.querySelector('[data-dx]').onclick = () => { dbx.hidden = true; };
       dbx.onkeydown = e => { if (isSend(e)) { e.preventDefault(); dbx.querySelector('[data-dok]').click(); } };
       dbx.querySelector('textarea, input')?.focus();
       dbx.querySelector('[data-dok]').onclick = () => {
         const val = Object.fromEntries([...dbx.querySelectorAll('[data-k]')].map(i => [i.dataset.k, clean(i.value)]));
-        if (to === 'tu_choi' && !val.reason) { dbx.querySelector('[data-k=reason]').focus(); D().toast('Ghi lý do không duyệt', 'bad'); return; }
+        if (to === 'tu_choi' && !val.reason) { dbx.querySelector('[data-k=reason]').focus(); D().toast('Ghi lý do từ chối', 'bad'); return; }
         if (to === 'da_lam') { const miss = ['before', 'want', 'change'].find(k => !val[k]); if (miss) { dbx.querySelector(`[data-k=${miss}]`).focus(); D().toast('Điền đủ Hiện trạng, Người dùng muốn, Đã sửa thế nào', 'bad'); return; } }
         const patch = { status: to };
+        if (to === 'duyet' || to === 'cho_xac_nhan') patch.done_detail = { ...d, note: val.note };
         if (to === 'tu_choi') patch.done_detail = { ...d, reason: val.reason };
         if (to === 'da_lam') Object.assign(patch, { module: val.module, kind: val.kind, done_version: val.version, done_detail: { ...d, screen: val.screen, before: val.before, want: val.want, change: val.change } });
         act(() => api.update(f.id, patch), to === 'moi' ? 'Đã đưa về Yêu cầu' : to === st ? 'Đã lưu' : `Đã chuyển ${ST[to]}, trợ lý sẽ nhắn ${author(f)}`);
