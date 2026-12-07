@@ -238,7 +238,9 @@
     let mode = 'note', hist = null, pendingFiles = [];
     const fmtSize = fmtFileSize;
     const isDoc = model === 'order' || model === 'purchase';
-    const load = async () => { if (isDoc && hist === null) { try { hist = await D.Store.history(model, res_id); } catch (_) { hist = []; } } };
+    const hc = (D._histCache ||= new Map()), hk = `${model}:${res_id}`, cached = hc.get(hk);
+    if (cached && cached.exp > Date.now()) hist = cached.data;
+    const load = async () => { if (isDoc && hist === null) { try { hist = await D.Store.history(model, res_id); hc.set(hk, { data: hist, exp: Date.now() + 30e3 }); } catch (_) { hist = []; } } };
     const draw = async () => {
       // Lịch sử chứng từ lấy riêng từ máy chủ: không bắt khung chờ, vẽ ngay rồi vẽ lại khi có lịch sử
       if (isDoc && hist === null && !draw.wait) { draw.wait = true; load().then(() => { draw.wait = false; if (host.isConnected) draw(); }); }

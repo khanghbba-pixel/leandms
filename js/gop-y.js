@@ -185,7 +185,6 @@
         const r2 = await api.list(); items = r2.items.map(norm); replies = r2.replies;
       }
     } catch (_) { /* dọn lần sau */ }
-    await api.signed(items.flatMap(f => (f.files || []).map(i => i.path)).filter(p => p && p !== 'demo' && !urls[p])).catch(() => {});
     badge(); notify();
   }
 
@@ -462,7 +461,7 @@
     D().nav = 'gop-y';
     v.innerHTML = `<div class="page-head"><div><h1>Góp ý</h1><p class="sub">${isMgr() ? 'Mọi góp ý của đội, gồm cả góp ý cũ gửi qua Zalo, Telegram.' : 'Góp ý của bạn.'} Bấm nút ${ICON.replace('<svg', '<svg class="gy-inl"')} cạnh nút Trợ lý để ghim góp ý lên đúng chỗ trên màn hình. Góp ý đã thực hiện thì khoá lại, muốn nói thêm thì gửi góp ý mới.</p></div></div><div id="lv"></div>`;
     if (!ready) { v.querySelector('#lv').innerHTML = '<section class="card"><p>Tính năng góp ý sẽ mở sau khi máy chủ cập nhật. Trong lúc chờ, anh/chị gửi góp ý qua nhóm Telegram như trước nhé.</p></section>'; return; }
-    try { await load(true); } catch (e) { v.querySelector('#lv').innerHTML = `<p class="muted">${esc(vi(e))}</p>`; return; }
+    try { await load(false); } catch (e) { v.querySelector('#lv').innerHTML = `<p class="muted">${esc(vi(e))}</p>`; return; }
     const loc = params.get('loc'), stp = params.get('status'), man = params.get('man');
     const defaults = loc === 'chua-doc' ? ['unread'] : stp && ST[stp] ? ['st:' + stp] : man ? ['man'] : [];
     const hasQuery = !!(loc || stp || man);
@@ -513,9 +512,11 @@
   // ================= Module Góp ý: trang chi tiết =================
   async function formPage(v, id) {
     D().nav = 'gop-y';
-    try { await load(true); } catch (e) { v.innerHTML = `<p class="muted">${esc(vi(e))}</p>`; return; }
+    try { if (!items.find(x => x.id === id)) await load(false); } catch (e) { v.innerHTML = `<p class="muted">${esc(vi(e))}</p>`; return; }
     const f = items.find(x => x.id === id);
     if (!f) { v.innerHTML = `<div class="bc"><a href="#/gop-y">Góp ý</a><span>/</span><b>#${id}</b></div><section class="card"><p>Không tìm thấy góp ý này, hoặc bạn không có quyền xem.</p></section>`; return; }
+    const missPaths = (f.files || []).map(i => i.path).filter(p => p && p !== 'demo' && !urls[p]);
+    if (missPaths.length) api.signed(missPaths).then(() => { if (v.isConnected && location.hash === '#/gop-y/' + id) { const th = v.querySelector('.gy-thumbs'); if (th) { th.innerHTML = filesView(f, canDelFiles); bindFiles(v, f); } } }).catch(() => {});
     const a = f.anchor || {}, d = f.done_detail || {}, mgr = isMgr(), rs = replies.filter(r => r.feedback_id === f.id), code = codeOf(f);
     const canEdit = canEditF(f), canDelFiles = mgr || canEdit, st = f.status;
     const left = f.files?.length ? Math.max(0, Math.ceil(DAYS - ageDays(f.files[0].at || f.created_at))) : 0;

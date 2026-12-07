@@ -211,8 +211,8 @@
     let p = null;
     try { p = JSON.parse(sessionStorage.getItem('leandms-pager') || 'null'); } catch (_) { p = null; }
     const view = $('#view');
-    // Form tự vẽ lại (lưu, đổi trạng thái) thì gắn lại nút
-    if (view && !view._pgObs) { view._pgObs = new MutationObserver(D.debounce(() => D.recPager(), 60)); view._pgObs.observe(view, { childList: true, subtree: true }); }
+    // Form tự vẽ lại (lưu, đổi trạng thái) thì gắn lại nút ngay, không cần chờ debounce hay quét subtree
+    if (view && !view._pgObs) { view._pgObs = new MutationObserver(() => D.recPager()); view._pgObs.observe(view, { childList: true }); }
     const bc = $('#view .bc');
     if (!p || !bc || $('.rec-pg', bc)) return;
     const i = p.hrefs.indexOf(location.hash), n = p.hrefs.length;
