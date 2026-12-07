@@ -1259,13 +1259,12 @@
       async hasCol() { return true; },
       async touchSession(info) {
         if (!info?.device_id) return;
-        const me = db.profiles?.find(p => p.id === curId) || db.profiles?.[0];
-        if (!me) return;
+        const u = me(); if (!u) return;
         db.user_sessions ||= [];
-        const ex = db.user_sessions.find(x => x.user_id === me.id && x.device_id === info.device_id);
+        const ex = db.user_sessions.find(x => x.user_id === u.id && x.device_id === info.device_id);
         const now = new Date().toISOString();
         if (ex) Object.assign(ex, { ...info, last_seen_at: now });
-        else db.user_sessions.push({ id: nextId('user_sessions'), user_id: me.id, ...info, last_seen_at: now, created_at: now });
+        else db.user_sessions.push({ id: nextId('user_sessions'), user_id: u.id, ...info, last_seen_at: now, created_at: now });
         save();
       },
       async listSessions(userId) {
