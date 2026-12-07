@@ -172,6 +172,7 @@
     new Date(f.status_at || 0).getTime(),
     ...replies.filter(r => r.feedback_id === f.id).map(r => new Date(r.created_at || 0).getTime())
   );
+  const fmtDTS = iso => (iso ? new Date(iso).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
   const ageDays = iso => (Date.now() - new Date(iso).getTime()) / 864e5;
   const unread = f => f.created_by === me().id && f.status !== 'moi' && (!f.seen_at || f.seen_at < f.status_at);
   const newReplies = f => f.created_by === me().id ? replies.filter(r => r.feedback_id === f.id && r.created_by !== me().id && r.created_at > (f.seen_at || f.created_at)) : [];
@@ -483,7 +484,7 @@
         D()._gyFiltered = hasQuery;
       },
       card: f => `<div class="kc ${isUnread(f) ? 'gy-unread' : ''}"><div class="kc-h"><b>${esc(codeOf(f))} · ${esc(f.module || 'Chung')}</b>${D().pill(ST[f.status], STC[f.status])}</div>
-        <div class="kc-p">${esc(brief(f).slice(0, 120))}</div><div class="kc-f"><span>${esc(author(f))} · ${esc(D().fmtDate(f.created_at))}</span><span>${f.files?.length ? f.files.length + ' tệp' : ''}${isUnread(f) ? ' <b class="gy-new">mới</b>' : ''}</span></div></div>`,
+        <div class="kc-p">${esc(brief(f).slice(0, 120))}</div><div class="kc-f"><span>${esc(author(f))} · ${esc(fmtDTS(f.created_at))}</span><span>${f.files?.length ? f.files.length + ' tệp' : ''}${isUnread(f) ? ' <b class="gy-new">mới</b>' : ''}</span></div></div>`,
       columns: [
         { key: 'id', label: 'Mã', get: codeOf, render: f => `<b class="gy-code">${esc(codeOf(f))}</b>${isUnread(f) ? ' <b class="gy-new">mới</b>' : ''}` },
         { key: 'st', label: 'Trạng thái', get: f => ST[f.status], render: f => D().pill(ST[f.status], STC[f.status]) },
@@ -491,7 +492,7 @@
         { key: 'mod', label: 'Module', get: f => f.module || 'Chung' },
         { key: 'scr', label: 'Màn hình', get: f => f.done_detail?.screen || f.anchor?.modal || f.anchor?.screen || '', cls: 'clip' },
         { key: 'who', label: 'Người góp ý', get: author },
-        { key: 'date', label: 'Ngày góp ý', get: f => f.created_at, fmt: x => D().fmtDate(x) },
+        { key: 'date', label: 'Ngày góp ý', get: f => f.created_at, fmt: fmtDTS },
         { key: 'ver', label: 'Có từ bản', get: f => f.done_version || '' },
         { key: 'kind', label: 'Loại chỉnh sửa', get: f => KIND[f.kind] || '', optional: 'hide' },
         { key: 'files', label: 'Tệp', get: f => (f.files || []).length, align: 'r', optional: 'hide' },
@@ -571,7 +572,7 @@
           ${D().barcodeBlock ? D().barcodeBlock('gop-y', f.id, code) : ''}
           <p class="gy-body gy-quote">${esc(f.body)}</p>
           ${canEdit ? '<button type="button" class="gy-link" data-edit>Sửa nội dung</button>' : ''}
-          <dl class="gy-dl"><div><dt>Vị trí</dt><dd>${where}</dd></div><div><dt>Người góp ý</dt><dd>${esc(author(f))}</dd></div><div><dt>Ngày gửi</dt><dd>${esc(D().fmtDT(f.created_at))} (${esc(srcOf(f))})</dd></div></dl>
+          <dl class="gy-dl"><div><dt>Vị trí</dt><dd>${where}</dd></div><div><dt>Người góp ý</dt><dd>${esc(author(f))}</dd></div><div><dt>Ngày gửi</dt><dd>${esc(fmtDTS(f.created_at))} (${esc(srcOf(f))})</dd></div></dl>
           ${f.node ? `<div class="gy-row"><button type="button" class="btn sm" data-open>${a.sel && openSt ? 'Mở đúng chỗ đã ghim' : 'Mở màn hình này'}</button></div>` : ''}
           <h3 class="gy-h3">Tệp đính kèm</h3>
           ${f.files?.length ? `<div class="gy-thumbs">${filesView(f, canDelFiles)}</div><p class="gy-note">Tự xoá sau ${left} ngày không có trao đổi mới.${canDelFiles ? ' <button type="button" class="gy-link danger" data-delall>Xoá hết tệp ngay</button>' : ''}</p>`
