@@ -518,8 +518,16 @@
       }).join('');
     }
     let lastRows = [];
-    // Nhớ thứ tự bản ghi đang lọc để form có nút tới / lui (như "3 / 80 ‹ ›" của Odoo)
-    const savePager = () => { try { sessionStorage.setItem('leandms-pager', JSON.stringify({ list: location.hash, title: cfg.title || '', hrefs: lastRows.map(r => cfg.rowHref?.(r)).filter(Boolean) })); } catch (_) { /* bỏ qua */ } };
+    // Nhớ đúng thứ tự bản ghi đang hiển thị trên màn hình (kể cả khi đang Nhóm theo / Sắp xếp / Lọc)
+    const savePager = () => {
+      try {
+        const bd = $('.lv-body', host);
+        const domHrefs = bd ? [...bd.querySelectorAll('[data-href]')].map(el => el.dataset.href).filter(Boolean) : [];
+        const hrefs = domHrefs.length ? domHrefs : lastRows.map(r => cfg.rowHref?.(r)).filter(Boolean);
+        sessionStorage.setItem('leandms-pager', JSON.stringify({ list: location.hash, title: cfg.title || '', hrefs }));
+      } catch (_) { /* bỏ qua */ }
+    };
+    host.addEventListener('click', e => { if (e.target.closest('.lv-body [data-href], .lv-body a[href^="#/"]')) savePager(); }, true);
     // Chọn dòng (như Odoo): khoá dòng mặc định là id; danh sách dòng hàng truyền rowKey riêng
     const keyOf = r => String(cfg.rowKey ? cfg.rowKey(r) : r.id);
     if (!st.sel) st.sel = {};
