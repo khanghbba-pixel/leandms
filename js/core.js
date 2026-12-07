@@ -432,7 +432,31 @@
   D.canSettings = () => D.isMgr() && !S.me?.no_settings;   // bản 9.5: Quản lý không có quyền Cài đặt
   D.canSeeMargin = () => D.isAdmin() || !!(S.me && S.me.see_margin && S.me.role === 'quan_ly');
   // Góp ý: chỉ mở duy nhất cho Admin và tài khoản anh Hai (Mr. Huth); ở chế độ dùng thử cho phép Quản lý test
-  D.canFeedback = () => D.isAdmin() || S.me?.id === '8767931c-f097-4b91-b57c-916d76a96d9e' || !!(D.Store?.trial && D.isMgr());
+  D.canFeedback = () => D.isAdmin() || S.me?.id === '8767931c-f097-4b91-b57c-916d76a96d9e' || !!((D.Store?.trial || D.Store?.mode === 'demo') && D.isMgr());
+  // Thông tin thiết bị đang dùng (id ổn định trong localStorage + tên thiết bị đọc được)
+  D.deviceInfo = () => {
+    let did = '';
+    try {
+      did = localStorage.getItem('leandms-did') || '';
+      if (!did) {
+        did = (crypto?.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
+        localStorage.setItem('leandms-did', did);
+      }
+    } catch (_) { did = 'browser-session'; }
+    const ua = navigator.userAgent || '';
+    const app = (window.matchMedia?.('(display-mode: standalone)')?.matches || navigator.standalone) ? 'App' : 'Web';
+    const platform = /iPhone/i.test(ua) ? 'iPhone' : /iPad/i.test(ua) ? 'iPad' : /Android/i.test(ua) ? 'Android' : /Macintosh/i.test(ua) ? 'Mac' : /Windows/i.test(ua) ? 'Windows' : 'Máy tính';
+    const browser = /CriOS|Chrome/i.test(ua) && !/Edg/i.test(ua) ? 'Chrome' : /Edg/i.test(ua) ? 'Edge' : /Safari/i.test(ua) ? 'Safari' : 'Trình duyệt';
+    const screen = `${window.innerWidth}×${window.innerHeight}`;
+    return {
+      device_id: did,
+      platform,
+      browser,
+      screen,
+      app_version: D.APP_VERSION || '',
+      device_label: `${platform} (${app === 'App' ? 'App' : browser}) · ${screen}`
+    };
+  };
   // Nhân viên chỉ thấy doanh thu của mình: ngay khi tải dữ liệu, chỉ giữ đơn bán của mình (mình bán hoặc mình tạo),
   // tiền thu, hoa hồng, hoá đơn, lịch sử giai đoạn gắn với các đơn đó. Mọi màn (danh sách, 360 khách, báo cáo, trợ lý) tự tính trên phần này.
   D.scopeStaff = () => {
@@ -478,7 +502,10 @@
     if (S.me && S.me.role !== 'quan_ly') D.scopeStaff();
     document.body.classList.toggle('nocost', !D.canSeeMargin());
   };
-  D.refresh = async force => { if (force || Date.now() - S.loadedAt > 20000) await D.loadAll(); };
+  D.refresh = async force => {
+    if (force || Date.now() - S.loadedAt > 20000) await D.loadAll();
+    D.Store?.touchSession?.(D.deviceInfo?.());
+  };
   // Dữ liệu cũ hơn 20 giây: tải lại ở NỀN, không bắt người dùng chờ. Trả về true nếu có dữ liệu mới khác dữ liệu đang hiện
   let bg = null;
   const dataSig = () => Object.keys(S).filter(k => Array.isArray(S[k])).map(k => {

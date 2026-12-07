@@ -411,6 +411,23 @@
         if (r.error) return { ok: false, pingMs, error: r.error.message || '' };
         return { ok: true, pingMs, ...r.data };
       },
+      async touchSession(info) {
+        if (!info?.device_id) return;
+        const now = Date.now();
+        if (now - (D._touchAt || 0) < 180e3) return;
+        D._touchAt = now;
+        await sb.rpc('touch_session', {
+          p_device_id: info.device_id, p_device_label: info.device_label || '', p_platform: info.platform || '',
+          p_browser: info.browser || '', p_screen: info.screen || '', p_app_version: info.app_version || ''
+        }).catch(() => {});
+      },
+      async listSessions(userId) {
+        let q = sb.from('user_sessions').select('*').order('last_seen_at', { ascending: false }).limit(500);
+        if (userId) q = q.eq('user_id', userId);
+        const r = await q;
+        return r.error ? [] : (r.data || []);
+      },
+      async removeSession(id) { chk(await sb.from('user_sessions').delete().eq('id', id).select()); },
       async reopenPeriod(id) { chk(await sb.from('period_closings').delete().eq('id', id).select().single()); },
 
       async exportAll() {
@@ -1240,6 +1257,22 @@
     const api = {
       mode: 'demo', pendingAuthType: null, dataset: DATASET,
       async hasCol() { return true; },
+      async touchSession(info) {
+        if (!info?.device_id) return;
+        const me = db.profiles?.find(p => p.id === curId) || db.profiles?.[0];
+        if (!me) return;
+        db.user_sessions ||= [];
+        const ex = db.user_sessions.find(x => x.user_id === me.id && x.device_id === info.device_id);
+        const now = new Date().toISOString();
+        if (ex) Object.assign(ex, { ...info, last_seen_at: now });
+        else db.user_sessions.push({ id: nextId('user_sessions'), user_id: me.id, ...info, last_seen_at: now, created_at: now });
+        save();
+      },
+      async listSessions(userId) {
+        const rows = (db.user_sessions || []).slice().sort((a, b) => String(b.last_seen_at).localeCompare(String(a.last_seen_at)));
+        return userId ? rows.filter(x => x.user_id === userId) : rows;
+      },
+      async removeSession(id) { db.user_sessions = (db.user_sessions || []).filter(x => x.id !== id); save(); },
       async systemMetrics() {
         const tables = Object.keys(db).filter(k => Array.isArray(db[k])).map(name => ({ name, rows: db[name].length, bytes: JSON.stringify(db[name]).length * 2 })).sort((a, b) => b.bytes - a.bytes).slice(0, 16);
         const dbBytes = tables.reduce((s, x) => s + x.bytes, 0);

@@ -416,7 +416,7 @@
     t.innerHTML = chipsHtml(draft.files, true);
     t.querySelectorAll('[data-rm]').forEach(b => { b.onclick = () => { draft.files.splice(+b.dataset.rm, 1); thumbs(); }; });
   }
-  const device = () => { const u = navigator.userAgent; const k = /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Mac/.test(u) ? 'Mac' : /Win/.test(u) ? 'Windows' : 'Khác'; const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone ? ' · app' : ''; return `${k} ${innerWidth}x${innerHeight}${app}`; };
+  const device = () => D().deviceInfo?.().device_label || `${/iPhone/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'Máy tính'} ${innerWidth}×${innerHeight}`;
   async function send() {
     const body = clean(card.querySelector('textarea').value);
     if (!body) { card.querySelector('textarea').focus(); D().toast('Gõ nội dung góp ý trước khi gửi', 'bad'); return; }
@@ -493,6 +493,7 @@
         { key: 'mod', label: 'Module', get: f => f.module || 'Chung' },
         { key: 'scr', label: 'Màn hình', get: f => f.done_detail?.screen || f.anchor?.modal || f.anchor?.screen || '', cls: 'clip' },
         { key: 'who', label: 'Người góp ý', get: author },
+        { key: 'dev', label: 'Thiết bị', get: f => f.device || '' },
         { key: 'date', label: 'Ngày góp ý', get: f => f.created_at, fmt: fmtDTS },
         { key: 'ver', label: 'Có từ bản', get: f => f.done_version || '' },
         { key: 'kind', label: 'Loại chỉnh sửa', get: f => KIND[f.kind] || '', optional: 'hide' },
@@ -574,7 +575,7 @@
           ${D().barcodeBlock ? D().barcodeBlock('gop-y', f.id, code) : ''}
           <p class="gy-body gy-quote">${esc(f.body)}</p>
           ${canEdit ? '<button type="button" class="gy-link" data-edit>Sửa nội dung</button>' : ''}
-          <dl class="gy-dl"><div><dt>Vị trí</dt><dd>${where}</dd></div><div><dt>Người góp ý</dt><dd>${esc(author(f))}</dd></div><div><dt>Ngày gửi</dt><dd>${esc(fmtDTS(f.created_at))} (${esc(srcOf(f))})</dd></div></dl>
+          <dl class="gy-dl"><div><dt>Vị trí</dt><dd>${where}</dd></div><div><dt>Người góp ý</dt><dd>${esc(author(f))}</dd></div><div><dt>Thiết bị</dt><dd>${esc(f.device || 'Không rõ')}</dd></div><div><dt>Ngày gửi</dt><dd>${esc(fmtDTS(f.created_at))} (${esc(srcOf(f))})</dd></div></dl>
           ${f.node ? `<div class="gy-row"><button type="button" class="btn sm" data-open>${a.sel && openSt ? 'Mở đúng chỗ đã ghim' : 'Mở màn hình này'}</button></div>` : ''}
           <h3 class="gy-h3">Tệp đính kèm</h3>
           ${f.files?.length ? `<div class="gy-thumbs">${filesView(f, canDelFiles)}</div><p class="gy-note">Tự xoá sau ${left} ngày không có trao đổi mới.${canDelFiles ? ' <button type="button" class="gy-link danger" data-delall>Xoá hết tệp ngay</button>' : ''}</p>`

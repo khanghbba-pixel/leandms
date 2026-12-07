@@ -23,6 +23,14 @@
     if (ok) { tglAt = 0; await fetchTg(); members(v); }
     return ok;
   }
+  let sess = {}, sessAt = 0;
+  const fetchSess = () => (D.Store.listSessions ? D.Store.listSessions().then(rs => {
+    const nx = {};
+    (rs || []).forEach(x => { (nx[x.user_id] ||= []).push(x); });
+    const ch = !sessAt || JSON.stringify(nx) !== JSON.stringify(sess); sess = nx; sessAt = Date.now(); return ch;
+  }).catch(() => false) : Promise.resolve(false));
+  const isOnline = iso => iso && (Date.now() - new Date(iso).getTime()) < 300e3;
+  const latestSess = id => (sess[id] || [])[0] || null;
   const idleUi = v => v.isConnected && location.hash.replace(/^#\/?/, '').split('?')[0] === 'thanh-vien' && !$('#modal').innerHTML.trim()
     && !(document.activeElement && v.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) && !v.querySelector('tr.sel');
   async function members(v) {
@@ -30,6 +38,7 @@
     const cnt = id => S.orders.filter(o => D.salesOf(o) === id).length;
     if (Date.now() - loginsAt > 60000) fetchLogins().then(ch => { if (ch && idleUi(v)) members(v); });
     if (Date.now() - tglAt > 60000) fetchTg().then(ch => { if (ch && idleUi(v)) members(v); });
+    if (Date.now() - sessAt > 30000) fetchSess().then(ch => { if (ch && idleUi(v)) members(v); });
     const idleNow = Number(S.settings?.idle_logout_minutes ?? 30);
     v.innerHTML = `
       <div class="page-head"><div><h1>Thành viên</h1><p class="sub">Chỉ Quản lý thấy trang này. Người ngoài không tự đăng ký được. Khoá tài khoản thay vì xoá để giữ lịch sử chứng từ.</p></div></div>
@@ -73,6 +82,10 @@
         { key: 'active', label: 'Trạng thái', get: p => (p.active ? 'Đang dùng' : 'Đã khoá'), render: p => D.pill(p.active ? 'Đang dùng' : 'Đã khoá', p.active ? 'var(--good)' : 'var(--bad)') },
         { key: 'orders', label: 'Đơn đã bán', get: p => cnt(p.id), align: 'r', fmt: D.num },
         { key: 'login', label: 'Đăng nhập gần nhất', get: p => logins[p.id] || '', render: p => (logins[p.id] ? D.fmtDT(logins[p.id]) : `<span class="muted">${loginsAt ? 'Chưa đăng nhập' : 'Đang lấy...'}</span>`) },
+        { key: 'seen', label: 'Hoạt động gần nhất', get: p => latestSess(p.id)?.last_seen_at || '',
+          render: p => { const s = latestSess(p.id); return !s ? `<span class="muted">${sessAt ? 'Chưa ghi nhận' : 'Đang lấy...'}</span>` : isOnline(s.last_seen_at) ? D.pill('Đang online', 'var(--good)') : esc(D.fmtDT(s.last_seen_at)); } },
+        { key: 'dev', label: 'Thiết bị', get: p => (sess[p.id] || []).map(x => x.device_label).join(', '),
+          render: p => { const ls = sess[p.id] || []; return !ls.length ? '<span class="muted">-</span>' : `<b>${ls.length} thiết bị</b> <span class="small muted">${esc(ls[0].device_label || '')}</span>`; } },
         { key: 'tg', label: 'Telegram', phone: true, get: p => (tgl[p.id] ? tgName(tgl[p.id]) : ''),
           render: p => (tgl[p.id] ? `<b>${esc(tgName(tgl[p.id]))}</b>` : `<span class="muted">${!tglAt ? 'Đang lấy...' : tglOk ? 'Chưa liên kết' : 'Chưa bật bot'}</span>`) },
         { key: 'tgAt', label: 'Ngày liên kết Telegram', get: p => tgl[p.id]?.linked_at || '', render: p => (tgl[p.id] ? D.fmtDT(tgl[p.id].linked_at) : '') },
@@ -120,11 +133,23 @@
         ${!self ? `<label class="check wide"><input type="checkbox" name="no_settings" ${p.no_settings ? 'checked' : ''}> Không có quyền Cài đặt: vẫn làm mọi việc của Quản lý nhưng không vào Thành viên, Nhật ký hệ thống, Nhập dữ liệu, Thông tin công ty (chỉ có tác dụng với Quản lý)</label>` : ''}
         ${!self && D.Store.mode === 'supabase' ? `<label class="check wide"><input type="checkbox" name="trial_force" ${D.trialForcedIds?.().includes(String(p.id)) ? 'checked' : ''}> Bật chế độ dùng thử cho người này: mọi máy họ đăng nhập đều ở chế độ dùng thử, họ không tự tắt được. Bỏ chọn thì máy họ tự tắt, dữ liệu thử được giữ (ẩn).</label>` : ''}
         <div class="wide tg-row"><span class="small">Telegram</span> ${tgl[p.id] ? `<b>${esc(tgName(tgl[p.id]))}</b> <span class="small">liên kết ${esc(D.fmtDT(tgl[p.id].linked_at))}</span> <button type="button" class="btn danger sm" id="tgun">Huỷ liên kết</button>` : `<span class="muted">${tglOk ? 'Chưa liên kết' : 'Chưa bật bot'}</span>`}</div>
+        <div class="wide" id="mem-sess"><span class="small muted">Thiết bị &amp; phiên đăng nhập (${(sess[p.id] || []).length})</span>
+          ${(sess[p.id] || []).length ? `<div style="display:grid;gap:6px;margin-top:6px">${(sess[p.id] || []).map(s => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px">
+            <div><b>${esc(s.device_label || s.platform || 'Thiết bị')}</b>${s.app_version ? ` <small class="muted">v${esc(s.app_version)}</small>` : ''}<div class="small muted">${isOnline(s.last_seen_at) ? 'Đang online' : 'Hoạt động: ' + esc(D.fmtDT(s.last_seen_at))}</div></div>
+            ${D.isAdmin() ? `<button type="button" class="btn sm" data-srm="${s.id}">Xoá phiên</button>` : ''}</div>`).join('')}</div>`
+            : '<p class="small muted" style="margin:4px 0 0">Chưa ghi nhận thiết bị nào (chạy SQL 32 hoặc người dùng mở lại app).</p>'}</div>
         ${self ? '<p class="small wide" style="margin:0">Không tự đổi vai trò hay khoá chính mình, để luôn còn ít nhất 1 Quản lý. Đổi mật khẩu của bạn ở Tài khoản.</p>' : `<div class="wide"><button type="button" class="btn tint sm" id="resetpw">Cấp mật khẩu tạm mới</button><p class="small" style="margin:6px 0 0">Dùng khi người này quên mật khẩu. Mật khẩu cũ hết hiệu lực ngay, họ phải đổi mật khẩu khi đăng nhập lại.</p></div>`}</div>`,
       onOpen: form => {
         form.role.value = p.role;
         const tb = form.querySelector('#tgun');
         if (tb) tb.onclick = () => unlinkTg(p, v);   // hộp xác nhận thay chỗ bảng này, xong thì trang tự vẽ lại
+        form.querySelectorAll('[data-srm]').forEach(b => {
+          b.onclick = async () => {
+            if (await D.attempt(() => D.Store.removeSession(Number(b.dataset.srm)), 'Đã xoá phiên thiết bị')) {
+              sessAt = 0; await fetchSess(); b.closest('div[style]')?.remove();
+            }
+          };
+        });
         const rb = form.querySelector('#resetpw');
         if (rb) rb.onclick = async () => {
           if (!(await D.confirm(`Cấp mật khẩu tạm mới cho ${p.full_name}?`, 'Mật khẩu hiện tại của họ sẽ không dùng được nữa.', 'Cấp mật khẩu tạm'))) return;
@@ -175,7 +200,14 @@
         ${D.trialCard?.() || ''}
         <div class="card"><h2>Kết nối</h2><dl class="kv"><dt>Chế độ</dt><dd>${demo ? 'Chạy thử, dữ liệu mẫu trên trình duyệt này' : 'Dữ liệu thật trên Supabase'}</dd><dt>Phiên bản</dt><dd>${esc(D.APP_VERSION || '')}${D.newVersion ? ` · <button type="button" class="linkbtn" data-upd>có bản ${esc(D.newVersion)}, bấm để cập nhật</button>` : ''}</dd></dl>
           ${demo ? `<div class="actbar" style="margin-top:14px"><button class="btn" id="switch">Đổi vai trò chạy thử</button><button class="btn danger" id="reset">Tạo lại dữ liệu mẫu</button></div>` : ''}</div>
+        <div class="card" id="acc-sess"><h2>Thiết bị đang đăng nhập</h2><p class="small muted">Đang tải danh sách thiết bị...</p></div>
       </div>`;
+    const curDid = D.deviceInfo?.().device_id;
+    D.Store.listSessions?.(S.me.id).then(ls => {
+      const box = $('#acc-sess', v); if (!box || !box.isConnected) return;
+      box.innerHTML = `<h2>Thiết bị đang đăng nhập (${ls.length})</h2>${ls.length ? `<div style="display:grid;gap:8px">${ls.map(s => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px">
+        <div><b>${esc(s.device_label || 'Thiết bị')}</b> ${s.device_id === curDid ? D.pill('Máy này', 'var(--good)') : ''}<div class="small muted">${isOnline(s.last_seen_at) ? 'Đang online' : 'Hoạt động: ' + esc(D.fmtDT(s.last_seen_at))}${s.app_version ? ' · bản ' + esc(s.app_version) : ''}</div></div></div>`).join('')}</div>` : '<p class="small muted">Chưa ghi nhận thiết bị nào (chạy SQL 32 hoặc tải lại app).</p>'}`;
+    }).catch(() => {});
     $('#out', v).onclick = async () => { await D.Store.signOut(); };
     const ib = $('#install', v); if (ib) ib.onclick = () => D.installApp();
     $('#others', v).onclick = async () => {
