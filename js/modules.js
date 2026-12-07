@@ -246,18 +246,48 @@
           <a class="home-ic ic-act" href="#/hoat-dong" aria-label="Hoạt động của tôi${al.due ? `: ${al.due} cần làm` : ''}" title="Hoạt động của tôi">${D.tic('clock')}${al.due ? `<span class="st-n">${al.due}</span>` : ''}</a>
           <a class="home-ic ic-noti" href="#/hop-thu" aria-label="Thông báo${al.unread ? `: ${al.unread} chưa đọc` : ''}" title="Thông báo">${D.tic('bell')}${al.unread ? `<span class="st-n">${al.unread}</span>` : ''}</a>
           <a class="home-ic av" href="#/tai-khoan" aria-label="Tài khoản"><span class="avatar">${esc(D.initials(S.me.full_name))}</span></a></div></div>
+      <div class="home-find"><input type="search" id="home-find" placeholder="Tìm nhanh chức năng, menu (vd Đơn bán, Công nợ, Quét mã...)" autocomplete="off" aria-label="Tìm nhanh chức năng, menu"><div class="home-find-res" id="home-find-res" hidden></div></div>
       <div class="quick">${D.QUICK().map((q, i) => `<button type="button" class="qa${q.on ? ' on' : ''}" data-q="${i}">${D.tic(q.i)}${q.sub ? `<span class="qa-t"><small>${esc(q.sub)}</small><span>${esc(q.t)}</span></span>` : `<span>${esc(q.t)}</span>`}</button>`).join('')}</div>
       ${focusCard()}
       ${monthTiles()}
       <div class="home-cols home-cols-1">
         <section class="card home-card"><div class="card-head"><h2>${D.isMgr() ? 'Đơn mới nhất' : 'Đơn của tôi'}</h2><a href="#/ban-hang" class="small">Xem tất cả</a></div>
-          ${mine.length ? `<div class="todo-list">${mine.map(o => `<a href="#/ban-hang/${o.id}" class="todo-row ord"><span class="t"><b>${esc(o.partner_name || 'Khách lẻ')}</b><span class="small">${esc(o.code || '')} · ${esc(D.fmtDate(o.order_date))}${D.isMgr() ? ' · ' + esc(D.nameOf(D.salesOf(o)) || 'Chưa giao') : ''}</span></span><span class="r"><b class="num">${esc(D.money(o.total))}</b>${D.statusPill(D.DOCS.order, o.status)}</span></a>`).join('')}</div>` : '<p class="muted home-empty">Chưa có đơn nào. Bấm "Tạo đơn bán" để lập đơn đầu tiên.</p>'}
+          ${mine.length ? `<div class="todo-list">${mine.map(o => `<a href="#/ban-hang/${o.id}" class="todo-row ord st-${esc(o.status)}"><span class="t"><b>${esc(o.partner_name || 'Khách lẻ')}</b><span class="small">${esc(o.code || '')} · ${esc(D.fmtDate(o.order_date))}${D.isMgr() ? ' · ' + esc(D.nameOf(D.salesOf(o)) || 'Chưa giao') : ''}</span></span><span class="r"><b class="num">${esc(D.money(o.total))}</b>${D.statusPill(D.DOCS.order, o.status)}</span></a>`).join('')}</div>` : '<p class="muted home-empty">Chưa có đơn nào. Bấm "Tạo đơn bán" để lập đơn đầu tiên.</p>'}
         </section>
       </div>
       <h2 class="home-h apps-h">Ứng dụng</h2>
       <div class="apps">${mods.map(m => `<a class="app" href="#/${m.home}" title="${n[m.k] ? `${n[m.k]} ${tip[m.k]}` : m.t}">
         <span class="app-ic">${D.appIcon(m.g, m.c, 52)}${n[m.k] ? `<span class="badge-n">${n[m.k]}</span>` : ''}</span><span class="app-t">${esc(m.t)}</span></a>`).join('')}</div>
     </div>`;
+    const hf = $('#home-find', v), hfr = $('#home-find-res', v);
+    if (hf && hfr) {
+      const entries = [];
+      mods.forEach(m => {
+        entries.push({ t: m.t, sub: 'Ứng dụng', h: m.home });
+        (m.menu || []).forEach(it => {
+          if (it.ch) it.ch.forEach(c => entries.push({ t: c.t, sub: `${m.t} › ${it.t}`, h: c.h }));
+          else entries.push({ t: it.t, sub: m.t, h: it.h });
+        });
+      });
+      D.QUICK().forEach((q, i) => entries.push({ t: q.t, sub: 'Thao tác nhanh', q: i, h: q.h || '' }));
+      const renderFind = q => {
+        const kw = D.norm(q || '');
+        if (!kw) { hfr.hidden = true; hfr.innerHTML = ''; return; }
+        const hit = entries.filter(x => D.norm(x.t + ' ' + x.sub).includes(kw)).slice(0, 10);
+        hfr.hidden = false;
+        hfr.innerHTML = hit.length ? hit.map((x, idx) => `<button type="button" class="hf-it" data-hf="${idx}"><b>${esc(x.t)}</b><small>${esc(x.sub)}</small></button>`).join('')
+          : '<p class="small muted" style="margin:6px 10px">Không tìm thấy chức năng phù hợp.</p>';
+        hfr.querySelectorAll('[data-hf]').forEach(b => {
+          b.onclick = () => {
+            const it = hit[Number(b.dataset.hf)];
+            if (it.q != null) quickRun(D.QUICK()[it.q]);
+            else D.go(it.h);
+          };
+        });
+      };
+      hf.oninput = () => renderFind(hf.value);
+      hf.onkeydown = e => { if (e.key === 'Escape') { hf.value = ''; renderFind(''); } else if (e.key === 'Enter') { const first = hfr.querySelector('[data-hf]'); if (first) { e.preventDefault(); first.click(); } } };
+    }
     $$('.quick [data-q]', v).forEach(b => { b.onclick = () => quickRun(D.QUICK()[+b.dataset.q]); });
   }
   D.routes[''] = v => home(v);
@@ -346,7 +376,7 @@
     const delta = (v, p, e) => !v ? `<span class="mt-d mt-none">${esc(e || 'Chưa có đơn trong kỳ')}</span>` : !p ? '<span class="mt-d up">Mới</span>'
       : (() => { const x = Math.round((v - p) / p * 100); return x === 0 ? '<span class="mt-d">Bằng kỳ trước</span>' : `<span class="mt-d ${x > 0 ? 'up' : 'down'}">${x > 0 ? '▲' : '▼'} ${Math.abs(x)}%</span>`; })();
     // Bản 9.1: chọn kỳ bằng 1 ô thả xuống thay cho dãy nút
-    return `<section class="mtiles-w"><div class="mtiles-h"><select class="mt-sel" data-mpersel aria-label="Chọn kỳ (${esc(MPER[per.p][1])})" title="${esc(MPER[per.p][0] + ' (' + MPER[per.p][1] + ')')}">${Object.entries(MPER).map(([k, [l, h]]) => `<option value="${k}" ${per.p === k ? 'selected' : ''} title="${esc(h)}">${esc(l)} (${esc(h)})</option>`).join('')}</select>
+    return `<section class="mtiles-w"><div class="mtiles-h"><select class="mt-sel" data-mpersel aria-label="Chọn kỳ (${esc(MPER[per.p][1])})" title="${esc(MPER[per.p][1])}">${Object.entries(MPER).map(([k, [l, h]]) => `<option value="${k}" ${per.p === k ? 'selected' : ''} title="${esc(h)}">${esc(l)}</option>`).join('')}</select>
         <div class="seg home-seg" role="group" aria-label="Chế độ xem">${[['all', 'Tất cả'], ['dai_ly', 'Đại lý'], ['du_an', 'Dự án']].map(([k, l]) => `<button type="button" data-hseg="${k}" aria-pressed="${seg === k}">${l}</button>`).join('')}</div></div>
       ${per.p === 'custom' ? `<div class="mtiles-range"><input type="date" data-mfrom value="${esc(per.from || t)}" aria-label="Từ ngày"><span>→</span><input type="date" data-mto value="${esc(per.to || t)}" aria-label="Đến ngày"></div>` : ''}
       <div class="mtiles">${tiles.map((x, i) => `<a class="mt mt-c${i}" href="#/${x.h}"><span class="mt-t">${esc(x.t)}</span><b class="mt-v num">${esc(x.f(x.v))}</b>${delta(x.v, x.p, x.e)}</a>`).join('')}</div></section>`;
