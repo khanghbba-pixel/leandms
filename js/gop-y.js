@@ -465,12 +465,18 @@
     try { await load(true); } catch (e) { v.querySelector('#lv').innerHTML = `<p class="muted">${esc(vi(e))}</p>`; return; }
     const loc = params.get('loc'), stp = params.get('status'), man = params.get('man');
     const defaults = loc === 'chua-doc' ? ['unread'] : stp && ST[stp] ? ['st:' + stp] : man ? ['man'] : [];
+    const hasQuery = !!(loc || stp || man);
     const mods = [...new Set(items.map(f => f.module).filter(Boolean))].sort();
     D().listView(v.querySelector('#lv'), {
       key: 'gopy', title: 'Góp ý',
       rows: () => items, rowHref: f => '#/gop-y/' + f.id,
       defaultOrder: (a, b) => String(b.created_at).localeCompare(String(a.created_at)),
       defaultFilters: defaults,
+      init: st => {
+        if (hasQuery) { st.filters = defaults; st.groupBy = ''; }
+        else if (D()._gyFiltered) st.filters = [];
+        D()._gyFiltered = hasQuery;
+      },
       card: f => `<div class="kc ${isUnread(f) ? 'gy-unread' : ''}"><div class="kc-h"><b>${esc(codeOf(f))} · ${esc(f.module || 'Chung')}</b>${D().pill(ST[f.status], STC[f.status])}</div>
         <div class="kc-p">${esc(brief(f).slice(0, 120))}</div><div class="kc-f"><span>${esc(author(f))} · ${esc(D().fmtDate(f.created_at))}</span><span>${f.files?.length ? f.files.length + ' tệp' : ''}${isUnread(f) ? ' <b class="gy-new">mới</b>' : ''}</span></div></div>`,
       columns: [
