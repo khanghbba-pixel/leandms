@@ -17,6 +17,8 @@
     shield: '<path d="M32 9 51 16v15c0 12-8 20-19 25-11-5-19-13-19-25V16z" fill="#fff"/><path d="M23.5 32.5l6 6L41.5 26" stroke="currentColor" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
     payroll: '<rect x="12" y="14" width="40" height="36" rx="5" fill="#fff"/><circle cx="25" cy="27" r="5" fill="#0b6e4f"/><path d="M17 41c1.5-5 5-7 8-7s6.5 2 8 7" fill="#0b6e4f"/><path d="M38 25h9M38 32h9M38 39h6" stroke="#0b6e4f" stroke-width="3" stroke-linecap="round"/>',
     qr: '<rect x="13" y="13" width="16" height="16" rx="3" fill="#fff"/><rect x="35" y="13" width="16" height="16" rx="3" fill="#fff"/><rect x="13" y="35" width="16" height="16" rx="3" fill="#fff"/><rect x="18" y="18" width="6" height="6" rx="1" fill="currentColor"/><rect x="40" y="18" width="6" height="6" rx="1" fill="currentColor"/><rect x="18" y="40" width="6" height="6" rx="1" fill="currentColor"/><path d="M35 35h7v7h-7zM44 35h7v7M35 45h16M45 45v6" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round"/>',
+    mail: '<rect x="16" y="13" width="36" height="26" rx="7" fill="#fff" fill-opacity=".38"/><path d="M12 22a6 6 0 0 1 6-6h26a6 6 0 0 1 6 6v18a6 6 0 0 1-6 6H26l-9 7v-7h1a6 6 0 0 1-6-6z" fill="#fff"/><circle cx="24" cy="31" r="2.8" fill="currentColor"/><circle cx="32" cy="31" r="2.8" fill="currentColor"/><circle cx="40" cy="31" r="2.8" fill="currentColor"/>',
+    system: '<rect x="12" y="14" width="40" height="15" rx="4" fill="#fff"/><rect x="12" y="34" width="40" height="15" rx="4" fill="#fff" fill-opacity=".86"/><circle cx="20" cy="21.5" r="2.6" fill="currentColor"/><rect x="27" y="19.5" width="18" height="4" rx="2" fill="currentColor" fill-opacity=".8"/><circle cx="20" cy="41.5" r="2.6" fill="currentColor"/><rect x="27" y="39.5" width="13" height="4" rx="2" fill="currentColor" fill-opacity=".8"/>',
     settings: '<path d="M32 13l4 4 5.6-1.2 1.6 5.4 5.4 1.6L47.4 28l4 4-4 4 1.2 5.6-5.4 1.6-1.6 5.4L36 47.4l-4 4-4-4-5.6 1.2-1.6-5.4-5.4-1.6 1.2-5.6-4-4 4-4-1.2-5.6 5.4-1.6 1.6-5.4L28 17z" fill="#fff"/><circle cx="32" cy="32" r="7" fill="currentColor"/>'
   };
   D.appIcon = (g, color, size = 56) => `<svg class="appic" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true" style="color:${color}">
@@ -68,7 +70,7 @@
         menu: [{ t: 'Quét QR / Barcode', h: 'quet-ma' }] },
       { k: 'cd', t: 'Cài đặt', g: 'settings', c: '#5f6368', home: 'tai-khoan', pages: ['tai-khoan', 'thanh-vien', 'nhap-du-lieu', 'nhat-ky'],
         menu: [{ t: 'Tài khoản', h: 'tai-khoan' }, { t: 'Thành viên', h: 'thanh-vien', mgr: true, set: true }, { t: 'Nhật ký hệ thống', h: 'nhat-ky', mgr: true, set: true }, { t: 'Nhập dữ liệu từ Excel', h: 'nhap-du-lieu', mgr: true, set: true }] },
-      { k: 'ht', t: 'Hệ thống', g: 'chart', c: '#0f766e', home: 'he-thong', pages: ['he-thong'], adm: true,
+      { k: 'ht', t: 'Hệ thống', g: 'system', c: '#0f766e', home: 'he-thong', pages: ['he-thong'], adm: true,
         menu: [{ t: 'Dung lượng & Tải', h: 'he-thong', adm: true }] }
     ];
     const gmOk = D.canSeeMargin();
