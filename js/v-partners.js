@@ -101,10 +101,10 @@
         { key: 'email', label: 'Email', get: p => p.email, optional: 'hide' },
         { key: 'address', label: 'Địa chỉ', get: p => p.address, cls: 'clip', optional: pc.kind === 'customer' ? 'hide' : undefined },
         ...(pc.kind === 'customer' ? [
-          { key: 'life', label: 'Vòng đời', get: p => D.LIFE[D.lifecycleOf(p)].label, render: p => D.pill(D.LIFE[D.lifecycleOf(p)].label, D.LIFE[D.lifecycleOf(p)].c) },
           { key: 'owner', label: 'Phụ trách', get: p => D.ownerName(p), render: p => (p.salesperson_id ? esc(D.ownerName(p)) : '<span class="muted">Chưa giao</span>'), phoneAlways: true },
           // Bản 9.1: 1 ô tỉnh, chỉ ghi thêm tỉnh cũ khi khác tỉnh mới (tránh "Cần Thơ · Cần Thơ" trên thẻ điện thoại)
           { key: 'prov', label: 'Tỉnh / thành (mới)', get: p => p.province || p.province_old || '', render: p => esc(p.province || p.province_old || '') + (p.province && p.province_old && p.province_old !== p.province ? ` <span class="muted">(${esc(p.province_old)})</span>` : '') },
+          { key: 'life', label: 'Vòng đời', get: p => D.LIFE[D.lifecycleOf(p)].label, render: p => D.pill(D.LIFE[D.lifecycleOf(p)].label, D.LIFE[D.lifecycleOf(p)].c) },
           { key: 'prov_old', label: 'Tỉnh cũ', get: p => p.province_old || '', optional: 'hide' },
           { key: 'code', label: 'Mã khách', get: p => p.code || '', optional: 'hide' },
           { key: 'ptype', label: 'Loại hình', get: p => D.PARTY_TYPE[p.party_type] || '', optional: 'hide' },

@@ -2008,12 +2008,14 @@ nav.dock a{position:relative}
   .demo-band{margin-top:8px}
   nav.dock span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
   .home-link{display:none}
-  .home-ic{display:grid;place-items:center;position:relative;width:44px;height:44px;border-radius:50%;color:var(--ink);text-decoration:none}
-  .home-ic.ic-rep,.home-ic.ic-act,.home-ic.ic-noti{width:46px;height:46px}
-  .home-ic.ic-rep svg,.home-ic.ic-act svg,.home-ic.ic-noti svg{width:25px;height:25px}
-  .home-ic.ic-rep{background:#ede9fe;color:#6d28d9}
-  .home-ic.ic-act{background:#dbeafe;color:#1d4ed8}
-  .home-ic.ic-noti{background:#fee2e2;color:#dc2626}
+  .home-head h1{font-size:21px;font-weight:600;letter-spacing:-.02em}
+  .home-acts{gap:4px}
+  .home-ic{display:grid;place-items:center;position:relative;width:38px;height:38px;border-radius:50%;color:var(--ink);text-decoration:none}
+  .home-ic.ic-rep,.home-ic.ic-act,.home-ic.ic-noti{width:38px;height:38px}
+  .home-ic.ic-rep svg,.home-ic.ic-act svg,.home-ic.ic-noti svg{width:20px;height:20px}
+  .home-ic.ic-rep{background:#f3e8ff;color:#6d28d9}
+  .home-ic.ic-act{background:#e0f2fe;color:#0369a1}
+  .home-ic.ic-noti{background:#fee2e2;color:#b91c1c}
   .home-ic:active{background:var(--fill)}
   .home-ic .st-n{top:4px;right:2px;box-shadow:0 0 0 2px var(--bg)}
   .home-head{flex-wrap:nowrap;align-items:center}
@@ -2292,6 +2294,7 @@ fieldset{min-width:0;max-width:100%}
 .mt-d{font-size:12px;font-weight:600;color:var(--muted)}
 .mt-d.up{color:var(--good)}
 .mt-d.down{color:var(--bad)}
+.lv>.cp{position:sticky;top:52px;z-index:20;background:var(--bg);padding:8px 0 6px}
 @media (max-width:899px){
   .mtiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   /* Lưới ứng dụng đã chuyển sang trang Khác */
@@ -2411,7 +2414,7 @@ body.pin-on .ftabs{top:122px}
 }
 @media (max-width:899px){body.kb-open .cust-pin{display:none}body.kb-open.pin-on .ftabs{top:env(safe-area-inset-top)}}
 /* Bản 9.1: ô chọn kỳ Trang chủ dạng thả xuống, chữ to như tiêu đề */
-.mt-sel{appearance:none;-webkit-appearance:none;font:500 16px/1.2 var(--font);color:var(--ink);background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;border:1px solid var(--line);border-radius:12px;padding:8px 34px 8px 14px;min-height:40px;cursor:pointer}
+.mt-sel{appearance:none;-webkit-appearance:none;font:500 16px/1.2 var(--font);color:var(--ink);text-align:center;text-align-last:center;background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;border:1px solid var(--line);border-radius:12px;padding:8px 34px 8px 18px;min-height:40px;cursor:pointer}
 .home-find{position:relative;margin-bottom:12px}
 .home-find input{width:100%;box-sizing:border-box;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:16px/1.3 var(--font)}
 .home-find input:focus{outline:2px solid var(--accent);outline-offset:-1px}

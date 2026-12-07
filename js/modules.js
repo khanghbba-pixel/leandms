@@ -301,13 +301,13 @@
     d1: ['Hôm qua', 'so với hôm trước'],
     w: ['Tuần này', 'so với cùng kỳ tuần trước'],
     w1: ['Tuần trước', 'so với tuần trước nữa'],
-    m: ['Tháng này', 'so với cùng kỳ tháng trước'],
-    m1: ['Tháng cùng kỳ trước', 'so với tháng trước nữa'],
-    q: ['Quý này', 'so với cùng kỳ quý trước'],
-    q1: ['Quý cùng kỳ trước', 'so với quý trước nữa'],
-    y: ['Năm nay', 'so với cùng kỳ năm trước'],
-    y1: ['Năm cùng kỳ trước', 'so với năm trước nữa'],
-    custom: ['Khoảng thời gian', 'so với khoảng liền trước']
+    m: ['Tháng này', 'so với tháng trước'],
+    m1: ['Tháng cùng kỳ', 'tháng này của năm trước'],
+    q: ['Quý này', 'so với quý trước'],
+    q1: ['Quý cùng kỳ', 'quý này của năm trước'],
+    y: ['Năm nay', 'so với năm trước'],
+    y1: ['Năm cùng kỳ', 'cùng kỳ năm trước'],
+    custom: ['Khoảng thời gian', 'chọn từ ngày - đến ngày']
   };
   const perRange = (k, t, per) => {
     const d = new Date(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10));
@@ -327,17 +327,13 @@
     else if (k === 'w') { s0 = new Date(d); s0.setDate(d.getDate() - ((d.getDay() + 6) % 7)); p0 = new Date(s0); p0.setDate(p0.getDate() - 7); pEnd = new Date(p0); pEnd.setDate(pEnd.getDate() + 6); }
     else if (k === 'w1') { const ws = new Date(d); ws.setDate(d.getDate() - ((d.getDay() + 6) % 7)); s0 = new Date(ws); s0.setDate(s0.getDate() - 7); const s1 = new Date(s0); s1.setDate(s1.getDate() + 6); p0 = new Date(s0); p0.setDate(p0.getDate() - 7); const p1 = new Date(p0); p1.setDate(p1.getDate() + 6); return { cur0: ymd(s0), cur1: ymd(s1), prev0: ymd(p0), prev1: ymd(p1) }; }
     else if (k === 'm1' || k === 'q1' || k === 'y1') {
-      const n = k === 'm1' ? 1 : k === 'q1' ? 3 : 12;
       const m0 = k === 'm1' ? d.getMonth() : k === 'q1' ? Math.floor(d.getMonth() / 3) * 3 : 0;
-      const curStart = new Date(d.getFullYear(), m0, 1);
-      const days = Math.round((d - curStart) / 864e5);
-      s0 = new Date(d.getFullYear(), m0 - n, 1);
-      const sEnd = new Date(d.getFullYear(), m0, 0);
-      const s1 = new Date(s0); s1.setDate(s1.getDate() + days);
-      p0 = new Date(d.getFullYear(), m0 - 2 * n, 1);
-      const pEnd2 = new Date(d.getFullYear(), m0 - n, 0);
+      s0 = new Date(d.getFullYear(), m0, 1);
+      const days = Math.round((d - s0) / 864e5);
+      p0 = new Date(d.getFullYear() - 1, m0, 1);
+      const pEnd2 = new Date(d.getFullYear() - 1, m0 + (k === 'm1' ? 1 : k === 'q1' ? 3 : 12), 0);
       const p1 = new Date(p0); p1.setDate(p1.getDate() + days);
-      return { cur0: ymd(s0), cur1: ymd(s1 > sEnd ? sEnd : s1), prev0: ymd(p0), prev1: ymd(p1 > pEnd2 ? pEnd2 : p1) };
+      return { cur0: ymd(s0), cur1: t, prev0: ymd(p0), prev1: ymd(p1 > pEnd2 ? pEnd2 : p1) };
     } else {
       const n = k === 'm' ? 1 : k === 'q' ? 3 : 12;
       const m0 = k === 'm' ? d.getMonth() : k === 'q' ? Math.floor(d.getMonth() / 3) * 3 : 0;
@@ -379,7 +375,7 @@
     // Bản 9.1: chọn kỳ bằng 1 ô thả xuống thay cho dãy nút
     return `<section class="mtiles-w"><div class="mtiles-h"><select class="mt-sel" data-mpersel aria-label="Chọn kỳ (${esc(MPER[per.p][1])})" title="${esc(MPER[per.p][1])}">${Object.entries(MPER).map(([k, [l, h]]) => `<option value="${k}" ${per.p === k ? 'selected' : ''} title="${esc(h)}">${esc(l)}</option>`).join('')}</select>
         <div class="seg home-seg" role="group" aria-label="Chế độ xem">${[['all', 'Tất cả'], ['dai_ly', 'Đại lý'], ['du_an', 'Dự án']].map(([k, l]) => `<button type="button" data-hseg="${k}" aria-pressed="${seg === k}">${l}</button>`).join('')}</div></div>
-      ${per.p === 'custom' ? `<div class="mtiles-range"><input type="date" data-mfrom value="${esc(per.from || t)}" aria-label="Từ ngày"><span>→</span><input type="date" data-mto value="${esc(per.to || t)}" aria-label="Đến ngày"></div>` : ''}
+      ${per.p === 'custom' ? `<div class="mtiles-range"><label class="small muted">Từ <input type="date" data-mfrom value="${esc(per.from || t.slice(0, 8) + '01')}" aria-label="Từ ngày"></label><label class="small muted">Đến <input type="date" data-mto value="${esc(per.to || t)}" aria-label="Đến ngày"></label></div>` : ''}
       <div class="mtiles">${tiles.map((x, i) => `<a class="mt mt-c${i}" href="#/${x.h}"><span class="mt-t">${esc(x.t)}</span><b class="mt-v num">${esc(x.f(x.v))}</b>${delta(x.v, x.p, x.e)}</a>`).join('')}</div></section>`;
   }
   document.addEventListener('click', e => {
