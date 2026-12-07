@@ -499,8 +499,9 @@
     const me = S.me && S.profiles.find(p => p.id === S.me.id);
     if (S.me && me && me.active === false) { S.f = {}; await D.Store.signOut().catch(() => {}); return; }
     if (me) S.me = { ...S.me, role: me.role, see_margin: !!me.see_margin, no_settings: !!me.no_settings };
-    if (S.me && S.me.role !== 'quan_ly') D.scopeStaff();
+    if (S.me && !D.isMgr()) D.scopeStaff();
     document.body.classList.toggle('nocost', !D.canSeeMargin());
+    D.Store?.touchSession?.(D.deviceInfo?.());
   };
   D.refresh = async force => {
     if (force || Date.now() - S.loadedAt > 20000) await D.loadAll();
