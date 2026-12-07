@@ -384,11 +384,11 @@
       },
       async chatFileUrl(path) {
         if (!path || /^(https:\/\/|data:)/.test(path)) return path || '';
-        const c = (D._chatUrlCache ||= new Map()).get(path);
+        const cache = ((window.DMS ||= {})._chatUrlCache ||= new Map()), c = cache.get(path);
         if (c && c.exp > Date.now()) return c.url;
         const { data, error } = await sb.storage.from('chatter').createSignedUrl(path, 600);
         if (error) throw new Error(viErr(error));
-        D._chatUrlCache.set(path, { url: data.signedUrl, exp: Date.now() + 480e3 });
+        cache.set(path, { url: data.signedUrl, exp: Date.now() + 480e3 });
         return data.signedUrl;
       },
       async follow(model, res_id, on, profile_id) {
