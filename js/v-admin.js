@@ -35,10 +35,11 @@
     && !(document.activeElement && v.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) && !v.querySelector('tr.sel');
   async function members(v) {
     if (!D.canSettings()) return D.go('tai-khoan');
+    const isAdmin = D.isAdmin();
     const cnt = id => S.orders.filter(o => D.salesOf(o) === id).length;
     if (Date.now() - loginsAt > 60000) fetchLogins().then(ch => { if (ch && idleUi(v)) members(v); });
     if (Date.now() - tglAt > 60000) fetchTg().then(ch => { if (ch && idleUi(v)) members(v); });
-    if (Date.now() - sessAt > 30000) fetchSess().then(ch => { if (ch && idleUi(v)) members(v); });
+    if (isAdmin && Date.now() - sessAt > 30000) fetchSess().then(ch => { if (ch && idleUi(v)) members(v); });
     const idleNow = Number(S.settings?.idle_logout_minutes ?? 30);
     v.innerHTML = `
       <div class="page-head"><div><h1>Thành viên</h1><p class="sub">Chỉ Quản lý thấy trang này. Người ngoài không tự đăng ký được. Khoá tài khoản thay vì xoá để giữ lịch sử chứng từ.</p></div></div>
@@ -82,10 +83,16 @@
         { key: 'active', label: 'Trạng thái', get: p => (p.active ? 'Đang dùng' : 'Đã khoá'), render: p => D.pill(p.active ? 'Đang dùng' : 'Đã khoá', p.active ? 'var(--good)' : 'var(--bad)') },
         { key: 'orders', label: 'Đơn đã bán', get: p => cnt(p.id), align: 'r', fmt: D.num },
         { key: 'login', label: 'Đăng nhập gần nhất', get: p => logins[p.id] || '', render: p => (logins[p.id] ? D.fmtDT(logins[p.id]) : `<span class="muted">${loginsAt ? 'Chưa đăng nhập' : 'Đang lấy...'}</span>`) },
-        { key: 'seen', label: 'Hoạt động gần nhất', get: p => latestSess(p.id)?.last_seen_at || '',
-          render: p => { const s = latestSess(p.id); return !s ? `<span class="muted">${sessAt ? 'Chưa ghi nhận' : 'Đang lấy...'}</span>` : isOnline(s.last_seen_at) ? D.pill('Đang online', 'var(--good)') : esc(D.fmtDT(s.last_seen_at)); } },
-        { key: 'dev', label: 'Thiết bị', get: p => (sess[p.id] || []).map(x => x.device_label).join(', '),
-          render: p => { const ls = sess[p.id] || []; return !ls.length ? '<span class="muted">-</span>' : `<b>${ls.length} thiết bị</b> <span class="small muted">${esc(ls[0].device_label || '')}</span>`; } },
+        ...(isAdmin ? [
+          { key: 'seen', label: 'Hoạt động gần nhất', get: p => latestSess(p.id)?.last_seen_at || '',
+            render: p => { const s = latestSess(p.id); return !s ? `<span class="muted">${sessAt ? 'Chưa ghi nhận' : 'Đang lấy...'}</span>` : isOnline(s.last_seen_at) ? D.pill('Đang online', 'var(--good)') : esc(D.fmtDT(s.last_seen_at)); } },
+          { key: 'dev', label: 'Thiết bị', phone: true, get: p => (sess[p.id] || []).map(x => x.device_label).join(', '),
+            render: p => {
+              const ls = sess[p.id] || [];
+              if (!ls.length) return `<span class="muted">${sessAt ? 'Chưa ghi nhận' : 'Đang lấy...'}</span>`;
+              return `<div><b>${ls.length} thiết bị</b></div><div class="small muted" style="display:grid;gap:2px;margin-top:2px">${ls.map(s => `<div>• ${esc(s.device_label || s.platform || 'Thiết bị')} · ${isOnline(s.last_seen_at) ? '<span style="color:var(--good);font-weight:600">Online</span>' : esc(D.fmtDT(s.last_seen_at))}</div>`).join('')}</div>`;
+            } }
+        ] : []),
         { key: 'tg', label: 'Telegram', phone: true, get: p => (tgl[p.id] ? tgName(tgl[p.id]) : ''),
           render: p => (tgl[p.id] ? `<b>${esc(tgName(tgl[p.id]))}</b>` : `<span class="muted">${!tglAt ? 'Đang lấy...' : tglOk ? 'Chưa liên kết' : 'Chưa bật bot'}</span>`) },
         { key: 'tgAt', label: 'Ngày liên kết Telegram', get: p => tgl[p.id]?.linked_at || '', render: p => (tgl[p.id] ? D.fmtDT(tgl[p.id].linked_at) : '') },
@@ -96,6 +103,10 @@
       searchFields: [{ key: 'name', label: 'Họ tên', get: p => p.full_name }, { key: 'email', label: 'Email', get: p => p.email }],
       filters: [
         { key: 'on', group: 'Trạng thái', label: 'Đang dùng', fn: p => p.active }, { key: 'off', group: 'Trạng thái', label: 'Đã khoá', fn: p => !p.active },
+        ...(isAdmin ? [
+          { key: 'online', group: 'Thiết bị', label: 'Đang online', fn: p => isOnline(latestSess(p.id)?.last_seen_at) },
+          { key: 'multi', group: 'Thiết bị', label: 'Từ 2 thiết bị', fn: p => (sess[p.id] || []).length >= 2 }
+        ] : []),
         { key: 'tgy', group: 'Telegram', label: 'Đã liên kết Telegram', fn: p => !!tgl[p.id] }, { key: 'tgn', group: 'Telegram', label: 'Chưa liên kết Telegram', fn: p => !tgl[p.id] },
         { key: 'mgr', group: 'Vai trò', label: 'Quản lý', fn: p => p.role === 'quan_ly' }, { key: 'staff', group: 'Vai trò', label: 'Nhân viên', fn: p => p.role === 'nhan_vien' }
       ],
@@ -133,11 +144,11 @@
         ${!self ? `<label class="check wide"><input type="checkbox" name="no_settings" ${p.no_settings ? 'checked' : ''}> Không có quyền Cài đặt: vẫn làm mọi việc của Quản lý nhưng không vào Thành viên, Nhật ký hệ thống, Nhập dữ liệu, Thông tin công ty (chỉ có tác dụng với Quản lý)</label>` : ''}
         ${!self && D.Store.mode === 'supabase' ? `<label class="check wide"><input type="checkbox" name="trial_force" ${D.trialForcedIds?.().includes(String(p.id)) ? 'checked' : ''}> Bật chế độ dùng thử cho người này: mọi máy họ đăng nhập đều ở chế độ dùng thử, họ không tự tắt được. Bỏ chọn thì máy họ tự tắt, dữ liệu thử được giữ (ẩn).</label>` : ''}
         <div class="wide tg-row"><span class="small">Telegram</span> ${tgl[p.id] ? `<b>${esc(tgName(tgl[p.id]))}</b> <span class="small">liên kết ${esc(D.fmtDT(tgl[p.id].linked_at))}</span> <button type="button" class="btn danger sm" id="tgun">Huỷ liên kết</button>` : `<span class="muted">${tglOk ? 'Chưa liên kết' : 'Chưa bật bot'}</span>`}</div>
-        <div class="wide" id="mem-sess"><span class="small muted">Thiết bị &amp; phiên đăng nhập (${(sess[p.id] || []).length})</span>
+        ${D.isAdmin() || self ? `<div class="wide" id="mem-sess"><span class="small muted">Thiết bị &amp; phiên đăng nhập (${(sess[p.id] || []).length})</span>
           ${(sess[p.id] || []).length ? `<div style="display:grid;gap:6px;margin-top:6px">${(sess[p.id] || []).map(s => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px">
-            <div><b>${esc(s.device_label || s.platform || 'Thiết bị')}</b>${s.app_version ? ` <small class="muted">v${esc(s.app_version)}</small>` : ''}<div class="small muted">${isOnline(s.last_seen_at) ? 'Đang online' : 'Hoạt động: ' + esc(D.fmtDT(s.last_seen_at))}</div></div>
+            <div><b>${esc(s.device_label || s.platform || 'Thiết bị')}</b>${s.app_version ? ` <small class="muted">v${esc(s.app_version)}</small>` : ''}<div class="small muted">${isOnline(s.last_seen_at) ? '<span style="color:var(--good);font-weight:600">Đang online</span>' : 'Hoạt động: ' + esc(D.fmtDT(s.last_seen_at))}${s.created_at ? ' · Lần đầu: ' + esc(D.fmtDT(s.created_at)) : ''}</div></div>
             ${D.isAdmin() ? `<button type="button" class="btn sm" data-srm="${s.id}">Xoá phiên</button>` : ''}</div>`).join('')}</div>`
-            : '<p class="small muted" style="margin:4px 0 0">Chưa ghi nhận thiết bị nào (chạy SQL 32 hoặc người dùng mở lại app).</p>'}</div>
+            : '<p class="small muted" style="margin:4px 0 0">Chưa ghi nhận thiết bị nào (người dùng mở lại app để ghi nhận).</p>'}</div>` : ''}
         ${self ? '<p class="small wide" style="margin:0">Không tự đổi vai trò hay khoá chính mình, để luôn còn ít nhất 1 Quản lý. Đổi mật khẩu của bạn ở Tài khoản.</p>' : `<div class="wide"><button type="button" class="btn tint sm" id="resetpw">Cấp mật khẩu tạm mới</button><p class="small" style="margin:6px 0 0">Dùng khi người này quên mật khẩu. Mật khẩu cũ hết hiệu lực ngay, họ phải đổi mật khẩu khi đăng nhập lại.</p></div>`}</div>`,
       onOpen: form => {
         form.role.value = p.role;

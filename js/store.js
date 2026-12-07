@@ -416,10 +416,13 @@
         const now = Date.now();
         if (now - (D._touchAt || 0) < 180e3) return;
         D._touchAt = now;
-        await sb.rpc('touch_session', {
-          p_device_id: info.device_id, p_device_label: info.device_label || '', p_platform: info.platform || '',
-          p_browser: info.browser || '', p_screen: info.screen || '', p_app_version: info.app_version || ''
-        }).catch(() => {});
+        try {
+          const r = await sb.rpc('touch_session', {
+            p_device_id: info.device_id, p_device_label: info.device_label || '', p_platform: info.platform || '',
+            p_browser: info.browser || '', p_screen: info.screen || '', p_app_version: info.app_version || ''
+          });
+          if (r?.error) D._touchAt = 0;
+        } catch (_) { D._touchAt = 0; }
       },
       async listSessions(userId) {
         let q = sb.from('user_sessions').select('*').order('last_seen_at', { ascending: false }).limit(500);

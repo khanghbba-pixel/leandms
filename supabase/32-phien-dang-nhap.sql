@@ -21,7 +21,10 @@ alter table public.user_sessions enable row level security;
 drop policy if exists user_sessions_select on public.user_sessions;
 create policy user_sessions_select on public.user_sessions
   for select to authenticated
-  using (user_id = auth.uid() or public.is_manager());
+  using (
+    user_id = auth.uid()
+    or exists (select 1 from public.profiles where id = auth.uid() and role = 'admin' and active)
+  );
 
 drop policy if exists user_sessions_insert on public.user_sessions;
 create policy user_sessions_insert on public.user_sessions
