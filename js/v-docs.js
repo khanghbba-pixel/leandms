@@ -525,7 +525,9 @@
         // Tìm thêm → tick nhiều sản phẩm → Chọn: sản phẩm đầu vào dòng này, các sản phẩm còn lại thành dòng mới
         onPickMany: editable ? ps => { let after = row; ps.forEach(p => { const nr = addLine({ product_id: p.id, product_name: p.name, unit: p.unit, price: cfg.priceOf(p), qty: 1 }); after.after(nr); after = nr; }); markDirty(); calc(); } : null,
         onPick: p => {
-          if (p) { row.dataset.pid = p.id; row.dataset.unit = p.unit; pr.value = fmtMoneyInput(cfg.priceOf(p)); delete row.dataset.manual; delete row.dataset.gift; }
+          // Bản 1.1.27 (GY-1226-507): dòng quà tặng kèm (data-gk) chọn sản phẩm xong vẫn là hàng tặng, giá 0
+          if (p && row.dataset.gk) { row.dataset.pid = p.id; row.dataset.unit = p.unit; pr.value = fmtMoneyInput(0); }
+          else if (p) { row.dataset.pid = p.id; row.dataset.unit = p.unit; pr.value = fmtMoneyInput(cfg.priceOf(p)); delete row.dataset.manual; delete row.dataset.gift; delete row.dataset.ckb; }
           else row.dataset.pid = '';
           markDirty(); applyRule(row); calc();
         }
@@ -533,7 +535,7 @@
       $('.qty', row).addEventListener('input', () => applyRule(row));
       // Nút −/+ số lượng (hiện trên điện thoại): bước 1, không xuống dưới 1
       $$('.qbtn', row).forEach(b => { b.onclick = () => { const q = $('.qty', row); const n = Math.max(1, (parseQty(q.value) || 0) + (b.classList.contains('qp') ? 1 : -1)); q.value = String(n); q.dispatchEvent(new Event('input', { bubbles: true })); }; });
-      $('.ck', row).addEventListener('input', () => { row.dataset.manual = '1'; row.dataset.rule = ''; row.dataset.ckx = ''; });
+      $('.ck', row).addEventListener('input', () => { row.dataset.manual = '1'; row.dataset.rule = ''; row.dataset.ckx = ''; delete row.dataset.ckb; });
       pr.addEventListener('blur', () => { pr.value = fmtMoneyInput(parseMoney(pr.value)); });
       const del = $('.icon-btn', row); if (del) del.onclick = () => { row.remove(); if (!lines.children.length) addLine(); markDirty(); calc(); };
       lt?.decorate(row);
@@ -550,6 +552,32 @@
       // Dòng tặng: giá 0, không mang CK % của quy tắc giá, ghi rõ tặng theo khuyến mãi nào
       const nr = addLine({ product_id: p.id, product_name: p.name, unit: p.unit, qty: Number(b.dataset.free), price: 0, discount: 0, gift: b.dataset.promo || 'khuyến mãi' });
       r.after(nr); markDirty(); calc();
+    });
+    // Bản 1.1.27 (GY-1226-507): giảm tiền trên dòng (đổi ra CK % chính xác tới đồng, ghi nguồn "Giảm ... ₫/cái") và thêm quà tặng kèm (giá 0) ngay dưới dòng
+    lines.addEventListener('click', e => {
+      const bo = e.target.closest('[data-off]'), bg = e.target.closest('[data-gk]'); if (!bo && !bg) return;
+      const r = (bo || bg).closest('.li');
+      if (bg) {
+        const nr = addLine({ qty: 1, price: 0, discount: 0, gift: 'tặng kèm' }); nr.dataset.gk = '1'; r.after(nr);
+        markDirty(); calc(); setTimeout(() => $('.nm', nr).focus(), 30); return;
+      }
+      const price = parseMoney($('.pr', r).value), qty = parseQty($('.qty', r).value) || 1, unit = r.dataset.unit || 'cái';
+      D.sheet({ title: 'Giảm tiền', sub: esc($('.nm', r).value.trim()) + ` · đơn giá ${money(price)} · SL ${num(qty)}`,
+        body: `<label class="field"><span>Số tiền giảm</span><input name="amt" class="money" inputmode="numeric" placeholder="0"></label>
+          <div class="field"><span>Giảm cho</span><select name="per"><option value="cai">Mỗi ${esc(unit)}</option><option value="dong">Cả dòng (${num(qty)} ${esc(unit)})</option></select></div>`,
+        submit: 'Áp dụng', onOpen: g => D.moneyBlur?.(g),
+        onSubmit: async g => {
+          const a = parseMoney(g.amt.value), off = g.per.value === 'dong' ? a / qty : a;
+          if (!(a > 0)) { D.toast('Nhập số tiền giảm', 'bad'); return false; }
+          if (off > price) { D.toast('Số tiền giảm lớn hơn đơn giá', 'bad'); return false; }
+          // Giảm thêm sau chiết khấu % đang có (vd 20% rồi giảm tiếp 50.000 ₫/cái)
+          const ck0 = r.dataset.ckb ? Number(r.dataset.ckb) : ckOf(r), base = r.dataset.rule && !/^Giảm /.test(r.dataset.rule) ? r.dataset.rule.replace(/ \+ giảm .*$/, '') : '';
+          if (off > price * (1 - ck0 / 100) + 0.5) { D.toast('Số tiền giảm lớn hơn giá sau chiết khấu', 'bad'); return false; }
+          setCk(r, Math.round((ck0 + off / price * 100) * 1e8) / 1e8); r.dataset.ckb = String(ck0);
+          const lbl = g.per.value === 'dong' ? `giảm ${money(a)} cả dòng` : `giảm ${money(off)}/${unit}`;
+          r.dataset.manual = '1'; r.dataset.rule = base ? `${base} + ${lbl}` : lbl[0].toUpperCase() + lbl.slice(1);
+          markDirty(); calc(); return true;
+        } });
     });
     const al = $('#addline', v); if (al) al.onclick = () => { $('.nm', addLine()).focus(); markDirty(); };
 
@@ -586,7 +614,7 @@
         const promo = thu && p && partnerId && i.price > 0 ? D.promoFor(partnerId, pid, i.qty, f.order_date.value || today()) : null;
         const gotFree = promo ? sum($$('.li', lines).filter(x => Number(x.dataset.pid) === pid && parseMoney($('.pr', x).value) === 0), x => parseQty($('.qty', x).value)) : 0;
         const promoTxt = promo && promo.free > 0 ? ` · <span class="pos">${esc(promo.name)}: được tặng ${num(promo.free)}</span>${editable && gotFree < promo.free ? ` <button type="button" class="linkbtn" data-free="${promo.free - gotFree}" data-promo="${esc(promo.name)}">Thêm ${num(promo.free - gotFree)} hàng tặng</button>` : gotFree >= promo.free ? ' (đã thêm)' : ''}` : promo ? ` · <span class="muted">${esc(promo.name)}</span>` : '';
-        $('.hint', r).innerHTML = p ? `${esc(p.sku)}${D.brandOf(p) ? ' · ' + esc(D.brandOf(p).name) : ''}${p.categ_id ? ' · ' + esc(D.categName(p)) : ''} · tồn ${num(D.calc.qty(pid))} ${esc(p.unit)}${thu && D.canSeeMargin() ? ` · giá vốn ${money(p.cost)}` : ''}${lastTxt}${thu && editable && i.qty > D.calc.qty(pid) ? ' · <b class="owe">không đủ hàng</b>' : ''}${ruleTxt}${promoTxt}`
+        $('.hint', r).innerHTML = p ? `${esc(p.sku)}${D.brandOf(p) ? ' · ' + esc(D.brandOf(p).name) : ''}${p.categ_id ? ' · ' + esc(D.categName(p)) : ''} · tồn ${num(D.calc.qty(pid))} ${esc(p.unit)}${thu && D.canSeeMargin() ? ` · giá vốn ${money(p.cost)}` : ''}${lastTxt}${thu && editable && i.qty > D.calc.qty(pid) ? ' · <b class="owe">không đủ hàng</b>' : ''}${ruleTxt}${promoTxt}${thu && editable && !r.dataset.gift && i.price > 0 ? ' · <button type="button" class="linkbtn" data-off>Giảm tiền</button> · <button type="button" class="linkbtn" data-gk>Tặng kèm</button>' : ''}`
           : $('.nm', r).value.trim() ? 'Sản phẩm ngoài danh mục, không theo dõi tồn kho' + ruleTxt : '';
       });
       const d0 = draft();
@@ -680,6 +708,20 @@
         if (thu && capBill && saved?.id && billKey(readBill()) !== billKey(o.bill_info)) {
           try { const at = await D.Store.saveOrderInfo(saved.id, readBill()); if (at) o.updated_at = at; o.bill_info = readBill(); }
           catch (x) { D.toast('Đã lưu đơn nhưng chưa lưu được thông tin xuất hoá đơn: ' + D.Store.viErr(x), 'bad'); }
+        }
+        // Bản 1.1.27 (GY-1226-508): thông tin mới gõ trong đơn mà hồ sơ khách còn trống thì tự bổ sung vào hồ sơ (không ghi đè ô hồ sơ đã có)
+        if (thu && partnerId) {
+          const c = S[cfg.partnersKey].find(x => x.id === partnerId);
+          if (c) {
+            const add = {}, ten = [], put = (k, x, t) => { x = String(x || '').trim(); if (x && !String(c[k] || '').trim()) { add[k] = x; ten.push(t); } };
+            put('phone', f.phone.value, 'điện thoại');
+            if (!String(c.address || '').trim() && !String(c.ship_address || '').trim() && !/^Gửi chành /.test(f.address.value.trim())) put('ship_address', f.address.value, 'địa chỉ giao');
+            if (f.b_name && f.b_need.checked) { const b = readBill(); if (b.name && b.name !== c.name) put('bill_name', b.name, 'tên xuất hoá đơn'); put('tax_code', b.tax_code, 'mã số thuế'); if (b.address !== [c.address, c.ward, c.province].filter(Boolean).join(', ')) put('bill_address', b.address, 'địa chỉ hoá đơn'); if (b.email !== c.email)  put('bill_email', b.email, 'email hoá đơn'); }
+            if (ten.length) {
+              try { await D.Store.saveRow(cfg.partnersKey, { id: c.id, ...add }); D.toast('Đã bổ sung vào hồ sơ khách: ' + ten.join(', '), 'good'); }
+              catch (x) { D.toast('Đã lưu đơn, chưa bổ sung được hồ sơ khách: ' + D.Store.viErr(x), 'bad'); }
+            }
+          }
         }
         // Đơn đã lưu; phiếu cọc lỗi thì báo riêng, không để form ở trạng thái "Mới" (bấm Lưu lần nữa sẽ tạo đơn trùng)
         if (dep > 0) {

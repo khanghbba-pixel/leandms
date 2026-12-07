@@ -224,8 +224,8 @@
         <label class="field"><span>Ngày</span><input name="pay_date" type="date" required value="${esc(e ? e.pay_date : D.today())}"></label>
         <label class="field"><span>Hình thức</span><select name="method">${Object.entries(D.METHOD).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
         <label class="field ck" hidden><span>Ngày khách chuyển</span><input name="transfer_date" type="date" value="${esc(e?.transfer_date || '')}"></label>
-        <div class="field ck" hidden><span>Ảnh CK/UNC (không bắt buộc)</span><label class="btn sm ck-up">${e?.proof_path ? 'Đổi ảnh' : 'Chọn ảnh'}<input type="file" name="proof" accept="image/*" hidden></label><img class="ck-th" alt="Ảnh chuyển khoản" hidden></div>
-        <p class="wide small ck" hidden>Ngày khách chuyển lệch tối đa 2 ngày so với ngày phiếu. Ảnh lưu riêng tư, chỉ người trong đội xem.</p>
+        <div class="field ckpf" hidden><span class="ckpf-l">Ảnh CK/UNC</span><label class="btn sm ck-up">${e?.proof_path ? 'Đổi ảnh' : 'Chọn ảnh'}<input type="file" name="proof" accept="image/*" hidden></label><img class="ck-th" alt="Ảnh chuyển khoản" hidden></div>
+        <p class="wide small ck" hidden>Ngày khách chuyển: trong vòng 2 ngày trước ngày lập phiếu. Ảnh lưu riêng tư, chỉ người trong đội xem.</p>
         <label class="field"><span>Ghi chú</span><input name="note" value="${esc(e ? e.note : '')}"></label>
         <div class="wide pay-bal" id="bal"></div>${e ? '<div class="wide"><button type="button" class="btn sm" id="prn">In phiếu</button></div>' : ''}</div>`,
       submit: e ? 'Lưu' : thu ? 'Lập phiếu thu' : 'Lập phiếu chi',
@@ -274,7 +274,15 @@
         syncCat();
         // 1.1.19 (GY-1226-036): chuyển khoản thì ghi ngày khách chuyển (bắt buộc) và ảnh CK/UNC; máy chủ chưa chạy SQL 22 thì ẩn
         const th = $('.ck-th', form), showImg = u => { if (/^(https:\/\/|data:image\/)/.test(u || '')) { th.src = u; th.hidden = false; } };
-        const syncCk = () => { $$('.ck', form).forEach(x => { x.hidden = !(form._ck && form.method.value === 'chuyen_khoan'); }); };
+        // Bản 1.1.27 (GY-1226-505): khách chuyển khoản thì bắt buộc ảnh UNC / màn hình giao dịch thành công; thu tiền mặt của khách thì cho tải ảnh bàn giao tiền có ký (không bắt buộc)
+        const custThu = () => thu && kindOf(form.category.value) === 'customer';
+        const syncCk = () => {
+          const m = form.method.value, ck = form._ck && m === 'chuyen_khoan', cash = form._ck && m === 'tien_mat' && custThu();
+          $$('.ck', form).forEach(x => { x.hidden = !ck; });
+          $('.ckpf', form).hidden = !(ck || cash);
+          $('.ckpf-l', form).textContent = ck ? (custThu() ? 'Ảnh UNC / màn hình chuyển thành công (bắt buộc)' : 'Ảnh CK/UNC (không bắt buộc)') : 'Ảnh bàn giao tiền có ký của khách và sales (không bắt buộc)';
+        };
+        form.category.addEventListener('change', syncCk);
         form.method.addEventListener('change', syncCk);
         D.Store.hasCol('payments', 'transfer_date').then(c => { form._ck = c; syncCk(); if (c && e?.proof_path) D.Store.proofUrl(e.proof_path).then(showImg, () => {}); });
         form.proof.onchange = async () => {
@@ -301,8 +309,12 @@
         if (ck) {
           const td = form.transfer_date.value;
           if (!td) { D.toast('Nhập ngày khách chuyển khoản', 'bad'); form.transfer_date.focus(); return false; }
-          if (Math.abs(new Date(td) - new Date(form.pay_date.value || D.today())) > 2 * 864e5) { D.toast('Ngày khách chuyển chỉ được lệch tối đa 2 ngày so với ngày phiếu', 'bad'); return false; }
+          const lech = (new Date(form.pay_date.value || D.today()) - new Date(td)) / 864e5;
+          if (lech < 0) { D.toast('Ngày khách chuyển không được sau ngày lập phiếu thu', 'bad'); form.transfer_date.focus(); return false; }
+          if (lech > 2) { D.toast('Ngày khách chuyển phải trong vòng 2 ngày trước ngày lập phiếu', 'bad'); form.transfer_date.focus(); return false; }
+          if (thu && kind === 'customer' && !form._proof && !e?.proof_path) { D.toast('Tải ảnh UNC hoặc màn hình chuyển khoản thành công', 'bad'); return false; }
         }
+        const cashPf = form._ck && thu && kind === 'customer' && form.method.value === 'tien_mat';
         const p = kind ? S[kind === 'customer' ? 'customers' : 'suppliers'].find(x => x.id === pid) : null;
         const docId = kind ? (+form.doc.value || null) : null;
         const row = {
@@ -311,7 +323,7 @@
           order_id: kind === 'customer' ? docId : null, purchase_id: kind === 'supplier' ? docId : null
         };
         if (form._ck) row.transfer_date = ck ? form.transfer_date.value : null;
-        if (ck && form._proof) {
+        if ((ck || cashPf) && form._proof) {
           try { row.proof_path = await D.Store.uploadProof(D.dataToBlob(form._proof)); }
           catch (x) { D.toast('Chưa tải được ảnh: ' + (x.message || x), 'bad'); return false; }
         }
