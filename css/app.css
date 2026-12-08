@@ -1674,6 +1674,11 @@ table td.r,table th.r{white-space:nowrap}
 #plr td[data-l="Từ ngày"],#plr td[data-l="Đến ngày"]{width:140px}
 #plr td[data-l="Ghi chú"]{width:150px}
 #plr td:last-child{width:36px}
+.prl-tbl th:nth-child(3),.prl-tbl th:nth-child(5),.prl-tbl th:nth-child(6),
+#plr td:is([data-l="Giá trị"],[data-l="Từ ngày"],[data-l="Đến ngày"]),
+#plr :is(.ap,.val,.fd,.td){text-align:center}
+#plr .ap{text-align-last:center}
+#plr input[type=date]::-webkit-date-and-time-value{text-align:center}
 /* Màn hẹp: mỗi quy tắc thành 1 thẻ xếp dọc, không phải kéo ngang */
 @media (max-width:760px){
   .prl-tbl{min-width:0;display:block}
@@ -2337,6 +2342,9 @@ fieldset{min-width:0;max-width:100%}
 .kh-it{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:10px 2px;border:0;background:none;border-radius:12px;color:var(--ink);text-decoration:none;font:500 12.5px/1.25 var(--font);text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .kh-it:active{background:var(--fill)}
 .kh-it span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%}
+.kh-pin .kh-pin-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;color:var(--pin-color);background:color-mix(in srgb,var(--pin-color) 11%,var(--surface))}
+.kh-pin .tic{width:24px;height:24px;stroke-width:1.45}
+.kh-pin:focus-visible,.kh-pin:hover{background:var(--fill)}
 .kh-edit{display:block;width:100%;margin:8px 0 0;min-height:44px}
 .kh-list{border-radius:var(--r-card);background:var(--surface);box-shadow:0 0 0 .5px var(--line);overflow:hidden}
 .kh-list a{display:flex;align-items:center;gap:8px;min-height:50px;padding:10px 16px;border-top:.5px solid var(--line);color:var(--ink);text-decoration:none;font-size:15px}
@@ -2436,7 +2444,7 @@ body.pin-on .ftabs{top:122px}
 /* Bản 9.1: ô chọn kỳ Trang chủ dạng thả xuống, chữ to như tiêu đề */
 .mt-sel{appearance:none;-webkit-appearance:none;font:500 16px/1.2 var(--font);color:var(--ink);text-align:center;text-align-last:center;background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;border:1px solid var(--line);border-radius:12px;padding:8px 34px 8px 18px;min-height:40px;cursor:pointer}
 .home-find{position:relative;margin-bottom:12px}
-.home-find input{width:100%;box-sizing:border-box;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:16px/1.3 var(--font)}
+.home-find input{width:100%;box-sizing:border-box;padding:10px 14px;border:1px solid color-mix(in srgb,var(--accent) 32%,var(--line));border-radius:12px;background:var(--surface);box-shadow:0 2px 5px var(--glass-shade);color:var(--ink);font:16px/1.3 var(--font)}
 .home-find input:focus{outline:2px solid var(--accent);outline-offset:-1px}
 .home-find-res{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 26px rgba(15,23,42,.12);max-height:300px;overflow:auto;padding:4px}
 .hf-it{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;border:0;background:none;border-radius:8px;cursor:pointer;text-align:left;color:var(--ink);font:inherit}

@@ -48,7 +48,7 @@
       ['Email nhận hoá đơn', 4, p => has(p.bill_email) || has(p.email)],
       ['Nguồn khách', 3, p => has(p.source)],
       ['Website hoặc mạng xã hội', 3, p => [p.website, p.facebook, p.tiktok, p.youtube].some(has)],
-      ['Ngày sinh', 2, p => has(p.birth_date)]
+      ['Sinh nhật', 2, p => has(p.birth_date)]
     ],
     supplier: [
       ['Điện thoại', 30, p => has(p.phone)],
@@ -515,9 +515,9 @@
       { key: 'bill_name', label: 'Tên đơn vị trên hoá đơn' },
       { key: 'bill_address', label: 'Địa chỉ xuất hoá đơn', wide: true },
       { key: 'bill_email', label: 'Email nhận hoá đơn', type: 'email' },
-      { type: 'sec', key: '_mxh', label: 'Nguồn khách, ngày sinh, mạng xã hội', fold: true },
+      { type: 'sec', key: '_mxh', label: 'Nguồn khách, sinh nhật, mạng xã hội', fold: true },
       { key: 'source', label: 'Nguồn khách', type: 'm2o', rel: 'nguon_khach', placeholder: 'Ai giới thiệu, tìm ở đâu' },
-      { key: 'birth_date', label: 'Ngày sinh', type: 'date' },
+      { key: 'birth_date', label: 'Sinh nhật', type: 'date' },
       { key: 'website', label: 'Website', type: 'url', placeholder: 'https://...' },
       { key: 'tiktok', label: 'TikTok', type: 'url', placeholder: 'tiktok.com/@...' },
       { key: 'facebook', label: 'Facebook', type: 'url', placeholder: 'facebook.com/...' },

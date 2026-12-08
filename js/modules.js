@@ -422,12 +422,18 @@
   // Mục "Tổng quan" / "Tổng hợp" của module nào cũng trùng tên: ghim thì hiện tên module cho dễ phân biệt
   // Bản 9.1: mục ghim có icon riêng (không dùng chung icon module), vẽ bằng bộ icon nét TI trên nền màu module
   const LEAF_IC = { 'viec': 'check', 'vieng-tham/chon': 'pin', 'vieng-tham': 'pin', 'luong-thuong/kpi': 'target', 'luong-thuong': 'cash', 'tuyen-dung': 'userplus',
-    'cong-no': 'wallet', 'cong-no/nhan-vien': 'people', 'cong-no/phai-tra': 'out', 'kho': 'box', 'tong-quan': 'chart', 'hoat-dong': 'clock', 'hop-thu': 'mail' };
+    'cong-no': 'wallet', 'cong-no/nhan-vien': 'people', 'cong-no/phai-tra': 'out', 'kho': 'box', 'tong-quan': 'chart', 'hoat-dong': 'clock', 'hop-thu': 'mail',
+    'ban-hang/chi-tiet': 'list', 'ban-hang/diem-ket': 'target', 'chiet-khau': 'tag' };
   const leafIcon = (h, m, size) => (LEAF_IC[h] ? `<svg class="appic" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true" style="color:${m.c}">
     <rect width="64" height="64" rx="15" fill="currentColor"/><rect width="64" height="32" rx="15" fill="#fff" fill-opacity=".10"/><rect y="16" width="64" height="16" fill="#fff" fill-opacity=".10"/>
     <g transform="translate(12 12) scale(1.667)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${TI[LEAF_IC[h]]}</g></svg>` : D.appIcon(m.g, m.c, size));
   D.leafIcon = leafIcon;
-  const tile = (h, t, m) => `<a class="kh-it" href="#/${esc(h)}">${leafIcon(h, m, 40)}<span>${esc(/^Tổng (quan|hợp)$/.test(t) ? m.t : t)}</span></a>`;
+  const PIN_LABEL = { 'ban-hang/chi-tiet': 'Chi tiết đơn', 'ban-hang/diem-ket': 'Điểm kẹt', 'chiet-khau': 'Chiết khấu', 'cong-no': 'Phải thu',
+    'cong-no/nhan-vien': 'Nợ theo NV', 'luong-thuong/kpi': 'KPI lương', 'vieng-tham/chon': 'Check-in' };
+  const tile = ({ h, t, m }) => {
+    const label = PIN_LABEL[h] || (/^Tổng (quan|hợp)$/.test(t) ? m.t : t);
+    return `<a class="kh-it kh-pin" href="#/${esc(h)}" title="${esc(t)}" style="--pin-color:${m.c}"><span class="kh-pin-icon">${D.tic(LEAF_IC[h] || 'list')}</span><span>${esc(label)}</span></a>`;
+  };
   // Bản 9.2 (góp ý anh Hai 06/12): gom báo cáo theo nhóm nghiệp vụ, mở/đóng từng nhóm, nhớ nhóm đang mở
   const REP_GRP = [['ban', 'Bán hàng', ['ban', 'lt', 'lh']], ['kt', 'Kế toán', ['kt']], ['kho', 'Kho vận', ['kho']], ['mua', 'Mua hàng', ['mua']], ['khac', 'Dịch vụ sau bán hàng', ['cv', 'bh', 'dash']]];
   const repGroups = reps => {
@@ -446,7 +452,7 @@
     v.innerHTML = `<div class="khac">
       <a class="kh-me" href="#/tai-khoan"><span class="avatar">${esc(D.initials(S.me.full_name))}</span><span class="kh-me-t"><b>${esc(S.me.full_name)}</b><small>${esc(D.ROLE[S.me.role] || '')}</small></span>${D.tic('chev', 'chev')}</a>
       <section class="kh-sec"><div class="kh-h"><h2>Đã ghim</h2></div>
-        <div class="kh-grid">${pins.map(x => tile(x.h, x.t, x.m)).join('') || '<p class="muted small">Chưa ghim mục nào.</p>'}</div>
+        <div class="kh-grid">${pins.map(tile).join('') || '<p class="muted small">Chưa ghim mục nào.</p>'}</div>
         <button type="button" class="btn kh-edit" data-pin-edit>Tùy chỉnh</button></section>
       <section class="kh-sec"><div class="kh-h"><h2>Ứng dụng</h2></div>
         <div class="kh-grid">${mods.map(m => `<button type="button" class="kh-it" data-mod="${esc(m.k)}">${D.appIcon(m.g, m.c, 40)}<span>${esc(m.t)}</span></button>`).join('')}</div></section>
