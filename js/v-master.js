@@ -91,7 +91,9 @@
     if (params?.get('k') && D.MASTER_KIND[params.get('k')]) f.k = params.get('k');
     const K = D.MASTER_KIND[f.k];
     v.innerHTML = `<div class="page-head"><div><h1>Danh mục khách hàng</h1><p class="sub">Các lựa chọn dùng trên hồ sơ khách. ${esc(K.hint)}${mgr ? '' : ' Chỉ Quản lý sửa được danh mục.'}</p></div></div>
-      <div class="seg mst-seg" role="group" aria-label="Loại danh mục">${Object.entries(D.MASTER_KIND).map(([k, x]) => `<button type="button" data-k="${k}" aria-pressed="${f.k === k}">${esc(x.label)}</button>`).join('')}</div>
+      <div class="seg mst-seg" role="group" aria-label="Danh mục và danh sách khách">
+        ${Object.entries(D.MASTER_KIND).map(([k, x]) => `<button type="button" data-k="${k}" aria-pressed="${f.k === k}">${esc(x.label)}</button>`).join('')}
+        <a href="#/khach-hang">Danh sách khách</a></div>
       <div id="lv"></div>`;
     $$('[data-k]', v).forEach(b => { b.onclick = () => { f.k = b.dataset.k; history.replaceState(null, '', '#/cau-hinh/danh-muc?k=' + f.k); masterPage(v); }; });
     const rows = () => (S.master_items || []).filter(m => m.kind === f.k);

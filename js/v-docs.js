@@ -272,6 +272,19 @@
     const maxDisc = D.maxStaffDiscount();
     const stockWarn = thu && !isNew && ['moi', 'da_xac_nhan'].includes(o.status)
       ? o.items.filter(i => i.product_id && D.calc.qty(i.product_id) < i.qty).map(i => `${i.product_name} (tồn ${num(D.calc.qty(i.product_id))}, cần ${num(i.qty)})`) : [];
+    const actionGroup = (label, contents) => contents.trim() ? `<details class="doc-action-group">
+      <summary class="btn">${label}${D.icon('down', 'chev')}</summary><div class="act-menu doc-action-menu">${contents}</div></details>` : '';
+    const stageActions = `${canEdit && o.status === 'moi' && o.approval_state !== 'can_duyet' ? `<button type="button" class="btn tint" id="req_post">Đề nghị ghi số</button>
+      <span class="seg stg" role="group" aria-label="Giai đoạn">${['bao_gia', 'dam_phan'].map(k => `<button type="button" data-stage="${k}" aria-pressed="${(o.stage || 'bao_gia') === k}">${D.STAGES[k].label}</button>`).join('')}</span>` : ''}
+      ${mgr && o.approval_state === 'can_duyet' ? '<button class="btn primary" id="apv">Duyệt giá</button><button class="btn" id="rej">Từ chối giá</button>' : ''}
+      ${!isFinal && !o.help_reason ? '<button class="btn" id="help">Cần hỗ trợ</button>' : ''}
+      ${o.help_reason && (mgr || o.help_to === S.me.id || o.help_by === S.me.id) ? '<button class="btn tint" id="helpok">Đã hỗ trợ xong</button>' : ''}`;
+    const paymentActions = `${ps && ps.left > 0 && o.status !== 'huy' && (thu || mgr) ? `<button class="btn tint" id="pay">${cfg.payVerb}</button>` : ''}
+      ${mgr && overPaid > 0.5 ? `<button class="btn" id="refund" title="${o.status === 'huy' ? 'Đơn đã huỷ nhưng còn tiền đã ' + (thu ? 'thu' : 'trả') : 'Đã ' + (thu ? 'thu' : 'trả') + ' thừa'} ${money(overPaid)}">${thu ? 'Hoàn tiền khách' : 'NCC hoàn tiền'}</button>` : ''}`;
+    const lifecycleActions = `${canEdit && !isFinal ? '<button class="btn danger" data-to="huy">Huỷ</button>' : ''}
+      ${mgr && isFinal ? `<button class="btn" data-to="${cfg.flow[0]}">Mở lại</button>` : ''}`;
+    const deleteAction = mgr ? `<button class="btn${thu ? ' danger' : ''}" id="del">Xoá</button>` : '';
+    const printAction = '<button type="button" class="btn" id="print">In</button>';
 
     v.innerHTML = `${D.subnav(subOf(cfg), cfg.route)}
       <div class="bc">${thu && (isNew || o.status === 'moi') ? `<a href="#/${cfg.route}?status=moi">Báo giá</a>` : `<a href="#/${cfg.route}">${cfg.name}</a>`}<span>/</span><b>${isNew ? 'Mới' : esc(o.code)}</b>
@@ -280,18 +293,10 @@
       ${!isNew ? `<div class="doc-top">
         <div class="actbar">
           ${canEdit && next && !(thu && o.approval_state === 'can_duyet') ? `<button class="btn primary" data-to="${next[0]}">${next[1]}</button>` : ''}
-          ${ps && ps.left > 0 && o.status !== 'huy' && (thu || mgr) ? `<button class="btn tint" id="pay">${cfg.payVerb}</button>` : ''}
-          ${!isNew && mgr && overPaid > 0.5 ? `<button class="btn" id="refund" title="${o.status === 'huy' ? 'Đơn đã huỷ nhưng còn tiền đã ' + (thu ? 'thu' : 'trả') : 'Đã ' + (thu ? 'thu' : 'trả') + ' thừa'} ${money(overPaid)}">${thu ? 'Hoàn tiền khách' : 'NCC hoàn tiền'}</button>` : ''}
-          ${thu && canEdit && o.status === 'moi' && o.approval_state !== 'can_duyet' ? `<button type="button" class="btn tint" id="req_post">Đề nghị ghi số</button><span class="seg stg" role="group" aria-label="Giai đoạn">${['bao_gia', 'dam_phan'].map(k => `<button type="button" data-stage="${k}" aria-pressed="${(o.stage || 'bao_gia') === k}">${D.STAGES[k].label}</button>`).join('')}</span>` : ''}
-          ${thu && mgr && o.approval_state === 'can_duyet' ? '<button class="btn primary" id="apv">Duyệt giá</button><button class="btn" id="rej">Từ chối giá</button>' : ''}
-          ${thu && !isFinal && !o.help_reason ? '<button class="btn" id="help">Cần hỗ trợ</button>' : ''}
-          ${thu && mgr && ['dang_giao', 'hoan_tat'].includes(o.status) && !lockedDoc ? '<button class="btn" id="ret">Khách trả hàng</button>' : ''}
-          ${thu && ['dang_giao', 'hoan_tat'].includes(o.status) ? `<a class="btn" href="#/bao-hanh/moi?don=${o.id}">Bảo hành</a>` : ''}
-          ${thu && o.help_reason && (mgr || o.help_to === S.me.id || o.help_by === S.me.id) ? '<button class="btn tint" id="helpok">Đã hỗ trợ xong</button>' : ''}
-          ${canEdit && !isFinal ? '<button class="btn danger" data-to="huy">Huỷ</button>' : ''}
-          ${mgr && isFinal ? `<button class="btn" data-to="${cfg.flow[0]}">Mở lại</button>` : ''}
-          <button type="button" class="btn" id="print">In</button>${thu && !isNew ? '<button type="button" class="btn" id="zalo">Copy Zalo</button>' : ''}
-          ${mgr ? '<button class="btn" id="del">Xoá</button>' : ''}
+          ${thu ? `${actionGroup('Thanh toán', paymentActions)}${actionGroup('Tiến độ', stageActions)}
+            ${actionGroup('Chứng từ', `${printAction}<button type="button" class="btn" id="zalo">Copy Zalo</button>`)}
+            ${['dang_giao', 'hoan_tat'].includes(o.status) ? actionGroup('Sau bán', `${mgr && !lockedDoc ? '<button class="btn" id="ret">Khách trả hàng</button>' : ''}<a class="btn" href="#/bao-hanh/moi?don=${o.id}">Bảo hành</a>`) : ''}
+            ${actionGroup('Quản lý đơn', lifecycleActions + deleteAction)}` : `${paymentActions}${lifecycleActions}${printAction}${deleteAction}`}
         </div>
         <div class="statusbar">${o.status === 'huy' ? `<span class="cur cancel">Đã huỷ${live.lost_reason ? ' · ' + esc(D.LOST[live.lost_reason] || '') : ''}</span>` : thu
           ? (() => { const sk = D.stageOf(live), si = D.STAGE_ORDER.indexOf(sk); return D.STAGE_ORDER.filter(k => k !== 'cho_duyet' || sk === 'cho_duyet').map(k => { const i = D.STAGE_ORDER.indexOf(k); return `<span class="${i < si ? 'done' : i === si ? 'cur' : ''} ${i === si && D.isOverdue(live) ? 'late' : ''}">${D.STAGES[k].label}${i === si && !['thu_du'].includes(k) ? ` · ${D.stageDays(live) < 1 ? 'hôm nay' : num(D.stageDays(live)) + ' ngày'}` : ''}</span>`; }).join(''); })()
@@ -308,8 +313,9 @@
       ${!isNew && !canEdit ? `<p class="small" style="margin:0 0 12px">${isFinal ? 'Chứng từ đã đóng, chỉ Quản lý sửa được.' : 'Chứng từ của người khác, bạn chỉ xem.'}</p>` : ''}
       <form id="of" class="split ${editable ? '' : 'ro'}" novalidate>
         <div class="card split-l doc-sheet ${editable ? '' : 'ro'}">
-          <div class="doc-title"><span class="small">${thu ? (o.status === 'moi' ? 'Báo giá' : 'Đơn bán') : 'Đơn mua'}${!isNew ? ' · ' + D.statusPill(cfg, o.status) + (ps ? ' ' + D.pill(ps.label, ps.c) : '') : ''}</span><h1>${isNew ? 'Mới' : esc(o.code)}</h1></div>
-          ${!isNew && D.barcodeBlock ? D.barcodeBlock(cfg.route, o.id, o.code) : ''}
+          <div class="doc-title"><span class="small">${thu ? (o.status === 'moi' ? 'Báo giá' : 'Đơn bán') : 'Đơn mua'}${!isNew ? ' · ' + D.statusPill(cfg, o.status) + (ps ? ' ' + D.pill(ps.label, ps.c) : '') : ''}</span>
+            ${thu && !isNew ? `<div class="order-code"><h1>${esc(o.code)}</h1>${D.barcodeSvg?.(D.recordCode(cfg.route, o.id, o.code), { height: 25, width: 116, noText: true }) || ''}</div>` : `<h1>${isNew ? 'Mới' : esc(o.code)}</h1>`}</div>
+          ${!thu && !isNew && D.barcodeBlock ? D.barcodeBlock(cfg.route, o.id, o.code) : ''}
           ${!isNew ? `<div class="smart col">
             <div><span class="k">${cfg.paidLabel}</span><b>${money(ps?.paid || 0)}</b></div>
             <div><span class="k">${cfg.leftLabel}</span><b class="${ps?.left > 0 ? 'owe' : ''}">${money(ps?.left || 0)}</b></div>
@@ -434,9 +440,65 @@
     const markDirty = () => { if (!editable || dirty) return; dirty = true; savebar.hidden = false; };
     const lines = $('#lines', v);
     // Tick dòng để làm hàng loạt: đặt số lượng, chiết khấu, nhân bản, gộp, tách, xoá
-    const lt = editable ? D.lineTools({ head: $('.li-head', v), lines, disc: true, addLine: it => addLine(it), read: r => readRow(r), onQty: r => applyRule(r), onChange: () => { markDirty(); calc(); } }) : null;
+    const lt = editable ? D.lineTools({
+      head: $('.li-head', v), lines, disc: !priceDis, addLine: it => addLine(it), read: r => readRow(r),
+      onQty: r => applyRule(r), onDiscount: (r, pct) => editLineCk(r, pct), onChange: () => { markDirty(); calc(); },
+      mergeKey: (r, key, item) => {
+        if (!r.dataset.group) return key;
+        return r.dataset.offMode === 'dong' && Number(r.dataset.off) ? r : `${key}|${item.price_rule}`;
+      },
+      onSplit: (r, q, x) => {
+        if (r.dataset.offMode !== 'dong' || !Number(r.dataset.off)) return readRow(r);
+        const amount = Number(r.dataset.off);
+        const splitAmount = Math.round(amount * x / q);
+        r.dataset.off = String(splitAmount);
+        const item = readRow(r);
+        r.dataset.off = String(amount - splitAmount);
+        return item;
+      }
+    }) : null;
+    const dealerGroup = () => thu && String(S.customers.find(x => x.id === partnerId)?.cust_group || '').trim().toUpperCase();
+    const dealerPolicy = group => Object.hasOwn(D.DEALER_CK, group) ? D.DEALER_CK[group] : null;
+    // Lưu chính sách tại thời điểm bán trong nguồn giá. Giá và CK thực tế vẫn dùng công thức chuẩn của chứng từ.
+    const dealerRule = /^([A-Z0-9]+) · CK1 (\d+(?:\.\d+)?)% · CK2 (\d+(?:\.\d+)?)% · Giảm (\d+)₫\/(đv|dòng) · Niêm yết (\d+)₫$/;
+    const dealerPctText = pct => pct.toFixed(8).replace(/\.?0+$/, '');
+    const ckText = pct => pct ? dealerPctText(D.pctRound(pct)).replace('.', ',') : '';
+    function setDealer(r, group, listPrice, ck1 = dealerPolicy(group)[0]) {
+      const data = r.dataset;
+      data.group = group; data.ck1 = String(ck1); data.listPrice = String(listPrice); data.rule = '';
+      $('.pr', r).value = fmtMoneyInput(Math.round(listPrice * (1 - ck1 / 100)));
+    }
+    function clearDealer(r) {
+      ['group', 'ck1', 'listPrice', 'off', 'offMode'].forEach(key => delete r.dataset[key]);
+    }
+    function activateDealer(r) {
+      const group = dealerGroup(), price = parseMoney($('.pr', r).value);
+      if (!r.dataset.group && r.dataset.pid && !r.dataset.gift && dealerPolicy(group) && price > 0) {
+        // Chỉnh một dòng cũ: giữ nguyên đơn giá sau CK1 đã lưu, khôi phục mức niêm yết tương ứng.
+        const [ck1] = dealerPolicy(group);
+        setDealer(r, group, Math.round(price / (1 - ck1 / 100)), ck1);
+      }
+    }
+    function dealerLine(r) {
+      const { group, ck1, listPrice, off, offMode } = r.dataset;
+      if (!group) return null;
+      const ck2 = ckOf(r), price = parseMoney($('.pr', r).value), qty = parseQty($('.qty', r).value);
+      const amount = Number(off) || 0, perLine = offMode === 'dong';
+      const offEach = perLine ? amount / (qty || 1) : amount;
+      const extra = ck2 + (Number(listPrice) > 0 ? offEach / Number(listPrice) * (100 - ck2) : 0);
+      const cap = dealerPolicy(group)?.[1] ?? 0;
+      const net = (amount ? (Number(listPrice) - offEach) * (1 - Number(ck1) / 100) : price) * (1 - ck2 / 100);
+      const discount = price ? D.pctRound(Math.min(100, Math.max(0, 100 - net / price * 100))) : 0;
+      return { ck2, amount, perLine, cap, discount, invalid: !Number.isFinite(ck2) || ck2 < 0 || extra > cap + 1e-6 || (amount > 0 && !Number(listPrice)),
+        rule: `${group} · CK1 ${ck1}% · CK2 ${dealerPctText(ck2)}% · Giảm ${amount}₫/${perLine ? 'dòng' : 'đv'} · Niêm yết ${listPrice}₫` };
+    }
+    function editLineCk(r, value) {
+      activateDealer(r);
+      if (value !== undefined) $('.ck', r).value = ckText(value);
+      r.dataset.manual = '1'; r.dataset.rule = ''; r.dataset.ckx = ''; delete r.dataset.ckb;
+    }
     const applyRule = r => {
-      if (!thu || r.dataset.manual || !editable) return;
+      if (!thu || r.dataset.group || r.dataset.manual || !editable) return;
       // Bản 9.1: dòng chưa chọn sản phẩm thì chưa điền chiết khấu (tránh hiện sẵn 25% ở dòng trống)
       if (!Number(r.dataset.pid) && !$('.nm', r)?.value.trim()) { setCk(r, 0); r.dataset.rule = ''; return; }
       const rule = D.suggestLineDiscount(partnerId, Number(r.dataset.pid) || null, parseQty($('.qty', r).value), f.order_date.value || today());
@@ -448,6 +510,12 @@
     function setCk(r, pct) { $('.ck', r).value = pct ? D.pctTxt(pct) : ''; r.dataset.ckx = pct ? String(pct) : ''; }
     function ckOf(r) {
       const txt = $('.ck', r).value.trim(), x = r.dataset.ckx;
+      if (r.dataset.group) {
+        if (!txt) return 0;
+        if (!/^-?\d+(?:[.,]\d+)?$/.test(txt)) return NaN;
+        const val = Number(txt.replace(',', '.'));
+        return Number.isFinite(val) && Math.abs(val) <= 100 ? D.pctRound(val) : NaN;
+      }
       const val = x && txt === D.pctTxt(Number(x)) ? Number(x) : parseQty(txt);
       return Math.min(100, Math.max(0, val || 0));
     }
@@ -487,13 +555,29 @@
     D.m2oPartner(f.partner_name, thu ? 'customer' : 'supplier', {
       value: partnerId, allowFree: true,
       onPick: p => {
+        const prev = partnerId;
         partnerId = p ? p.id : null;
         if (p) { const g = thu ? D.custDeliver(p) : { phone: p.phone, address: p.address }; if (g.phone) f.phone.value = g.phone; if (g.address) f.address.value = g.address; }
         if (thu) { fillShip(); if (p) fillBill(p, false); }
         // Bản 8.9: đơn ghi cho người phụ trách khách
         const sp = thu && p && spOfCust(p.id);
         if (sp && f.salesperson_id && f.salesperson_id.value !== sp) { f.salesperson_id.value = sp; f.salesperson_id.dispatchEvent(new Event('change')); }
-        markDirty(); $$('.li', lines).forEach(applyRule); calc();
+        markDirty();
+        $$('.li', lines).forEach(r => {
+          const product = r.dataset.pid && S.products.find(x => x.id === Number(r.dataset.pid));
+          if (thu && prev !== partnerId && product && !r.dataset.gift) {
+            const group = dealerGroup();
+            if (dealerPolicy(group)) {
+              if (!r.dataset.group) setCk(r, 0);
+              setDealer(r, group, Number(cfg.priceOf(product)) || 0);
+            } else if (r.dataset.group) {
+              clearDealer(r); delete r.dataset.manual; setCk(r, 0);
+              $('.pr', r).value = fmtMoneyInput(cfg.priceOf(product));
+            }
+          }
+          applyRule(r);
+        });
+        calc();
         // Bản 9.1 (điện thoại): báo giá mới, chọn khách xong thì sang luôn phần Dòng hàng
         if (p && isNew && $('.split.ph.ph-info', v) && !readItems().some(i => i.product_name)) setTimeout(goLines, 250);
       }
@@ -509,19 +593,27 @@
       if (it.discount || !isNew || it.gift) row.dataset.manual = '1';
       // Nguồn giá đã lưu trên dòng: quy tắc bảng giá / chính sách, hoặc hàng tặng theo khuyến mãi
       const pr0 = String(it.price_rule || '');
+      const savedDealer = thu && dealerRule.exec(pr0);
       if (it.gift || (pr0.startsWith(GIFT) && !Number(it.price))) row.dataset.gift = it.gift || pr0.slice(GIFT.length);
       else if (pr0) row.dataset.rule = pr0;
-      if (it.discount) row.dataset.ckx = String(it.discount);
+      if (it.discount && !savedDealer) row.dataset.ckx = String(it.discount);
       row.innerHTML = `<input class="nm" placeholder="Tên sản phẩm" aria-label="Sản phẩm" value="${esc(it.product_name || '')}" ${dis}>
         <input class="qty money" inputmode="decimal" aria-label="Số lượng" value="${esc(it.qty != null ? String(it.qty).replace('.', ',') : '1')}" ${dis}>
         ${editable ? '<button type="button" class="qbtn qm" aria-label="Bớt 1">−</button><button type="button" class="qbtn qp" aria-label="Thêm 1">+</button>' : ''}
         <span class="cap cap-q">Số lượng</span><span class="cap cap-p">${thu ? 'Đơn giá' : 'Giá nhập'}</span><span class="cap cap-c">% CK</span>
         <input class="pr money" inputmode="numeric" aria-label="Đơn giá" value="${fmtMoneyInput(it.price)}" placeholder="0" ${unitPriceDis}>
-        <input class="ck money qty" inputmode="decimal" aria-label="Chiết khấu phần trăm" value="${it.discount ? esc(D.pctTxt(it.discount)) : ''}" placeholder="% CK" ${priceDis}>
+        <div class="ck-entry"><input class="ck money qty" inputmode="decimal" aria-label="Chiết khấu phần trăm" value="${savedDealer ? esc(ckText(Number(savedDealer[3]))) : it.discount ? esc(D.pctTxt(it.discount)) : ''}" placeholder="% CK" ${priceDis}><span aria-hidden="true" hidden>%</span></div>
         <div class="amt">0 ₫</div>
         ${editable ? '<button type="button" class="icon-btn" aria-label="Xoá dòng">×</button>' : '<span></span>'}
         <div class="hint"></div>`;
       const nm = $('.nm', row), pr = $('.pr', row);
+      if (savedDealer) {
+        const [, group, ck1, , off, mode, list] = savedDealer;
+        setDealer(row, group, Number(list), Number(ck1));
+        row.dataset.off = off; row.dataset.offMode = mode === 'dòng' ? 'dong' : 'cai';
+      } else if (isNew && !it.price_rule && !it.discount && !it.gift && it.product_id && dealerPolicy(dealerGroup())) {
+        setDealer(row, dealerGroup(), Number(it.price) || 0);
+      }
       D.m2oProduct(nm, {
         value: it.product_id, allowFree: true, price: cfg.priceOf,
         // Tìm thêm → tick nhiều sản phẩm → Chọn: sản phẩm đầu vào dòng này, các sản phẩm còn lại thành dòng mới
@@ -531,26 +623,23 @@
           if (p && row.dataset.gk) { row.dataset.pid = p.id; row.dataset.unit = p.unit; pr.value = fmtMoneyInput(0); }
           else if (p) {
             row.dataset.pid = p.id; row.dataset.unit = p.unit;
-            const c = thu && partnerId ? S.customers.find(x => x.id === partnerId) : null;
-            const grpCk = c && D.DEALER_CK?.[c.cust_group];
-            const baseP = cfg.priceOf(p);
-            if (grpCk && grpCk[0] > 0) {
-              pr.value = fmtMoneyInput(Math.round(baseP * (1 - grpCk[0] / 100)));
-              setCk(row, grpCk[1]); row.dataset.rule = `${c.cust_group} (CK1 ${grpCk[0]}% + CK2 ${grpCk[1]}%)`;
-            } else {
-              pr.value = fmtMoneyInput(baseP);
-              if (grpCk) { setCk(row, 0); row.dataset.rule = `${c.cust_group} (giá niêm yết)`; }
-            }
+            const group = dealerGroup(), baseP = Number(cfg.priceOf(p)) || 0;
+            clearDealer(row); setCk(row, 0); row.dataset.rule = '';
+            if (dealerPolicy(group)) setDealer(row, group, baseP);
+            else pr.value = fmtMoneyInput(baseP);
             delete row.dataset.manual; delete row.dataset.gift; delete row.dataset.ckb;
           }
-          else row.dataset.pid = '';
+          else { row.dataset.pid = ''; clearDealer(row); }
           markDirty(); applyRule(row); calc();
         }
       });
       $('.qty', row).addEventListener('input', () => applyRule(row));
       // Nút −/+ số lượng (hiện trên điện thoại): bước 1, không xuống dưới 1
       $$('.qbtn', row).forEach(b => { b.onclick = () => { const q = $('.qty', row); const n = Math.max(1, (parseQty(q.value) || 0) + (b.classList.contains('qp') ? 1 : -1)); q.value = String(n); q.dispatchEvent(new Event('input', { bubbles: true })); }; });
-      $('.ck', row).addEventListener('input', () => { row.dataset.manual = '1'; row.dataset.rule = ''; row.dataset.ckx = ''; delete row.dataset.ckb; });
+      $('.ck', row).addEventListener('input', () => editLineCk(row));
+      pr.addEventListener('input', () => {
+        if (row.dataset.group) row.dataset.listPrice = String(Math.round(parseMoney(pr.value) / (1 - Number(row.dataset.ck1) / 100)));
+      });
       pr.addEventListener('blur', () => { pr.value = fmtMoneyInput(parseMoney(pr.value)); });
       const del = $('.icon-btn', row); if (del) del.onclick = () => { row.remove(); if (!lines.children.length) addLine(); markDirty(); calc(); };
       lt?.decorate(row);
@@ -577,12 +666,26 @@
         markDirty(); calc(); setTimeout(() => $('.nm', nr).focus(), 30); return;
       }
       const price = parseMoney($('.pr', r).value), qty = parseQty($('.qty', r).value) || 1, unit = r.dataset.unit || 'cái';
-      D.sheet({ title: 'Giảm tiền', sub: esc($('.nm', r).value.trim()) + ` · đơn giá ${money(price)} · SL ${num(qty)}`,
-        body: `<label class="field"><span>Số tiền giảm</span><input name="amt" class="money" inputmode="numeric" placeholder="0"></label>
-          <div class="field"><span>Giảm cho</span><select name="per"><option value="cai">Mỗi ${esc(unit)}</option><option value="dong">Cả dòng (${num(qty)} ${esc(unit)})</option></select></div>`,
+      const group = r.dataset.group || dealerGroup();
+      const policy = r.dataset.pid && dealerPolicy(group);
+      const listPrice = Number(r.dataset.listPrice) || (policy ? Math.round(price / (1 - policy[0] / 100)) : price);
+      const dealer = dealerLine(r);
+      D.sheet({ title: 'Giảm tiền', sub: esc($('.nm', r).value.trim()) + ` · ${policy ? 'giá niêm yết' : 'đơn giá'} ${money(listPrice)} · SL ${num(qty)}`,
+        body: `<label class="field"><span>Số tiền giảm</span><input name="amt" class="money" inputmode="numeric" placeholder="0" value="${dealer?.amount ? fmtMoneyInput(dealer.amount) : ''}"></label>
+          <div class="field"><span>Giảm cho</span><select name="per"><option value="cai">Mỗi ${esc(unit)}</option><option value="dong" ${dealer?.perLine ? 'selected' : ''}>Cả dòng (${num(qty)} ${esc(unit)})</option></select></div>
+          ${policy ? `<p class="muted small">Giảm trên giá niêm yết trước. Tổng mức giảm thêm và CK2 tối đa ${num(policy[1])}%. Nhập 0 để bỏ giảm tiền.</p>` : ''}`,
         submit: 'Áp dụng', onOpen: g => D.moneyBlur?.(g),
         onSubmit: async g => {
           const a = parseMoney(g.amt.value), off = g.per.value === 'dong' ? a / qty : a;
+          if (policy) {
+            if (!g.amt.value.trim()) { D.toast('Nhập số tiền giảm', 'bad'); return false; }
+            const ck2 = ckOf(r), extra = ck2 + (off / listPrice) * (100 - ck2);
+            if (a && (!Number.isFinite(extra) || ck2 < 0 || extra > policy[1] + 1e-6)) { D.toast(`Giảm tiền và CK2 tối đa ${num(policy[1])}% cho nhóm ${group}`, 'bad'); return false; }
+            activateDealer(r);
+            r.dataset.off = String(a);
+            r.dataset.offMode = g.per.value;
+            markDirty(); calc(); return true;
+          }
           if (!(a > 0)) { D.toast('Nhập số tiền giảm', 'bad'); return false; }
           if (off > price) { D.toast('Số tiền giảm lớn hơn đơn giá', 'bad'); return false; }
           // Bản 1.1.38 (GY_1226_519): Giảm giá trước, Chiết khấu đi sau: (price - off) * (1 - ck0 / 100)
@@ -595,11 +698,14 @@
     });
     const al = $('#addline', v); if (al) al.onclick = () => { $('.nm', addLine()).focus(); markDirty(); };
 
-    const readRow = r => ({
-      product_id: r.dataset.pid ? Number(r.dataset.pid) : null, product_name: $('.nm', r).value.trim(), unit: r.dataset.unit || '',
-      qty: parseQty($('.qty', r).value), price: parseMoney($('.pr', r).value), discount: ckOf(r),
-      price_rule: r.dataset.gift ? GIFT + r.dataset.gift : (r.dataset.rule || '')
-    });
+    const readRow = r => {
+      const dealer = dealerLine(r);
+      return {
+        product_id: r.dataset.pid ? Number(r.dataset.pid) : null, product_name: $('.nm', r).value.trim(), unit: r.dataset.unit || '',
+        qty: parseQty($('.qty', r).value), price: parseMoney($('.pr', r).value), discount: dealer?.discount ?? ckOf(r),
+        price_rule: r.dataset.gift ? GIFT + r.dataset.gift : dealer?.rule || r.dataset.rule || ''
+      };
+    };
     const readItems = () => $$('.li', lines).map(readRow);
     const orderDiscount = s => (f.dunit.value === 'pct' ? Math.round(s * Math.min(100, parseQty(f.discount.value)) / 100) : parseMoney(f.discount.value));
     const draft = () => {
@@ -617,12 +723,16 @@
     function calc() {
       let list = 0;
       $$('.li', lines).forEach(r => {
-        const i = { qty: parseQty($('.qty', r).value), price: parseMoney($('.pr', r).value), discount: ckOf(r) };
-        list += i.qty * i.price;
+        const i = readRow(r), dealer = dealerLine(r);
+        const ck = $('input.ck', r);
+        $('.ck-entry > span', r).hidden = !ck.value.trim();
+        ck.setAttribute('aria-invalid', String(!!dealer?.invalid));
+        if (i.product_name) list += Math.round(i.qty * i.price);
         $('.amt', r).textContent = money(D.lineAmt(i));
         const pid = Number(r.dataset.pid);
         const p = pid && S.products.find(x => x.id === pid);
-        const ruleTxt = r.dataset.gift ? ` · <span class="pos">Hàng tặng theo "${esc(r.dataset.gift)}"</span>` : r.dataset.rule ? ` · <span class="pos">CK theo "${esc(r.dataset.rule)}"</span>` : '';
+        const dealerTxt = dealer ? ` · <span class="pos">${esc(r.dataset.group)} · CK1 ${num(r.dataset.ck1)}%${dealer.amount ? ' · Giảm ' + money(dealer.amount) + (dealer.perLine ? ' cả dòng' : '/' + esc(r.dataset.unit || 'cái')) : ''}</span>` : '';
+        const ruleTxt = r.dataset.gift ? ` · <span class="pos">Hàng tặng theo "${esc(r.dataset.gift)}"</span>` : dealerTxt || (r.dataset.rule ? ` · <span class="pos">CK theo "${esc(r.dataset.rule)}"</span>` : '');
         const lp = p && partnerId ? lastPrice(pid) : null;
         const lastTxt = lp ? ` · lần trước ${thu ? 'bán khách này' : 'mua NCC này'} <b>${money(D.lineAmt(lp.i) / lp.i.qty)}</b> (${fmtDate(lp.o.order_date)}, ${esc(lp.o.code)})` : '';
         const promo = thu && p && partnerId && i.price > 0 ? D.promoFor(partnerId, pid, i.qty, f.order_date.value || today()) : null;
@@ -641,7 +751,7 @@
       if (dbx) dbx.innerHTML = (isNew || o.status === 'moi') && D.debtBanner ? D.debtBanner(S.customers.find(x => x.id === partnerId), d.total, o.id) : '';
       $('#dhint', v).innerHTML = or && !discTouched ? `Theo "${esc(or.name)}"` : f.dunit.value === 'pct' && d.discount ? `= ${money(d.discount)}` : '';
       const lineDisc = Math.round(list - d.subtotal);
-      $('#tot', v).innerHTML = `${lineDisc ? `<div><span class="muted">Tiền hàng theo giá bán</span><span>${money(list)}</span></div><div><span class="muted">Chiết khấu dòng</span><span>-${money(lineDisc)}</span></div>` : ''}
+      $('#tot', v).innerHTML = `${lineDisc ? `<div><span class="muted">Tiền hàng theo giá bán</span><span>${money(list)}</span></div><div class="line-discount"><span>Chiết khấu dòng</span><span>-${money(lineDisc)}</span></div>` : ''}
         <div><span class="muted">Tạm tính</span><span>${money(d.subtotal)}</span></div>
         ${d.discount ? `<div><span class="muted">Chiết khấu đơn</span><span>-${money(d.discount)}</span></div>` : ''}
         ${d.shipping_fee ? `<div><span class="muted">Phí ship</span><span>${money(d.shipping_fee)}</span></div>` : ''}
@@ -698,6 +808,16 @@
       if (!items.length) { D.toast('Thêm ít nhất 1 dòng hàng', 'bad'); return false; }
       const bad = items.find(i => !i.product_name || !(i.qty > 0));
       if (bad) { D.toast(!bad.product_name ? 'Có dòng chưa nhập tên sản phẩm' : 'Số lượng phải lớn hơn 0', 'bad'); return false; }
+      for (const r of $$('.li', lines)) {
+        const dealer = dealerLine(r);
+        if (!dealer || !$('.nm', r).value.trim()) continue;
+        const ck = $('input.ck', r);
+        if (dealer.invalid) {
+          D.toast(`Giảm tiền và CK2 phải từ 0 đến tối đa ${num(dealer.cap)}% cho nhóm ${r.dataset.group}`, 'bad');
+          ck.focus();
+          return false;
+        }
+      }
       const d = draft();
       if (d.discount > d.subtotal) { D.toast('Chiết khấu đơn lớn hơn tiền hàng', 'bad'); return false; }
       const dep = f.deposit ? parseMoney(f.deposit.value) : 0;
@@ -950,6 +1070,18 @@
     if (b) return docPage(v, cfg, Number(b), params);
     return docList(v, cfg, params);
   };
+  document.addEventListener('click', e => {
+    const group = e.target.closest('.doc-action-group');
+    const action = e.target.closest('.doc-action-menu :is(button,a)');
+    $$('.doc-action-group[open]').forEach(menu => { if (menu !== group || action) menu.open = false; });
+    const trigger = e.target.closest('.doc-action-group > summary');
+    if (trigger) group.classList.toggle('align-right', trigger.getBoundingClientRect().left + 208 > innerWidth);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const group = $('.doc-action-group[open]');
+    if (group) { group.open = false; $('summary', group).focus(); }
+  });
   D.routes['ban-hang'] = router(D.DOCS.order);
   D.routes['don-hang'] = router(D.DOCS.order); // địa chỉ cũ
   D.routes['mua-hang'] = router(D.DOCS.purchase);

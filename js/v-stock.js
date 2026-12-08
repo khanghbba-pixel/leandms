@@ -684,23 +684,76 @@
   }
 
   // ================= Sản phẩm =================
+  const stockMetrics = {
+    qty: { label: 'Tồn', title: 'Tồn theo vị trí', empty: 'Sản phẩm chưa có tồn ở vị trí nào' },
+    pend: { label: 'Đặt trước', title: 'Đơn đặt trước', empty: 'Sản phẩm chưa có đơn đặt trước' },
+    retq: { label: 'Hàng trả', title: 'Phiếu hàng trả', empty: 'Sản phẩm chưa có phiếu hàng trả' }
+  };
+
   function products(v) {
     const mgr = D.isMgr();
     const sold30 = {};
     S.orders.filter(o => D.DOCS.order.counted.includes(o.status) && D.daysSince(o.order_date) < 30).forEach(o => o.items.forEach(i => { if (i.product_id) sold30[i.product_id] = (sold30[i.product_id] || 0) + Number(i.qty); }));
-    const totalsByProduct = docs => {
-      const totals = new Map();
-      for (const doc of docs) for (const { product_id, qty } of doc.items || []) {
-        totals.set(product_id, (totals.get(product_id) || 0) + Number(qty || 0));
+    const docsByProduct = docs => {
+      const index = new Map();
+      for (const doc of docs) {
+        const quantities = new Map();
+        for (const { product_id, qty } of doc.items || []) {
+          if (product_id) quantities.set(product_id, (quantities.get(product_id) || 0) + Number(qty || 0));
+        }
+        for (const [pid, qty] of quantities) {
+          if (!qty) continue;
+          if (!index.has(pid)) index.set(pid, []);
+          index.get(pid).push({ doc, qty });
+        }
       }
-      return totals;
+      return index;
     };
-    const reserved = totalsByProduct(S.orders.filter(o => o.status === 'da_xac_nhan'));
-    const returned = totalsByProduct(S.pickings.filter(k => k.reason === 'tra_hang' && k.status !== 'huy'));
-    const pendOutOf = pid => reserved.get(pid) || 0;
-    const retOf = pid => returned.get(pid) || 0;
+    const reserved = docsByProduct(S.orders.filter(o => o.status === 'da_xac_nhan'));
+    const returned = docsByProduct(S.pickings.filter(k => ['tra_ban', 'tra_hang'].includes(k.reason) && k.status !== 'huy'));
+    const pendOutOf = pid => sum(reserved.get(pid) || [], 'qty');
+    const retOf = pid => sum(returned.get(pid) || [], 'qty');
+    const quantities = { qty: D.calc.qty, pend: pendOutOf, retq: retOf };
+    const metric = (p, key, label = stockMetrics[key].label) => {
+      const qty = quantities[key](p.id);
+      return `<button type="button" class="product-stock-link" data-stock-metric="${key}" data-pid="${esc(p.id)}" aria-haspopup="dialog" aria-label="${stockMetrics[key].label} ${num(qty)}">${label ? `<span>${label}</span> ` : ''}<b class="${qty < 0 ? 'owe' : ''}">${num(qty)}</b></button>`;
+    };
+    const item = (main, qty, sub = '') => `<div class="item"><span class="main"><b>${main}</b>${sub ? `<span>${sub}</span>` : ''}</span><span class="side"><b class="${qty < 0 ? 'owe' : ''}">${num(qty)}</b></span></div>`;
+    const docLink = (href, name) => `<a href="${esc(href)}">${esc(name)}</a>`;
+    const openMetric = (p, key) => {
+      let rows;
+      if (key === 'qty') {
+        const byLocation = new Map();
+        for (const q of D.quants()) {
+          if (q.product_id === p.id) byLocation.set(q.location_id, (byLocation.get(q.location_id) || 0) + q.qty);
+        }
+        rows = [...byLocation].map(([id, qty]) => ({ id, qty: Math.round(qty * 100) / 100 }))
+          .filter(({ qty }) => qty !== 0).sort((a, b) => b.qty - a.qty)
+          .map(({ id, qty }) => item(esc(D.locFull(id)), qty));
+      } else if (key === 'pend') {
+        rows = (reserved.get(p.id) || []).map(({ doc, qty }) =>
+          item(docLink(`#/ban-hang/${doc.id}`, doc.code), qty, esc([doc.partner_name, doc.order_date && fmtDate(doc.order_date)].filter(Boolean).join(' · '))));
+      } else {
+        rows = (returned.get(p.id) || []).map(({ doc, qty }) => {
+          const order = doc.src_type === 'order' && S.orders.find(o => o.id === doc.src_id);
+          const date = doc.pick_date ? fmtDate(doc.pick_date) : '';
+          const status = D.PICK[doc.status]?.label || '';
+          const sub = [esc(date), esc(status), order && docLink(srcHref(doc), `Đơn ${order.code}`)].filter(Boolean).join(' · ');
+          return item(docLink(`#/kho/phieu/${doc.id}`, doc.code), qty, sub);
+        });
+      }
+      const { title, empty } = stockMetrics[key];
+      const sheet = D.sheet({ title, sub: `${esc(p.name)} · ${num(quantities[key](p.id))} ${esc(p.unit || '')}`,
+        body: rows.length ? `<div class="list">${rows.join('')}</div>` : D.empty(empty) });
+      sheet.form.parentElement.classList.add('product-stock-scrim');
+      sheet.form.addEventListener('click', e => {
+        if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && e.target.closest('a[href]')) sheet.close();
+      });
+      $('a[href], [data-close]', sheet.form)?.focus();
+    };
     v.innerHTML = '<div id="lv" class="product-list"></div>';
-    D.listView($('#lv', v), {
+    const list = $('#lv', v);
+    D.listView(list, {
       key: 'products_all', title: 'Sản phẩm',
       model: 'product', resName: p => `[${p.sku}] ${p.name}`,
       massEdit: [
@@ -726,13 +779,17 @@
       defaultOrder: (a, b) => a.name.localeCompare(b.name, 'vi'),
       rowHref: p => `#/san-pham/${p.id}`,
       phoneAmt: 'qty',
+      phoneAmount: p => D.isService(p) ? '' : metric(p, 'qty'),
       phoneTags: p => {
         const st = stockState(p), status = D.pill(st.label, st.c);
         if (D.isService(p)) return status;
         const avail = D.calc.avail(p.id);
-        return `${status}<span>Khả dụng <b class="${avail < 0 ? 'owe' : ''}">${num(avail)}</b></span><span>Hàng trả <b>${num(retOf(p.id))}</b></span><span>Đặt trước <b>${num(pendOutOf(p.id))}</b></span>`;
+        return `${status}<span>Khả dụng <b class="${avail < 0 ? 'owe' : ''}">${num(avail)}</b></span>${metric(p, 'retq')}${metric(p, 'pend')}`;
       },
-      card: p => { const st = stockState(p), q = D.calc.qty(p.id); return `<div class="ct-card">${D.thumb(p.image, p.name, 56, 'ct-av')}<div class="ct-b"><b class="ct-n">${esc(p.name)}</b><span class="small">[${esc(p.sku)}] · ${esc(p.unit)}</span><span class="ct-tags">${D.pill(st.label, st.c)}${p.active ? '' : D.pill('Ngừng bán', 'var(--gray)')}</span><span class="small ct-foot">Giá ${money(p.price)}${D.isService(p) ? ' · dịch vụ' : ` · tồn <b>${num(q)}</b> · khả dụng <b>${num(D.calc.avail(p.id))}</b>`}</span>${!D.isService(p) && locLine(p) ? `<span class="small ct-foot">Còn ở: ${locLine(p)}</span>` : ''}</div></div>`; },
+      card: p => {
+        const st = stockState(p), goods = D.isGoods(p);
+        return `<div class="ct-card">${D.thumb(p.image, p.name, 56, 'ct-av')}<div class="ct-b"><b class="ct-n">${esc(p.name)}</b><span class="small">[${esc(p.sku)}] · ${esc(p.unit)}</span><span class="ct-tags">${D.pill(st.label, st.c)}${p.active ? '' : D.pill('Ngừng bán', 'var(--gray)')}</span><span class="small ct-foot">Giá ${money(p.price)}${goods ? ` · Khả dụng <b>${num(D.calc.avail(p.id))}</b>` : ' · dịch vụ'}</span>${goods ? `<span class="product-stock-metrics">${metric(p, 'qty')}${metric(p, 'retq')}${metric(p, 'pend')}</span>` : ''}</div></div>`;
+      },
       columns: [
         { key: 'sku', label: 'Mã', get: p => p.sku, render: p => `<b>${esc(p.sku)}</b>` },
         { key: 'name', label: 'Tên sản phẩm', get: p => p.name, required: true, render: p => `<span class="who">${D.thumb(p.image, p.name, 28)}<span>${esc(p.name)}</span></span>` },
@@ -744,10 +801,10 @@
         { key: 'unit', label: 'Đơn vị', get: p => p.unit, optional: 'hide' },
         { key: 'price', label: 'Giá bán', get: p => Number(p.price), align: 'r', fmt: money },
         ...(D.canSeeMargin() ? [{ key: 'cost', label: 'Giá vốn', get: p => Number(p.cost), align: 'r', fmt: money, cls: 'muted' }, { key: 'margin', label: 'Biên lãi', get: p => (p.price ? Math.round((p.price - p.cost) / p.price * 1000) / 10 : 0), align: 'r', fmt: n => String(n).replace('.', ',') + '%', optional: 'hide' }] : []),
-        { key: 'qty', label: 'Tồn', get: p => (D.isService(p) ? 0 : D.calc.qty(p.id)), align: 'r', sum: true, fmt: num, render: p => (D.isService(p) ? '<span class="muted">-</span>' : `<b class="${D.calc.qty(p.id) < 0 ? 'owe' : ''}">${num(D.calc.qty(p.id))}</b>`) },
+        { key: 'qty', label: 'Tồn', get: p => (D.isService(p) ? 0 : D.calc.qty(p.id)), align: 'r', sum: true, fmt: num, render: p => (D.isService(p) ? '<span class="muted">-</span>' : metric(p, 'qty', '')) },
         { key: 'avail', label: 'Khả dụng', get: p => (D.isService(p) ? 0 : D.calc.avail(p.id)), align: 'r', fmt: num, render: p => (D.isService(p) ? '<span class="muted">-</span>' : `<b class="${D.calc.avail(p.id) < 0 ? 'owe' : ''}">${num(D.calc.avail(p.id))}</b>`) },
-        { key: 'pend', label: 'Đặt trước', get: p => (D.isService(p) ? 0 : pendOutOf(p.id)), align: 'r', fmt: num, optional: 'hide' },
-        { key: 'retq', label: 'Hàng trả', get: p => (D.isService(p) ? 0 : retOf(p.id)), align: 'r', fmt: num, optional: 'hide' },
+        { key: 'pend', label: 'Đặt trước', get: p => (D.isService(p) ? 0 : pendOutOf(p.id)), align: 'r', fmt: num, optional: 'hide', render: p => D.isService(p) ? '0' : metric(p, 'pend', '') },
+        { key: 'retq', label: 'Hàng trả', get: p => (D.isService(p) ? 0 : retOf(p.id)), align: 'r', fmt: num, optional: 'hide', render: p => D.isService(p) ? '0' : metric(p, 'retq', '') },
         { key: 'locs', label: 'Vị trí còn tồn', get: p => D.calc.locs(p.id).map(x => D.locName(x.location_id) + ' ' + num(x.qty)).join(', '), render: p => (D.isService(p) ? '' : locLine(p)), optional: 'hide', cls: 'clip' },
         { key: 'min', label: 'Tối thiểu', get: p => Number(p.min_qty), align: 'r', fmt: num, cls: 'muted', render: p => (D.isService(p) ? '' : num(p.min_qty)) },
         ...(D.isMgr() ? [{ key: 'value', label: 'Giá trị tồn', get: p => D.calc.value(p, D.calc.qty(p.id)), align: 'r', sum: true, metaSum: true }] : []),
@@ -768,6 +825,12 @@
       ],
       groupBys: [{ key: 'kind', label: 'Loại', get: p => D.PKIND[p.kind] || 'Hàng hoá' }, { key: 'brand', label: 'Brand', get: p => D.brandOf(p)?.name || 'Chưa gắn brand' }, { key: 'cgr', label: 'Danh mục cha', get: p => D.categRootName(p) || 'Chưa có danh mục' }, { key: 'cat', label: 'Danh mục', get: p => D.categName(p) || 'Chưa có danh mục' }, { key: 'state', label: 'Tình trạng tồn', get: p => stockState(p).label }, { key: 'unit', label: 'Đơn vị', get: p => p.unit }, { key: 'active', label: 'Đang bán', get: p => (p.active ? 'Đang bán' : 'Ngừng bán') }],
       pivotRow: 'state', pivotMeasure: 'value'
+    });
+    list.addEventListener('click', e => {
+      const button = e.target.closest('button[data-stock-metric]');
+      if (!button) return;
+      const p = S.products.find(x => x.id === Number(button.dataset.pid));
+      if (p) openMetric(p, button.dataset.stockMetric);
     });
   }
 

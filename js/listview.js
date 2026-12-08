@@ -661,16 +661,17 @@
         const sub = cfg.phoneSub ? cfg.phoneSub(r) || '' : '';
         const line = cfg.phoneLine ? cfg.phoneLine(r) || '' : ''; // dòng rỗng thì không chèn khối trống
         const tags = cfg.phoneTags ? cfg.phoneTags(r) : pills.join('');
+        const amount = cfg.phoneAmount ? cfg.phoneAmount(r) : amt ? `${cfg.phoneAmt ? `<small class="ml-al">${esc(amt.label)}</small>` : ''}<b class="num">${cellHtml(amt, r)}</b>` : '';
         return `<div class="ml-row ${r && r.is_trial ? 'is-trial' : ''} ${cfg.rowClass ? cfg.rowClass(r) : ''}" ${href ? `data-href="${esc(href)}"` : cfg.onRow ? `data-ri="${lastRows.indexOf(r)}"` : ''} tabindex="0" role="${href || cfg.onRow ? 'link' : 'listitem'}">
           <div class="ml-main"><div class="ml-t">${cellHtml(c0, r)}</div>${meta.length ? `<div class="ml-m">${meta.join('<i>·</i>')}</div>` : ''}</div>
-          <div class="ml-side">${amt ? `${cfg.phoneAmt ? `<small class="ml-al">${esc(amt.label)}</small>` : ''}<b class="num">${cellHtml(amt, r)}</b>` : ''}${sub ? `<span class="ml-sub">${sub}</span>` : ''}</div>${tags ? `<div class="ml-tags">${tags}</div>` : ''}${line ? `<div class="ml-line">${line}</div>` : ''}</div>`;
+          <div class="ml-side">${amount}${sub ? `<span class="ml-sub">${sub}</span>` : ''}</div>${tags ? `<div class="ml-tags">${tags}</div>` : ''}${line ? `<div class="ml-line">${line}</div>` : ''}</div>`;
       };
       const body = $('.lv-body', host);
       body.innerHTML = rows.length ? `<div class="ml">${rows.slice(0, lim).map(card).join('')}</div>${rows.length > lim ? `<button type="button" class="btn ml-more" data-more>Xem thêm ${num(Math.min(40, rows.length - lim))} / còn ${num(rows.length - lim)}</button>` : ''}`
         : D.empty('Không có dòng nào', st.filters.length || st.facets.length ? 'Thử bỏ bớt bộ lọc.' : '');
       const more = $('[data-more]', body); if (more) more.onclick = () => { st.phoneLim = lim + 40; render(); };
-      $$('.ml-row[data-href]', body).forEach(c => { c.onclick = e => { if (e.target.closest('a,button,input')) return; savePager(); location.hash = c.dataset.href; }; c.onkeydown = e => { if (e.key === 'Enter') c.click(); }; });
-      $$('.ml-row[data-ri]', body).forEach(c => { c.onclick = e => { if (e.target.closest('a,button,input')) return; cfg.onRow(lastRows[+c.dataset.ri]); }; c.onkeydown = e => { if (e.key === 'Enter') c.click(); }; });
+      $$('.ml-row[data-href]', body).forEach(c => { c.onclick = e => { if (e.target.closest('a,button,input')) return; savePager(); location.hash = c.dataset.href; }; c.onkeydown = e => { if (e.key === 'Enter' && e.target === c) c.click(); }; });
+      $$('.ml-row[data-ri]', body).forEach(c => { c.onclick = e => { if (e.target.closest('a,button,input')) return; cfg.onRow(lastRows[+c.dataset.ri]); }; c.onkeydown = e => { if (e.key === 'Enter' && e.target === c) c.click(); }; });
     }
     // Mở sẵn nhóm đầu tiên (vd tháng gần nhất) để vào danh sách là thấy dữ liệu ngay, không chỉ thấy các dòng nhóm đóng
     const openFirstGroup = rows => {
@@ -941,8 +942,8 @@
         renderPager(rows.length, lim);
         body.innerHTML = `<div class="kb-grid">${rows.slice(st.off, st.off + lim).map(cardHtml).join('') || D.empty('Không có dòng nào', 'Thử bỏ bớt bộ lọc.')}</div>`;
       }
-      $$('.kb-card[data-href]', body).forEach(c => { c.onclick = e => { if (e.target.closest('a,button,input')) return; savePager(); location.hash = c.dataset.href; }; c.onkeydown = e => { if (e.key === 'Enter') c.click(); }; });
-      $$('.kb-card[data-ri]', body).forEach(c => { c.onclick = e => { if (e.target.closest('a,button,input')) return; cfg.onRow(lastRows[+c.dataset.ri]); }; c.onkeydown = e => { if (e.key === 'Enter') c.click(); }; });
+      $$('.kb-card[data-href]', body).forEach(c => { c.onclick = e => { if (e.target.closest('a,button,input')) return; savePager(); location.hash = c.dataset.href; }; c.onkeydown = e => { if (e.key === 'Enter' && e.target === c) c.click(); }; });
+      $$('.kb-card[data-ri]', body).forEach(c => { c.onclick = e => { if (e.target.closest('a,button,input')) return; cfg.onRow(lastRows[+c.dataset.ri]); }; c.onkeydown = e => { if (e.key === 'Enter' && e.target === c) c.click(); }; });
     }
 
     function exportXls(only) {

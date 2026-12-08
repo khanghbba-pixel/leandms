@@ -125,6 +125,9 @@
     user: '<circle cx="12" cy="8.500" r="3.500"/><path d="M5 19.500a7 7 0 0 1 14 0"/>',
     search: '<circle cx="11" cy="11" r="6"/><path d="m15.500 15.500 4 4"/>',
     target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.500"/>',
+    chat: '<path d="M5.5 5h13A2.5 2.5 0 0 1 21 7.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-5 3v-3h-.5A2.5 2.5 0 0 1 3 15.5v-8A2.5 2.5 0 0 1 5.5 5zM7 10h10M7 13h6"/>',
+    sliders: '<path d="M4 6h4m4 0h8M4 12h10m4 0h2M4 18h2m4 0h10M8 3.5v5m10 1v5m-12 1v5"/>',
+    server: '<rect x="4" y="4" width="16" height="6" rx="2"/><rect x="4" y="14" width="16" height="6" rx="2"/><path d="M7 7h.5m-.5 10h.5M12 7h5m-5 10h5"/>',
     qr: '<rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 14h2.5v2.5M14 19.5h6.5M18 17.5v2"/>'
   };
   D.tic = (k, cls = '') => `<svg class="tic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${TI[k]}</svg>`;
@@ -241,13 +244,15 @@
       .slice().sort((a, b) => String(b.order_date).localeCompare(String(a.order_date)) || b.id - a.id).slice(0, 5);
     const day = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric' });
     v.innerHTML = `${D.updCard ? D.updCard() : ''}<div class="home">
-      <div class="home-head"><div><p class="small">${esc(day.charAt(0).toUpperCase() + day.slice(1))}</p><h1>Hi! ${esc(String(S.me.full_name).split(' ').slice(-1)[0])}</h1></div>
-        <div class="home-acts"><a class="home-link" href="landing/" target="_blank" rel="noopener" title="Sản phẩm Yamasu và chính sách tuyển Sales (mở tab mới)">Trang tuyển Sales ↗</a>
-          <a class="home-ic ic-rep" href="#/bao-cao" aria-label="Báo cáo" title="Báo cáo">${D.tic('pie')}</a>
-          <a class="home-ic ic-act" href="#/hoat-dong" aria-label="Hoạt động của tôi${al.due ? `: ${al.due} cần làm` : ''}" title="Hoạt động của tôi">${D.tic('clock')}${al.due ? `<span class="st-n">${al.due}</span>` : ''}</a>
-          <a class="home-ic ic-noti" href="#/hop-thu" aria-label="Thông báo${al.unread ? `: ${al.unread} chưa đọc` : ''}" title="Thông báo">${D.tic('bell')}${al.unread ? `<span class="st-n">${al.unread}</span>` : ''}</a>
-          ${D.profileMenu(true)}</div></div>
-      <div class="home-find"><input type="search" id="home-find" placeholder="Tìm nhanh chức năng, menu (vd Đơn bán, Công nợ, Quét mã...)" autocomplete="off" aria-label="Tìm nhanh chức năng, menu"><div class="home-find-res" id="home-find-res" hidden></div></div>
+      <div class="home-sticky">
+        <div class="home-head"><div><p class="small">${esc(day.charAt(0).toUpperCase() + day.slice(1))}</p><h1>Hi! ${esc(String(S.me.full_name).split(' ').slice(-1)[0])}</h1></div>
+          <div class="home-acts"><a class="home-link" href="landing/" target="_blank" rel="noopener" title="Sản phẩm Yamasu và chính sách tuyển Sales (mở tab mới)">Trang tuyển Sales ↗</a>
+            <a class="home-ic ic-rep" href="#/bao-cao" aria-label="Báo cáo" title="Báo cáo">${D.tic('pie')}</a>
+            <a class="home-ic ic-act" href="#/hoat-dong" aria-label="Hoạt động của tôi${al.due ? `: ${al.due} cần làm` : ''}" title="Hoạt động của tôi">${D.tic('clock')}${al.due ? `<span class="st-n">${al.due}</span>` : ''}</a>
+            <a class="home-ic ic-noti" href="#/hop-thu" aria-label="Thông báo${al.unread ? `: ${al.unread} chưa đọc` : ''}" title="Thông báo">${D.tic('bell')}${al.unread ? `<span class="st-n">${al.unread}</span>` : ''}</a>
+            ${D.profileMenu(true)}</div></div>
+        <div class="home-find"><input type="search" id="home-find" placeholder="Tìm nhanh chức năng, menu (vd Đơn bán, Công nợ, Quét mã...)" autocomplete="off" aria-label="Tìm nhanh chức năng, menu"><div class="home-find-res" id="home-find-res" hidden></div></div>
+      </div>
       <div class="quick">${D.QUICK().map((q, i) => `<button type="button" class="qa${q.on ? ' on' : ''}" data-q="${i}">${D.tic(q.i)}${q.sub ? `<span class="qa-t"><small>${esc(q.sub)}</small><span>${esc(q.t)}</span></span>` : `<span>${esc(q.t)}</span>`}</button>`).join('')}</div>
       ${focusCard()}
       ${monthTiles()}
@@ -419,20 +424,18 @@
   const PIN_DEF = ['viec', 'vieng-tham/chon', 'cong-no', 'cong-no/nhan-vien', 'kho', 'luong-thuong/kpi', 'tuyen-dung', 'tong-quan'];
   const pinKey = () => 'leandms-pins-' + (S.me && S.me.id);
   const getPins = () => { try { const x = JSON.parse(localStorage.getItem(pinKey())); if (Array.isArray(x)) return x; } catch (e) { /* dùng mặc định */ } return PIN_DEF; };
-  // Mục "Tổng quan" / "Tổng hợp" của module nào cũng trùng tên: ghim thì hiện tên module cho dễ phân biệt
-  // Bản 9.1: mục ghim có icon riêng (không dùng chung icon module), vẽ bằng bộ icon nét TI trên nền màu module
-  const LEAF_IC = { 'viec': 'check', 'vieng-tham/chon': 'pin', 'vieng-tham': 'pin', 'luong-thuong/kpi': 'target', 'luong-thuong': 'cash', 'tuyen-dung': 'userplus',
-    'cong-no': 'wallet', 'cong-no/nhan-vien': 'people', 'cong-no/phai-tra': 'out', 'kho': 'box', 'tong-quan': 'chart', 'hoat-dong': 'clock', 'hop-thu': 'mail',
-    'ban-hang/chi-tiet': 'list', 'ban-hang/diem-ket': 'target', 'chiet-khau': 'tag' };
-  const leafIcon = (h, m, size) => (LEAF_IC[h] ? `<svg class="appic" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true" style="color:${m.c}">
-    <rect width="64" height="64" rx="15" fill="currentColor"/><rect width="64" height="32" rx="15" fill="#fff" fill-opacity=".10"/><rect y="16" width="64" height="16" fill="#fff" fill-opacity=".10"/>
-    <g transform="translate(12 12) scale(1.667)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${TI[LEAF_IC[h]]}</g></svg>` : D.appIcon(m.g, m.c, size));
-  D.leafIcon = leafIcon;
+  // Cùng nhóm chức năng dùng chung biểu tượng ở Đã ghim và Ứng dụng.
+  const KH_MOD_ICON = { dash: 'chart', cv: 'check', lh: 'people', ban: 'order', mua: 'cart', kho: 'box',
+    kt: 'wallet', lt: 'cash', bh: 'shield', gy: 'chat', qr: 'qr', cd: 'sliders', ht: 'server' };
+  const KH_TASK_ICON = { 'vieng-tham': 'pin', 'tuyen-dung': 'userplus', 'hop-thu': 'mail', 'chiet-khau': 'tag' };
+  const khIcon = (m, glyph = KH_MOD_ICON[m.k]) => `<span class="kh-icon" style="--kh-icon-color:${m.c}">${D.tic(glyph)}</span>`;
+  // Mục "Tổng quan" / "Tổng hợp" của module nào cũng trùng tên: ghim thì hiện tên module cho dễ phân biệt.
   const PIN_LABEL = { 'ban-hang/chi-tiet': 'Chi tiết đơn', 'ban-hang/diem-ket': 'Điểm kẹt', 'chiet-khau': 'Chiết khấu', 'cong-no': 'Phải thu',
     'cong-no/nhan-vien': 'Nợ theo NV', 'luong-thuong/kpi': 'KPI lương', 'vieng-tham/chon': 'Check-in' };
   const tile = ({ h, t, m }) => {
     const label = PIN_LABEL[h] || (/^Tổng (quan|hợp)$/.test(t) ? m.t : t);
-    return `<a class="kh-it kh-pin" href="#/${esc(h)}" title="${esc(t)}" style="--pin-color:${m.c}"><span class="kh-pin-icon">${D.tic(LEAF_IC[h] || 'list')}</span><span>${esc(label)}</span></a>`;
+    const task = h.split(/[/?]/, 1)[0];
+    return `<a class="kh-it kh-pin" href="#/${esc(h)}" title="${esc(t)}">${khIcon(m, KH_TASK_ICON[task])}<span>${esc(label)}</span></a>`;
   };
   // Bản 9.2 (góp ý anh Hai 06/12): gom báo cáo theo nhóm nghiệp vụ, mở/đóng từng nhóm, nhớ nhóm đang mở
   const REP_GRP = [['ban', 'Bán hàng', ['ban', 'lt', 'lh']], ['kt', 'Kế toán', ['kt']], ['kho', 'Kho vận', ['kho']], ['mua', 'Mua hàng', ['mua']], ['khac', 'Dịch vụ sau bán hàng', ['cv', 'bh', 'dash']]];
@@ -455,7 +458,7 @@
         <div class="kh-grid">${pins.map(tile).join('') || '<p class="muted small">Chưa ghim mục nào.</p>'}</div>
         <button type="button" class="btn kh-edit" data-pin-edit>Tùy chỉnh</button></section>
       <section class="kh-sec"><div class="kh-h"><h2>Ứng dụng</h2></div>
-        <div class="kh-grid">${mods.map(m => `<button type="button" class="kh-it" data-mod="${esc(m.k)}">${D.appIcon(m.g, m.c, 40)}<span>${esc(m.t)}</span></button>`).join('')}</div></section>
+        <div class="kh-grid">${mods.map(m => `<button type="button" class="kh-it" data-mod="${esc(m.k)}">${khIcon(m)}<span>${esc(m.t)}</span></button>`).join('')}</div></section>
       ${reps.length ? `<section class="kh-sec"><div class="kh-h"><h2>Báo cáo</h2></div>
         ${repGroups(reps).map((g, i) => `<details class="kh-grp" data-rg="${esc(g.k)}" ${openRg().includes(g.k) || (!openRg().length && i === 0) ? 'open' : ''}><summary><span>${esc(g.t)}</span><small>${g.l.length}</small>${D.tic('chev', 'chev')}</summary>
           <div class="kh-list">${g.l.map(x => `<a href="#/${esc(x.h)}"><span>${esc(x.t)}</span>${D.tic('chev', 'chev')}</a>`).join('')}</div></details>`).join('')}</section>` : ''}

@@ -262,6 +262,13 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent);padding:0
 .act-menu[hidden]{display:none}
 .act-menu .btn{justify-content:flex-start;width:100%;background:transparent;min-height:44px;border-radius:10px}
 .act-menu .btn:active,.act-menu .btn:hover{background:var(--fill,rgba(120,120,128,.12))}
+.doc-action-group{position:relative}
+.doc-action-group>summary{list-style:none;gap:5px}
+.doc-action-group>summary::-webkit-details-marker{display:none}
+.doc-action-group>summary .chev{width:14px;height:14px}
+.doc-action-group .act-menu{left:0;right:auto}
+.doc-action-group.align-right .act-menu{left:auto;right:0}
+.doc-action-menu .stg{justify-content:center}
 
 /* Biểu mẫu đơn */
 .li-head,.li{display:grid;grid-template-columns:minmax(0,2.2fr) 84px 130px 130px 36px;gap:8px;align-items:center}
@@ -623,6 +630,11 @@ main{overflow-x:clip}
 
 /* ===== Bản 4.0: chiết khấu, hoa hồng ===== */
 .li-head.ck,.li.ck{grid-template-columns:minmax(0,2fr) 70px 120px 70px 120px 36px}
+.ck-entry{position:relative;min-width:0}
+.li.ck .ck-entry>.ck{width:100%;padding-right:23px}
+.ck-entry>span{position:absolute;right:8px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--muted)}
+.totals .line-discount>span{color:var(--bad);font-weight:600}
+@media (max-width:640px){.li.ck .ck-entry{grid-area:ck}}
 @media (max-width:640px){
   .li.ck{grid-template-columns:64px 1fr 64px 36px;grid-template-areas:"name name name del" "qty price ck ck" "amt amt amt amt" "hint hint hint hint"}
   .li.ck .ck{grid-area:ck}
@@ -1252,8 +1264,8 @@ h3{font-size:14.5px}
 .quick .qa:nth-child(4) svg{color:var(--indigo)}
 .quick .qa:nth-child(5) svg{color:var(--orange)}
 .quick .qa:nth-child(6) svg{color:var(--bad)}
-.todo-row.ord{border-radius:10px;padding:10px 12px;margin-bottom:6px;border-left:3px solid #cbd5e1;background:#fff}
-.todo-row.ord:nth-child(even){background:#f8fafc;border-left-color:#64748b}
+.todo-row.ord{border-radius:10px;padding:10px 12px;margin-bottom:6px;background:#fff}
+.todo-row.ord:nth-child(even){background:#f8fafc}
 .page-head h1,.cp-title,.home-head h1{font-size:var(--fs-title);font-weight:600;letter-spacing:-.01em;line-height:1.25}
 .page-head .sub{font-size:var(--fs-sm);max-width:900px}
 .bc{font-size:var(--fs-title);font-weight:400;margin:0 0 10px}
@@ -2053,6 +2065,12 @@ nav.dock a{position:relative}
 .ml-side .pill,.ml-tags .pill{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .product-list .ml-tags{column-gap:clamp(6px,2vw,12px);row-gap:4px;font-size:12px}
 .product-list .ml-tags>span{white-space:nowrap}
+.product-stock-link{border:0;border-radius:6px;padding:3px 4px;background:transparent;color:var(--accent);font:inherit;text-align:inherit;white-space:nowrap;cursor:pointer}
+.product-stock-link:is(:focus-visible,:hover){background:var(--accent-soft);text-decoration:underline}
+.product-list .ml-side .product-stock-link{min-height:36px}
+.product-list .ml-tags .product-stock-link{min-height:30px}
+.product-stock-metrics{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px}
+.scrim.product-stock-scrim{z-index:62}
 /* Điện thoại: đầu trang danh sách như tiêu đề app (tên trang lớn ở trên, nút thao tác hàng dưới), bỏ câu giải thích dài */
 @media (max-width:640px){
   .cp-l{flex-wrap:wrap;row-gap:8px}
@@ -2342,9 +2360,9 @@ fieldset{min-width:0;max-width:100%}
 .kh-it{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:10px 2px;border:0;background:none;border-radius:12px;color:var(--ink);text-decoration:none;font:500 12.5px/1.25 var(--font);text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .kh-it:active{background:var(--fill)}
 .kh-it span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%}
-.kh-pin .kh-pin-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;color:var(--pin-color);background:color-mix(in srgb,var(--pin-color) 11%,var(--surface))}
-.kh-pin .tic{width:24px;height:24px;stroke-width:1.45}
-.kh-pin:focus-visible,.kh-pin:hover{background:var(--fill)}
+.kh-it .kh-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;color:var(--kh-icon-color);background:color-mix(in srgb,var(--kh-icon-color) 11%,var(--surface))}
+.kh-icon .tic{width:24px;height:24px;stroke-width:1.45}
+.kh-it:focus-visible,.kh-it:hover{background:var(--fill)}
 .kh-edit{display:block;width:100%;margin:8px 0 0;min-height:44px}
 .kh-list{border-radius:var(--r-card);background:var(--surface);box-shadow:0 0 0 .5px var(--line);overflow:hidden}
 .kh-list a{display:flex;align-items:center;gap:8px;min-height:50px;padding:10px 16px;border-top:.5px solid var(--line);color:var(--ink);text-decoration:none;font-size:15px}
@@ -2443,7 +2461,10 @@ body.pin-on .ftabs{top:122px}
 @media (max-width:899px){body.kb-open .cust-pin{display:none}body.kb-open.pin-on .ftabs{top:env(safe-area-inset-top)}}
 /* Bản 9.1: ô chọn kỳ Trang chủ dạng thả xuống, chữ to như tiêu đề */
 .mt-sel{appearance:none;-webkit-appearance:none;font:500 16px/1.2 var(--font);color:var(--ink);text-align:center;text-align-last:center;background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;border:1px solid var(--line);border-radius:12px;padding:8px 34px 8px 18px;min-height:40px;cursor:pointer}
-.home-find{position:relative;margin-bottom:12px}
+.home-sticky{position:sticky;top:60px;z-index:12;background:var(--bg);padding-bottom:8px;margin-bottom:4px}
+.home-sticky .home-head{position:relative;top:auto}
+@media (max-width:899px){.home-sticky{top:env(safe-area-inset-top,0px)}}
+.home-find{position:relative}
 .home-find input{width:100%;box-sizing:border-box;padding:10px 14px;border:1px solid color-mix(in srgb,var(--accent) 32%,var(--line));border-radius:12px;background:var(--surface);box-shadow:0 2px 5px var(--glass-shade);color:var(--ink);font:16px/1.3 var(--font)}
 .home-find input:focus{outline:2px solid var(--accent);outline-offset:-1px}
 .home-find-res{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 26px rgba(15,23,42,.12);max-height:300px;overflow:auto;padding:4px}
@@ -2457,7 +2478,10 @@ body.pin-on .ftabs{top:122px}
 .mtiles-range input{border:1px solid var(--line);border-radius:10px;padding:6px 10px;font:16px var(--font);background:var(--surface);color:var(--ink)}
 
 /* Bản 9.1: Danh mục khách hàng, Chính sách công nợ */
-.mst-seg{margin:0 0 12px}
+.mst-seg{margin:0 0 12px;flex-wrap:wrap}
+.mst-seg a{display:inline-flex;align-items:center;min-height:30px;padding:0 12px;border-radius:7px;color:var(--ink);font:500 13px/1 var(--font);white-space:nowrap;text-decoration:none}
+.mst-seg a:is(:hover,:focus-visible){background:var(--accent-soft);color:var(--accent)}
+@media (max-width:480px){.mst-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.mst-seg a{justify-content:center}}
 .dp-form h2{margin-top:0}
 .dp-mode{border:1px solid var(--line);border-radius:12px;padding:6px 14px 8px;margin:14px 0}
 .dp-mode legend{font-size:13px;color:var(--muted);padding:0 6px}
@@ -2611,6 +2635,9 @@ body.nocost .gm{display:none!important}
 .bc-id small{font-size:11.5px;color:var(--muted)}
 .bc-id b{font-size:14px;font-variant-numeric:tabular-nums}
 .bc-svg{display:block;max-width:100%;height:auto}
+.order-code{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:2px 0 12px}
+.split-l .doc-title .order-code h1{margin:0}
+.order-code .bc-svg{width:116px;max-width:46%;flex:none}
 .pr-doc .bc-svg{margin:4px 0 0 auto}
 .scan-wrap{display:grid;gap:10px}
 .scan-cam{position:relative;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4/3;max-height:280px}
@@ -2736,7 +2763,7 @@ tr.dr.is-trial>td:nth-child(2)::before,.ml-row.is-trial .ml-t::before,.kb-card.i
 .msub{display:none}
 @media (max-width:899px){
   .msub:not([hidden]){display:block;position:sticky;top:0;z-index:25;padding:calc(6px + env(safe-area-inset-top)) 0 6px;background:var(--bg)}
-  .msub:not([hidden])+main .sales-list .lv>.cp{top:calc(50px + env(safe-area-inset-top))}
+  .msub:not([hidden])+main :is(.sales-list,.product-list) .lv>.cp{top:calc(50px + env(safe-area-inset-top))}
   .msub-in{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:0 16px}
   .msub-in::-webkit-scrollbar{display:none}
   .msub a,.msub-more{flex:none;display:inline-flex;align-items:center;gap:2px;min-height:38px;padding:0 14px;border-radius:999px;border:0;background:var(--surface);box-shadow:0 0 0 .5px var(--line);color:var(--ink);text-decoration:none;font:500 14.5px/1 var(--font);white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}

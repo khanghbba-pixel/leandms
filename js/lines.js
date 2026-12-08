@@ -35,7 +35,10 @@
       }) },
       ...(o.disc ? [{ k: 'ck', t: 'Đặt CK %', run: ps => askNum('Đặt chiết khấu dòng', `Áp cho ${ps.length} dòng đã chọn. Để 0 để bỏ chiết khấu.`, 'Chiết khấu %', fq(D.parseQty($('.ck', ps[0]).value) || 0), x => {
         if (x > 100) { D.toast('Chiết khấu tối đa 100%', 'bad'); return false; }
-        ps.forEach(r => { $('.ck', r).value = x ? fq(x) : ''; r.dataset.manual = '1'; r.dataset.rule = ''; r.dataset.ckx = ''; }); done(`Đã đặt chiết khấu ${fq(x)}% cho ${ps.length} dòng`);
+        ps.forEach(r => {
+          if (o.onDiscount) o.onDiscount(r, x);
+          else { $('.ck', r).value = x ? fq(x) : ''; r.dataset.manual = '1'; r.dataset.rule = ''; r.dataset.ckx = ''; }
+        }); done(`Đã đặt chiết khấu ${fq(x)}% cho ${ps.length} dòng`);
       }) }] : []),
       { k: 'dup', t: 'Nhân bản', run: ps => {
         ps.forEach(r => { const nr = o.addLine(o.read(r)); r.after(nr); });
@@ -45,7 +48,7 @@
         // Gộp dòng cùng sản phẩm, cùng giá, cùng chiết khấu: cộng số lượng vào dòng đầu
         const keyOf = it => [it.product_id || 'n:' + (it.product_name || '').trim().toLowerCase(), it.price ?? it.unit_cost ?? '', it.discount || 0].join('|');
         const groups = new Map();
-        ps.forEach(r => { const it = o.read(r); if (!it.product_id && !(it.product_name || '').trim()) return; const k = keyOf(it); (groups.get(k) || groups.set(k, []).get(k)).push(r); });
+        ps.forEach(r => { const it = o.read(r); if (!it.product_id && !(it.product_name || '').trim()) return; const baseKey = keyOf(it), k = o.mergeKey?.(r, baseKey, it) || baseKey; (groups.get(k) || groups.set(k, []).get(k)).push(r); });
         let n = 0;
         groups.forEach(g => { if (g.length < 2) return; const tot = g.reduce((s, r) => s + qtyOf(r), 0); $('.qty', g[0]).value = fq(tot); o.onQty?.(g[0]); g.slice(1).forEach(r => { r.remove(); n++; }); });
         if (!n) return D.toast('Các dòng đã chọn không có sản phẩm trùng (cùng giá, cùng chiết khấu) để gộp', 'bad');
@@ -58,7 +61,7 @@
         askNum('Tách dòng', `Dòng hiện có ${fq(q)}. Nhập số lượng chuyển sang dòng mới, phần còn lại giữ ở dòng cũ.`, 'Số lượng dòng mới', fq(Math.floor(q / 2)), x => {
           if (!(x > 0 && x < q)) { D.toast(`Nhập số lớn hơn 0 và nhỏ hơn ${fq(q)}`, 'bad'); return false; }
           $('.qty', r).value = fq(q - x); o.onQty?.(r);
-          const nr = o.addLine({ ...o.read(r), qty: x }); r.after(nr); o.onQty?.(nr);
+          const nr = o.addLine({ ...(o.onSplit ? o.onSplit(r, q, x) : o.read(r)), qty: x }); r.after(nr); o.onQty?.(nr);
           done(`Đã tách thành ${fq(q - x)} và ${fq(x)}`);
         });
       } },
