@@ -485,6 +485,7 @@
     const keep = (list, v) => (v && !list.includes(v) ? [v, ...list] : list);
     const defPl = S.pricelists.find(x => x.is_default);
     return [
+      { type: 'sec', key: '_lh', label: 'Liên hệ và phụ trách' },
       { key: 'phone', label: 'Điện thoại', type: 'tel', req: true },
       { key: 'contact_name', label: 'Người liên hệ', placeholder: 'Chủ cửa hàng, người đặt hàng' },
       { key: 'salesperson_id', label: 'Nhân viên phụ trách', type: 'select', ro: !D.isMgr(), options: [['', 'Chưa giao'], ...D.ownerOptions(p?.salesperson_id)] },
@@ -527,6 +528,7 @@
 
   function partnerForm(host, pc, p, actions, extra = {}) {
     const isNew = !p;
+    host.classList.toggle('customer-detail', pc.kind === 'customer' && !isNew);
     D.recordForm(host, {
       crumbs: [[`#/${pc.route}`, pc.title]], titleKey: 'name', titleLabel: pc.kind === 'customer' ? 'Tên khách hàng' : 'Tên nhà cung cấp',
       record: pc.kind === 'customer' ? { ...(p || { salesperson_id: S.me.id }), _goal: p ? D.custYearGoal(p.id) ?? '' : '', _lastyr: p ? lastYearRev(p.id) : 0 } : p || {}, isNew, editable: true, actions, ...extra,

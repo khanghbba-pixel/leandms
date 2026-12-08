@@ -186,7 +186,7 @@
     D.sheet({
       title: mod ? mod.t : 'Ứng dụng',
       body: `<div class="msheet">${mod ? mod.menu.map(i => i.ch ? `<h3>${esc(i.t)}</h3>${i.ch.map(c => `<a href="#/${c.h}">${esc(c.t)}</a>`).join('')}` : `<a href="#/${i.h}">${esc(i.t)}</a>`).join('') + '<h3>Ứng dụng khác</h3>' : ''}
-        <div class="msheet-apps">${D.MODULES().filter(m => !mod || m.k !== mod.k).map(m => `<a href="#/${m.home}">${D.appIcon(m.g, m.c, 40)}<span>${esc(m.t)}</span></a>`).join('')}</div>
+        <div class="msheet-apps">${D.MODULES().filter(m => !mod || m.k !== mod.k).map(m => `<a href="#/${m.home}">${khIcon(m)}<span>${esc(m.t)}</span></a>`).join('')}</div>
         <h3>Khác</h3><a href="#/hoat-dong">Hoạt động của tôi</a><a href="#/hop-thu">Thông báo, hộp thư</a><a href="landing/" target="_blank" rel="noopener">Trang tuyển Sales và sản phẩm</a><a href="#/tai-khoan">Tài khoản của tôi</a></div>`
     });
     $$('#modal .msheet a').forEach(a => a.addEventListener('click', () => { $('#modal').innerHTML = ''; }));

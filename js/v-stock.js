@@ -714,11 +714,18 @@
     const pendOutOf = pid => sum(reserved.get(pid) || [], 'qty');
     const retOf = pid => sum(returned.get(pid) || [], 'qty');
     const quantities = { qty: D.calc.qty, pend: pendOutOf, retq: retOf };
-    const metric = (p, key, label = stockMetrics[key].label) => {
+    const metric = (p, key, label = stockMetrics[key].label, stacked = false) => {
       const qty = quantities[key](p.id);
-      return `<button type="button" class="product-stock-link" data-stock-metric="${key}" data-pid="${esc(p.id)}" aria-haspopup="dialog" aria-label="${stockMetrics[key].label} ${num(qty)}">${label ? `<span>${label}</span> ` : ''}<b class="${qty < 0 ? 'owe' : ''}">${num(qty)}</b></button>`;
+      return `<button type="button" class="product-stock-link${stacked ? ' product-stock-stack' : ''}" data-stock-metric="${key}" data-pid="${esc(p.id)}" aria-haspopup="dialog" aria-label="${stockMetrics[key].label} ${num(qty)}">${label ? `<span>${label}</span> ` : ''}<b class="${key === 'qty' ? 'stock-number' : ''}${qty < 0 ? ' stock-negative' : ''}">${num(qty)}</b></button>`;
     };
-    const item = (main, qty, sub = '') => `<div class="item"><span class="main"><b>${main}</b>${sub ? `<span>${sub}</span>` : ''}</span><span class="side"><b class="${qty < 0 ? 'owe' : ''}">${num(qty)}</b></span></div>`;
+    const item = (main, qty, sub = '') => `<div class="item"><span class="main"><b>${main}</b>${sub ? `<span>${sub}</span>` : ''}</span><span class="side"><b class="stock-number${qty < 0 ? ' stock-negative' : ''}">${num(qty)}</b></span></div>`;
+    const stockLocationLabel = id => {
+      const loc = S.locations.find(l => l.id === id);
+      if (!loc) return D.locFull(id);
+      const code = loc.code.split('/').filter(part => part.trim().toUpperCase() !== 'NTK').join('/');
+      const name = loc.name.replace(/\bNTK\b/gi, '').replace(/\s+/g, ' ').trim().replace(/^\s*[-–·]\s*|\s*[-–·]\s*$/g, '');
+      return [code, name].filter(Boolean).join(' · ') || 'Kho';
+    };
     const docLink = (href, name) => `<a href="${esc(href)}">${esc(name)}</a>`;
     const openMetric = (p, key) => {
       let rows;
@@ -729,7 +736,7 @@
         }
         rows = [...byLocation].map(([id, qty]) => ({ id, qty: Math.round(qty * 100) / 100 }))
           .filter(({ qty }) => qty !== 0).sort((a, b) => b.qty - a.qty)
-          .map(({ id, qty }) => item(esc(D.locFull(id)), qty));
+          .map(({ id, qty }) => item(esc(stockLocationLabel(id)), qty));
       } else if (key === 'pend') {
         rows = (reserved.get(p.id) || []).map(({ doc, qty }) =>
           item(docLink(`#/ban-hang/${doc.id}`, doc.code), qty, esc([doc.partner_name, doc.order_date && fmtDate(doc.order_date)].filter(Boolean).join(' · '))));
@@ -779,7 +786,7 @@
       defaultOrder: (a, b) => a.name.localeCompare(b.name, 'vi'),
       rowHref: p => `#/san-pham/${p.id}`,
       phoneAmt: 'qty',
-      phoneAmount: p => D.isService(p) ? '' : metric(p, 'qty'),
+      phoneAmount: p => D.isService(p) ? '' : metric(p, 'qty', 'Tồn', true),
       phoneTags: p => {
         const st = stockState(p), status = D.pill(st.label, st.c);
         if (D.isService(p)) return status;
@@ -788,11 +795,11 @@
       },
       card: p => {
         const st = stockState(p), goods = D.isGoods(p);
-        return `<div class="ct-card">${D.thumb(p.image, p.name, 56, 'ct-av')}<div class="ct-b"><b class="ct-n">${esc(p.name)}</b><span class="small">[${esc(p.sku)}] · ${esc(p.unit)}</span><span class="ct-tags">${D.pill(st.label, st.c)}${p.active ? '' : D.pill('Ngừng bán', 'var(--gray)')}</span><span class="small ct-foot">Giá ${money(p.price)}${goods ? ` · Khả dụng <b>${num(D.calc.avail(p.id))}</b>` : ' · dịch vụ'}</span>${goods ? `<span class="product-stock-metrics">${metric(p, 'qty')}${metric(p, 'retq')}${metric(p, 'pend')}</span>` : ''}</div></div>`;
+        return `<div class="ct-card">${p.image ? D.thumb(p.image, p.name, 56, 'ct-av') : ''}<div class="ct-b"><b class="ct-n">${esc(p.name)}</b><span class="small">[${esc(p.sku)}] · ${esc(p.unit)}</span><span class="ct-tags">${D.pill(st.label, st.c)}${p.active ? '' : D.pill('Ngừng bán', 'var(--gray)')}</span><span class="small ct-foot">Giá ${money(p.price)}${goods ? ` · Khả dụng <b>${num(D.calc.avail(p.id))}</b>` : ' · dịch vụ'}</span>${goods ? `<span class="product-stock-metrics">${metric(p, 'qty')}${metric(p, 'retq')}${metric(p, 'pend')}</span>` : ''}</div></div>`;
       },
       columns: [
         { key: 'sku', label: 'Mã', get: p => p.sku, render: p => `<b>${esc(p.sku)}</b>` },
-        { key: 'name', label: 'Tên sản phẩm', get: p => p.name, required: true, render: p => `<span class="who">${D.thumb(p.image, p.name, 28)}<span>${esc(p.name)}</span></span>` },
+        { key: 'name', label: 'Tên sản phẩm', get: p => p.name, required: true, render: p => `<span class="who">${p.image ? D.thumb(p.image, p.name, 28) : ''}<span>${esc(p.name)}</span></span>` },
         { key: 'kind', label: 'Loại', get: p => D.PKIND[p.kind] || 'Hàng hoá', optional: 'hide' },
         { key: 'brand', label: 'Brand', get: p => D.brandOf(p)?.name || '' },
         { key: 'cat', label: 'Danh mục', get: p => D.categName(p), cls: 'clip' },

@@ -110,18 +110,18 @@
   });
 
   // ================= Cần hỗ trợ: tạo hoạt động cho người hỗ trợ, gắn cờ trên đơn =================
-  D.helpSheet = o => {
+  D.helpSheet = (o, copy = {}) => {
     const mgrs = S.profiles.filter(p => p.active && p.id !== S.me.id);
     D.sheet({
-      title: `Cần hỗ trợ: ${o.code}`,
-      sub: 'Báo đang vướng ở đâu. App tạo việc cho người hỗ trợ, đơn gắn cờ đỏ trên bảng giai đoạn cho tới khi xử lý xong.',
+      title: copy.title ? `${copy.title} ${o.code}` : `Cần hỗ trợ: ${o.code}`,
+      sub: copy.sub || 'Báo đang vướng ở đâu. App tạo việc cho người hỗ trợ, đơn gắn cờ đỏ trên bảng giai đoạn cho tới khi xử lý xong.',
       body: `<div class="form-grid" style="grid-template-columns:1fr">
-        <label class="field"><span>Đang vướng</span><select name="reason">${Object.entries(D.HELP).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
-        <label class="field"><span>Nhờ ai</span><select name="to">${mgrs.sort((a, b) => (b.role === 'quan_ly') - (a.role === 'quan_ly')).map(p => `<option value="${esc(p.id)}">${esc(p.full_name)}${p.role === 'quan_ly' ? ' (Quản lý)' : ''}</option>`).join('')}</select></label>
+        <label class="field"><span>${copy.reason || 'Đang vướng'}</span><select name="reason">${Object.entries(D.HELP).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
+        <label class="field"><span>${copy.to || 'Nhờ ai'}</span><select name="to">${mgrs.sort((a, b) => (b.role === 'quan_ly') - (a.role === 'quan_ly')).map(p => `<option value="${esc(p.id)}">${esc(p.full_name)}${p.role === 'quan_ly' ? ' (Quản lý)' : ''}</option>`).join('')}</select></label>
         <label class="field"><span>Mô tả ngắn</span><textarea name="note" rows="3" placeholder="Khách xin giá 25% thay vì 20%, hẹn trả lời trước 5h chiều"></textarea></label></div>`,
-      submit: 'Gửi yêu cầu',
+      submit: copy.submit || 'Gửi yêu cầu',
       onSubmit: async form => {
-        const ok = await D.attempt(() => D.Store.requestHelp(o.id, { reason: form.reason.value, to: form.to.value, note: form.note.value.trim() }), 'Đã gửi yêu cầu hỗ trợ');
+        const ok = await D.attempt(() => D.Store.requestHelp(o.id, { reason: form.reason.value, to: form.to.value, note: form.note.value.trim() }), copy.submit ? 'Đã gửi đề xuất' : 'Đã gửi yêu cầu hỗ trợ');
         if (ok) { await D.refresh(true); D.route(); }
         return ok;
       }

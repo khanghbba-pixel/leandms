@@ -20,7 +20,7 @@
     const ageOf = p => { const a = R(p).aging; return R(p).balance <= 0 ? 'Hết nợ' : a[3] ? D.AGING[3] : a[2] ? D.AGING[2] : a[1] ? D.AGING[1] : D.AGING[0]; };
     v.innerHTML = `${D.subnav(D.SUB.no, cust ? 'cong-no' : 'cong-no/phai-tra')}
       <div class="page-head"><div><h1>${cust ? 'Phải thu khách hàng' : 'Phải trả nhà cung cấp'}</h1><p class="sub">${cust ? 'Nợ phát sinh khi báo giá được xác nhận thành đơn bán, giảm khi lập phiếu thu. Tuổi nợ tính từ ngày đơn, tiền thu trừ vào đơn cũ nhất trước.' : 'Nợ phát sinh khi nhận hàng vào kho, giảm khi lập phiếu chi.'}</p></div></div>
-      <div id="lv"></div>`;
+      <div id="lv"${cust ? ' class="receivables-list"' : ''}></div>`;
     D.listView($('#lv', v), {
       key: 'aging-' + kind, title: cust ? 'Phải thu' : 'Phải trả',
       actions: canPay ? `<button type="button" class="btn primary" data-newpay>${cust ? 'Phiếu thu' : 'Phiếu chi'}</button>` : '',

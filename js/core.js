@@ -782,7 +782,8 @@
     const s = document.createElement('script');
     // Bản 7.0: SheetJS 0.20.3 tự lưu trong repo (0.18.5 trên cdnjs có lỗi khi đọc file Excel độc: CVE-2023-30533, CVE-2024-22363; cdnjs không có bản mới)
     s.src = 'js/vendor/xlsx-0.20.3.full.min.js';
-    s.integrity = 'sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT';
+    // WebKit không nạp script file:// có integrity; bản web vẫn kiểm hash của thư viện.
+    if (location.protocol !== 'file:') s.integrity = 'sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT';
     s.onload = () => ok(); s.onerror = () => { xlsxP = null; fail(new Error('Không tải được thư viện Excel')); };
     document.head.append(s);
   }));

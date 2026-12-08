@@ -270,17 +270,25 @@
     const commLines = thu ? (isNew ? defaultCommLines() : (mgr ? comms : comms.filter(l => l.profile_id === S.me.id))) : [];
     const partners = S[cfg.partnersKey];
     const maxDisc = D.maxStaffDiscount();
-    const stockWarn = thu && !isNew && ['moi', 'da_xac_nhan'].includes(o.status)
-      ? o.items.filter(i => i.product_id && D.calc.qty(i.product_id) < i.qty).map(i => `${i.product_name} (tồn ${num(D.calc.qty(i.product_id))}, cần ${num(i.qty)})`) : [];
-    const actionGroup = (label, contents) => contents.trim() ? `<details class="doc-action-group">
-      <summary class="btn">${label}${D.icon('down', 'chev')}</summary><div class="act-menu doc-action-menu">${contents}</div></details>` : '';
-    const stageActions = `${canEdit && o.status === 'moi' && o.approval_state !== 'can_duyet' ? `<button type="button" class="btn tint" id="req_post">Đề nghị ghi số</button>
-      <span class="seg stg" role="group" aria-label="Giai đoạn">${['bao_gia', 'dam_phan'].map(k => `<button type="button" data-stage="${k}" aria-pressed="${(o.stage || 'bao_gia') === k}">${D.STAGES[k].label}</button>`).join('')}</span>` : ''}
-      ${mgr && o.approval_state === 'can_duyet' ? '<button class="btn primary" id="apv">Duyệt giá</button><button class="btn" id="rej">Từ chối giá</button>' : ''}
-      ${!isFinal && !o.help_reason ? '<button class="btn" id="help">Cần hỗ trợ</button>' : ''}
-      ${o.help_reason && (mgr || o.help_to === S.me.id || o.help_by === S.me.id) ? '<button class="btn tint" id="helpok">Đã hỗ trợ xong</button>' : ''}`;
-    const paymentActions = `${ps && ps.left > 0 && o.status !== 'huy' && (thu || mgr) ? `<button class="btn tint" id="pay">${cfg.payVerb}</button>` : ''}
-      ${mgr && overPaid > 0.5 ? `<button class="btn" id="refund" title="${o.status === 'huy' ? 'Đơn đã huỷ nhưng còn tiền đã ' + (thu ? 'thu' : 'trả') : 'Đã ' + (thu ? 'thu' : 'trả') + ' thừa'} ${money(overPaid)}">${thu ? 'Hoàn tiền khách' : 'NCC hoàn tiền'}</button>` : ''}`;
+    const stockShortages = items => items.filter(i => i.product_id && D.calc.qty(i.product_id) < i.qty)
+      .map(i => `${i.product_name} (tồn ${num(D.calc.qty(i.product_id))}, cần ${num(i.qty)})`);
+    const warning = (label, body, tone = 'warn') => body ? `<details class="order-warning ${tone}">
+      <summary>${D.icon('alert')}<span>${label}</span>${D.icon('down', 'chev')}</summary><div class="order-warning-text">${body}</div></details>` : '';
+    const actionGroup = (label, contents, primary = false) => contents.trim() ? `<details class="doc-action-group">
+      <summary class="btn${primary ? ' primary' : ''}">${label}${D.icon('down', 'chev')}</summary><div class="act-menu doc-action-menu">${contents}</div></details>` : '';
+    const canCollect = ps && ps.left > 0 && o.status !== 'huy' && (mgr || (thu && (o.created_by === S.me.id || o.salesperson_id === S.me.id)));
+    const collectAction = canCollect ? `<button type="button" class="btn" id="pay">${thu ? 'Lập phiếu thu' : cfg.payVerb}</button>` : '';
+    const refundAction = mgr && overPaid > 0.5 ? `<button type="button" class="btn" id="refund" title="${o.status === 'huy' ? 'Đơn đã huỷ nhưng còn tiền đã ' + (thu ? 'thu' : 'trả') : 'Đã ' + (thu ? 'thu' : 'trả') + ' thừa'} ${money(overPaid)}">${thu ? 'Hoàn tiền khách' : 'NCC hoàn tiền'}</button>` : '';
+    const canPropose = !isFinal && (canEdit || o.salesperson_id === S.me.id);
+    const draftActions = `${canPropose && !o.help_reason ? '<button type="button" class="btn" id="help">Đề xuất</button>' : ''}
+      ${o.help_reason && (mgr || o.help_to === S.me.id || o.help_by === S.me.id) ? '<button type="button" class="btn" id="helpok">Đã xử lý đề xuất</button>' : ''}
+      ${collectAction}
+      ${canEdit && o.status === 'moi' && o.approval_state !== 'can_duyet' ? '<button type="button" class="btn" id="req_post">Đề nghị ghi số</button>' : ''}`;
+    const awaitingApproval = o.approval_state === 'can_duyet';
+    const recordingDeclined = o.approval_state === 'tu_choi' && /^(Yêu cầu sửa đơn|Từ chối ghi số): /.test(o.approval_note);
+    const recordingActions = thu && o.status === 'moi' && canEdit && !recordingDeclined && (!awaitingApproval || mgr) ? `
+      <button type="button" class="btn" ${awaitingApproval ? 'id="apv"' : 'data-to="da_xac_nhan"'}>Đồng ý ghi số</button>
+      ${mgr && awaitingApproval ? '<button type="button" class="btn" id="rej">Từ chối ghi số</button><button type="button" class="btn" id="revise">Sửa lại đơn ghi số</button>' : ''}` : '';
     const lifecycleActions = `${canEdit && !isFinal ? '<button class="btn danger" data-to="huy">Huỷ</button>' : ''}
       ${mgr && isFinal ? `<button class="btn" data-to="${cfg.flow[0]}">Mở lại</button>` : ''}`;
     const deleteAction = mgr ? `<button class="btn${thu ? ' danger' : ''}" id="del">Xoá</button>` : '';
@@ -291,24 +299,23 @@
         <span class="savebar" ${isNew ? '' : 'hidden'}><span class="sb-tot"><span class="small">Tổng tiền</span><b class="num"></b></span><button type="button" class="btn sm primary" id="save">${thu && (isNew || o.status === 'moi') ? 'Lưu nháp' : 'Lưu'}</button><button type="button" class="btn sm" id="discard">${isNew ? 'Huỷ bỏ' : 'Bỏ thay đổi'}</button><span class="small muted">${isNew ? 'Chưa lưu' : 'Có thay đổi chưa lưu'}</span></span></div>
       ${D.trialRealNote?.(isNew ? null : o, thu ? 'đơn bán' : 'đơn mua') || ''}
       ${!isNew ? `<div class="doc-top">
-        <div class="actbar">
-          ${canEdit && next && !(thu && o.approval_state === 'can_duyet') ? `<button class="btn primary" data-to="${next[0]}">${next[1]}</button>` : ''}
-          ${thu ? `${actionGroup('Thanh toán', paymentActions)}${actionGroup('Tiến độ', stageActions)}
-            ${actionGroup('Chứng từ', `${printAction}<button type="button" class="btn" id="zalo">Copy Zalo</button>`)}
+        <div class="actbar${thu ? ' order-actions' : ''}">
+          ${canEdit && next && !(thu && o.status === 'moi') ? `<button class="btn primary" data-to="${next[0]}">${next[1]}</button>` : ''}
+          ${thu ? `${actionGroup('Xác nhận đơn', recordingActions, true)}${actionGroup('Đơn nháp', draftActions)}
+            ${actionGroup('Chứng từ', '<button type="button" class="btn" id="zalo">Copy Zalo</button>')}
             ${['dang_giao', 'hoan_tat'].includes(o.status) ? actionGroup('Sau bán', `${mgr && !lockedDoc ? '<button class="btn" id="ret">Khách trả hàng</button>' : ''}<a class="btn" href="#/bao-hanh/moi?don=${o.id}">Bảo hành</a>`) : ''}
-            ${actionGroup('Quản lý đơn', lifecycleActions + deleteAction)}` : `${paymentActions}${lifecycleActions}${printAction}${deleteAction}`}
+            ${actionGroup('Quản lý đơn', '<button type="button" class="btn" id="print">In đơn</button><button type="button" class="btn" id="pdf">Xuất file PDF</button>' + refundAction + lifecycleActions + deleteAction)}` : `${collectAction}${refundAction}${lifecycleActions}${printAction}${deleteAction}`}
         </div>
         <div class="statusbar">${o.status === 'huy' ? `<span class="cur cancel">Đã huỷ${live.lost_reason ? ' · ' + esc(D.LOST[live.lost_reason] || '') : ''}</span>` : thu
           ? (() => { const sk = D.stageOf(live), si = D.STAGE_ORDER.indexOf(sk); return D.STAGE_ORDER.filter(k => k !== 'cho_duyet' || sk === 'cho_duyet').map(k => { const i = D.STAGE_ORDER.indexOf(k); return `<span class="${i < si ? 'done' : i === si ? 'cur' : ''} ${i === si && D.isOverdue(live) ? 'late' : ''}">${D.STAGES[k].label}${i === si && !['thu_du'].includes(k) ? ` · ${D.stageDays(live) < 1 ? 'hôm nay' : num(D.stageDays(live)) + ' ngày'}` : ''}</span>`; }).join(''); })()
           : cfg.flow.map((s, k) => `<span class="${k < cur ? 'done' : k === cur ? 'cur' : ''}">${cfg.STATUS[s].label}</span>`).join('')}</div>
       </div>` : ''}
-      ${thu && !isNew && live.approval_state === 'can_duyet' ? `<div class="banner warn">${D.icon('alert')}<span><b>Chờ Quản lý duyệt giá.</b> ${esc(live.approval_note || '')}. ${mgr ? 'Bấm Duyệt giá hoặc Từ chối giá.' : 'Chưa chốt đơn được cho tới khi được duyệt.'}</span></div>` : ''}
-      ${thu && !isNew && live.approval_state === 'tu_choi' && live.status === 'moi' ? `<div class="banner warn">${D.icon('alert')}<span><b>Giá bị từ chối.</b> ${esc(live.approval_note || '')}. Sửa giá theo chính sách rồi lưu lại.</span></div>` : ''}
+      ${thu && !isNew && live.approval_state === 'can_duyet' ? `<div class="banner warn">${D.icon('alert')}<span><b>${live.approval_note === 'Đề nghị ghi số' ? 'Chờ Quản lý xác nhận đơn.' : 'Chờ Quản lý duyệt giá.'}</b> ${esc(live.approval_note || '')}. ${mgr ? 'Mở Xác nhận đơn để xử lý.' : 'Chưa chốt đơn được cho tới khi được duyệt.'}</span></div>` : ''}
+      ${thu && !isNew && live.approval_state === 'tu_choi' && live.status === 'moi' ? `<div class="banner warn">${D.icon('alert')}<span><b>Đơn cần xem lại.</b> ${esc(live.approval_note || '')} ${recordingDeclined ? 'Sau khi xử lý, gửi lại đề nghị ghi số.' : 'Sửa giá theo chính sách rồi lưu lại.'}</span></div>` : ''}
       ${thu && !isNew && live.approval_state === 'duyet' && live.status === 'moi' ? `<div class="banner ok">${D.icon('check')}<span>Giá đã được ${esc(D.nameOf(live.approval_by))} duyệt. Đổi giá sẽ phải duyệt lại.</span></div>` : ''}
-      ${thu && !isNew && live.help_reason ? `<div class="banner bad">${D.icon('alert')}<span><b>Cần hỗ trợ: ${esc(D.HELP[live.help_reason] || '')}.</b> ${esc(live.help_note || '')} · nhờ ${esc(D.nameOf(live.help_to))} lúc ${D.fmtDT(live.help_at)}</span></div>` : ''}
+      ${thu && !isNew && live.help_reason ? `<div class="banner bad">${D.icon('alert')}<span><b>Đề xuất: ${esc(D.HELP[live.help_reason] || '')}.</b> ${esc(live.help_note || '')} · nhờ ${esc(D.nameOf(live.help_to))} lúc ${D.fmtDT(live.help_at)}</span></div>` : ''}
       ${thu && !isNew && D.isOverdue(live) ? `<div class="banner warn">${D.icon('clock')}<span>Đơn đã ở giai đoạn "${D.STAGES[D.stageOf(live)].label}" ${num(D.stageDays(live))} ngày, quá hạn ${num(D.slaDays(D.stageOf(live)))} ngày.</span></div>` : ''}
-      ${thu ? '<div id="debtb"></div>' : ''}
-      ${stockWarn.length ? `<div class="banner warn">${D.icon('alert')}<span>Không đủ hàng để xuất: ${esc(stockWarn.join('; '))}.</span></div>` : ''}
+      ${thu ? '<div class="order-warnings"><div id="debtb"></div><div id="stockb"></div></div>' : ''}
       ${lockedDoc ? `<div class="banner warn">${D.icon('lock')}<span>Đơn thuộc kỳ đã chốt sổ (đến ${fmtDate(D.lockDate())}): chỉ xem, không sửa, huỷ hay mở lại được; vẫn xuất kho và giao hàng bình thường.</span></div>` : ''}
       ${!isNew && !canEdit ? `<p class="small" style="margin:0 0 12px">${isFinal ? 'Chứng từ đã đóng, chỉ Quản lý sửa được.' : 'Chứng từ của người khác, bạn chỉ xem.'}</p>` : ''}
       <form id="of" class="split ${editable ? '' : 'ro'}" novalidate>
@@ -346,11 +353,11 @@
             <button type="button" data-tab="lines">Dòng hàng</button>
             ${thu ? '<button type="button" data-tab="bill" hidden>Xuất hoá đơn</button><button type="button" data-tab="ship">Điểm giao</button>' : ''}
             ${thu && !isNew ? '<button type="button" data-tab="stg">Giai đoạn</button>' : ''}
-            ${!isNew ? `<button type="button" data-tab="pays">Thanh toán<span class="c">${pays.length}</span></button><button type="button" data-tab="picks">Phiếu kho<span class="c">${picks.length}</span></button><button type="button" data-tab="hist">Trao đổi${(() => { const n = (S.messages || []).filter(m => m.model === cfg.type && m.res_id === id).length + (S.activities || []).filter(a => a.model === cfg.type && a.res_id === id).length; return n ? `<span class="c">${n}</span>` : ''; })()}</button>` : ''}
+            ${!isNew ? `<button type="button" data-tab="pays">${thu ? 'Phiếu thu' : 'Thanh toán'}<span class="c">${pays.length}</span></button><button type="button" data-tab="picks">Phiếu kho<span class="c">${picks.length}</span></button><button type="button" data-tab="hist">Trao đổi${(() => { const n = (S.messages || []).filter(m => m.model === cfg.type && m.res_id === id).length + (S.activities || []).filter(a => a.model === cfg.type && a.res_id === id).length; return n ? `<span class="c">${n}</span>` : ''; })()}</button>` : ''}
             ${thu ? '<button type="button" data-tab="comm">Hoa hồng</button>' : ''}
           </nav>
           <div class="card fpanel" data-panel="lines">
-            <div class="li-head ck"><span>Sản phẩm</span><span>SL</span><span>${thu ? 'Đơn giá' : 'Giá nhập'}</span><span>% CK</span><span style="text-align:right">Thành tiền</span><span></span></div>
+            <div class="li-head ck${thu ? ' sale-line' : ''}"><span>Sản phẩm</span><span>SL</span><span>${thu ? 'Đơn giá' : 'Giá nhập'}</span><span>% CK</span>${thu ? '<span>Ghi chú</span>' : ''}<span style="text-align:right">Thành tiền</span><span></span></div>
             <div id="lines"></div>
             ${editable ? '<button type="button" class="btn tint sm" id="addline" style="margin-top:10px">+ Thêm dòng</button>' : ''}
             <div class="doc-foot">
@@ -388,7 +395,7 @@
             <p class="small" style="margin:8px 0 0">Tạm tính khi đơn được xác nhận, đủ điều kiện chi khi khách trả đủ tiền.</p></div>` : ''}
           ${thu && !isNew ? `<div class="card fpanel" data-panel="stg" hidden><div class="card-head"><h2>Thời gian từng giai đoạn</h2><span class="small">Hệ thống tự ghi, không sửa được</span></div>
             <ol class="stg-tl">${D.stageTimeline(live).map(t => `<li style="--c:${D.STAGES[t.stage]?.c || 'var(--gray)'}"><b>${esc(D.STAGES[t.stage]?.label || t.stage)}</b><span class="small">${D.fmtDT(t.from)}${t.to ? '' : ' · đang ở đây'} · ${esc(D.nameOf(t.by) || '')}</span><span class="stg-d ${!t.to && D.isOverdue(live) ? 'owe' : ''}">${t.days < 1 ? Math.max(1, Math.round(t.days * 24)) + ' giờ' : (Math.round(t.days * 10) / 10).toString().replace('.', ',') + ' ngày'}</span></li>`).join('') || '<li>Chưa có nhật ký</li>'}</ol></div>` : ''}
-          ${!isNew ? `<div class="card fpanel" data-panel="pays" hidden><div class="card-head"><h2>${thu ? 'Phiếu thu' : 'Phiếu chi'}</h2>${ps && ps.left > 0 && o.status !== 'huy' && (thu || mgr) ? `<button type="button" class="btn sm tint" id="pay2">${cfg.payVerb}</button>` : ''}</div>
+          ${!isNew ? `<div class="card fpanel" data-panel="pays" hidden><div class="card-head"><h2>${thu ? 'Phiếu thu' : 'Phiếu chi'}</h2>${canCollect ? `<button type="button" class="btn sm tint" id="pay2">${thu ? 'Lập phiếu thu' : cfg.payVerb}</button>` : ''}</div>
             ${pays.length ? `<div class="list">${pays.map(p => `<div class="item static"><span class="main"><b>${esc(p.code)} · ${fmtDate(p.pay_date)}</b><span>${D.METHOD[p.method]}${p.note ? ' · ' + esc(p.note) : ''}</span></span><span class="side"><b>${money(p.amount)}</b></span></div>`).join('')}</div>` : '<p class="muted" style="margin:0">Chưa có phiếu nào.</p>'}</div>
           <div class="card fpanel" data-panel="picks" hidden><h2>Phiếu kho</h2>${picks.length ? `<div class="list">${picks.map(k => `<a class="item" href="#/kho/phieu/${k.id}"><span class="main"><b>${esc(k.code)} · ${D.REASON[k.reason].label}</b><span>${k.status === 'hoan_tat' ? 'Ghi sổ ' + fmtDT(k.done_at) : 'Dự kiến ' + fmtDate(k.pick_date)} · ${num(sum(k.items, 'qty'))} đơn vị</span></span><span class="side">${D.pill(D.PICK[k.status].label, D.PICK[k.status].c)}</span></a>`).join('')}</div>` : `<p class="muted" style="margin:0">${thu ? 'Xác nhận đơn sẽ tự sinh phiếu xuất kho.' : 'Xác nhận đặt hàng sẽ tự sinh phiếu nhập kho.'}</p>`}</div>
           <div class="card fpanel" data-panel="hist" hidden><div id="chat"></div></div>` : ''}
@@ -444,8 +451,9 @@
       head: $('.li-head', v), lines, disc: !priceDis, addLine: it => addLine(it), read: r => readRow(r),
       onQty: r => applyRule(r), onDiscount: (r, pct) => editLineCk(r, pct), onChange: () => { markDirty(); calc(); },
       mergeKey: (r, key, item) => {
-        if (!r.dataset.group) return key;
-        return r.dataset.offMode === 'dong' && Number(r.dataset.off) ? r : `${key}|${item.price_rule}`;
+        const withNote = JSON.stringify([key, item.note || '']);
+        if (!r.dataset.group) return withNote;
+        return r.dataset.offMode === 'dong' && Number(r.dataset.off) ? r : JSON.stringify([withNote, item.price_rule]);
       },
       onSplit: (r, q, x) => {
         if (r.dataset.offMode !== 'dong' || !Number(r.dataset.off)) return readRow(r);
@@ -587,7 +595,7 @@
     f.order_date.addEventListener('change', () => { $$('.li', lines).forEach(applyRule); calc(); });
     const addLine = (it = {}) => {
       const row = document.createElement('div');
-      row.className = 'li ck';
+      row.className = 'li ck' + (thu ? ' sale-line' : '');
       row.dataset.pid = it.product_id || '';
       row.dataset.unit = it.unit || '';
       if (it.discount || !isNew || it.gift) row.dataset.manual = '1';
@@ -601,10 +609,12 @@
         <input class="qty money" inputmode="decimal" aria-label="Số lượng" value="${esc(it.qty != null ? String(it.qty).replace('.', ',') : '1')}" ${dis}>
         ${editable ? '<button type="button" class="qbtn qm" aria-label="Bớt 1">−</button><button type="button" class="qbtn qp" aria-label="Thêm 1">+</button>' : ''}
         <span class="cap cap-q">Số lượng</span><span class="cap cap-p">${thu ? 'Đơn giá' : 'Giá nhập'}</span><span class="cap cap-c">% CK</span>
+        ${thu ? '<span class="cap cap-n">Ghi chú</span>' : ''}
         <input class="pr money" inputmode="numeric" aria-label="Đơn giá" value="${fmtMoneyInput(it.price)}" placeholder="0" ${unitPriceDis}>
         <div class="ck-entry"><input class="ck money qty" inputmode="decimal" aria-label="Chiết khấu phần trăm" value="${savedDealer ? esc(ckText(Number(savedDealer[3]))) : it.discount ? esc(D.pctTxt(it.discount)) : ''}" placeholder="% CK" ${priceDis}><span aria-hidden="true" hidden>%</span></div>
+        ${thu ? `<input class="line-note" aria-label="Ghi chú dòng" placeholder="Ghi chú" maxlength="500" value="${esc(it.note || '')}" title="${esc(it.note || '')}" ${dis}>` : ''}
         <div class="amt">0 ₫</div>
-        ${editable ? '<button type="button" class="icon-btn" aria-label="Xoá dòng">×</button>' : '<span></span>'}
+        ${editable ? '<button type="button" class="icon-btn line-delete" aria-label="Xoá dòng">×</button>' : '<span></span>'}
         <div class="hint"></div>`;
       const nm = $('.nm', row), pr = $('.pr', row);
       if (savedDealer) {
@@ -703,7 +713,8 @@
       return {
         product_id: r.dataset.pid ? Number(r.dataset.pid) : null, product_name: $('.nm', r).value.trim(), unit: r.dataset.unit || '',
         qty: parseQty($('.qty', r).value), price: parseMoney($('.pr', r).value), discount: dealer?.discount ?? ckOf(r),
-        price_rule: r.dataset.gift ? GIFT + r.dataset.gift : dealer?.rule || r.dataset.rule || ''
+        price_rule: r.dataset.gift ? GIFT + r.dataset.gift : dealer?.rule || r.dataset.rule || '',
+        ...(thu ? { note: $('.line-note', r).value.trim() } : {})
       };
     };
     const readItems = () => $$('.li', lines).map(readRow);
@@ -720,6 +731,14 @@
     const lastPrice = pid => S[cfg.listKey].filter(x => x.id !== o.id && x.partner_id === partnerId && cfg.counted.includes(x.status))
       .flatMap(x => x.items.filter(i => i.product_id === pid && Number(i.qty) > 0).map(i => ({ o: x, i })))
       .sort((a, b) => b.o.order_date.localeCompare(a.o.order_date) || b.o.id - a.o.id)[0] || null;
+    function setWarning(box, label, body, tone) {
+      const html = warning(label, body, tone);
+      if ((box._warningHtml || '') === html) return;
+      const wasOpen = $('details', box)?.open;
+      box.innerHTML = html;
+      box._warningHtml = html;
+      if (wasOpen && html) $('details', box).open = true;
+    }
     function calc() {
       let list = 0;
       $$('.li', lines).forEach(r => {
@@ -748,7 +767,14 @@
       const d = draft();
       // Bản 9.1: khách vượt hạn mức hoặc có nợ quá hạn thì báo ngay khi lập báo giá
       const dbx = thu && $('#debtb', v);
-      if (dbx) dbx.innerHTML = (isNew || o.status === 'moi') && D.debtBanner ? D.debtBanner(S.customers.find(x => x.id === partnerId), d.total, o.id) : '';
+      if (dbx) {
+        const debt = document.createElement('div');
+        debt.innerHTML = (isNew || o.status === 'moi') && D.debtBanner ? D.debtBanner(S.customers.find(x => x.id === partnerId), d.total, o.id) : '';
+        const banner = debt.firstElementChild;
+        setWarning(dbx, 'Cảnh báo công nợ', banner?.querySelector('span')?.innerHTML, banner?.classList.contains('bad') ? 'bad' : 'warn');
+        const shortages = (isNew || ['moi', 'da_xac_nhan'].includes(o.status)) ? stockShortages(d.items) : [];
+        setWarning($('#stockb', v), 'Thiếu hàng', shortages.length && `Không đủ hàng để xuất: ${esc(shortages.join('; '))}.`);
+      }
       $('#dhint', v).innerHTML = or && !discTouched ? `Theo "${esc(or.name)}"` : f.dunit.value === 'pct' && d.discount ? `= ${money(d.discount)}` : '';
       const lineDisc = Math.round(list - d.subtotal);
       $('#tot', v).innerHTML = `${lineDisc ? `<div><span class="muted">Tiền hàng theo giá bán</span><span>${money(list)}</span></div><div class="line-discount"><span>Chiết khấu dòng</span><span>-${money(lineDisc)}</span></div>` : ''}
@@ -837,6 +863,10 @@
         head.location_id = f.location_id ? (Number(f.location_id.value) || null) : (o.location_id || null);
         if (!thu) { head.vat_rate = Number(f.vat_rate.value) || 0; head.vat_amount = d.vat_amount; }
         if (comm && mgr) head.commissions = comm.read().map(({ _who, ...l }) => l);
+        if (thu && items.some(i => i.note) && !(await D.Store.hasCol('order_items', 'note'))) {
+          D.toast('Máy chủ chưa bật lưu ghi chú dòng. Bạn có thể giữ nội dung trên trang và thử lại sau.', 'bad');
+          return false;
+        }
         const saved = await D.Store.saveDoc(cfg.type, head, items);
         if (saved?.updated_at) o.updated_at = saved.updated_at;
         if (thu && capBill && saved?.id && billKey(readBill()) !== billKey(o.bill_info)) {
@@ -889,7 +919,8 @@
       const lbl = cfg.STATUS[to].label;
       if (thu && to === 'huy') return D.lostSheet(L);
       if (to === 'huy' && !(await D.confirm(`Huỷ ${o.code}?`, cfg.stockOn.includes(L.status) ? 'Hàng đã xuất/nhập sẽ được hoàn lại kho tự động. Tiền đã thu/trả vẫn giữ, xử lý ở mục Công nợ.' : 'Chứng từ chuyển sang Đã huỷ. Sau đó chỉ Quản lý mở lại được.', 'Huỷ chứng từ'))) return D.route();
-      if (thu && to === 'dang_giao' && stockWarn.length && !(await D.confirm('Xuất kho khi thiếu hàng?', 'Tồn kho sẽ âm: ' + stockWarn.join('; '), 'Vẫn xuất kho', false))) return D.route();
+      const stockWarn = thu && to === 'dang_giao' ? stockShortages(L.items) : [];
+      if (stockWarn.length && !(await D.confirm('Xuất kho khi thiếu hàng?', 'Tồn kho sẽ âm: ' + stockWarn.join('; '), 'Vẫn xuất kho', false))) return D.route();
       if (thu && to === 'hoan_tat' && p2.left > 0 && !(await D.confirm('Đã giao xong?', `Đơn còn ${money(p2.left)} chưa thu, vẫn tính vào công nợ phải thu của khách cho đến khi thu đủ.`, 'Đã giao xong', false))) return D.route();
       if (!thu && to === 'da_nhan' && !(await D.confirm('Nhận hàng vào kho?', `Cộng ${num(sum(L.items, 'qty'))} đơn vị vào tồn kho và cập nhật giá vốn bình quân. Phát sinh công nợ phải trả ${money(L.total)}.`, 'Nhận hàng', false))) return D.route();
       if (mgr && cfg.final.includes(L.status) && to === cfg.flow[0] && !(await D.confirm('Mở lại chứng từ?', 'Chứng từ về bước đầu, phần kho đã xuất/nhập (nếu có) được hoàn lại.', 'Mở lại', false))) return D.route();
@@ -897,24 +928,47 @@
       D.route();
     };
     $$('[data-to]', v).forEach(b => { b.onclick = () => setStatus(b.dataset.to); });
-    $$('[data-stage]', v).forEach(b => { b.onclick = async () => { if (!(await saveFirst())) return; if (await D.attempt(() => D.Store.setStage(id, b.dataset.stage), D.STAGES[b.dataset.stage].label)) { await D.refresh(true); D.route(); } }; });
     const curL = () => S[cfg.listKey].find(x => x.id === id);
     // Dùng thử: chứng từ thật chỉ xem, gỡ các nút thao tác (máy chủ cũng chặn)
-    if (D.inTrial?.() && !isNew && !o.is_trial) ['#apv', '#rej', '#help', '#helpok', '#ret', '#refund', '#pay', '#pay2', '#del'].forEach(k => $(k, v)?.remove());
-    const apv = $('#apv', v); if (apv) apv.onclick = async () => { if (await saveFirst()) D.approveSheet(curL(), true); };
-    const reqP = $('#req_post', v); if (reqP) reqP.onclick = async () => {
+    if (D.inTrial?.() && !o.is_trial) {
+      ['#apv', '#rej', '#revise', '#req_post', '#help', '#helpok', '#ret', '#refund', '#pay', '#pay2', '#del'].forEach(k => $(k, v)?.remove());
+      $$('.doc-action-group', v).forEach(group => { if (!$('button,a', $('.doc-action-menu', group))) group.remove(); });
+    }
+    const review = async (action, label) => {
       if (!(await saveFirst())) return;
-      if (await D.attempt(() => D.Store.saveRow('orders', { id, approval_state: 'can_duyet', approval_note: 'Đề nghị ghi số' }), 'Đã gửi đề nghị ghi số tới Quản lý / Admin')) { await D.refresh(true); D.route(); }
+      if (!(await D.Store.hasCol('order_items', 'note'))) { D.toast('Máy chủ chưa bật quy trình ghi số. Thử lại sau khi cập nhật.', 'bad'); return; }
+      if (action !== 'request' && curL().approval_state !== 'can_duyet') { D.route(); D.toast('Đơn đã thay đổi. Xem lại trước khi xác nhận.'); return; }
+      const done = async note => {
+        const ok = await D.attempt(() => D.Store.reviewOrderRecording(id, action, note), action === 'request' ? 'Đã gửi đề nghị ghi số tới Quản lý' : action === 'approve' ? 'Đã xác nhận đơn' : 'Đã gửi phản hồi cho người phụ trách');
+        if (ok) { await D.refresh(true); D.route(); }
+        return ok;
+      };
+      if (action === 'request') return done('');
+      const required = action !== 'approve';
+      D.sheet({
+        title: label + ' ' + o.code, sub: esc(curL().approval_note || ''),
+        body: `<label class="field"><span>${action === 'revise' ? 'Nội dung cần sửa' : action === 'reject' ? 'Lý do từ chối' : 'Ghi chú (không bắt buộc)'}</span><textarea name="note" maxlength="500" rows="3" ${required ? 'required' : ''}></textarea></label>`,
+        submit: label,
+        onSubmit: form => {
+          const note = form.note.value.trim();
+          if (required && !note) { D.toast('Ghi lý do hoặc nội dung cần sửa', 'bad'); return false; }
+          return done(note);
+        }
+      });
     };
-    const rej = $('#rej', v); if (rej) rej.onclick = async () => { if (await saveFirst()) D.approveSheet(curL(), false); };
-    const hp = $('#help', v); if (hp) hp.onclick = async () => { if (await saveFirst()) D.helpSheet(curL()); };
+    $('#req_post', v)?.addEventListener('click', () => review('request', 'Đề nghị ghi số'));
+    $('#apv', v)?.addEventListener('click', () => review('approve', 'Đồng ý ghi số'));
+    $('#rej', v)?.addEventListener('click', () => review('reject', 'Từ chối ghi số'));
+    $('#revise', v)?.addEventListener('click', () => review('revise', 'Sửa lại đơn ghi số'));
+    const hp = $('#help', v); if (hp) hp.onclick = async () => { if (await saveFirst()) D.helpSheet(curL(), { title: 'Đề xuất', sub: 'Gửi đề xuất về giá, công nợ hoặc vấn đề khác của đơn.', reason: 'Nội dung đề xuất', to: 'Gửi cho', submit: 'Gửi đề xuất' }); };
     const hok = $('#helpok', v); if (hok) hok.onclick = () => D.resolveHelpSheet(curL());
     const ret = $('#ret', v); if (ret) ret.onclick = async () => { if (await saveFirst()) D.returnSheet(curL()); };
     const rfb = $('#refund', v);
     if (rfb) rfb.onclick = () => D.paymentSheet({ direction: thu ? 'chi' : 'thu', category: thu ? 'hoan_khach' : 'ncc_hoan', partnerId: o.partner_id, partnerName: o.partner_name, docId: id, amount: overPaid });
     const pb = $('#pay', v);
     if (pb) pb.onclick = async () => { if (!(await saveFirst())) return; const L = S[cfg.listKey].find(x => x.id === id); D.paymentSheet({ direction: cfg.payDir, partnerId: L.partner_id, partnerName: L.partner_name, docId: id, amount: D.calc.payState(cfg, L).left }); };
-    $('#print', v)?.addEventListener('click', () => D.printDoc(cfg, live || o));
+    $('#print', v)?.addEventListener('click', () => thu ? D.printOrderToa(curL()) : D.printDoc(cfg, curL()));
+    $('#pdf', v)?.addEventListener('click', () => D.printOrderToa(curL(), true));
     $('#zalo', v)?.addEventListener('click', async () => {
       const doc = live || o, c = S.customers.find(x => x.id === doc.partner_id) || {};
       const lines = (doc.items || []).map((i, k) => `${k + 1}. ${i.product_name} x ${num(i.qty)} = ${money(D.lineAmt(i))}`).join('\n');

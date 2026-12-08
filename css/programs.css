@@ -39,3 +39,17 @@
   .pg-j .btn{margin-left:auto;min-height:40px}
   .pg-jh .btn{width:100%;min-height:44px}
 }
+#km-qform{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr));gap:10px}
+#kq-cat,#kq-val,#kq-target{font-size:16px}
+.km-category{align-self:end}
+#kq-cat:has(option[value=""]:checked){color:var(--muted)}
+#kq-cat option{color:var(--ink)}
+.km-reward-fields{grid-column:span 2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#km-tbl select[data-kf="target"]{min-width:110px;font-size:13.5px}
+.km-table-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:10px}
+@media(max-width:540px){
+  .km-reward-fields{grid-column:1 / -1}
+  #km-tbl select[data-kf="target"]{font-size:16px}
+  .km-table-actions{justify-content:flex-start}
+  .km-table-actions #km-saveall{flex-basis:100%}
+}

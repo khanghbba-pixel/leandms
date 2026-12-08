@@ -324,6 +324,7 @@
       // Giai đoạn, duyệt giá, cần hỗ trợ, lý do mất đơn, vòng đời khách: hàm máy chủ kiểm quyền và ghi nhật ký
       async setStage(id, stage) { chk(await sb.rpc('set_order_stage', { p_id: id, p_stage: stage })); },
       async approvePrice(id, ok, note) { chk(await sb.rpc('approve_order_price', { p_id: id, p_ok: !!ok, p_note: note || '' })); },
+      async reviewOrderRecording(id, action, note) { chk(await sb.rpc('review_order_recording', { p_id: id, p_action: action, p_note: note || '' })); },
       async requestHelp(id, h) { chk(await sb.rpc('request_order_help', { p_id: id, p_reason: h.reason, p_note: h.note || '', p_to: h.to || null })); },
       async resolveHelp(id, note) { chk(await sb.rpc('resolve_order_help', { p_id: id, p_note: note || '' })); },
       async setLostReason(id, reason) { chk(await sb.rpc('set_lost_reason', { p_id: id, p_reason: reason })); },
@@ -806,7 +807,7 @@
         if (!db.profiles.some(p => p.id === sp && (p.active || sp === was))) throw new Error('Nhân viên bán hàng không hợp lệ hoặc đã bị khoá');
         h.salesperson_id = sp;
       }
-      let d; const keepCost = {};
+      let d; const keepCost = {}, keepNotes = {};
       if (head.id) {
         d = db[cfg.table].find(x => x.id === head.id);
         if (!d) throw new Error('Không tìm thấy chứng từ');
@@ -829,6 +830,7 @@
         if (changed.length && at === undefined) postRaw({ model: type, res_id: d.id, kind: 'tracking', values: changed, by });
         // Đơn đã xuất kho: giữ giá vốn đã ghi của từng sản phẩm, không lấy lại theo giá vốn hôm sửa
         if (type === 'order' && cfg.stockOn.includes(d.status)) db[cfg.items].forEach(i => { if (i.doc_id === d.id && i.product_id) keepCost[i.product_id] = i.unit_cost; });
+        if (type === 'order') db.order_items.forEach(i => { if (i.doc_id === d.id && i.note) keepNotes[i.line_no] = i; });
         db[cfg.items] = db[cfg.items].filter(i => i.doc_id !== d.id);
         log(type, d.id, 'sua', d.status, d.status, at, by);
       } else {
@@ -839,7 +841,11 @@
       }
       items.forEach((i, k) => {
         const p = db.products.find(x => x.id === i.product_id);
+        const previous = keepNotes[k + 1];
+        const sameProduct = previous && (previous.product_id || previous.product_name) === (i.product_id || i.product_name);
+        const note = 'note' in i ? String(i.note ?? '').trim().slice(0, 500) : sameProduct ? previous.note : '';
         db[cfg.items].push({
+          ...(type === 'order' ? { note } : {}),
           id: nextId(cfg.items), doc_id: d.id, line_no: k + 1, product_id: i.product_id || null, product_name: i.product_name, unit: i.unit || '',
           qty: Number(i.qty), price: Number(i.price), discount: Math.round(Number(i.discount || 0) * 1e8) / 1e8, price_rule: String(i.price_rule || '').slice(0, 200),
           unit_cost: type === 'order' ? (keepCost[i.product_id] ?? (p?.cost || 0)) : Math.round(Number(i.price) * (1 - (Number(i.discount) || 0) / 100) * (sub > 0 ? (sub + ship - disc + (db.settings.vat_in_cost !== false ? Number(h.vat_amount || 0) : 0)) / sub : 1)), amount: lineAmt(i.qty, i.price, i.discount)
@@ -853,7 +859,7 @@
             Object.assign(d, { approval_state: 'can_duyet', approval_note: needApproval, approval_sig: sig });
             postRaw({ model: 'order', res_id: d.id, kind: 'note', body: 'Gửi Quản lý duyệt giá: ' + needApproval, to: db.profiles.filter(p => p.role === 'quan_ly' && p.active).map(p => p.id) });
           } else d.approval_sig = sig;
-        } else if (!needApproval && d.approval_state === 'can_duyet') Object.assign(d, { approval_state: null, approval_note: '' });
+        } else if (!needApproval && d.approval_state === 'can_duyet' && d.approval_note !== 'Đề nghị ghi số') Object.assign(d, { approval_state: null, approval_note: '' });
         stageLog(d, at, by);
         const creator = d.salesperson_id || by || d.created_by;
         if (!head.id && (head.commissions === undefined || (by === undefined && !isMgr()))) setCommLines(d, defaultComm(creator));
@@ -867,6 +873,10 @@
       if (locked(d.order_date) && cfg.counted.includes(d.status) !== cfg.counted.includes(status)) throw lockErr();
       if (type === 'order' && cfg.counted.includes(d.status) && !cfg.counted.includes(status) && db.order_commissions.some(l => l.doc_id === d.id && l.payment_id))
         throw new Error('Đơn đã chi hoa hồng, không huỷ hay mở lại được. Thu hồi hoa hồng trước (xoá phiếu chi hoa hồng ở Phiếu thu chi) rồi làm lại.');
+      if (type === 'order' && d.status === 'moi' && !['moi', 'huy'].includes(status)) {
+        if (d.approval_state === 'can_duyet' && d.approval_note === 'Đề nghị ghi số') throw new Error('Đơn đang chờ Quản lý xác nhận ghi số.');
+        if (d.approval_state === 'tu_choi' && /^(Yêu cầu sửa đơn|Từ chối ghi số): /.test(d.approval_note)) throw new Error('Đơn cần sửa hoặc đã bị từ chối. Gửi lại đề nghị ghi số sau khi xử lý.');
+      }
       if (type === 'order' && d.status === 'moi' && !['moi', 'huy'].includes(status) && d.approval_state === 'can_duyet') {
         if (by === undefined && !isMgr()) throw new Error('Đơn có giá ngoài chính sách đang chờ Quản lý duyệt, chưa chốt được.');
         Object.assign(d, { approval_state: 'duyet', approval_by: by || uid, approval_at: at || nowIso() });
@@ -1470,6 +1480,26 @@
         stageLog(d);
         postRaw({ model: 'order', res_id: d.id, kind: 'note', body: (ok ? 'Đã duyệt giá' : 'Từ chối giá, sửa lại giá theo chính sách') + (note ? ': ' + note : ''), to: [d.salesperson_id || d.created_by] });
         save(); return delay(d);
+      },
+      async reviewOrderRecording(id, action, note) {
+        const d = db.orders.find(x => x.id === id);
+        need(d && canEditDoc('order', d));
+        if (d.status !== 'moi') throw new Error('Chỉ thao tác ghi số trên đơn nháp');
+        if (action === 'request') {
+          if (d.approval_state === 'can_duyet') throw new Error('Đơn đã chờ Quản lý');
+          Object.assign(d, { approval_state: 'can_duyet', approval_note: 'Đề nghị ghi số', approval_by: null, approval_at: null, updated_at: nowIso() });
+          stageLog(d);
+          postRaw({ model: 'order', res_id: d.id, kind: 'note', body: 'Đề nghị ghi số', to: db.profiles.filter(p => p.active && ['admin', 'quan_ly'].includes(p.role)).map(p => p.id) });
+          save(); return delay(d);
+        }
+        const reason = String(note || '').trim().slice(0, 500);
+        if (action === 'approve') {
+          await api.approvePrice(id, true, reason);
+          return api.setDocStatus('order', id, 'da_xac_nhan');
+        }
+        if (!['reject', 'revise'].includes(action)) throw new Error('Thao tác ghi số không hợp lệ');
+        if (!reason) throw new Error('Ghi lý do hoặc nội dung cần sửa');
+        return api.approvePrice(id, false, (action === 'revise' ? 'Yêu cầu sửa đơn: ' : 'Từ chối ghi số: ') + reason);
       },
       async requestHelp(id, h) {
         const d = db.orders.find(x => x.id === id);

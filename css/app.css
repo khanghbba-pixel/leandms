@@ -2068,9 +2068,19 @@ nav.dock a{position:relative}
 .product-stock-link{border:0;border-radius:6px;padding:3px 4px;background:transparent;color:var(--accent);font:inherit;text-align:inherit;white-space:nowrap;cursor:pointer}
 .product-stock-link:is(:focus-visible,:hover){background:var(--accent-soft);text-decoration:underline}
 .product-list .ml-side .product-stock-link{min-height:36px}
+.product-stock-stack{display:grid;justify-items:end;gap:2px}
+.product-stock-stack>span{font-size:11px;font-weight:500;color:var(--muted)}
+.product-stock-stack>b{font-size:16px;line-height:1.15}
+.stock-number{color:var(--ink)}
+.stock-negative{color:var(--bad)}
 .product-list .ml-tags .product-stock-link{min-height:30px}
 .product-stock-metrics{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px}
 .scrim.product-stock-scrim{z-index:62}
+@media (max-width:640px){
+  .receivables-list .cp-l{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}
+  .receivables-list .cp-l .cp-acts{grid-column:1/-1;grid-row:2;margin-left:0}
+  .receivables-list .cp-l :is(.cp-title,.cp-info,.cp-gear-w){grid-row:1}
+}
 /* Điện thoại: đầu trang danh sách như tiêu đề app (tên trang lớn ở trên, nút thao tác hàng dưới), bỏ câu giải thích dài */
 @media (max-width:640px){
   .cp-l{flex-wrap:wrap;row-gap:8px}
@@ -2360,8 +2370,12 @@ fieldset{min-width:0;max-width:100%}
 .kh-it{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:10px 2px;border:0;background:none;border-radius:12px;color:var(--ink);text-decoration:none;font:500 12.5px/1.25 var(--font);text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .kh-it:active{background:var(--fill)}
 .kh-it span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%}
-.kh-it .kh-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;color:var(--kh-icon-color);background:color-mix(in srgb,var(--kh-icon-color) 11%,var(--surface))}
+.kh-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;color:var(--kh-icon-color);background:color-mix(in srgb,var(--kh-icon-color) 11%,var(--surface))}
 .kh-icon .tic{width:24px;height:24px;stroke-width:1.45}
+.msheet-apps a{transition:background 150ms ease}
+.msheet-apps a .kh-icon{transition:transform 150ms ease}
+.msheet-apps a:active .kh-icon{transform:scale(.94)}
+@media (prefers-reduced-motion:reduce){.msheet-apps a,.msheet-apps a .kh-icon{transition:none}}
 .kh-it:focus-visible,.kh-it:hover{background:var(--fill)}
 .kh-edit{display:block;width:100%;margin:8px 0 0;min-height:44px}
 .kh-list{border-radius:var(--r-card);background:var(--surface);box-shadow:0 0 0 .5px var(--line);overflow:hidden}

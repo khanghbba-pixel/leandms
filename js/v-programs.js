@@ -184,6 +184,13 @@
       const cats = (S.product_categories || []).slice().sort((a, b) => a.name.localeCompare(b.name, 'vi'));
       const brands = (S.brands || []).slice().sort((a, b) => a.name.localeCompare(b.name, 'vi'));
       const grpOpts = [...new Set(['Tất cả', 'DLA', 'DLB', 'DLC', 'DLD', 'DLE', 'DA', ...(S.master_items || []).filter(x => x.kind === 'nhom_khach').map(x => x.name)])];
+      const groups = D.REL.nhom_khach;
+      const targets = [...new Set(['Tất cả', ...groups.items().map(groups.label)])];
+      const targetOptions = (value = 'Tất cả') => {
+        const selected = value || 'Tất cả';
+        const choices = targets.includes(selected) ? targets : [...targets, selected];
+        return choices.map(name => `<option value="${esc(name)}"${name === selected ? ' selected' : ''}>${esc(name)}</option>`).join('');
+      };
       const unitOf = k => (k === 'chiet_khau' ? '%' : k === 'giam_tien' ? 'đ' : 'SL tặng');
       const modelOpts = cid => {
         const list = (S.products || []).filter(p => p.active && (!cid || D.inCateg(p, Number(cid))));
@@ -191,22 +198,24 @@
       };
       v.innerHTML = `<div class="bc"><a href="#/chuong-trinh">Chương trình bán hàng</a><span>/</span><b>${esc(FORM_T.km)}</b></div>
         <div class="page-head"><div><h1>Tạo CTKM nhóm sản phẩm</h1><p class="sub">Nhập đầy đủ thông tin bên dưới ra bảng CTKM để chỉnh sửa trực tiếp, hoặc nạp / xuất Excel, Google Sheet, PDF.</p></div>
-          <div class="acts"><button type="button" class="btn sm" id="km-tpl">Tải mẫu Excel</button><label class="btn sm tint">Nạp Excel<input type="file" accept=".xlsx,.xls,.csv" hidden id="km-xls"></label><button type="button" class="btn sm" id="km-gs">Dán Google Sheet</button></div></div>
+          <div class="acts"><label class="btn sm tint">Nạp Excel<input type="file" accept=".xlsx,.xls,.csv" hidden id="km-xls"></label><button type="button" class="btn sm" id="km-gs">Dán Google Sheet</button></div></div>
         <div class="card doc-sheet" style="margin-bottom:14px">
           <h3 style="margin:0 0 10px;font-size:15px">1. Nhập thông tin CTKM</h3>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px" id="km-qform">
+          <div id="km-qform">
             <label class="field"><span>Mã CTKM</span><input id="kq-code" value="${esc(nextKmCode(0))}" style="font-size:16px"></label>
             <label class="field"><span>Tên CTKM *</span><input id="kq-name" placeholder="vd KM Máy cân mực Laser" style="font-size:16px"></label>
-            <label class="field"><span>Nhóm sản phẩm</span><select id="kq-cat" style="font-size:16px"><option value="">-- Chọn nhóm SP --</option>${cats.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label>
+            <div class="field km-category"><select id="kq-cat" aria-label="Nhóm sản phẩm"><option value="">Nhóm sản phẩm</option>${cats.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div>
             <label class="field"><span>Brand (nếu theo Brand)</span><select id="kq-brand" style="font-size:16px"><option value="">-- Tất cả Brand --</option>${brands.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></label>
             <label class="field"><span>Model (nếu có)</span><select id="kq-model" style="font-size:16px">${modelOpts('')}</select></label>
             <label class="field"><span>SL tối thiểu (Min)</span><input id="kq-min" type="number" min="0" value="0" style="font-size:16px"></label>
             <label class="field"><span>SL tối đa (Max)</span><input id="kq-max" type="number" min="0" placeholder="Không giới hạn" style="font-size:16px"></label>
             <label class="field"><span>Hình thức KM</span><select id="kq-kind" style="font-size:16px"><option value="chiet_khau">Chiết khấu (%)</option><option value="giam_tien">Giảm tiền (đ)</option><option value="tang_hang">Tặng hàng (SL)</option></select></label>
-            <label class="field"><span>Giá trị (<b id="kq-unit">%</b>)</span><input id="kq-val" type="number" min="0" placeholder="0" style="font-size:16px"></label>
+            <div class="km-reward-fields">
+              <label class="field"><span>Giá trị (<b id="kq-unit">%</b>)</span><input id="kq-val" type="number" min="0" placeholder="0"></label>
+              <label class="field"><span>Đối tượng áp dụng</span><select id="kq-target">${targetOptions()}</select></label>
+            </div>
             <label class="field" style="text-align:center"><span>Từ ngày</span><input id="kq-from" type="date" value="${D.today()}" style="font-size:16px;text-align:center"></label>
             <label class="field" style="text-align:center"><span>Đến ngày</span><input id="kq-to" type="date" value="" style="font-size:16px;text-align:center"></label>
-            <label class="field"><span>Đối tượng áp dụng</span><input id="kq-target" value="Tất cả" list="kq-grps" placeholder="Tất cả hoặc DLA, DLB..." style="font-size:16px"></label>
             <label class="field"><span>Đối tượng loại trừ</span><input id="kq-excl" list="kq-grps" placeholder="vd DLE, DA (nếu có)" style="font-size:16px"></label>
           </div>
           <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn primary" id="kq-add">+ Thêm vào bảng CT</button></div>
@@ -228,11 +237,11 @@
             <td><select data-kf="kind" style="font-size:13.5px"><option value="chiet_khau" ${r.kind === 'chiet_khau' ? 'selected' : ''}>CK (%)</option><option value="giam_tien" ${r.kind === 'giam_tien' ? 'selected' : ''}>Giảm tiền (đ)</option><option value="tang_hang" ${r.kind === 'tang_hang' ? 'selected' : ''}>Tặng (SL)</option></select></td>
             <td style="white-space:nowrap"><input data-kf="val" type="number" min="0" value="${Number(r.val || 0)}" style="width:76px;text-align:right;font-size:13.5px"> <small class="muted">${esc(unitOf(r.kind))}</small></td>
             <td style="white-space:nowrap"><input data-kf="from_date" type="date" value="${esc(r.from_date || '')}" style="font-size:13px"> → <input data-kf="to_date" type="date" value="${esc(r.to_date || '')}" style="font-size:13px"></td>
-            <td><input data-kf="target" value="${esc(r.target || 'Tất cả')}" list="kq-grps" style="min-width:90px;font-size:13.5px"></td>
+            <td><select data-kf="target" aria-label="Đối tượng áp dụng">${targetOptions(r.target)}</select></td>
             <td><input data-kf="excl" value="${esc(r.excl || '')}" list="kq-grps" style="min-width:90px;font-size:13.5px"></td>
             <td><button type="button" class="btn sm" data-krm="${i}">Xoá</button></td>
           </tr>`).join('')}</tbody></table></div>
-          <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+          <div class="km-table-actions">
             <button type="button" class="btn" id="km-exp">Xuất Excel</button>
             <button type="button" class="btn" id="km-pdf">Xuất PDF</button>
             <button type="button" class="btn primary" id="km-saveall">Lưu tất cả (${kmRows.length} CTKM)</button>
@@ -245,8 +254,9 @@
           };
         });
         box.querySelectorAll('[data-krm]').forEach(b => { b.onclick = () => { kmRows.splice(Number(b.dataset.krm), 1); renderKmTbl(); }; });
-        $('#km-exp', box)?.addEventListener('click', () => {
-          if (!window.XLSX) return D.toast('Chưa tải được thư viện Excel', 'bad');
+        $('#km-exp', box)?.addEventListener('click', async () => {
+          try { await D.loadXLSX(); }
+          catch (err) { return D.toast(err.message, 'bad'); }
           const ws = window.XLSX.utils.json_to_sheet(kmRows.map(r => ({ 'Mã CTKM': r.code, 'Tên CTKM': r.name, 'Nhóm SP / Brand': r.obj, 'Model': r.model_name || 'Tất cả', 'SL Min': r.min_qty || 0, 'SL Max': r.max_qty || '', 'Hình thức': r.kind, 'Giá trị': r.val, 'Đơn vị': unitOf(r.kind), 'Từ ngày': r.from_date, 'Đến ngày': r.to_date, 'Đối tượng áp dụng': r.target, 'Đối tượng loại trừ': r.excl })));
           const wb = window.XLSX.utils.book_new(); window.XLSX.utils.book_append_sheet(wb, ws, 'CTKM');
           window.XLSX.writeFile(wb, `CTKM-nhom-sp-${D.today()}.xlsx`);
@@ -323,17 +333,10 @@
           renderKmTbl(); return true;
         }
       }));
-      $('#km-tpl', v)?.addEventListener('click', () => {
-        if (!window.XLSX) return D.toast('Chưa tải được thư viện Excel', 'bad');
-        const src = kmRows.length ? kmRows.map(r => ({ 'Mã CTKM': r.code, 'Tên CTKM': r.name, 'Nhóm SP / Brand': r.obj, 'Model': r.model_name, 'SL Min': r.min_qty, 'SL Max': r.max_qty, 'Hình thức': r.kind, 'Giá trị': r.val, 'Từ ngày': r.from_date, 'Đến ngày': r.to_date, 'Đối tượng áp dụng': r.target, 'Đối tượng loại trừ': r.excl }))
-          : [{ 'Mã CTKM': 'KM001', 'Tên CTKM': 'KM Máy cân mực Laser', 'Nhóm SP / Brand': 'Máy cân mực Laser', 'Model': '', 'SL Min': 2, 'SL Max': 10, 'Hình thức': 'chiet_khau', 'Giá trị': 5, 'Từ ngày': D.today(), 'Đến ngày': '', 'Đối tượng áp dụng': 'DLA, DLB', 'Đối tượng loại trừ': 'DLE' }];
-        const ws = window.XLSX.utils.json_to_sheet(src);
-        const wb = window.XLSX.utils.book_new(); window.XLSX.utils.book_append_sheet(wb, ws, 'CTKM');
-        window.XLSX.writeFile(wb, 'mau-ctkm-nhom-sp.xlsx');
-      });
       $('#km-xls', v)?.addEventListener('change', async e => {
-        const file = e.target.files?.[0]; if (!file || !window.XLSX) return;
+        const file = e.target.files?.[0]; if (!file) return;
         try {
+          await D.loadXLSX();
           const wb = window.XLSX.read(await file.arrayBuffer(), { type: 'array' });
           const rows = window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]] || {});
           if (!rows.length) return D.toast('File Excel trống', 'bad');
@@ -441,12 +444,6 @@
         renderKmTbl(); return true;
       }
     }));
-    $('#km-tpl', v)?.addEventListener('click', () => {
-      if (!window.XLSX) return D.toast('Chưa tải được thư viện Excel', 'bad');
-      const ws = window.XLSX.utils.json_to_sheet([{ 'Mã CTKM': 'KM001', 'Tên CTKM': 'KM Pin M21 tháng 12', 'Áp dụng (brand/categ)': 'brand', 'Tên đối tượng': 'YMS', 'Hình thức (chiet_khau/giam_tien/tang_hang)': 'chiet_khau', 'Giá trị (% hoặc đ)': 3, 'Từ ngày': D.today(), 'Đến ngày': '' }]);
-      const wb = window.XLSX.utils.book_new(); window.XLSX.utils.book_append_sheet(wb, ws, 'CTKM');
-      window.XLSX.writeFile(wb, 'mau-ctkm-nhom-sp.xlsx');
-    });
     $('#km-xls', v)?.addEventListener('change', async e => {
       const file = e.target.files?.[0]; if (!file || !window.XLSX) return;
       try {
