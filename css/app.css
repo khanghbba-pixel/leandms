@@ -1256,7 +1256,7 @@ h3{font-size:14.5px}
 .smart.col>div{padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--accent) 5%,var(--surface));border:1px solid var(--line)}
 .card-head h2,.fs legend{color:var(--accent)}
 .vr-chips .chip:has(:checked){background:color-mix(in srgb,var(--accent) 14%,transparent);border-color:var(--accent);color:var(--accent)}
-.home-head{position:sticky;top:0;z-index:12;background:var(--bg);padding:6px 0}
+.home-head{position:relative;z-index:1;padding:6px 0}
 .home-seg{margin-left:auto}
 .quick .qa:nth-child(1) svg{color:var(--accent)}
 .quick .qa:nth-child(2) svg{color:var(--good)}
@@ -2209,7 +2209,7 @@ nav.dock a{position:relative}
 .pr-tot .sum b{font-weight:700}
 .pr-tot .sum.red,.pr-tot .sum.red b{color:#c62828;font-weight:700}
 .pr-toa-wrap{page:toa}
-.pr-toa-bot{justify-content:flex-end;margin:12px 0}
+.pr-toa-bot{justify-content:flex-start;margin:12px 0}
 .pr-toa-bot .pr-tot{min-width:280px}
 .ci-brief{padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line));font-size:13px;display:grid;gap:4px}
 .ci-brief b{color:var(--ink)}
@@ -2475,8 +2475,7 @@ body.pin-on .ftabs{top:122px}
 @media (max-width:899px){body.kb-open .cust-pin{display:none}body.kb-open.pin-on .ftabs{top:env(safe-area-inset-top)}}
 /* Bản 9.1: ô chọn kỳ Trang chủ dạng thả xuống, chữ to như tiêu đề */
 .mt-sel{appearance:none;-webkit-appearance:none;font:500 16px/1.2 var(--font);color:var(--ink);text-align:center;text-align-last:center;background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;border:1px solid var(--line);border-radius:12px;padding:8px 34px 8px 18px;min-height:40px;cursor:pointer}
-.home-sticky{position:sticky;top:60px;z-index:12;background:var(--bg);padding-bottom:8px;margin-bottom:4px}
-.home-sticky .home-head{position:relative;top:auto}
+.home-sticky{position:sticky;top:60px;z-index:12;background:var(--bg);padding:4px 0 8px;margin-bottom:4px}
 @media (max-width:899px){.home-sticky{top:env(safe-area-inset-top,0px)}}
 .home-find{position:relative}
 .home-find input{width:100%;box-sizing:border-box;padding:10px 14px;border:1px solid color-mix(in srgb,var(--accent) 32%,var(--line));border-radius:12px;background:var(--surface);box-shadow:0 2px 5px var(--glass-shade);color:var(--ink);font:16px/1.3 var(--font)}
