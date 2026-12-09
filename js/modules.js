@@ -465,7 +465,14 @@
           <a href="#/hop-thu"><span>Thông báo, hộp thư</span>${al.unread ? `<small>${al.unread} chưa đọc</small>` : ''}${D.tic('chev', 'chev')}</a>
           <a href="landing/" target="_blank" rel="noopener"><span>Trang tuyển Sales và sản phẩm ↗</span></a></div></section>
     </div>`;
-    $$('[data-mod]', v).forEach(b => { b.onclick = () => D.moreSheet(mods.find(m => m.k === b.dataset.mod)); });
+    $$('[data-mod]', v).forEach(b => {
+      b.onclick = () => {
+        const m = mods.find(x => x.k === b.dataset.mod);
+        if (!m) return;
+        if (m.k === 'qr' || ((m.menu || []).length === 1 && !m.menu[0].ch)) return D.go(m.home);
+        D.moreSheet(m);
+      };
+    });
     $$('.kh-grp', v).forEach(d => d.addEventListener('toggle', () => localStorage.setItem('leandms-rg', JSON.stringify($$('.kh-grp[open]', v).map(x => x.dataset.rg)))));
     $('[data-pin-edit]', v).onclick = () => pinSheet(v);
   }
