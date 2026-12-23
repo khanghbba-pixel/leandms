@@ -46,7 +46,7 @@ Bản đang chạy: xem dòng `VERSION` trong `sw.js`.
 - `tests/`: kiểm thử SQL và kiểm thử trợ lý.
 - `telegram.html`, `telegram-app.html`: trang liên kết Telegram và Mini App.
 - `landing/`: trang giới thiệu công khai.
-- `thanh-khang/`, `truong-phu-thanh/`: hai trang bán hàng bản xem thử, mỗi trang 1 file, không nối với dữ liệu của app.
+- `thanh-khang/`, `truong-phu-thanh/`: hai trang bán hàng bản xem thử (Trường Phú Thành: máy nông cơ; Thành Khang: máy cầm tay), không nối với dữ liệu của app.
 
 ## Chạy thử trên máy
 
