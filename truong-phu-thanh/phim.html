@@ -21,7 +21,7 @@ function ve2d(r){const c=them(r,'canvas'),k=Math.min(2,Math.max(1,ti*(devicePixe
 const nghin=n=>Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g,'.');
 /* ===== PHIM TRƯỜNG PHÚ THÀNH: nền sáng, một buổi ra vườn: cỏ cao, cành già, cây lớn, thiếu nước ===== */
 const PHONG_CAN=['700 40px PD','600 40px BV'];
-function doiKieu(){const s=document.documentElement.style;s.setProperty('--san','#f0f7ec');s.setProperty('--chu','#12351d');s.setProperty('--f','PD,"Arial Narrow",Arial,sans-serif');s.setProperty('--gian','-.012em')}
+function doiMau(){const s=document.documentElement.style;s.setProperty('--san','#f0f7ec');s.setProperty('--chu','#12351d');s.setProperty('--f','PD,"Arial Narrow",Arial,sans-serif');s.setProperty('--gian','-.012em')}
 const XL='#18642f',phu='#3a4f41',BVF='BV,"Helvetica Neue",Arial,sans-serif';
 const nho=(r,s,x,y,o={})=>{const f=chu(r,s,x,y,P?33:34,{mau:o.mau||phu,dam:600,...o});r.lastChild.style.fontFamily=BVF;r.lastChild.style.letterSpacing='-.02em';return f};
 const doi=(r,bg)=>them(r,'div',{inset:0,background:bg});
@@ -68,9 +68,8 @@ function khung(n){if(!chay)return;ve(Math.min(DAI,(n-moc)/1000));if(T>=DAI){chay
 function bat(tuDau){if(chay)return;if(tuDau||xong){T=0;xong=false}chay=true;moc=performance.now()-T*1000;nut();am();requestAnimationFrame(khung)}
 function dungLai(){chay=false;nut();am()}
 let tay=false;nC.onclick=()=>{tay=true;chay?dungLai():bat()};nA.onclick=()=>{tieng=!tieng;if(tieng&&!chay){tay=true;bat()}nut();am()};
-addEventListener('message',e=>{if(e.source!==parent||!e.data||e.data.phim!=='kieu')return;doiKieu(+e.data.so||0);dung()});
 let cho=0;addEventListener('resize',()=>{clearTimeout(cho);cho=setTimeout(dung,120)});
-const Q=new URLSearchParams(location.search);doiKieu(+Q.get('kieu')||0);
+const Q=new URLSearchParams(location.search);doiMau();
 window.__ready=(async()=>{await document.fonts.ready;await Promise.all(PHONG_CAN.map(f=>document.fonts.load(f,'Thành Khang Trường Phú ẵ')));await Promise.all(Object.values(IMG).map(s=>{const i=new Image;i.src=s;return i.decode().catch(()=>{})}));dung();
  if(Q.has('xuat')){document.documentElement.classList.add('xuat');return DAI}
  const it=matchMedia('(prefers-reduced-motion:reduce)').matches;if(it){ve(DAI);xong=true}nut();
