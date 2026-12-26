@@ -20,6 +20,7 @@ const TOPIC: Record<string, string> = {
 const HREF: Record<string, string> = {
   order: "ban-hang/", purchase: "mua-hang/", customer: "khach-hang/", supplier: "nha-cung-cap/", product: "san-pham/",
   warranty: "bao-hanh/", picking: "kho/phieu/", count: "kho/kiem-ke/", feedback: "gop-y/",
+  web_don: "don-web/", web_yeu_cau: "don-web/yeu-cau/",
 };
 const ACT: Record<string, string> = {
   todo: "Việc cần làm", call: "Gọi điện", zalo: "Gửi Zalo", email: "Gửi email", visit: "Đi thăm khách", meeting: "Gặp mặt", remind: "Nhắc nhở", upload: "Tải chứng từ",
