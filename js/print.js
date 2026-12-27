@@ -166,16 +166,16 @@
       const its = (d.items || []).slice().sort((a, b) => (a.line_no || 0) - (b.line_no || 0));
       const extra = [Number(d.discount) ? ['Chiết khấu đơn', -Number(d.discount)] : null, Number(d.shipping_fee) ? ['Phí vận chuyển', Number(d.shipping_fee)] : null, Number(d.vat_amount) ? ['Thuế GTGT', Number(d.vat_amount)] : null].filter(Boolean);
       const px = pxOf(d);
-      return `<tr class="pr-sumrow"><td colspan="2" class="pr-cs"></td><td colspan="4"><b>${esc(d.code)}</b> · ${fmtDate(d.order_date)}</td><td class="r"><b>${num(d.total)}</b></td><td>${esc(px)}</td></tr>`
-        + its.map(i => `<tr><td class="c">${++n}</td><td>${esc(skuOf(i.product_id))}</td><td><span class="pr-pname">${esc(i.product_name)}</span></td><td class="c">${esc(i.unit || '')}</td><td class="r">${num(i.qty)}</td><td class="r">${num(Math.round(D.lineAmt(i) / (Number(i.qty) || 1)))}</td><td class="r">${num(D.lineAmt(i))}</td><td>${esc(i.note || '')}</td></tr>`).join('')
-        + extra.map(([k, v]) => `<tr class="pr-x"><td colspan="2" class="pr-cs"></td><td colspan="4">${esc(k)}</td><td class="r">${num(v)}</td><td></td></tr>`).join('');
+      return `<tr class="pr-sumrow"><td colspan="2" class="pr-cs"></td><td colspan="4"><b>${esc(d.code)}</b> · ${fmtDate(d.order_date)}${px ? ` · ${esc(px)}` : ''}</td><td class="r"><b>${num(d.total)}</b></td></tr>`
+        + its.map(i => `<tr><td class="c">${++n}</td><td>${esc(skuOf(i.product_id))}</td><td><span class="pr-pname">${esc(i.product_name)}</span>${i.note ? `<small class="pr-dn">${esc(i.note)}</small>` : ''}</td><td class="c">${esc(i.unit || '')}</td><td class="r">${num(i.qty)}</td><td class="r">${num(Math.round(D.lineAmt(i) / (Number(i.qty) || 1)))}</td><td class="r">${num(D.lineAmt(i))}</td></tr>`).join('')
+        + extra.map(([k, v]) => `<tr class="pr-x"><td colspan="2" class="pr-cs"></td><td colspan="4">${esc(k)}</td><td class="r">${num(v)}</td></tr>`).join('');
     }).join('');
     return `<div class="pr-toa-wrap">${head()}
       <div class="pr-toa-h"><h1>TOA HÀNG</h1><b>${esc(o.period)}</b></div>
       <div class="pr-top"><div class="pr-party"><span>Khách hàng: <b>${esc(p.name || '')}</b></span><span>Địa chỉ: ${esc(pAddr || '............')}</span><span>SĐT liên hệ: ${esc(pPhone || '............')}</span><span>Đại diện: ${esc(p.contact_name || p.bill_name || '............')}</span></div></div>
       ${shipTo ? `<p class="pr-pt">Điểm giao, nhận hàng: ${esc(shipTo)}</p>` : ''}
-      <table class="pr-tbl pr-toa"><thead><tr><th class="c">STT</th><th>Mã hàng</th><th>Tên hàng</th><th class="c">ĐVT</th><th class="r">SL</th><th class="r">Giá bán sau CK</th><th class="r">Thành tiền</th><th>Ghi chú</th></tr></thead>
-        <tbody>${body || '<tr><td colspan="8">Không có đơn bán trong kỳ.</td></tr>'}</tbody></table>
+      <table class="pr-tbl pr-toa"><thead><tr><th class="c">STT</th><th>Mã hàng</th><th>Tên hàng</th><th class="c">ĐVT</th><th class="r">SL</th><th class="r">Giá bán sau CK</th><th class="r">Thành tiền</th></tr></thead>
+        <tbody>${body || '<tr><td colspan="7">Không có đơn bán trong kỳ.</td></tr>'}</tbody></table>
       <div class="pr-bot pr-toa-bot">
         <div class="pr-tot">${tot('Tiền hàng trong kỳ', goods)}${tot('Nợ cũ trước kỳ', o.open)}${tot('Cộng', goods + o.open)}${o.paid ? tot('Đã thu trong kỳ', -o.paid) : ''}${tot(o.close >= 0 ? 'Tổng nợ' : 'Khách trả trước', Math.abs(o.close), o.close >= 0 ? 'sum red' : 'sum')}</div></div>
       <p class="pr-words">Bằng chữ: <i>${esc(D.moneyWords(Math.abs(o.close)))}</i></p>

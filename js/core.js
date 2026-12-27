@@ -401,6 +401,12 @@
   // ---------- Vị trí, lô, tồn chi tiết (quant) ----------
   D.locName = id => { const l = (D.S.locations || []).find(x => x.id === id); return l ? l.code : 'Không rõ'; };
   D.locFull = id => { const l = (D.S.locations || []).find(x => x.id === id); return l ? `${l.code} · ${l.name}` : 'Không rõ'; };
+  // Bản 1.1.74 (GY_1226_724, 725): đơn vị TK / TPT trên khách, kho, đơn bán. Máy chủ chưa chạy SQL 39 thì ẩn các ô này
+  D.DON_VI = { TK: 'Thành Khang', TPT: 'Trường Phú Thành' };
+  D.coDonVi = () => D.Store?.mode === 'demo' || (D.S.locations || []).some(l => 'don_vi' in l);
+  D.donViOpts = trong => [['', trong], ...Object.entries(D.DON_VI).map(([k, t]) => [k, `${k} · ${t}`])];
+  D.khoMacDinh = () => { const ls = (D.S.locations || []).filter(l => l.active !== false); return ls.find(l => l.id === Number(D.S.settings?.default_location_id))?.id || ls.map(l => l.id).sort((a, b) => a - b)[0] || null; };
+  D.khoDonVi = dv => { const ls = dv ? (D.S.locations || []).filter(l => l.active !== false && l.don_vi === dv).sort((a, b) => a.id - b.id) : []; return ls.find(l => l.id === D.khoMacDinh()) || ls[0] || null; };
   D.quants = () => {
     const m = new Map();
     D.S.moves.forEach(x => { const k = x.product_id + '|' + x.location_id + '|' + (x.lot || ''); m.set(k, (m.get(k) || 0) + Number(x.qty)); });

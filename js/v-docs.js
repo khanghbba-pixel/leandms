@@ -331,6 +331,7 @@
           </div>` : ''}
           <fieldset class="fs"><legend>${thu ? 'Khách hàng và đơn hàng' : 'Nhà cung cấp và đơn mua'}</legend>
             <label class="frow"><span>${cfg.partnerLabel}</span><span class="fval"><input name="partner_name" value="${esc(o.partner_name)}" placeholder="Gõ tên hoặc số điện thoại" ${dis}></span></label>
+            ${thu && D.coDonVi() ? '<div class="frow"><span>Đơn vị</span><span class="fval ro-val" id="don-vi" aria-live="polite"></span></div>' : ''}
             <label class="frow"><span>Điện thoại</span><span class="fval"><input name="phone" type="tel" inputmode="tel" value="${esc(o.phone)}" ${dis}></span></label>
             <details class="fs-more"><summary>Thông tin thêm <span class="small">${thu ? 'Ngày đơn, kho, người bán' : 'Địa chỉ, ngày đặt, kho, dự kiến nhận'}</span></summary>
             ${thu ? '' : `<label class="frow"><span>Địa chỉ</span><span class="fval"><input name="address" value="${esc(o.address)}" ${dis}></span></label>`}
@@ -559,6 +560,19 @@
       const bf = $('#billfill', v); if (bf) bf.onclick = () => { const c = partnerId && S.customers.find(x => x.id === partnerId); if (!c) { D.toast('Chọn khách trước', 'bad'); return; } fillBill(c, true); markDirty(); };
       if (isNew && partnerId) { const c = S.customers.find(x => x.id === partnerId); if (c) fillBill(c, false); }
     }
+    // Bản 1.1.74 (GY_1226_725): đơn vị lấy từ hồ sơ khách, đơn trừ hàng ở kho của đơn vị đó. Đơn đã chốt giữ đơn vị lúc chốt.
+    function showDonVi(pick) {
+      const el = $('#don-vi', v); if (!el) return;
+      const c = partnerId && S.customers.find(x => x.id === partnerId);
+      const dv = !pick && !isNew && o.status !== 'moi' ? o.don_vi : c?.don_vi, kho = D.khoDonVi(dv);
+      if (editable && f.location_id && (pick || (isNew && !o.location_id))) f.location_id.value = kho ? String(kho.id) : '';
+      const chon = f.location_id ? Number(f.location_id.value) || null : pick || isNew ? kho?.id : o.location_id || kho?.id;
+      el.innerHTML = !partnerId ? '<span class="muted">Chọn khách trước</span>'
+        : !dv ? `<span class="muted">Khách chưa có đơn vị.</span>${c ? ` <a href="#/khach-hang/${c.id}">Mở hồ sơ khách</a>` : ''}`
+          : `<b>${esc(dv)}</b> <span class="small">${chon ? `trừ ${esc(D.locFull(chon))}` : `chưa khai báo kho ${esc(dv)}, đang trừ kho mặc định`}</span>`;
+    }
+    if (f.location_id) f.location_id.addEventListener('change', () => showDonVi());
+    showDonVi();
     // Ô chọn khách / NCC kiểu Odoo: chọn, tạo nhanh, tạo và sửa
     D.m2oPartner(f.partner_name, thu ? 'customer' : 'supplier', {
       value: partnerId, allowFree: true,
@@ -566,7 +580,7 @@
         const prev = partnerId;
         partnerId = p ? p.id : null;
         if (p) { const g = thu ? D.custDeliver(p) : { phone: p.phone, address: p.address }; if (g.phone) f.phone.value = g.phone; if (g.address) f.address.value = g.address; }
-        if (thu) { fillShip(); if (p) fillBill(p, false); }
+        if (thu) { fillShip(); if (p) fillBill(p, false); if (prev !== partnerId) showDonVi(true); }
         // Bản 8.9: đơn ghi cho người phụ trách khách
         const sp = thu && p && spOfCust(p.id);
         if (sp && f.salesperson_id && f.salesperson_id.value !== sp) { f.salesperson_id.value = sp; f.salesperson_id.dispatchEvent(new Event('change')); }

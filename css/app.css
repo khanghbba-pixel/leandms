@@ -2076,6 +2076,14 @@ nav.dock a{position:relative}
 .product-list .ml-tags .product-stock-link{min-height:30px}
 .product-stock-metrics{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px}
 .scrim.product-stock-scrim{z-index:62}
+/* Bản 1.1.74: bảng tồn theo kho của một sản phẩm */
+.ton-kho{width:100%;border-collapse:collapse;margin:0 0 12px}
+.ton-kho th,.ton-kho td{padding:11px 8px;text-align:left;border-bottom:1px solid var(--line);font-size:15px}
+.ton-kho th{font-size:13px;font-weight:600;color:var(--muted);background:var(--fill)}
+.ton-kho .r{text-align:right;white-space:nowrap;width:1%;padding-left:16px}
+.ton-kho tfoot th,.ton-kho tfoot td{background:var(--fill);border-bottom:0;font-size:15px;font-weight:700;color:var(--ink)}
+.ton-tab{margin:0 0 12px}.ton-h{margin:18px 0 8px;font-size:15px}
+.pr-dn{display:block;color:#666;font-size:.88em}
 @media (max-width:640px){
   .receivables-list .cp-l{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}
   .receivables-list .cp-l .cp-acts{grid-column:1/-1;grid-row:2;margin-left:0}

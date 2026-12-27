@@ -100,7 +100,7 @@
     const cols = [
       { key: 'name', label: 'Tên', get: m => m.name, render: m => `<b>${esc(m.name)}</b>${m.active === false ? ' ' + D.pill('Ngừng dùng', 'var(--gray)') : ''}`, required: true },
       ...(f.k === 'nhom_khach' ? [
-        { key: 'lim', label: 'Hạn mức nợ', get: m => Number(m.data?.debt_limit) || 0, align: 'r', render: m => (m.data?.debt_limit ? money(m.data.debt_limit) : '<span class="muted">theo mặc định</span>') },
+        { key: 'lim', label: 'Hạn mức tiền nợ', get: m => Number(m.data?.debt_limit) || 0, align: 'r', render: m => (m.data?.debt_limit ? money(m.data.debt_limit) : '<span class="muted">theo mặc định</span>') },
         { key: 'days', label: 'Số ngày được nợ', get: m => Number(m.data?.debt_days) || 0, align: 'r', render: m => (m.data?.debt_days != null && m.data.debt_days !== '' ? num(m.data.debt_days) + ' ngày' : '<span class="muted">theo mặc định</span>') }] : []),
       ...(f.k === 'chanh_xe' ? [{ key: 'ph', label: 'SĐT', get: m => m.data?.phone || '' }, { key: 'ad', label: 'Chỗ gửi hàng', get: m => m.data?.address || '', cls: 'clip' }] : []),
       { key: 'used', label: 'Số khách', get: m => usedBy(f.k, m.name), align: 'r', fmt: num },
@@ -127,7 +127,7 @@
       submit: mgr ? 'Lưu' : 'Đóng',
       body: `<div class="form-grid">
         <label class="field wide"><span>Tên<i class="req" aria-hidden="true">*</i></span><input name="name" required value="${esc(m?.name || '')}" ${dis}></label>
-        ${kind === 'nhom_khach' ? `<label class="field"><span>Hạn mức nợ</span><input name="lim" class="money" inputmode="numeric" value="${D.fmtMoneyInput(d.debt_limit ?? '')}" placeholder="theo mặc định" ${dis}></label>
+        ${kind === 'nhom_khach' ? `<label class="field"><span>Hạn mức tiền nợ</span><input name="lim" class="money" inputmode="numeric" value="${D.fmtMoneyInput(d.debt_limit ?? '')}" placeholder="theo mặc định" ${dis}></label>
           <label class="field"><span>Số ngày được nợ</span><input name="days" inputmode="numeric" value="${esc(d.debt_days ?? '')}" placeholder="theo mặc định" ${dis}></label>` : ''}
         ${kind === 'chanh_xe' ? `<label class="field"><span>SĐT chành</span><input name="phone" type="tel" inputmode="tel" value="${esc(d.phone || '')}" ${dis}></label>
           <label class="field wide"><span>Chỗ gửi hàng</span><input name="address" value="${esc(d.address || '')}" placeholder="Bến xe, kho chành" ${dis}></label>` : ''}
@@ -170,7 +170,7 @@
       <form class="card dp-form" novalidate>
         <h2>Mức mặc định</h2>
         <div class="form-grid">
-          <label class="field"><span>Hạn mức nợ mặc định</span><input name="limit" class="money" inputmode="numeric" value="${D.fmtMoneyInput(pol.limit ?? '')}" placeholder="Không giới hạn"></label>
+          <label class="field"><span>Hạn mức tiền nợ mặc định</span><input name="limit" class="money" inputmode="numeric" value="${D.fmtMoneyInput(pol.limit ?? '')}" placeholder="Không giới hạn"></label>
           <label class="field"><span>Số ngày được nợ mặc định</span><input name="days" inputmode="numeric" value="${esc(pol.days ?? '')}" placeholder="Không giới hạn"></label>
         </div>
         <fieldset class="dp-mode"><legend>Khi khách vượt hạn mức hoặc có nợ quá hạn</legend>
