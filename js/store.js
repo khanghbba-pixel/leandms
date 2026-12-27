@@ -185,7 +185,7 @@
       setTrial(on) { try { if (on) localStorage.setItem(TRIAL_K, '1'); else localStorage.removeItem(TRIAL_K); } catch (_) { /* bỏ qua */ } },
       async trialStats() { return chk(await sb.rpc('trial_stats')); },
       // Bản 1.1.16 (GY-1226-029): máy chủ đã có cột này chưa (SQL mới chạy chưa). Chưa có thì màn hình ẩn lựa chọn cần cột đó, không để người dùng bấm rồi mới báo lỗi
-      hasCol: (() => { const c = {}; return async (t, col) => { const k = t + '.' + col; if (!(k in c)) { const r = await sb.from(t).select(col).limit(1); c[k] = !(r.error && /column|schema cache|42703/i.test(`${r.error.message} ${r.error.code}`)); } return c[k]; }; })(),
+      hasCol: (() => { const c = {}; return async (t, col) => { const k = t + '.' + col; if (!(k in c)) { const r = await sb.from(t).select(col).limit(1); const e = r.error; if (e && (e.code === 'PGRST002' || !/column|schema cache|42703/i.test(`${e.message} ${e.code}`))) return true; c[k] = !e; } return c[k]; }; })(),
       async clearTrial(all = false) { return chk(await sb.rpc('clear_trial', { p_all: !!all })); },
       async user() { const { data } = await sb.auth.getSession(); return data.session?.user || null; },
       onAuth(cb) { sb.auth.onAuthStateChange(ev => cb(ev)); },

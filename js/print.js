@@ -50,11 +50,15 @@
   const fire = name => {
     document.body.classList.add('printing');
     const t0 = document.title, tStart = Date.now(); if (name) document.title = name;
+    // Bản 1.1.73: iPhone có lúc không báo "in xong", trạng thái in kẹt lại làm mất nút Góp ý. Chạm lại vào trang hoặc đổi màn thì coi như in xong
+    const back = () => { if (Date.now() - tStart > 1000) done(); };
     const done = () => {
+      ['pointerdown', 'hashchange'].forEach(e => window.removeEventListener(e, back, true));
       document.title = t0; document.body.classList.remove('printing', 'print-page'); document.getElementById('print-root')?.remove(); window.removeEventListener('afterprint', done);
       if (Date.now() - tStart < 150 && /iPhone|iPad|iPod/i.test(navigator.userAgent)) D.toast('Trên iPhone, nếu máy chưa mở chọn máy in anh bấm "Xuất PDF" rồi chọn Chia sẻ › In nhé');
     };
     window.addEventListener('afterprint', done);
+    ['pointerdown', 'hashchange'].forEach(e => window.addEventListener(e, back, true));
     window.print();
   };
   D.printHtml = (html, name) => {

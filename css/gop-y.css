@@ -103,7 +103,6 @@ body.gy-on .gy-root *{-webkit-user-select:text;user-select:text}
   .gy-2{grid-template-columns:1fr}
 }
 @media print{.gy-root{display:none!important}}
-body.printing .gy-root,body.print-page .gy-root{display:none!important}
 @media (prefers-reduced-motion:reduce){.gy-box{transition:none}}
 
 /* Module Góp ý: danh sách, trang chi tiết */
