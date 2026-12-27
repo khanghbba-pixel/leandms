@@ -42,8 +42,10 @@ try {
   const s = (await q(a, "update public.muc_tieu_viec set buoc = $2::jsonb, trang_thai = 'xong', user_id = $3, ma = 'CV-999' where id = $1 returning *", [v1.id, buoc, a]))[0];
   assert.deepEqual([s.ma, s.user_id, s.buoc[0].dat], ['CV-001', a, 'dat']);
   ok('Sửa việc của mình, lưu bước; mã và người ghi giữ nguyên');
-  for (const [sql, e] of [["trang_thai = 'abc'", /check/], ["buoc = '{}'::jsonb", /check|array/], ["noi_dung = '  '", /check/], ["uu_tien = 'x'", /check/]]) await assert.rejects(q(a, `update public.muc_tieu_viec set ${sql} where id = ${v1.id}`), e);
-  ok('Dữ liệu sai bị chặn');
+  for (const [sql, e] of [["trang_thai = 'abc'", /check/], ["buoc = '{}'::jsonb", /định dạng/], ["noi_dung = '  '", /check/], ["uu_tien = 'x'", /check/]]) await assert.rejects(q(a, `update public.muc_tieu_viec set ${sql} where id = ${v1.id}`), e);
+  for (const x of [[null], [1], ['a'], [[]], [{ viec: { a: 1 } }], [{ viec: 'a', han: '<img src=x>' }], [{ viec: 'a', tt: 'constructor' }], [{ viec: 'a', dat: 'x' }], [{ viec: 'a', la: 'x' }]]) await assert.rejects(q(a, 'update public.muc_tieu_viec set buoc = $2::jsonb where id = $1', [v1.id, JSON.stringify(x)]), /định dạng/, JSON.stringify(x));
+  await assert.rejects(q(a, 'insert into public.muc_tieu_viec(noi_dung, buoc) values ($1, $2::jsonb)', ['x', '[null]']), /định dạng/);
+  ok('Dữ liệu sai, bước ghi bậy bị chặn');
   await assert.rejects(db.transaction(async tx => { await tx.exec('set local role anon'); await tx.query('select * from public.muc_tieu_viec'); }), /permission denied/);
   await q(a, 'delete from public.muc_tieu_viec where id = $1', [gia.id]); assert.equal(await dem(a), 2);
   ok('Khách chưa đăng nhập bị chặn, xoá được việc của mình');

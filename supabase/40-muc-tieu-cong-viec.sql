@@ -30,6 +30,21 @@ create table if not exists public.muc_tieu_viec (
 create index if not exists muc_tieu_viec_nguoi_idx on public.muc_tieu_viec (user_id, deadline);
 
 -- Người ghi, mã, giờ sửa do máy chủ đặt
+create or replace function public.muc_tieu_buoc_ok(b jsonb) returns boolean language plpgsql immutable set search_path = public as $$
+declare e jsonb; k text; v jsonb;
+begin
+  if jsonb_typeof(b) is distinct from 'array' then return false; end if;
+  for e in select * from jsonb_array_elements(b) loop
+    if jsonb_typeof(e) <> 'object' then return false; end if;
+    for k, v in select * from jsonb_each(e) loop
+      if k <> all (array['viec', 'dieu_kien', 'han', 'tt', 'dat', 'phoi_hop', 'dau_moi', 'nguon_luc', 'ket_qua']) or jsonb_typeof(v) <> 'string' or length(v #>> '{}') > 1000 then return false; end if;
+    end loop;
+    if coalesce(e->>'han', '') !~ '^(\d{4}-\d{2}-\d{2})?$' or coalesce(e->>'tt', 'chua') not in ('chua', 'dang', 'phoi_hop', 'xong') or coalesce(e->>'dat', '') not in ('', 'dat', 'chua_dat') then return false; end if;
+  end loop;
+  return true;
+end $$;
+revoke execute on function public.muc_tieu_buoc_ok(jsonb) from public, anon;
+grant execute on function public.muc_tieu_buoc_ok(jsonb) to authenticated;
 create or replace function public.muc_tieu_viec_chuan() returns trigger language plpgsql set search_path = public as $$
 begin
   if tg_op = 'INSERT' then
@@ -40,6 +55,7 @@ begin
   else
     new.user_id := old.user_id; new.ma := old.ma; new.created_at := old.created_at;
   end if;
+  if not public.muc_tieu_buoc_ok(new.buoc) then raise exception 'Các bước không đúng định dạng' using errcode = '22023'; end if;
   new.updated_at := now();
   return new;
 end $$;

@@ -18,6 +18,17 @@
   const ds = (l, v, trong = 'Chọn') => [['', trong], ...(v && !l.includes(v) ? [v, ...l] : l).map(x => [x, x])];
 
   const M = (D.mucTieu = { at: 0, viec: [], off: false });
+  // Các bước là dữ liệu tự do (jsonb): chỉ nhận đúng ô, đúng kiểu, để một dòng hỏng hay cố ý ghi bậy không phá màn của người khác
+  const O_BUOC = { viec: 300, dieu_kien: 300, han: 10, tt: 10, dat: 10, phoi_hop: 60, dau_moi: 60, nguon_luc: 300, ket_qua: 1000 };
+  const sachBuoc = L => (Array.isArray(L) ? L : []).filter(b => b && typeof b === 'object' && !Array.isArray(b)).slice(0, 50).map(b => {
+    const o = Object.fromEntries(Object.entries(O_BUOC).map(([k, n]) => [k, typeof b[k] === 'string' ? b[k].slice(0, n) : '']));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(o.han)) o.han = '';
+    if (!Object.hasOwn(TTB, o.tt)) o.tt = 'chua';
+    if (!['dat', 'chua_dat'].includes(o.dat)) o.dat = '';
+    return o;
+  });
+  const sach = x => ({ ...x, buoc: sachBuoc(x.buoc) });
+  M.sach = sach;
   const cuaToi = x => x.user_id === S.me.id;
   const buocCo = x => (x.buoc || []).filter(b => String(b.viec || '').trim());
   // Tỷ lệ theo bước: null = việc chưa có bước nào (bảng tính ghi n.a.)
@@ -57,11 +68,12 @@
     if (demo()) {
       if (!M.goc) { try { M.goc = JSON.parse(localStorage.getItem(KHO)); } catch (_) { /* dữ liệu hỏng thì tạo lại */ } }
       if (!Array.isArray(M.goc)) { M.goc = mau(); luuMay(); }
+      M.goc = M.goc.map(sach);
       M.viec = M.goc.filter(x => D.isMgr() || cuaToi(x));
     } else {
       const { data, error } = await D.Store.client.from(BANG).select('*').order('created_at', { ascending: false }).limit(2000);
       if (error) { if (/42P01|PGRST205|does not exist|Could not find the table/i.test(`${error.code} ${error.message}`)) { M.off = true; return; } throw new Error(D.Store.viErr(error)); }
-      M.viec = data || [];
+      M.viec = (data || []).map(sach);
     }
     M.off = false; M.at = Date.now(); M.uid = S.me.id;
   };
@@ -74,7 +86,7 @@
       luuMay();
     } else {
       const q = D.Store.client.from(BANG), { data, error } = await (id ? q.update(r).eq('id', id) : q.insert(r)).select().single();
-      if (error) throw new Error(D.Store.viErr(error)); x = data;
+      if (error) throw new Error(D.Store.viErr(error)); x = sach(data);
     }
     const i = M.viec.findIndex(g => g.id === x.id); if (i < 0) M.viec.unshift(x); else M.viec[i] = x;
     return x;
@@ -154,7 +166,7 @@
       const L = x.buoc || [];
       el.innerHTML = `${L.length ? `<ol class="mt-buoc">${L.map((b, i) => `<li class="${b.tt === 'xong' ? 'xong' : ''}"><label class="mt-tick"><input type="checkbox" data-tick="${i}" ${b.tt === 'xong' ? 'checked' : ''} ${sua ? '' : 'disabled'} aria-label="Xong bước ${i + 1}"></label>
           <button type="button" data-b="${i}"><b>${i + 1}. ${esc(b.viec || 'Chưa ghi hành động')}</b><span>${b.dieu_kien ? 'Cần đạt: ' + esc(b.dieu_kien) : 'Chưa ghi điều kiện đầu ra'}</span>
-          <small>${[b.han ? `${b.tt !== 'xong' && b.han < D.today() ? '<em class="owe">Trễ, hạn ' + fmtDate(b.han) + '</em>' : 'Hạn ' + fmtDate(b.han)}` : '', b.tt && b.tt !== 'xong' ? TTB[b.tt] : '', b.dat ? DAT[b.dat] : b.tt === 'xong' ? '<em class="mt-cho">Chưa đánh giá đầu ra</em>' : '', esc(b.dau_moi || '')].filter(Boolean).join(' · ')}</small></button></li>`).join('')}</ol>` : `<p class="muted">Chưa có bước nào. Chia việc thành các bước nhỏ thì app tính được tiến độ.</p>`}
+          <small>${[b.han ? `${b.tt !== 'xong' && b.han < D.today() ? '<em class="owe">Trễ, hạn ' + esc(fmtDate(b.han)) + '</em>' : 'Hạn ' + esc(fmtDate(b.han))}` : '', b.tt && b.tt !== 'xong' ? TTB[b.tt] : '', b.dat ? DAT[b.dat] : b.tt === 'xong' ? '<em class="mt-cho">Chưa đánh giá đầu ra</em>' : '', esc(b.dau_moi || '')].filter(Boolean).join(' · ')}</small></button></li>`).join('')}</ol>` : `<p class="muted">Chưa có bước nào. Chia việc thành các bước nhỏ thì app tính được tiến độ.</p>`}
         ${sua && L.length < 50 ? '<button type="button" class="btn tint" data-them>+ Thêm bước</button>' : ''}`;
       $$('[data-tick]', el).forEach(c => { c.onchange = async () => { c.disabled = true; const i = +c.dataset.tick; if (!(await luuBuoc(L.map((b, j) => (j === i ? { ...b, tt: c.checked ? 'xong' : 'dang' } : b))))) { c.checked = !c.checked; c.disabled = false; } }; });
       $$('[data-b]', el).forEach(b => { b.onclick = () => motBuoc(+b.dataset.b); });
