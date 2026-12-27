@@ -1,8 +1,9 @@
 /* Bản 1.1.20: góp ý ghim lên màn hình (js/gop-y.js). Nút Góp ý góc dưới trái, ghim tròn có số, khung soạn và đọc góp ý. */
 .gy-root[hidden]{display:none}
-.gy-fab{position:fixed;right:88px;bottom:24px;z-index:58;display:grid;place-items:center;width:48px;height:48px;padding:0;border-radius:24px;border:0;background:var(--surface);color:var(--accent);box-shadow:0 0 0 .5px var(--line),0 6px 18px rgba(0,0,0,.16);cursor:pointer;-webkit-tap-highlight-color:transparent}
+/* Bản 1.1.77: nút nằm trên mọi khung (scrim 50 đến 65, danh sách chọn 70, khay lọc 62) để ghi chú được cả khi đang mở khung; dưới lớp ghim 79 trở lên */
+.gy-fab{position:fixed;right:88px;bottom:24px;z-index:78;display:grid;place-items:center;width:48px;height:48px;padding:0;border-radius:24px;border:0;background:var(--surface);color:var(--accent);box-shadow:0 0 0 .5px var(--line),0 6px 18px rgba(0,0,0,.16);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .gy-fab svg{width:24px;height:24px}
-body:has(.tl-root.open) .gy-fab,body.lv-sheet-open .gy-fab{display:none}
+body:has(.tl-root.open) .gy-fab{display:none}
 .gy-fab:focus-visible{outline:3px solid var(--accent-soft);outline-offset:2px}
 .gy-root.on .gy-fab{background:var(--accent);color:var(--on-accent)}
 .gy-root.on .gy-fab svg{color:var(--on-accent)}
@@ -97,6 +98,11 @@ body.gy-on .gy-root *{-webkit-user-select:text;user-select:text}
 @media (max-width:899px){
   .gy-fab{right:76px;bottom:calc(144px + env(safe-area-inset-bottom));width:44px;height:44px;translate:0 var(--dockfix,0px)}
   body.in-form .gy-fab,body.at-home .gy-fab,body.at-khac .gy-fab,body.no-fab .gy-fab{bottom:calc(78px + env(safe-area-inset-bottom))}
+  /* Bàn phím đang mở: đưa nút lên trên bàn phím, chừa hàng nút của khung */
+  body.kb-open .gy-fab{bottom:calc(var(--kb,0px) + 78px);translate:none}
+  /* Đang mở khung: nút vào chỗ trống bên trái hàng nút, không che số liệu. Khung có nút Xoá bên trái thì giữ chỗ cũ */
+  body:has(.scrim .foot):not(:has(.scrim .foot [data-danger])) .gy-fab{left:16px;right:auto;bottom:calc(16px + env(safe-area-inset-bottom))}
+  body.kb-open:has(.scrim .foot):not(:has(.scrim .foot [data-danger])) .gy-fab{bottom:calc(var(--kb,0px) + 16px)}
   .gy-grid{grid-template-columns:1fr}
   .gy-hint{font-size:13.5px}
   .gy-card{left:0;right:0;top:auto;bottom:var(--kb,0px);width:auto;max-height:72vh;border-radius:18px 18px 0 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));transform:none!important}
