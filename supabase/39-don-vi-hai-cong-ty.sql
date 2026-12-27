@@ -31,3 +31,6 @@ revoke execute on function public.orders_don_vi() from public, anon, authenticat
 drop trigger if exists orders_don_vi on public.orders;
 create trigger orders_don_vi before insert or update on public.orders for each row execute function public.orders_don_vi();
 notify pgrst, 'reload schema';
+
+-- Quy tắc từ bản 1.1.4: file SQL đổi bảng hoặc hàm security definer thì gọi lại ở cuối
+select public.trial_setup();

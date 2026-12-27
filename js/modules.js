@@ -31,8 +31,8 @@
     const mods = [
       { k: 'dash', t: 'Tổng quan', g: 'dash', c: '#0a6ee6', home: 'tong-quan', mgr: true, pages: ['tong-quan'],
         menu: [{ t: 'Tổng hợp', h: 'tong-quan' }, { t: 'Bán hàng', h: 'tong-quan/ban-hang' }, { t: 'Mua hàng', h: 'tong-quan/mua-hang' }, { t: 'Kho vận', h: 'tong-quan/kho' }, { t: 'Công nợ', h: 'tong-quan/cong-no' }, { t: 'Tài chính', h: 'tong-quan/tai-chinh', gm: true }] },
-      { k: 'cv', t: 'Công việc', g: 'tasks', c: '#c2410c', home: 'viec', pages: ['viec', 'hoat-dong', 'hop-thu'],
-        menu: [{ t: 'Việc cần làm', h: 'viec' }, { t: 'Hoạt động', h: 'hoat-dong' }, { t: 'Hộp thư', h: 'hop-thu' }, { t: 'Báo cáo', ch: [{ t: 'Phân tích hoạt động', h: 'hoat-dong/phan-tich' }] }] },
+      { k: 'cv', t: 'Công việc', g: 'tasks', c: '#c2410c', home: 'viec', pages: ['viec', 'muc-tieu', 'hoat-dong', 'hop-thu'],
+        menu: [{ t: 'Việc cần làm', h: 'viec' }, { t: 'Mục tiêu & công việc', h: 'muc-tieu' }, { t: 'Hoạt động', h: 'hoat-dong' }, { t: 'Hộp thư', h: 'hop-thu' }, { t: 'Báo cáo', ch: [{ t: 'Phân tích hoạt động', h: 'hoat-dong/phan-tich' }] }] },
       { k: 'lh', t: 'Liên hệ', g: 'contacts', c: '#0f8a83', home: 'lien-he', pages: ['lien-he'],
         menu: [{ t: 'Liên hệ', h: 'lien-he' }, { t: 'Khách hàng', h: 'lien-he/khach-hang' }, { t: 'Nhà cung cấp', h: 'lien-he/nha-cung-cap' }, { t: 'Cộng tác viên', h: 'lien-he/ctv', mgr: true }, { t: 'Báo cáo', ch: [{ t: 'Phân tích liên hệ', h: 'lien-he/phan-tich' }] }] },
       { k: 'ban', t: 'Bán hàng', g: 'sales', c: '#1e8e3e', home: 'ban-hang', pages: ['ban-hang', 'don-hang', 'don-web', 'khach-hang', 'chiet-khau', 'hoa-hong', 'doi-soat-ctv'],
@@ -461,7 +461,8 @@
         ${repGroups(reps).map((g, i) => `<details class="kh-grp" data-rg="${esc(g.k)}" ${openRg().includes(g.k) || (!openRg().length && i === 0) ? 'open' : ''}><summary><span>${esc(g.t)}</span><small>${g.l.length}</small>${D.tic('chev', 'chev')}</summary>
           <div class="kh-list">${g.l.map(x => `<a href="#/${esc(x.h)}"><span>${esc(x.t)}</span>${D.tic('chev', 'chev')}</a>`).join('')}</div></details>`).join('')}</section>` : ''}
       <section class="kh-sec"><div class="kh-h"><h2>Tiện ích</h2></div>
-        <div class="kh-list"><a href="#/hoat-dong"><span>Hoạt động của tôi</span>${al.due ? `<small>${al.due} cần làm</small>` : ''}${D.tic('chev', 'chev')}</a>
+        <div class="kh-list"><a href="#/muc-tieu"><span>Mục tiêu & công việc</span>${D.tic('chev', 'chev')}</a>
+          <a href="#/hoat-dong"><span>Hoạt động của tôi</span>${al.due ? `<small>${al.due} cần làm</small>` : ''}${D.tic('chev', 'chev')}</a>
           <a href="#/hop-thu"><span>Thông báo, hộp thư</span>${al.unread ? `<small>${al.unread} chưa đọc</small>` : ''}${D.tic('chev', 'chev')}</a>
           <a href="landing/" target="_blank" rel="noopener"><span>Trang tuyển Sales và sản phẩm ↗</span></a></div></section>
     </div>`;
