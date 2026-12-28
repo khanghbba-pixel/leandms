@@ -49,10 +49,11 @@ await test('Khách chưa đăng nhập không gọi được hàm mới, không 
   assert.deepEqual(r, { f: false, t: false });
 });
 const luu = (u, v) => q(u, "insert into ke_hoach_don_bay (ky, tu_ngay, don_vi, muc_tieu) values ('thang', '2026-12-01', 'TK', $1::jsonb) on conflict (ky, tu_ngay, don_vi, is_trial) do update set muc_tieu = excluded.muc_tieu returning id", [v]);
-await test('Mục tiêu 8 chỉ số: Quản lý ghi và sửa, nhân viên chỉ xem', async () => {
+await test('Mục tiêu 8 chỉ số: Quản lý ghi và sửa, nhân viên không đọc được', async () => {
   await luu(ql, { tn: 10 }); await luu(ql, { tn: 20 });
   await assert.rejects(luu(nv, { tn: 1 }));
-  const r = await q(nv, 'select muc_tieu from ke_hoach_don_bay'); assert.equal(r.length, 1); assert.equal(r[0].muc_tieu.tn, 20);
+  assert.equal((await q(nv, 'select muc_tieu from ke_hoach_don_bay')).length, 0);
+  assert.equal((await q(ql, 'select muc_tieu from ke_hoach_don_bay'))[0].muc_tieu.tn, 20);
 });
 await test('Mục tiêu ghi lúc dùng thử không chiếm chỗ mục tiêu thật', async () => {
   const lq = (u, thu) => as(db, u, async tx => {

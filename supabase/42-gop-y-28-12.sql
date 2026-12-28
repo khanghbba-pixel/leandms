@@ -62,7 +62,7 @@ alter table public.ke_hoach_don_bay enable row level security;
 revoke all on public.ke_hoach_don_bay from public, anon, authenticated;
 grant select, insert, update, delete on public.ke_hoach_don_bay to authenticated;
 drop policy if exists ke_hoach_don_bay_xem on public.ke_hoach_don_bay;
-create policy ke_hoach_don_bay_xem on public.ke_hoach_don_bay for select to authenticated using (public.is_member());
+create policy ke_hoach_don_bay_xem on public.ke_hoach_don_bay for select to authenticated using (public.is_manager());
 drop policy if exists ke_hoach_don_bay_ghi on public.ke_hoach_don_bay;
 create policy ke_hoach_don_bay_ghi on public.ke_hoach_don_bay for all to authenticated using (public.is_manager()) with check (public.is_manager());
 
