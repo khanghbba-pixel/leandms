@@ -314,6 +314,10 @@
         return row.id ? chk(await sb.from(t).update(r).eq('id', row.id).select().single()) : chk(await sb.from(t).insert(r).select().single());
       },
       async deleteRow(t, id) { chk(await sb.from(t).delete().eq('id', id).select().single()); },
+      async saveProfileFields(id, doi) {
+        const upd = Object.fromEntries(Object.entries(doi).filter(([k]) => ['role', 'active', 'see_margin', 'no_settings'].includes(k)));
+        return chk(await sb.from('profiles').update(upd).eq('id', id).select().single());
+      },
       async saveProfile(p) {
         const upd = { full_name: p.full_name, role: p.role, active: p.active };
         if ('see_margin' in p) upd.see_margin = !!p.see_margin;   // bản 9.2: cột có sau SQL 13
@@ -1452,6 +1456,14 @@
         }
         if (TABLE_MODEL[t]) dropMail(TABLE_MODEL[t], id);
         save();
+      },
+      async saveProfileFields(id, doi) {
+        const cur = db.profiles.find(x => x.id === id);
+        if (!cur) throw new Error('Không tìm thấy thành viên');
+        const p = { id, full_name: cur.full_name, role: 'role' in doi ? doi.role : cur.role, active: 'active' in doi ? doi.active : cur.active };
+        if ('see_margin' in doi) p.see_margin = doi.see_margin;
+        if ('no_settings' in doi) p.no_settings = doi.no_settings;
+        return this.saveProfile(p);
       },
       async saveProfile(p) {
         need(isMgr());

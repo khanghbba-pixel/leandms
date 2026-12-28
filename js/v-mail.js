@@ -184,7 +184,7 @@
   // ---------- Trao đổi (chatter) ----------
   const HIST = { tao: 'Tạo chứng từ', sua: 'Cập nhật chứng từ' };
   // Chia sẻ cho D.chatter và Trao đổi trong Góp ý: đính kèm + xem trước mọi tệp
-  const fmtFileSize = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n > 1024 ? Math.round(n / 1024) + ' KB' : n + ' B';
+  const fmtFileSize = x => { const n = Number(x) || 0; return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n > 1024 ? Math.round(n / 1024) + ' KB' : n + ' B'; };
   const chatFileKind = f => {
     const t = (f.type || '').toLowerCase(), n = (f.name || '').toLowerCase();
     if (t.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg|bmp)$/.test(n)) return 'image';

@@ -76,7 +76,7 @@
     if (!ids.length || !D.Store.phieuKy) return;
     const ds = await D.Store.phieuKy(ids).catch(() => []);
     cho.forEach(el => {
-      const files = ds.filter(m => m.res_id === Number(el.dataset.ky)).flatMap(m => m.values?.files || []);
+      const files = D.tepKy(ds.filter(m => m.res_id === Number(el.dataset.ky)));
       if (!files.length) return;
       el.innerHTML = files.map((x, i) => ` <button type="button" class="pr-ky-b" data-i="${i}">Phiếu đã ký${files.length > 1 ? ' ' + (i + 1) : ''}</button>`).join('');
       el.querySelectorAll('button').forEach(b => { b.onclick = async () => {

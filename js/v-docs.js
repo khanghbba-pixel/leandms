@@ -246,7 +246,7 @@
     const box = document.createElement('div'); box.className = 'card ky-card';
     anchor.before(box);
     const ve = async () => {
-      const files = (await D.Store.phieuKy([o.id])).flatMap(m => m.values?.files || []);
+      const files = D.tepKy(await D.Store.phieuKy([o.id]));
       const duoc = !(D.inTrial?.() && !o.is_trial) && (D.isMgr() || o.created_by === S.me.id || o.salesperson_id === S.me.id);
       box.innerHTML = `<div class="card-head"><h2>Phiếu giao đã ký</h2>${duoc ? '<label class="btn sm tint">Tải ảnh, PDF<input type="file" accept="image/*,application/pdf" multiple hidden></label>' : ''}</div>
         ${files.length ? D.chatFiles.html(files, 'ky') : '<p class="small muted">Chưa có. Sau khi giao hàng, chụp phiếu khách đã ký rồi tải lên đây.</p>'}`;

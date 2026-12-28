@@ -122,7 +122,7 @@
     clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
     bell: '<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2h-14z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
     mail: '<rect x="3.5" y="6" width="17" height="12" rx="2"/><path d="m4 7.5 8 6 8-6"/>',
-    cart: '<path d="M3 4.5h2.8l2.2 10.5h9.8l2-7.5H6.8" stroke-width="2"/><circle cx="9.5" cy="19" r="1.5" fill="currentColor"/><circle cx="16.5" cy="19" r="1.5" fill="currentColor"/><path d="M13 8.5v4M11 10.5h4" stroke-width="2"/>',
+    cart: '<path d="M3 4.5h2.8l2.2 10.5h9.8l2-7.5H6.8" stroke-width="1.4"/><circle cx="9.5" cy="19" r="1.3" stroke-width="1.4" fill="none"/><circle cx="16.5" cy="19" r="1.3" stroke-width="1.4" fill="none"/><path d="M13 8.5v4M11 10.5h4" stroke-width="2"/>',
     tag: '<path d="M4 12.5V5a1 1 0 0 1 1-1h7.5l7.5 7.5-8.5 8.5z"/><circle cx="8.5" cy="8.5" r="1.3"/>',
     out: '<path d="M12 3.5 19.5 7.5v9L12 20.5 4.5 16.5v-9z"/><path d="M12 15V9M9.5 11.5 12 9l2.5 2.5"/>',
     in: '<path d="M12 3.5 19.5 7.5v9L12 20.5 4.5 16.5v-9z"/><path d="M12 9v6M9.5 12.5 12 15l2.5-2.5"/>',
@@ -468,7 +468,7 @@
     v.innerHTML = `<div class="khac">
       <a class="kh-me" href="#/tai-khoan"><span class="avatar">${esc(D.initials(S.me.full_name))}</span><span class="kh-me-t"><b>${esc(S.me.full_name)}</b><small>${esc(D.ROLE[S.me.role] || '')}</small></span>${D.tic('chev', 'chev')}</a>
       <section class="kh-sec"><div class="kh-h"><h2>Đã ghim</h2></div>
-        ${pins.length ? [...new Set(pins.map(x => x.m?.t || 'Khác'))].map(t => `<h3 class="kh-nhom">${esc(t)}</h3><div class="kh-grid">${pins.filter(x => (x.m?.t || 'Khác') === t).map(tile).join('')}</div>`).join('') : '<p class="muted small">Chưa ghim mục nào.</p>'}
+        ${pins.length ? `<div class="kh-khung">${[...new Set(pins.map(x => x.m?.t || 'Khác'))].map(t => `<h3 class="kh-nhom">${esc(t)}</h3><div class="kh-grid">${pins.filter(x => (x.m?.t || 'Khác') === t).map(tile).join('')}</div>`).join('')}</div>` : '<p class="muted small">Chưa ghim mục nào.</p>'}
         <button type="button" class="btn kh-edit" data-pin-edit>Tùy chỉnh</button></section>
       <section class="kh-sec"><div class="kh-h"><h2>Ứng dụng</h2></div>
         <div class="kh-grid">${mods.map(m => `<button type="button" class="kh-it" data-mod="${esc(m.k)}">${khIcon(m)}<span>${esc(m.t)}</span></button>`).join('')}</div></section>

@@ -151,3 +151,25 @@
   .msub,nav.dock{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;transform:translateZ(0);-webkit-backface-visibility:hidden;backface-visibility:hidden}
   nav.dock a:active,.msub a:active{opacity:1!important;transform:none!important;filter:none!important}
 }
+
+/* Bản 1.1.83 */
+/* GY_1226_796: các nhóm đã ghim nằm chung một khung */
+.kh-khung{border-radius:var(--r-card);background:var(--surface);box-shadow:0 0 0 .5px var(--line);padding:6px 6px 4px}
+.kh-khung .kh-grid{background:none;box-shadow:none;padding:2px 0 8px}
+.kh-khung .kh-nhom{margin:8px 6px 2px}
+.kh-khung .kh-nhom+.kh-grid{border-bottom:.5px solid var(--line)}
+.kh-khung .kh-grid:last-child{border-bottom:0}
+/* GY_1226_798: giỏ hàng nét mảnh, màu dịu hơn nút xanh đặc */
+.quick .qa:first-child{background:linear-gradient(135deg,#0f9d8a,#0a7d9c);color:#fff}
+.quick .qa:first-child:hover{background:linear-gradient(135deg,#0f9d8a,#0a7d9c);filter:brightness(1.06)}
+/* GY_1226_799: ô tìm của bảng giai đoạn ở ngay dưới hàng tab và đứng yên */
+.pipe-tim{position:sticky;top:60px;z-index:11;background:var(--bg);padding:4px 0 8px;margin-bottom:4px}
+.pipe-tim .search{flex:1}
+body #view>.pipe-tim+.page-head{position:static!important}
+@media (max-width:899px){
+  .pipe-tim{top:env(safe-area-inset-top)}
+  body:not(.in-form) .msub:not([hidden])+main .pipe-tim{top:calc(50px + env(safe-area-inset-top))}
+  /* GY_1226_797: khung tìm ở trang chủ liền với hàng trên, không lộ nội dung cuộn phía sau */
+  .home-head{box-shadow:0 10px 0 var(--bg),-16px 0 0 var(--bg),16px 0 0 var(--bg),-16px 10px 0 var(--bg),16px 10px 0 var(--bg)}
+  .home-sticky{top:calc(56px + env(safe-area-inset-top));padding-top:8px;box-shadow:-16px 0 0 var(--bg),16px 0 0 var(--bg)}
+}

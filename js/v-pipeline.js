@@ -169,7 +169,8 @@
     });
     const open = shown.filter(o => !['thu_du', 'huy'].includes(D.stageOf(o)));
     const over = open.filter(D.isOverdue), help = open.filter(o => o.help_reason), wait = open.filter(o => o.approval_state === 'can_duyet');
-    v.innerHTML = `<div class="page-head"><div><h1>Giai đoạn đơn bán</h1><p class="sub">Kéo thẻ sang cột khác để chuyển giai đoạn. Mỗi thẻ ghi số ngày đã nằm ở giai đoạn hiện tại; quá hạn thì viền đỏ và app tự giao việc nhắc.</p></div>
+    v.innerHTML = `<div class="pipe-tools pipe-tim">${D.searchBox('pq', 'Tìm mã đơn, khách, nhân viên', st.q)}</div>
+      <div class="page-head"><div><h1>Giai đoạn đơn bán</h1><p class="sub">Kéo thẻ sang cột khác để chuyển giai đoạn. Mỗi thẻ ghi số ngày đã nằm ở giai đoạn hiện tại; quá hạn thì viền đỏ và app tự giao việc nhắc.</p></div>
         <div class="acts"><a class="btn primary" href="#/ban-hang/moi">Báo giá mới</a>${mgr ? '<button type="button" class="btn" id="sla">Hạn giai đoạn</button>' : ''}</div></div>
       <div class="pipe-kpi">
         <button type="button" class="pk" data-f="all"><b>${num(open.length)}</b><span>đơn đang mở · ${D.short(sum(open, 'total'))}</span></button>
@@ -178,7 +179,6 @@
         <button type="button" class="pk ${wait.length ? 'warn' : ''}" data-f="wait"><b>${num(wait.length)}</b><span>chờ duyệt giá</span></button>
       </div>
       <div class="pipe-tools">
-        ${D.searchBox('pq', 'Tìm mã đơn, khách, nhân viên', st.q)}
         ${mgr ? `<select id="pwho" aria-label="Nhân viên bán hàng"><option value="">Tất cả nhân viên</option>${S.profiles.map(p => `<option value="${esc(p.id)}" ${st.who === p.id ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('')}</select>` : ''}
         <select id="pdays" aria-label="Đơn đã xong trong"><option value="30" ${st.days === '30' ? 'selected' : ''}>Đơn xong 30 ngày</option><option value="90" ${st.days === '90' ? 'selected' : ''}>Đơn xong 90 ngày</option><option value="all" ${st.days === 'all' ? 'selected' : ''}>Tất cả đơn xong</option></select>
         <a class="btn sm" href="#/ban-hang/diem-ket">Điểm kẹt</a>

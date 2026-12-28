@@ -420,6 +420,10 @@
   D.coDonVi = () => D.Store?.mode === 'demo' || (D.S.locations || []).some(l => 'don_vi' in l);
   // Bản 1.1.82 (GY_1226_742, 743): xem theo công ty. Chưa chọn đơn vị thì tính vào Thành Khang (đơn, khách cũ đều của Thành Khang)
   D.dvOf = x => x?.don_vi || 'TK';
+  // Tệp phiếu giao đã ký: chỉ nhận đường dẫn trong kho tệp riêng (bản chạy thử dùng data:), bỏ mọi link ngoài
+  D.tepKy = msgs => (msgs || []).flatMap(m => (Array.isArray(m.values?.files) ? m.values.files : []))
+    .filter(f => f && typeof f.path === 'string' && (D.Store.mode === 'demo' ? /^data:(image\/(png|jpe?g|webp|gif)|application\/pdf)[;,]/ : /^[0-9a-f-]{36}\/[A-Za-z0-9._-]+$/).test(f.path))
+    .map(f => ({ path: f.path, name: String(f.name || 'Phiếu giao'), size: Number(f.size) || 0, type: String(f.type || '') }));
   // Bản 1.1.82 (GY_1226_749): đổi link xem Google Sheet thành link đọc CSV (chỉ nhận docs.google.com), và tách CSV có ngoặc kép
   D.gsheetCsv = url => {
     const m = String(url || '').match(/^https:\/\/docs\.google\.com\/spreadsheets\/d\/([A-Za-z0-9_-]{20,})/);

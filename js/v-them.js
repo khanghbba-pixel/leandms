@@ -162,7 +162,7 @@
         ${QUYEN.map(([t, nv, ql]) => `<div class="pq-r"><span>${t}</span><span>${o(nv)}</span><span>${ql === 2 ? o(1) + '<small>khi bật</small>' : ql === 3 ? '<small>khi bật</small>' : o(ql)}</span></div>`).join('')}</section>`;
     const luu = async (id, doi) => {
       const p = S.profiles.find(x => x.id === id); if (!p) return;
-      if (await D.attempt(() => D.Store.saveProfile({ ...p, ...doi }), 'Đã lưu quyền của ' + p.full_name)) await D.refresh(true);
+      if (await D.attempt(() => D.Store.saveProfileFields(p.id, doi), 'Đã lưu quyền của ' + p.full_name)) await D.refresh(true);
       phanQuyen(v);
     };
     $$('[data-role]', v).forEach(b => { b.onclick = async () => {
@@ -218,7 +218,7 @@
     const st = D.filter('don-bay', { ky: 'thang', lech: 0, dv: '' });
     const mgr = D.isMgr(), lai = D.canSeeMargin(), nguoi = mgr ? '' : S.me.id;
     const k = khung(st.ky, st.lech), act = D.donBay(k.a, k.b, st.dv, nguoi);
-    const luu = await D.Store.donBayList().catch(() => null);
+    const luu = mgr ? await D.Store.donBayList().catch(() => null) : [];
     if (!location.hash.startsWith('#/ke-hoach-don-bay')) return;
     const row = (luu || []).slice().sort((x, y) => Number(!!y.is_trial) - Number(!!x.is_trial)).find(r => r.ky === st.ky && String(r.tu_ngay).slice(0, 10) === k.a && (r.don_vi || '') === st.dv);
     const mt = row ? suyRa(row.muc_tieu) : null;
