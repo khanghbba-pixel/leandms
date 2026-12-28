@@ -113,10 +113,26 @@
       onOpen: form => {
         let type = type0, dueTouched = !!a;
         form.due_date.addEventListener('change', () => { dueTouched = true; });
+        // GY_1226_877: Gửi Zalo thì bấm là mở Zalo theo số của khách. Việc chung thì chọn khách trước
+        const khViec = m === 'customer' ? S.customers.find(c => c.id === rid) : m === 'order' ? S.customers.find(c => c.id === S.orders.find(o => o.id === rid)?.partner_id) : null;
+        const soZalo = c => String(c?.phone || c?.contact_phone || '').replace(/[^\d+]/g, '').replace(/^\+?84/, '0').replace(/\D/g, '');
+        const zalo = document.createElement('div'); zalo.className = 'wide act-zalo';
+        zalo.innerHTML = `${m || targets ? '' : `<label class="field"><span>Khách nhận Zalo</span><input data-zkh list="act-zkh" placeholder="Gõ tên khách để chọn" autocomplete="off"><datalist id="act-zkh">${S.customers.map(c => `<option value="${esc(c.name)}"></option>`).join('')}</datalist></label>`}<div data-zlink></div>`;
+        $('.act-box', form).append(zalo);
+        const oKh = $('[data-zkh]', zalo);
+        const khChon = () => khViec || (oKh ? S.customers.find(c => c.name === oKh.value.trim()) : null);
+        const veZalo = () => {
+          zalo.hidden = type !== 'zalo';
+          const c = khChon(), so = soZalo(c);
+          $('[data-zlink]', zalo).innerHTML = so ? `<a class="btn tint" href="https://zalo.me/${so}" target="_blank" rel="noopener noreferrer">Mở Zalo ${esc(so)}</a>` : c ? '<p class="small muted">Khách này chưa có số điện thoại.</p>' : '';
+        };
+        oKh?.addEventListener('input', veZalo); veZalo();
+        form._khZalo = () => (!m && !targets && type === 'zalo' ? khChon() : null);
         $$('.act-types button', form).forEach(b => { b.onclick = () => {
           if (!canEdit) return;
           type = b.dataset.t; $$('.act-types button', form).forEach(x => x.setAttribute('aria-checked', String(x === b)));
           if (!dueTouched) form.due_date.value = plus(D.ACT[type].days);
+          veZalo();
         }; });
         form._type = () => type;
         if (a && canEdit) {
@@ -130,6 +146,7 @@
       onSubmit: async form => {
         const row = { id: a?.id, model: m, res_id: rid, type: form._type(), summary: form.summary.value.trim(), due_date: form.due_date.value, user_id: form.user_id.value, note: form.note.value.trim() };
         if (!row.summary) row.summary = D.ACT[row.type].label;
+        const kz = form._khZalo?.(); if (kz) Object.assign(row, { model: 'customer', res_id: kz.id });
         if (targets) { await D.bulkRun(targets, t => D.Store.saveActivity({ ...row, model: t.model, res_id: t.res_id }), 'Đã lên lịch'); await after(onDone); return true; }
         const ok = await D.attempt(() => D.Store.saveActivity(row), a ? 'Đã lưu hoạt động' : `Đã lên lịch cho ${D.nameOf(row.user_id)}`);
         if (ok) await after(onDone);

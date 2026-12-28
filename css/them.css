@@ -346,3 +346,7 @@ select.chon-an.trong{color:var(--muted);text-overflow:ellipsis}
 /* GY_1226_847, 852: ô tên nhiều dòng */
 textarea.title-in{display:block;width:100%;min-height:0;resize:none;overflow:hidden;line-height:1.3;font-family:inherit;color:var(--ink)}
 .rec-title>textarea.title-in{flex:1;min-width:0}
+/* GY_1226_877: nút mở Zalo của khách */
+.act-zalo{display:flex;flex-direction:column;gap:8px}
+.act-zalo[hidden]{display:none}
+.act-zalo a.btn{align-self:flex-start}
