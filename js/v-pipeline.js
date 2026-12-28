@@ -235,18 +235,29 @@
   function stuck(v) {
     D.nav = 'ban-hang/diem-ket';
     const mgr = D.isMgr();
-    const st = D.filter('stuck', { p: '90' });
+    const st = D.filter('stuck', { p: '90', kenh: '' });
+    // Bản 1.1.82 (GY_1226_768, 769): đại lý, cửa hàng đi luồng ngắn hơn dự án
+    const dung = o => !st.kenh || D.custSeg?.(S.customers.find(c => c.id === o.partner_id)) === st.kenh;
     const { from, to } = D.chart.periodRange(st.p);
     const inP = d => d >= from && d <= to;
-    const mine = o => mgr || D.salesOf(o) === S.me.id;
+    const mine = o => (mgr || D.salesOf(o) === S.me.id) && dung(o);
     const os = S.orders.filter(o => mine(o) && inP(o.order_date));
     // Thời gian trung bình (ngày) mỗi giai đoạn, chỉ tính lần đã rời giai đoạn
     const agg = {}, per = {};
-    os.forEach(o => D.stageTimeline(o).forEach(t => {
+    const NHOM = st.kenh === 'dai_ly'
+      ? [['dat', 'Nhận đơn, chờ chốt', ['bao_gia', 'dam_phan', 'cho_duyet']], ['giao', 'Đã chốt, chờ giao', ['don_ban', 'xuat_kho']], ['thu', 'Đã giao, chờ thu tiền', ['da_giao']]]
+      : ['bao_gia', 'dam_phan', 'cho_duyet', 'don_ban', 'xuat_kho', 'da_giao'].map(k => [k, D.STAGES[k].label, [k]]);
+    const nhomCua = k => NHOM.find(x => x[2].includes(k))?.[0];
+    const slaCua = k => NHOM.find(x => x[0] === k)[2].reduce((s, x) => s + (D.slaDays(x) || 0), 0);
+    const tenCua = k => NHOM.find(x => x[0] === k)[1];
+    os.forEach(o => { const cong = {}; D.stageTimeline(o).forEach(t => {
       if (!t.to || ['huy', 'thu_du'].includes(t.stage)) return;
-      (agg[t.stage] ||= []).push(t.days);
-      const who = D.salesOf(o); ((per[who] ||= {})[t.stage] ||= []).push(t.days);
-    }));
+      const g = nhomCua(t.stage); if (!g) return;
+      (cong[g] ||= []).push(t.days);
+    });
+      // Gộp các bước cùng nhóm của một đơn thành một số ngày
+      Object.entries(cong).forEach(([g, l]) => { const d = l.reduce((s, x) => s + x, 0); (agg[g] ||= []).push(d); const who = D.salesOf(o); ((per[who] ||= {})[g] ||= []).push(d); });
+    });
     const avg = a => (a && a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0);
     const d1 = x => (Math.round(x * 10) / 10).toString().replace('.', ',');
     const open = S.orders.filter(o => mine(o) && !['thu_du', 'huy'].includes(D.stageOf(o)));
@@ -254,12 +265,14 @@
     const helps = S.orders.filter(o => mine(o) && o.help_reason);
     const lost = os.filter(o => o.status === 'huy');
     const lostBy = {}; lost.forEach(o => { const k = o.lost_reason || 'chua_ghi'; (lostBy[k] ||= []).push(o); });
-    const ks = ['bao_gia', 'dam_phan', 'cho_duyet', 'don_ban', 'xuat_kho', 'da_giao'];
+    const ks = NHOM.map(x => x[0]);
     v.innerHTML = `<div class="page-head"><div><h1>Điểm kẹt bán hàng</h1><p class="sub">Đơn nằm lâu ở giai đoạn nào, ai đang cần hỗ trợ, vì sao mất đơn. Tính trên đơn lập ${fmtDate(from)} đến ${fmtDate(to)}${mgr ? '' : ' của bạn'}.</p></div>
         <div class="seg" role="group" aria-label="Khoảng thời gian">${D.PERIODS.map(([k, x]) => `<button type="button" data-p="${k}" aria-pressed="${st.p === k}">${x}</button>`).join('')}</div></div>
+      <div class="seg kx-seg" role="group" aria-label="Kênh khách">${[['', 'Tất cả khách'], ['dai_ly', 'Đại lý, cửa hàng'], ['du_an', 'Dự án']].map(([k, t]) => `<button type="button" data-kenh="${k}" aria-pressed="${st.kenh === k}">${t}</button>`).join('')}</div>
+      <div class="kx-luong">${NHOM.map(x => `<span>${x[1]}</span>`).join('<i>›</i>')}</div>
       <div class="grid g2">
         <div class="card"><div class="card-head"><h2>Số ngày trung bình mỗi giai đoạn</h2><span class="small">so với hạn</span></div>
-          ${D.chart.hbars(ks.filter(k => agg[k]).map(k => { const a = avg(agg[k]), s = D.slaDays(k); return { name: D.STAGES[k].label, value: a, sub: `${agg[k].length} lượt${s ? ` · hạn ${s} ngày` : ''}`, color: s && a > s ? 'var(--bad)' : D.STAGES[k].c }; }), { fmt: x => d1(x) + ' ngày', empty: 'Chưa có đơn chuyển giai đoạn trong kỳ' })}</div>
+          ${D.chart.hbars(ks.filter(k => agg[k]).map(k => { const a = avg(agg[k]), s = slaCua(k); return { name: tenCua(k), value: a, sub: `${agg[k].length} lượt${s ? ` · hạn ${s} ngày` : ''}`, color: s && a > s ? 'var(--bad)' : D.STAGES[NHOM.find(x => x[0] === k)[2][0]].c }; }), { fmt: x => d1(x) + ' ngày', empty: 'Chưa có đơn chuyển giai đoạn trong kỳ' })}</div>
         <div class="card"><div class="card-head"><h2>Lý do mất đơn</h2><span class="small">${num(lost.length)} đơn huỷ · ${D.short(sum(lost, 'total'))}</span></div>
           ${D.chart.hbars(Object.entries(lostBy).map(([k, l]) => ({ name: D.LOST[k] || 'Chưa ghi lý do', value: l.length, sub: D.short(sum(l, 'total')), color: 'var(--series-2)' })).sort((a, b) => b.value - a.value), { fmt: n => num(n) + ' đơn', empty: 'Không mất đơn nào trong kỳ' })}</div>
       </div>
@@ -270,9 +283,10 @@
           ${helps.length ? `<div class="list">${helps.map(o => `<a class="item" href="#/ban-hang/${o.id}"><span class="main"><b>${esc(o.code)} · ${esc(D.HELP[o.help_reason] || '')}</b><span>${esc(o.help_note || '')} · nhờ ${esc(D.nameOf(o.help_to))}</span></span><span class="side"><small>${D.fmtDT(o.help_at)}</small></span></a>`).join('')}</div>` : D.empty('Không ai đang cần hỗ trợ')}</div>
       </div>
       ${mgr ? `<div class="card mt16"><div class="card-head"><h2>Theo nhân viên bán hàng</h2><span class="small">số ngày trung bình mỗi giai đoạn</span></div>
-        <div class="sp-wrap"><table class="lines sp-tbl"><thead><tr><th>Nhân viên</th>${ks.map(k => `<th class="r">${D.STAGES[k].label}</th>`).join('')}<th class="r">Đang quá hạn</th><th class="r">Cần hỗ trợ</th></tr></thead>
-        <tbody>${Object.keys({ ...per, ...Object.fromEntries(open.map(o => [D.salesOf(o), 1])) }).map(id => `<tr><td><b>${esc(D.nameOf(id) || 'Không rõ')}</b></td>${ks.map(k => { const a = per[id]?.[k]; const x = avg(a), s = D.slaDays(k); return `<td class="r ${a && s && x > s ? 'owe' : ''}">${a ? d1(x) : '<span class="muted">-</span>'}</td>`; }).join('')}<td class="r">${num(late.filter(o => D.salesOf(o) === id).length)}</td><td class="r">${num(helps.filter(o => D.salesOf(o) === id).length)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}`;
+        <div class="sp-wrap"><table class="lines sp-tbl"><thead><tr><th>Nhân viên</th>${ks.map(k => `<th class="r">${tenCua(k)}</th>`).join('')}<th class="r">Đang quá hạn</th><th class="r">Cần hỗ trợ</th></tr></thead>
+        <tbody>${Object.keys({ ...per, ...Object.fromEntries(open.map(o => [D.salesOf(o), 1])) }).map(id => `<tr><td><b>${esc(D.nameOf(id) || 'Không rõ')}</b></td>${ks.map(k => { const a = per[id]?.[k]; const x = avg(a), s = slaCua(k); return `<td class="r ${a && s && x > s ? 'owe' : ''}">${a ? d1(x) : '<span class="muted">-</span>'}</td>`; }).join('')}<td class="r">${num(late.filter(o => D.salesOf(o) === id).length)}</td><td class="r">${num(helps.filter(o => D.salesOf(o) === id).length)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}`;
     $$('[data-p]', v).forEach(b => { b.onclick = () => { st.p = b.dataset.p; stuck(v); }; });
+    $$('[data-kenh]', v).forEach(b => { b.onclick = () => { st.kenh = b.dataset.kenh; stuck(v); }; });
   }
 
   // ================= Vòng đời khách: bảng Kanban theo trạng thái =================

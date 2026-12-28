@@ -65,8 +65,22 @@
     hang_hong: { t: 'xuat', label: 'Hàng hỏng, hết hạn', manual: true, pnl: true }, qua_tang: { t: 'xuat', label: 'Quà tặng, khuyến mãi', manual: true, pnl: true },
     noi_bo: { t: 'xuat', label: 'Dùng nội bộ', manual: true, pnl: true }, xuat_khac: { t: 'xuat', label: 'Xuất khác', manual: true, pnl: true },
     bao_hanh: { t: 'xuat', label: 'Xuất bảo hành, đổi mới', manual: true, pnl: true },
-    chuyen_kho: { t: 'noi_bo', label: 'Chuyển kho nội bộ', manual: true }
+    chuyen_kho: { t: 'noi_bo', label: 'Chuyển kho nội bộ', manual: true },
+    // Bản 1.1.82 (GY_1226_773, 774; SQL 42): đủ các dạng nhập, xuất. g = nhóm trong ô chọn
+    nhap_tra_bh: { t: 'nhap', label: 'Hàng trả: bảo hành', manual: true, g: 'Hàng trả, sửa chữa' },
+    nhap_sua: { t: 'nhap', label: 'Hàng khách gửi sửa chữa', manual: true, g: 'Hàng trả, sửa chữa' },
+    nhap_muon: { t: 'nhap', label: 'Nhận lại hàng cho mượn, trưng bày', manual: true, g: 'Khác' },
+    nhap_phe_lieu: { t: 'nhap', label: 'Thu hồi phế liệu', manual: true, g: 'Khác' },
+    nhap_thua: { t: 'nhap', label: 'Hàng thừa khi kiểm đếm', manual: true, g: 'Khác' },
+    sua_co_phi: { t: 'xuat', label: 'Trả hàng sửa chữa có phí', manual: true, g: 'Hàng trả, sửa chữa' },
+    sua_khong_phi: { t: 'xuat', label: 'Trả hàng sửa chữa không phí', manual: true, g: 'Hàng trả, sửa chữa' },
+    phe_lieu_bo: { t: 'xuat', label: 'Hỏng, bỏ phế liệu', manual: true, pnl: true, g: 'Hàng trả, sửa chữa' },
+    cho_muon: { t: 'xuat', label: 'Cho mượn, trưng bày', manual: true, g: 'Khác' },
+    hang_mau: { t: 'xuat', label: 'Hàng mẫu, dùng thử', manual: true, pnl: true, g: 'Khác' },
+    mat_mat: { t: 'xuat', label: 'Mất mát, thất lạc', manual: true, pnl: true, g: 'Khác' }
   };
+  // Bản 1.1.82 (GY_1226_784): đơn đến từ đâu (cột orders.kenh, SQL 42)
+  D.KENH = { truc_tiep: 'Trực tiếp', zalo: 'Zalo', fanpage: 'Fanpage', tiktok: 'TikTok', shopee: 'Shopee', youtube: 'YouTube', web: 'Đơn web', khac: 'Khác' };
   D.MOVE = Object.fromEntries([...Object.entries(D.REASON).map(([k, r]) => [k, r.label]), ['kiem_ke', 'Kiểm kê']]);
   D.PICK = {
     nhap: { label: 'Nháp', c: 'var(--gray)' }, san_sang: { label: 'Sẵn sàng', c: 'var(--s-moi)' },
@@ -404,6 +418,30 @@
   // Bản 1.1.74 (GY_1226_724, 725): đơn vị TK / TPT trên khách, kho, đơn bán. Máy chủ chưa chạy SQL 39 thì ẩn các ô này
   D.DON_VI = { TK: 'Thành Khang', TPT: 'Trường Phú Thành' };
   D.coDonVi = () => D.Store?.mode === 'demo' || (D.S.locations || []).some(l => 'don_vi' in l);
+  // Bản 1.1.82 (GY_1226_742, 743): xem theo công ty. Chưa chọn đơn vị thì tính vào Thành Khang (đơn, khách cũ đều của Thành Khang)
+  D.dvOf = x => x?.don_vi || 'TK';
+  // Bản 1.1.82 (GY_1226_749): đổi link xem Google Sheet thành link đọc CSV (chỉ nhận docs.google.com), và tách CSV có ngoặc kép
+  D.gsheetCsv = url => {
+    const m = String(url || '').match(/^https:\/\/docs\.google\.com\/spreadsheets\/d\/([A-Za-z0-9_-]{20,})/);
+    if (!m) return '';
+    const g = String(url).match(/[#?&]gid=(\d+)/);
+    return `https://docs.google.com/spreadsheets/d/${m[1]}/gviz/tq?tqx=out:csv&headers=0${g ? '&gid=' + g[1] : ''}`;
+  };
+  D.csvRows = text => {
+    const rows = []; let row = [], cell = '', q = false;
+    const s = String(text || '');
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (q) { if (c === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+      else if (c === '"') q = true;
+      else if (c === ',') { row.push(cell); cell = ''; }
+      else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+      else if (c !== '\r') cell += c;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    return rows;
+  };
+  D.DV_XEM = [['', 'Tất cả'], ['TPT', 'CTY TPT'], ['TK', 'CTY TK']];
   D.donViOpts = trong => [['', trong], ...Object.entries(D.DON_VI).map(([k, t]) => [k, `${k} · ${t}`])];
   D.khoMacDinh = () => { const ls = (D.S.locations || []).filter(l => l.active !== false); return ls.find(l => l.id === Number(D.S.settings?.default_location_id))?.id || ls.map(l => l.id).sort((a, b) => a - b)[0] || null; };
   D.khoDonVi = dv => { const ls = dv ? (D.S.locations || []).filter(l => l.active !== false && l.don_vi === dv).sort((a, b) => a.id - b.id) : []; return ls.find(l => l.id === D.khoMacDinh()) || ls[0] || null; };

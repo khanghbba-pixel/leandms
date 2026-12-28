@@ -35,11 +35,11 @@
         menu: [{ t: 'Việc cần làm', h: 'viec' }, { t: 'Mục tiêu & công việc', h: 'muc-tieu' }, { t: 'Hoạt động', h: 'hoat-dong' }, { t: 'Hộp thư', h: 'hop-thu' }, { t: 'Báo cáo', ch: [{ t: 'Phân tích hoạt động', h: 'hoat-dong/phan-tich' }] }] },
       { k: 'lh', t: 'Liên hệ', g: 'contacts', c: '#0f8a83', home: 'lien-he', pages: ['lien-he'],
         menu: [{ t: 'Liên hệ', h: 'lien-he' }, { t: 'Khách hàng', h: 'lien-he/khach-hang' }, { t: 'Nhà cung cấp', h: 'lien-he/nha-cung-cap' }, { t: 'Cộng tác viên', h: 'lien-he/ctv', mgr: true }, { t: 'Báo cáo', ch: [{ t: 'Phân tích liên hệ', h: 'lien-he/phan-tich' }] }] },
-      { k: 'ban', t: 'Bán hàng', g: 'sales', c: '#1e8e3e', home: 'ban-hang', pages: ['ban-hang', 'don-hang', 'don-web', 'khach-hang', 'chiet-khau', 'hoa-hong', 'doi-soat-ctv'],
-        menu: [{ t: 'Đơn hàng', ch: [{ t: 'Theo giai đoạn (Kanban)', h: 'ban-hang/giai-doan' }, { t: 'Báo giá', h: 'ban-hang?status=moi' }, { t: 'Đơn bán', h: 'ban-hang' }, { t: 'Đơn web', h: 'don-web' }, { t: 'Khách web nhờ gọi', h: 'don-web/yeu-cau' }, { t: 'Chi tiết đơn hàng', h: 'ban-hang/chi-tiet' }, { t: 'Đề nghị xuất hoá đơn', h: 'hoa-don' }] },
+      { k: 'ban', t: 'Bán hàng', g: 'sales', c: '#1e8e3e', home: 'ban-hang', pages: ['ban-hang', 'don-hang', 'don-web', 'khach-hang', 'ke-hoach-don-bay', 'chiet-khau', 'hoa-hong', 'doi-soat-ctv'],
+        menu: [{ t: 'Đơn hàng', ch: [{ t: 'Theo giai đoạn (Kanban)', h: 'ban-hang/giai-doan' }, { t: 'Báo giá', h: 'ban-hang?status=moi' }, { t: 'Đơn bán', h: 'ban-hang' }, { t: 'Đơn web', h: 'don-web' }, { t: 'Đơn TikTok', h: 'ban-hang?kenh=tiktok' }, { t: 'Đơn Shopee', h: 'ban-hang?kenh=shopee' }, { t: 'Đơn Fanpage', h: 'ban-hang?kenh=fanpage' }, { t: 'Đơn YouTube', h: 'ban-hang?kenh=youtube' }, { t: 'Khách web nhờ gọi', h: 'don-web/yeu-cau' }, { t: 'Chi tiết đơn hàng', h: 'ban-hang/chi-tiet' }, { t: 'Đề nghị xuất hoá đơn', h: 'hoa-don' }] },
           { t: 'Khách hàng', ch: [{ t: 'Khách hàng', h: 'khach-hang' }, { t: 'Vòng đời mua hàng', h: 'khach-hang/vong-doi' }, { t: 'Khách hàng theo giai đoạn', h: 'khach-hang/giai-doan' }] },
           { t: 'Sản phẩm', ch: [{ t: 'Sản phẩm', h: 'san-pham' }, { t: 'Danh mục sản phẩm', h: 'san-pham/danh-muc' }, { t: 'Bảng giá', h: 'ban-hang/bang-gia' }, { t: 'Brand', h: 'san-pham/brand' }] },
-          { t: 'Kế hoạch bán hàng', ch: [{ t: 'Chương trình bán hàng', h: 'chuong-trinh' }, { t: 'Kế hoạch doanh thu thuần', h: 'ke-hoach-hanh-dong' }, { t: 'Giao doanh số', h: 'giao-doanh-so' }, { t: 'Đội bán hàng', h: 'doi-ban-hang' }, { t: 'Báo cáo chương trình', h: 'chuong-trinh/bao-cao' }] },
+          { t: 'Kế hoạch bán hàng', ch: [{ t: 'Chương trình bán hàng', h: 'chuong-trinh' }, { t: 'Kế hoạch doanh thu thuần', h: 'ke-hoach-hanh-dong' }, { t: 'Giao doanh số', h: 'giao-doanh-so' }, { t: 'Kế hoạch hành động (8 chỉ số)', h: 'ke-hoach-don-bay' }, { t: 'Đội bán hàng', h: 'doi-ban-hang' }, { t: 'Báo cáo chương trình', h: 'chuong-trinh/bao-cao' }] },
           { t: 'Hoa hồng', ch: [{ t: 'Theo người hưởng', h: 'hoa-hong' }, { t: 'Chi tiết từng đơn', h: 'hoa-hong/chi-tiet' }, { t: 'Đối soát cộng tác viên', h: 'doi-soat-ctv', mgr: true }] },
           { t: 'Báo cáo', ch: [{ t: 'Phễu và doanh số theo nhân viên', h: 'ban-hang/pheu' }, { t: 'Khách hàng theo giai đoạn', h: 'khach-hang/giai-doan' }, { t: 'Báo cáo viếng thăm', h: 'vieng-tham/bao-cao' }, { t: 'Điểm kẹt bán hàng', h: 'ban-hang/diem-ket' }, { t: 'Phân tích bán hàng', h: 'ban-hang/phan-tich' }, { t: 'Phân tích giá bán', h: 'ban-hang/gia' }, { t: 'Chi tiết đơn hàng', h: 'ban-hang/chi-tiet' }, { t: 'Phân tích hoa hồng', h: 'hoa-hong/chi-tiet' }] },
           { t: 'Cấu hình', ch: [{ t: 'Danh mục khách hàng', h: 'cau-hinh/danh-muc' }, { t: 'Chính sách công nợ', h: 'cau-hinh/cong-no', mgr: true }, { t: 'Chính sách chiết khấu', h: 'chiet-khau' }, { t: 'Chính sách hoa hồng', h: 'hoa-hong/chinh-sach', mgr: true }, { t: 'Cộng tác viên', h: 'hoa-hong/ctv', mgr: true }, { t: 'Hàng trên web', h: 'don-web/hang', mgr: true }, { t: 'Cài đặt trang web', h: 'don-web/cai-dat', mgr: true }] }] },
@@ -63,6 +63,13 @@
           { t: 'Lương thưởng', ch: [{ t: 'KPI tháng', h: 'luong-thuong/kpi' }, { t: 'Bảng lương', h: 'luong-thuong', mgr: true }, { t: 'Chỉ tiêu tháng', h: 'luong-thuong/chi-tieu', mgr: true }, { t: 'Chính sách lương thưởng', h: 'luong-thuong/chinh-sach' }] }, { t: 'Tuyển Sales', h: 'tuyen-dung' }] },
       { k: 'bh', t: 'Bảo hành', g: 'shield', c: '#0e7490', home: 'bao-hanh', pages: ['bao-hanh'],
         menu: [{ t: 'Phiếu bảo hành', h: 'bao-hanh' }, { t: 'Theo trạng thái (Kanban)', h: 'bao-hanh/kanban' }, { t: 'Tra cứu bảo hành', h: 'bao-hanh/tra-cuu' }, { t: 'Báo cáo', ch: [{ t: 'Phân tích bảo hành', h: 'bao-hanh/phan-tich' }] }] },
+      // Bản 1.1.82 (GY_1226_777): Tài chính, Nhân sự, Điều phối đơn hàng gom từ các màn đang có
+      { k: 'tc', t: 'Tài chính', g: 'finance', c: '#0d7a5f', home: 'so-quy', mgr: true, pages: [],
+        menu: [{ t: 'Sổ quỹ theo ngày', h: 'so-quy' }, { t: 'Báo cáo dòng tiền', h: 'dong-tien' }, { t: 'Lời lỗ theo kỳ', h: 'lai-lo', gm: true }, { t: 'Chi phí', h: 'chi-phi' }, { t: 'Phân tích thu chi', h: 'ke-toan/phan-tich' }] },
+      { k: 'ns', t: 'Nhân sự', g: 'contacts', c: '#a8326e', home: D.canSettings() ? 'phan-quyen' : 'muc-tieu', pages: ['phan-quyen'],
+        menu: [{ t: 'Phân quyền', h: 'phan-quyen', set: true }, { t: 'Thành viên', h: 'thanh-vien', set: true }, { t: 'Hành chính: mục tiêu, công việc', h: 'muc-tieu' }, { t: 'Lương thưởng', h: 'luong-thuong/kpi' }, { t: 'Tuyển dụng Sales', h: 'tuyen-dung' }] },
+      { k: 'dp', t: 'Điều phối đơn', g: 'stock', c: '#b45309', home: 'dieu-phoi', pages: ['dieu-phoi'],
+        menu: [{ t: 'Điều phối đơn hàng', h: 'dieu-phoi' }, { t: 'Phiếu xuất kho', h: 'kho/phieu-xuat' }] },
       // Bản 1.1.20: góp ý ghim trên màn hình (js/gop-y.js). Quản lý xem tất cả, nhân viên xem góp ý của mình
       { k: 'gy', t: 'Góp ý', g: 'mail', c: '#7c3aed', home: 'gop-y', pages: ['gop-y'], fb: true,
         menu: [{ t: 'Tất cả góp ý', h: 'gop-y', fb: true }, { t: 'Báo cáo', h: 'gop-y?tab=bao-cao', fb: true }] },
@@ -361,14 +368,15 @@
     const { cur0, cur1, prev0, prev1 } = perRange(per.p, t, per);
     const inCur = d => d && d >= cur0 && d <= cur1, inPrev = d => d && d >= prev0 && d <= prev1;
     const custOf = id => (S.customers || []).find(c => c.id === id);
+    const dv = per.dv || '';
     const segOk = c => seg === 'all' ? true : seg === 'du_an' ? /^DA/i.test(c?.cust_group || '') : !/^DA/i.test(c?.cust_group || '');
-    const mine = o => (D.isMgr() || o.created_by === S.me.id || D.salesOf?.(o) === S.me.id) && segOk(custOf(o.partner_id));
+    const mine = o => (D.isMgr() || o.created_by === S.me.id || D.salesOf?.(o) === S.me.id) && segOk(custOf(o.partner_id)) && (!dv || D.dvOf(o) === dv);
     const counted = D.DOCS.order.counted;
     const ords = S.orders.filter(o => counted.includes(o.status) && mine(o));
     const pick = f => ords.filter(o => f(String(o.order_date || '').slice(0, 10)));
     const oc = pick(inCur), op = pick(inPrev);
     const buyers = l => new Set(l.map(o => o.partner_id || o.customer_id || o.partner_name)).size;
-    const custs = (S.customers || []).filter(segOk);
+    const custs = (S.customers || []).filter(c => segOk(c) && (!dv || D.dvOf(c) === dv));
     const newC = f => custs.filter(c => f(String(c.created_at || '').slice(0, 10)) && (D.isMgr() || c.created_by === S.me.id)).length;
     const sum = l => D.sum(l, o => Number(o.total) || 0);
     const tiles = [
@@ -383,13 +391,15 @@
       : (() => { const x = Math.round((v - p) / p * 100); return x === 0 ? '<span class="mt-d">Bằng kỳ trước</span>' : `<span class="mt-d ${x > 0 ? 'up' : 'down'}">${x > 0 ? '▲' : '▼'} ${Math.abs(x)}%</span>`; })();
     // Bản 9.1: chọn kỳ bằng 1 ô thả xuống thay cho dãy nút
     return `<section class="mtiles-w"><div class="mtiles-h"><select class="mt-sel" data-mpersel aria-label="Chọn kỳ (${esc(MPER[per.p][1])})" title="${esc(MPER[per.p][1])}">${Object.entries(MPER).map(([k, [l, h]]) => `<option value="${k}" ${per.p === k ? 'selected' : ''} title="${esc(h)}">${esc(l)}</option>`).join('')}</select>
-        <div class="seg home-seg" role="group" aria-label="Chế độ xem">${[['all', 'Tất cả'], ['dai_ly', 'Đại lý'], ['du_an', 'Dự án']].map(([k, l]) => `<button type="button" data-hseg="${k}" aria-pressed="${seg === k}">${l}</button>`).join('')}</div></div>
+        <div class="seg home-dv" role="group" aria-label="Công ty">${[['', 'Tất cả'], ['TPT', 'TPT'], ['TK', 'TK']].map(([k, l]) => `<button type="button" data-hdv="${k}" aria-pressed="${dv === k}">${l}</button>`).join('')}</div>
+        <div class="seg home-seg" role="group" aria-label="Kênh khách">${[['all', 'Tất cả'], ['dai_ly', 'Đại lý'], ['du_an', 'Dự án']].map(([k, l]) => `<button type="button" data-hseg="${k}" aria-pressed="${seg === k}">${l}</button>`).join('')}</div></div>
       ${per.p === 'custom' ? `<div class="mtiles-range"><label class="small muted">Từ <input type="date" data-mfrom value="${esc(per.from || t.slice(0, 8) + '01')}" aria-label="Từ ngày"></label><label class="small muted">Đến <input type="date" data-mto value="${esc(per.to || t)}" aria-label="Đến ngày"></label></div>` : ''}
       <div class="mtiles">${tiles.map((x, i) => `<a class="mt mt-c${i}" href="#/${x.h}"><span class="mt-t">${esc(x.t)}</span><b class="mt-v num">${esc(x.f(x.v))}</b>${delta(x.v, x.p, x.e)}</a>`).join('')}</div></section>`;
   }
   document.addEventListener('click', e => {
-    const b = e.target.closest?.('[data-hseg]'); if (!b) return;
-    D.filter('home-per', { p: 'm', seg: 'all' }).seg = b.dataset.hseg;
+    const b = e.target.closest?.('[data-hseg],[data-hdv]'); if (!b) return;
+    const loc = D.filter('home-per', { p: 'm', seg: 'all' });
+    if (b.hasAttribute('data-hdv')) loc.dv = b.dataset.hdv; else loc.seg = b.dataset.hseg;
     const sec = b.closest('.mtiles-w'); if (sec) sec.outerHTML = monthTiles();
   });
   let sx = 0;
@@ -431,15 +441,14 @@
   // Cùng nhóm chức năng dùng chung biểu tượng ở Đã ghim và Ứng dụng.
   const KH_MOD_ICON = { dash: 'chart', cv: 'check', lh: 'people', ban: 'order', mua: 'cart', kho: 'box',
     kt: 'wallet', lt: 'cash', bh: 'shield', gy: 'chat', qr: 'qr', cd: 'sliders', ht: 'server' };
-  const KH_TASK_ICON = { 'vieng-tham': 'pin', 'tuyen-dung': 'userplus', 'hop-thu': 'mail', 'chiet-khau': 'tag' };
-  const khIcon = (m, glyph = KH_MOD_ICON[m.k]) => `<span class="kh-icon" style="--kh-icon-color:${m.c}">${D.tic(glyph)}</span>`;
+  // Bản 1.1.82 (GY_1226_753): mỗi mục một hình riêng (D.leafIcon, js/v-them.js)
+  const khIcon = (m, h) => `<span class="kh-icon" style="--kh-icon-color:${m.c}">${(h && D.leafIcon?.(h)) || (D.APP_HINH?.[m.k] ? `<svg class="tic" viewBox="0 0 24 24" aria-hidden="true">${D.APP_HINH[m.k]}</svg>` : D.tic(KH_MOD_ICON[m.k]))}</span>`;
   // Mục "Tổng quan" / "Tổng hợp" của module nào cũng trùng tên: ghim thì hiện tên module cho dễ phân biệt.
   const PIN_LABEL = { 'ban-hang/chi-tiet': 'Chi tiết đơn', 'ban-hang/diem-ket': 'Điểm kẹt', 'chiet-khau': 'Chiết khấu', 'cong-no': 'Phải thu',
     'cong-no/nhan-vien': 'Nợ theo NV', 'luong-thuong/kpi': 'KPI lương', 'vieng-tham/chon': 'Check-in' };
   const tile = ({ h, t, m }) => {
     const label = PIN_LABEL[h] || (/^Tổng (quan|hợp)$/.test(t) ? m.t : t);
-    const task = h.split(/[/?]/, 1)[0];
-    return `<a class="kh-it kh-pin" href="#/${esc(h)}" title="${esc(t)}">${khIcon(m, KH_TASK_ICON[task])}<span>${esc(label)}</span></a>`;
+    return `<a class="kh-it kh-pin" href="#/${esc(h)}" title="${esc(t)}">${khIcon(m, h)}<span>${esc(label)}</span></a>`;
   };
   // Bản 9.2 (góp ý anh Hai 06/12): gom báo cáo theo nhóm nghiệp vụ, mở/đóng từng nhóm, nhớ nhóm đang mở
   const REP_GRP = [['ban', 'Bán hàng', ['ban', 'lt', 'lh']], ['kt', 'Kế toán', ['kt']], ['kho', 'Kho vận', ['kho']], ['mua', 'Mua hàng', ['mua']], ['khac', 'Dịch vụ sau bán hàng', ['cv', 'bh', 'dash']]];

@@ -77,7 +77,7 @@
   const nextCode = (pre = 'CT') => { const re = new RegExp('^' + pre + '(\\d+)$', 'i'); const n = Math.max(0, ...progs().map(p => Number((re.exec(p.code || '') || [])[1] || 0))) + 1; return pre + String(n).padStart(3, '0'); };
   // Nút Chiến dịch ở Trang chủ / nút +: chọn 1 trong 2 form
   D.campaignPick = () => {
-    D.sheet({ title: 'KH Hành động', body: `<div class="qs-list">${[['chuong-trinh/moi', 'target', FORM_T.ct, 'Khuyến mãi, tích luỹ, trưng bày cho mọi sản phẩm hoặc 1 sản phẩm'], ['chuong-trinh/moi-km', 'tag', FORM_T.km, 'Giảm %, giảm tiền hoặc tặng hàng khi mua hàng thuộc 1 danh mục / brand']].map(([h, i, t, s]) => `<button type="button" class="qs-item" data-cp="${h}">${D.tic(i)}<span>${esc(t)}<small>${esc(s)}</small></span>${D.tic('chev', 'chev')}</button>`).join('')}</div>` });
+    D.sheet({ title: 'KH Hành động', body: `<div class="qs-list">${[['ke-hoach-don-bay', 'chart', 'Kế hoạch và báo cáo 8 chỉ số', 'Đặt mục tiêu tuần, tháng, quý, năm; app tự tính thực đạt'], ['chuong-trinh/moi', 'target', FORM_T.ct, 'Khuyến mãi, tích luỹ, trưng bày cho mọi sản phẩm hoặc 1 sản phẩm'], ['chuong-trinh/moi-km', 'tag', FORM_T.km, 'Giảm %, giảm tiền hoặc tặng hàng khi mua hàng thuộc 1 danh mục / brand']].map(([h, i, t, s]) => `<button type="button" class="qs-item" data-cp="${h}">${D.tic(i)}<span>${esc(t)}<small>${esc(s)}</small></span>${D.tic('chev', 'chev')}</button>`).join('')}</div>` });
     $$('#modal [data-cp]').forEach(b => { b.onclick = () => { $('#modal').innerHTML = ''; location.hash = '#/' + b.dataset.cp; }; });
   };
 
@@ -186,19 +186,27 @@
       const grpOpts = [...new Set(['Tất cả', 'DLA', 'DLB', 'DLC', 'DLD', 'DLE', 'DA', ...(S.master_items || []).filter(x => x.kind === 'nhom_khach').map(x => x.name)])];
       const groups = D.REL.nhom_khach;
       const targets = [...new Set(['Tất cả', ...groups.items().map(groups.label)])];
-      const targetOptions = (value = 'Tất cả') => {
-        const selected = value || 'Tất cả';
-        const choices = targets.includes(selected) ? targets : [...targets, selected];
-        return choices.map(name => `<option value="${esc(name)}"${name === selected ? ' selected' : ''}>${esc(name)}</option>`).join('');
+      // Bản 1.1.82 (GY_1226_748): được chọn nhiều đối tượng áp dụng; không chọn gì = tất cả
+      const nhomKm = targets.filter(x => x !== 'Tất cả');
+      const dsNhom = x => String(x || '').split(',').map(t => t.trim()).filter(t => t && t !== 'Tất cả');
+      const tenNhom = x => dsNhom(x).join(', ') || 'Tất cả';
+      const chonNhom = (value, row) => {
+        const on = dsNhom(value), ds = [...new Set([...nhomKm, ...on])];
+        return `<details class="km-nhieu" ${row == null ? 'id="kq-target"' : `data-kt="${row}"`}><summary>${esc(tenNhom(value))}</summary><div class="km-nhieu-ds">${ds.length
+          ? ds.map(n => `<label class="check"><input type="checkbox" value="${esc(n)}" ${on.includes(n) ? 'checked' : ''}> ${esc(n)}</label>`).join('')
+          : '<p class="small muted">Chưa có nhóm khách nào. Thêm ở Cấu hình > Danh mục khách hàng.</p>'}</div></details>`;
       };
+      const layNhom = el => $$('input:checked', el).map(i => i.value).join(', ') || 'Tất cả';
       const unitOf = k => (k === 'chiet_khau' ? '%' : k === 'giam_tien' ? 'đ' : 'SL tặng');
       const modelOpts = cid => {
         const list = (S.products || []).filter(p => p.active && (!cid || D.inCateg(p, Number(cid))));
         return `<option value="">Tất cả model trong nhóm</option>` + list.slice(0, 200).map(p => `<option value="${p.id}">${esc(p.sku ? `[${p.sku}] ${p.name}` : p.name)}</option>`).join('');
       };
       v.innerHTML = `<div class="bc"><a href="#/chuong-trinh">Chương trình bán hàng</a><span>/</span><b>${esc(FORM_T.km)}</b></div>
-        <div class="page-head"><div><h1>Tạo CTKM nhóm sản phẩm</h1><p class="sub">Nhập đầy đủ thông tin bên dưới ra bảng CTKM để chỉnh sửa trực tiếp, hoặc nạp / xuất Excel, Google Sheet, PDF.</p></div>
-          <div class="acts"><label class="btn sm tint">Nạp Excel<input type="file" accept=".xlsx,.xls,.csv" hidden id="km-xls"></label><button type="button" class="btn sm" id="km-gs">Dán Google Sheet</button></div></div>
+        <div class="page-head"><div><h1>Tạo CTKM nhóm sản phẩm</h1><p class="sub">Nhập đầy đủ thông tin bên dưới ra bảng CTKM để chỉnh sửa trực tiếp, hoặc dán link Google Sheet; xuất được Excel, PDF.</p></div>
+</div>
+        <div class="card km-gsheet" style="margin-bottom:14px"><label class="field"><span>Lấy bảng từ Google Sheet</span><input id="km-link" type="url" inputmode="url" autocomplete="off" placeholder="Dán link Google Sheet vào đây, app tự đọc"></label>
+          <p class="small muted" id="km-link-tt" aria-live="polite">Sheet cần mở quyền "Bất kỳ ai có đường liên kết đều xem được". <button type="button" class="lnk" id="km-gs">Hoặc dán thẳng các ô đã sao chép</button></p></div>
         <div class="card doc-sheet" style="margin-bottom:14px">
           <h3 style="margin:0 0 10px;font-size:15px">1. Nhập thông tin CTKM</h3>
           <div id="km-qform">
@@ -212,7 +220,7 @@
             <label class="field"><span>Hình thức KM</span><select id="kq-kind" style="font-size:16px"><option value="chiet_khau">Chiết khấu (%)</option><option value="giam_tien">Giảm tiền (đ)</option><option value="tang_hang">Tặng hàng (SL)</option></select></label>
             <div class="km-reward-fields">
               <label class="field"><span>Giá trị (<b id="kq-unit">%</b>)</span><input id="kq-val" type="number" min="0" placeholder="0"></label>
-              <label class="field"><span>Đối tượng áp dụng</span><select id="kq-target">${targetOptions()}</select></label>
+              <div class="field"><span>Đối tượng áp dụng (chọn được nhiều)</span>${chonNhom('')}</div>
             </div>
             <label class="field" style="text-align:center"><span>Từ ngày</span><input id="kq-from" type="date" value="${D.today()}" style="font-size:16px;text-align:center"></label>
             <label class="field" style="text-align:center"><span>Đến ngày</span><input id="kq-to" type="date" value="" style="font-size:16px;text-align:center"></label>
@@ -221,12 +229,12 @@
           <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn primary" id="kq-add">+ Thêm vào bảng CT</button></div>
           <datalist id="kq-grps">${grpOpts.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
         </div>
-        <div class="card" style="padding:14px 16px"><h3 style="margin:0 0 10px;font-size:15px">2. Bảng CTKM đang soạn <span class="muted small" style="font-weight:400">(sửa trực tiếp trong bảng)</span></h3><div id="km-tbl"><p class="muted small">Chưa có dòng nào. Nhập ở trên hoặc nạp từ Excel / Google Sheet.</p></div></div>`;
+        <div class="card" style="padding:14px 16px"><h3 style="margin:0 0 10px;font-size:15px">2. Bảng CTKM đang soạn <span class="muted small" style="font-weight:400">(sửa trực tiếp trong bảng)</span></h3><div id="km-tbl"><p class="muted small">Chưa có dòng nào. Nhập ở trên hoặc lấy từ Google Sheet.</p></div></div>`;
       $('#kq-cat', v)?.addEventListener('change', e => { const m = $('#kq-model', v); if (m) m.innerHTML = modelOpts(e.target.value); });
       $('#kq-kind', v)?.addEventListener('change', e => { const u = $('#kq-unit', v); if (u) u.textContent = unitOf(e.target.value); });
       const renderKmTbl = () => {
         const box = $('#km-tbl', v);
-        if (!kmRows.length) { box.innerHTML = '<p class="muted small">Chưa có dòng nào. Nhập ở trên hoặc nạp từ Excel / Google Sheet.</p>'; return; }
+        if (!kmRows.length) { box.innerHTML = '<p class="muted small">Chưa có dòng nào. Nhập ở trên hoặc lấy từ Google Sheet.</p>'; return; }
         box.innerHTML = `<div class="tbl-wrap" style="margin:8px 0"><table class="tbl"><thead><tr><th>Mã</th><th>Tên CTKM</th><th>Nhóm / Brand</th><th>Model</th><th>SL Min-Max</th><th>Hình thức</th><th>Giá trị</th><th>Thời gian</th><th>Áp dụng</th><th>Loại trừ</th><th></th></tr></thead><tbody>${kmRows.map((r, i) => `
           <tr data-ki="${i}">
             <td><input data-kf="code" value="${esc(r.code)}" style="min-width:72px;font-size:13.5px"></td>
@@ -237,7 +245,7 @@
             <td><select data-kf="kind" style="font-size:13.5px"><option value="chiet_khau" ${r.kind === 'chiet_khau' ? 'selected' : ''}>CK (%)</option><option value="giam_tien" ${r.kind === 'giam_tien' ? 'selected' : ''}>Giảm tiền (đ)</option><option value="tang_hang" ${r.kind === 'tang_hang' ? 'selected' : ''}>Tặng (SL)</option></select></td>
             <td style="white-space:nowrap"><input data-kf="val" type="number" min="0" value="${Number(r.val || 0)}" style="width:76px;text-align:right;font-size:13.5px"> <small class="muted">${esc(unitOf(r.kind))}</small></td>
             <td style="white-space:nowrap"><input data-kf="from_date" type="date" value="${esc(r.from_date || '')}" style="font-size:13px"> → <input data-kf="to_date" type="date" value="${esc(r.to_date || '')}" style="font-size:13px"></td>
-            <td><select data-kf="target" aria-label="Đối tượng áp dụng">${targetOptions(r.target)}</select></td>
+            <td>${chonNhom(r.target, i)}</td>
             <td><input data-kf="excl" value="${esc(r.excl || '')}" list="kq-grps" style="min-width:90px;font-size:13.5px"></td>
             <td><button type="button" class="btn sm" data-krm="${i}">Xoá</button></td>
           </tr>`).join('')}</tbody></table></div>
@@ -253,6 +261,7 @@
             if (k === 'kind') renderKmTbl();
           };
         });
+        box.querySelectorAll('[data-kt]').forEach(el => { el.onchange = () => { kmRows[Number(el.dataset.kt)].target = layNhom(el); $('summary', el).textContent = kmRows[Number(el.dataset.kt)].target; }; });
         box.querySelectorAll('[data-krm]').forEach(b => { b.onclick = () => { kmRows.splice(Number(b.dataset.krm), 1); renderKmTbl(); }; });
         $('#km-exp', box)?.addEventListener('click', async () => {
           try { await D.loadXLSX(); }
@@ -273,7 +282,7 @@
           for (const r of kmRows) {
             const notes = [r.model_name && `Model: ${r.model_name}`, r.max_qty && `SL tối đa: ${r.max_qty}`, r.target && r.target !== 'Tất cả' && `Áp dụng: ${r.target}`, r.excl && `Loại trừ: ${r.excl}`].filter(Boolean).join(' · ');
             await D.Store.saveRow('sales_programs', {
-              code: r.code || nextKmCode(n), name: r.name,
+              code: r.code || nextKmCode(n), name: r.name, cust_groups: dsNhom(r.target),
               apply: r.product_id ? 'product' : r.categ_id ? 'categ' : 'brand',
               categ_id: r.categ_id || null, brand_id: r.brand_id || null, product_id: r.product_id || null,
               kind: r.kind, reward_percent: r.kind === 'chiet_khau' ? r.val : null,
@@ -286,6 +295,7 @@
           D.toast(`Đã lưu ${n} CTKM`, 'good'); await D.refresh(true); D.go('chuong-trinh');
         });
       };
+      $('#kq-target', v)?.addEventListener('change', e => { const el = e.currentTarget; $('summary', el).textContent = layNhom(el); });
       $('#kq-add', v)?.addEventListener('click', () => {
         const name = ($('#kq-name', v)?.value || '').trim(); if (!name) return D.toast('Nhập tên CTKM', 'bad');
         const cid = Number($('#kq-cat', v)?.value || 0) || null;
@@ -304,60 +314,63 @@
           kind: $('#kq-kind', v)?.value || 'chiet_khau',
           val: Number($('#kq-val', v)?.value || 0),
           from_date: $('#kq-from', v)?.value || D.today(), to_date: $('#kq-to', v)?.value || '',
-          target: ($('#kq-target', v)?.value || 'Tất cả').trim(), excl: ($('#kq-excl', v)?.value || '').trim()
+          target: layNhom($('#kq-target', v)), excl: ($('#kq-excl', v)?.value || '').trim()
         });
         $('#kq-code', v).value = nextKmCode(kmRows.length); $('#kq-name', v).value = ''; $('#kq-val', v).value = '';
         renderKmTbl();
       });
-      $('#km-gs', v)?.addEventListener('click', () => D.sheet({
-        title: 'Dán bảng từ Google Sheet / Excel',
-        body: `<p class="small muted">Dán các dòng theo cột: <b>Mã CTKM | Tên CTKM | Nhóm SP/Brand | Model | SL Min | SL Max | chiet_khau/giam_tien/tang_hang | Giá trị | Từ ngày | Đến ngày | Đối tượng | Loại trừ</b> (Tab hoặc dấu phẩy).</p><textarea name="tsv" rows="6" placeholder="KM001&#9;KM Máy cân mực&#9;Máy cân mực Laser&#9;&#9;2&#9;10&#9;chiet_khau&#9;5&#9;${D.today()}&#9;&#9;DLA&#9;DLE"></textarea>`,
-        submit: 'Nạp vào bảng',
-        onSubmit: fm => {
-          (fm.tsv.value || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean).forEach(ln => {
-            const c = ln.includes('\t') ? ln.split('\t') : ln.split(',');
-            const hasCode = /^KM/i.test((c[0] || '').trim()), o = hasCode ? 1 : 0;
-            const name = (c[o] || '').trim(); if (!name || /^tên/i.test(name)) return;
-            const obj = (c[o + 1] || '').trim();
-            const cHit = cats.find(x => x.name.toLowerCase() === obj.toLowerCase());
-            const bHit = brands.find(x => x.name.toLowerCase() === obj.toLowerCase());
-            kmRows.push({
-              code: hasCode ? c[0].trim() : nextKmCode(kmRows.length), name, obj,
-              categ_id: cHit?.id || null, brand_id: bHit?.id || null, product_id: null,
-              model_name: (c[o + 2] || '').trim(), min_qty: Number(c[o + 3] || 0), max_qty: (c[o + 4] || '').trim() ? Number(c[o + 4]) : '',
-              kind: KM_KIND.includes((c[o + 5] || '').trim()) ? (c[o + 5] || '').trim() : 'chiet_khau',
-              val: Number(c[o + 6] || 0), from_date: (c[o + 7] || '').slice(0, 10) || D.today(), to_date: (c[o + 8] || '').slice(0, 10) || '',
-              target: (c[o + 9] || 'Tất cả').trim(), excl: (c[o + 10] || '').trim()
-            });
+      // Một bộ đọc dùng chung cho link Google Sheet và ô dán tay. Cột: Mã | Tên | Nhóm SP/Brand | Model | SL Min | SL Max | Hình thức | Giá trị | Từ ngày | Đến ngày | Đối tượng | Loại trừ
+      const ngayIso = x => { const t = String(x || '').trim(), m = t.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : /^\d{4}-\d{2}-\d{2}/.test(t) ? t.slice(0, 10) : ''; };
+      const soKm = x => { const t = String(x || '').replace(/[^\d.,-]/g, ''); return Number(/^\d{1,3}([.,]\d{3})+$/.test(t) ? t.replace(/[.,]/g, '') : t.replace(',', '.')) || 0; };
+      const HT = { 'chiết khấu': 'chiet_khau', 'ck': 'chiet_khau', 'giảm tiền': 'giam_tien', 'tặng hàng': 'tang_hang' };
+      const napDong = dong => {
+        let n = 0, bo = 0;
+        const coCotMa = /^mã/i.test(String(dong[0]?.[0] || '').trim());   // hàng tiêu đề có cột Mã thì mọi dòng theo đó
+        dong.forEach(c => {
+          const o0 = String(c[0] || '').trim(), hasCode = coCotMa || /^KM/i.test(o0) || (!o0 && !!String(c[1] || '').trim()), o = hasCode ? 1 : 0;
+          const name = String(c[o] || '').trim(); if (/^(tên|mã)/i.test(name) || /^mã/i.test(o0)) return;
+          if (!name) { if (c.some(x => String(x || '').trim())) bo++; return; }
+          const obj = String(c[o + 1] || '').trim(), ht = String(c[o + 5] || '').trim().toLowerCase();
+          const cHit = cats.find(x => x.name.toLowerCase() === obj.toLowerCase()), bHit = brands.find(x => x.name.toLowerCase() === obj.toLowerCase());
+          kmRows.push({
+            code: (hasCode && o0) || nextKmCode(kmRows.length), name, obj, categ_id: cHit?.id || null, brand_id: bHit?.id || null, product_id: null,
+            model_name: String(c[o + 2] || '').trim(), min_qty: soKm(c[o + 3]), max_qty: String(c[o + 4] || '').trim() ? soKm(c[o + 4]) : '',
+            kind: KM_KIND.includes(ht) ? ht : HT[ht.replace(/\s*\(.*$/, '')] || 'chiet_khau', val: soKm(c[o + 6]), from_date: ngayIso(c[o + 7]) || D.today(), to_date: ngayIso(c[o + 8]),
+            target: String(c[o + 9] || 'Tất cả').trim(), excl: String(c[o + 10] || '').trim()
           });
-          renderKmTbl(); return true;
-        }
-      }));
-      $('#km-xls', v)?.addEventListener('change', async e => {
-        const file = e.target.files?.[0]; if (!file) return;
+          n++;
+        });
+        renderKmTbl();
+        if (bo) D.toast(`Bỏ qua ${bo} dòng không có tên CTKM`, 'bad');
+        return n;
+      };
+      const linkBox = $('#km-link', v), linkTt = $('#km-link-tt', v);
+      let dangDoc = '';
+      const docLink = async () => {
+        const url = (linkBox.value || '').trim(); if (!url || url === dangDoc) return;
+        const src = D.gsheetCsv(url);
+        if (!src) { linkTt.textContent = 'Link này không phải link Google Sheet (dạng docs.google.com/spreadsheets/d/...).'; return; }
+        dangDoc = url; linkTt.textContent = 'Đang đọc bảng...';
         try {
-          await D.loadXLSX();
-          const wb = window.XLSX.read(await file.arrayBuffer(), { type: 'array' });
-          const rows = window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]] || {});
-          if (!rows.length) return D.toast('File Excel trống', 'bad');
-          rows.forEach(r => {
-            const name = String(r['Tên CTKM'] || r.name || '').trim(); if (!name) return;
-            const obj = String(r['Nhóm SP / Brand'] || r['Tên đối tượng'] || '').trim();
-            const cHit = cats.find(x => x.name.toLowerCase() === obj.toLowerCase());
-            const bHit = brands.find(x => x.name.toLowerCase() === obj.toLowerCase());
-            const kind = String(r['Hình thức'] || r['Hình thức (chiet_khau/giam_tien/tang_hang)'] || r.kind || 'chiet_khau').trim();
-            kmRows.push({
-              code: String(r['Mã CTKM'] || nextKmCode(kmRows.length)).trim(), name, obj,
-              categ_id: cHit?.id || null, brand_id: bHit?.id || null, product_id: null,
-              model_name: String(r['Model'] || '').trim(), min_qty: Number(r['SL Min'] || 0), max_qty: r['SL Max'] ? Number(r['SL Max']) : '',
-              kind: KM_KIND.includes(kind) ? kind : 'chiet_khau', val: Number(r['Giá trị'] || r['Giá trị (% hoặc đ)'] || 0),
-              from_date: String(r['Từ ngày'] || '').slice(0, 10) || D.today(), to_date: String(r['Đến ngày'] || '').slice(0, 10) || '',
-              target: String(r['Đối tượng áp dụng'] || 'Tất cả').trim(), excl: String(r['Đối tượng loại trừ'] || '').trim()
-            });
-          });
-          renderKmTbl(); D.toast(`Đã nạp ${rows.length} dòng vào bảng`, 'good');
-        } catch (err) { D.toast(err?.message || 'Không đọc được file Excel', 'bad'); }
-      });
+          const r = await fetch(src, { credentials: 'omit' });
+          const txt = await r.text();
+          if (!r.ok || /^\s*</.test(txt)) throw new Error('khoa');
+          const n = napDong(D.csvRows(txt));
+          linkTt.textContent = n ? `Đã lấy ${n} dòng vào bảng bên dưới.` : 'Đọc được sheet nhưng không thấy dòng nào đúng cột Mã, Tên, Nhóm...';
+        } catch (e) {
+          dangDoc = '';
+          linkTt.textContent = 'Không đọc được sheet. Mở sheet, bấm Chia sẻ, chọn "Bất kỳ ai có đường liên kết" (Người xem), rồi dán lại link.';
+        }
+      };
+      linkBox?.addEventListener('input', docLink);
+      linkBox?.addEventListener('change', docLink);
+      $('#km-gs', v)?.addEventListener('click', () => D.sheet({
+        title: 'Dán các ô từ Google Sheet, Excel',
+        body: `<p class="small muted">Dán các dòng theo cột: <b>Mã CTKM | Tên CTKM | Nhóm SP/Brand | Model | SL Min | SL Max | Hình thức | Giá trị | Từ ngày | Đến ngày | Đối tượng | Loại trừ</b>.</p>
+          <label class="field"><span>Dữ liệu</span><textarea name="tsv" rows="8" placeholder="Bôi đen các ô trong sheet, sao chép rồi dán vào đây"></textarea></label>`,
+        submit: 'Nạp vào bảng',
+        onSubmit: fm => { napDong((fm.tsv.value || '').split(/\r?\n/).filter(s => s.trim()).map(ln => (ln.includes('\t') ? ln.split('\t') : D.csvRows(ln)[0] || []))); return true; }
+      }));
       return;
     }
     D.recordForm(v, {

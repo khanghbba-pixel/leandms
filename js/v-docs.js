@@ -31,6 +31,7 @@
       ...(thu ? [{ key: 'stage', label: 'Giai đoạn', get: o => D.STAGES[D.stageOf(o)].label, render: o => `${D.pill(D.STAGES[D.stageOf(o)].label, D.STAGES[D.stageOf(o)].c)}${D.isOverdue(o) ? ' <span class="kc-flag warn">quá hạn</span>' : ''}${o.help_reason ? ' <span class="kc-flag">cần hỗ trợ</span>' : ''}` },
         { key: 'sdays', label: 'Ngày ở giai đoạn', get: o => (['thu_du', 'huy'].includes(D.stageOf(o)) ? null : D.stageDays(o)), align: 'r', fmt: x => (x == null ? '' : num(x)), optional: 'hide' },
         { key: 'lost', label: 'Lý do mất đơn', get: o => (o.status === 'huy' ? D.LOST[o.lost_reason] || 'Chưa ghi' : ''), optional: 'hide' }] : []),
+      ...(thu ? [{ key: 'kenh', label: 'Nguồn đơn', get: o => D.KENH[o.kenh] || '', optional: 'hide' }] : []),
       { key: 'pay', label: 'Thanh toán', get: payKey, render: o => { const p = ps(o); return p ? D.pill(p.label, p.c) : '<span class="muted">-</span>'; } },
       { key: 'disc', label: 'Chiết khấu', get: discVal, align: 'r', sum: true, optional: 'hide' },
       { key: 'total', label: 'Tổng tiền', get: o => Number(o.total), align: 'r', sum: true, metaSum: true },
@@ -96,6 +97,7 @@
       filters: [
         ...statusFilters, ...payFilters,
         thu ? { key: 'mine', group: 'Nhân viên bán hàng', label: 'Đơn tôi bán', fn: o => D.salesOf(o) === S.me.id } : { key: 'mine', group: 'Người tạo', label: 'Đơn mua của tôi', fn: o => o.created_by === S.me.id },
+        ...(thu ? Object.entries(D.KENH).map(([k, t]) => ({ key: 'kn:' + k, group: 'Nguồn đơn', label: t, fn: o => o.kenh === k })) : []),
         ...(thu ? [...D.STAGE_ORDER.concat('huy').map(k => ({ key: 'sg:' + k, group: 'Giai đoạn', label: D.STAGES[k].label, fn: o => D.stageOf(o) === k })),
           { key: 'late', group: 'Cần làm', label: 'Quá hạn giai đoạn', fn: D.isOverdue }, { key: 'help', group: 'Cần làm', label: 'Cần hỗ trợ', fn: o => !!o.help_reason }, { key: 'apv', group: 'Cần làm', label: 'Chờ duyệt giá', fn: o => o.approval_state === 'can_duyet' },
           { key: 'disc', group: 'Chiết khấu', label: 'Có chiết khấu', fn: o => discVal(o) > 0 }] : [{ key: 'late', group: 'Trễ hẹn', label: 'Trễ hẹn nhận hàng', fn: o => o.status === 'da_dat' && o.expected_date && o.expected_date < today() }]),
@@ -106,6 +108,7 @@
         { key: 'partner', label: cfg.partnerLabel, get: o => o.partner_name },
         ...(thu ? [{ key: 'sp', label: 'Nhân viên bán hàng', get: o => D.nameOf(D.salesOf(o)), phoneAlways: true }] : []),
         { key: 'by', label: 'Người tạo', get: o => D.nameOf(o.created_by) },
+        ...(thu ? [{ key: 'kenh', label: 'Nguồn đơn', get: o => D.KENH[o.kenh] || 'Chưa ghi nguồn' }] : []),
         { key: 'pay', label: 'Thanh toán', get: payKey },
         ...(thu ? [{ key: 'stage', label: 'Giai đoạn', get: o => D.STAGES[D.stageOf(o)].label, sortKey: o => D.STAGE_ORDER.indexOf(D.stageOf(o)) + (D.stageOf(o) === 'huy' ? 20 : 0) }, { key: 'lost', label: 'Lý do mất đơn', get: o => (o.status === 'huy' ? D.LOST[o.lost_reason] || 'Chưa ghi' : 'Không huỷ') }] : []),
         ...D.dateGroups('date', thu ? 'Ngày đơn' : 'Ngày đặt', o => o.order_date)
@@ -113,6 +116,10 @@
       pivotRow: 'date:thang', pivotCol: 'status', pivotMeasure: 'total',
       init: st => {
         if (params.get('status') != null) { st.filters = params.get('status') ? ['st:' + params.get('status')] : []; }
+        // Bản 1.1.82 (GY_1226_784): menu Đơn TikTok, Shopee... mở danh sách đã lọc theo nguồn
+        const kn = thu && D.KENH[params.get('kenh')] ? params.get('kenh') : '';
+        if (kn) st.filters = ['kn:' + kn]; else if (st.filters?.some(x => x.startsWith('kn:')) && st._kn) st.filters = st.filters.filter(x => !x.startsWith('kn:'));
+        st._kn = !!kn;
         if (params.get('q')) st.facets = [{ field: 'code', values: [params.get('q')] }];
       },
       extraSheets: rows => [['Dòng hàng', itemRows(rows)]]
@@ -234,6 +241,30 @@
   };
 
   // ================= Form chứng từ (xem và sửa trên cùng 1 trang, như form view Odoo) =================
+  async function phieuKyCard(v, o) {
+    const anchor = $('#chat', v); if (!anchor) return;
+    const box = document.createElement('div'); box.className = 'card ky-card';
+    anchor.before(box);
+    const ve = async () => {
+      const files = (await D.Store.phieuKy([o.id])).flatMap(m => m.values?.files || []);
+      const duoc = !(D.inTrial?.() && !o.is_trial) && (D.isMgr() || o.created_by === S.me.id || o.salesperson_id === S.me.id);
+      box.innerHTML = `<div class="card-head"><h2>Phiếu giao đã ký</h2>${duoc ? '<label class="btn sm tint">Tải ảnh, PDF<input type="file" accept="image/*,application/pdf" multiple hidden></label>' : ''}</div>
+        ${files.length ? D.chatFiles.html(files, 'ky') : '<p class="small muted">Chưa có. Sau khi giao hàng, chụp phiếu khách đã ký rồi tải lên đây.</p>'}`;
+      D.chatFiles.bind(box, k => files[Number(k.split(':')[1])]);
+      const inp = $('input[type=file]', box);
+      if (inp) inp.onchange = async () => {
+        const ds = [...inp.files]; if (!ds.length) return;
+        inp.closest('label').classList.add('busy');
+        await D.attempt(async () => {
+          const up = []; for (const file of ds) up.push(await D.Store.uploadChatFile(file));
+          await D.Store.postMessage({ model: 'order', res_id: o.id, kind: 'note', body: 'Phiếu giao đã ký', values: { files: up, phieu_ky: true } });
+        }, 'Đã lưu phiếu giao');
+        await ve();
+      };
+    };
+    await ve();
+  }
+
   function docPage(v, cfg, id, params) {
     const thu = cfg.type === 'order', mgr = D.isMgr();
     const isNew = !id;
@@ -336,6 +367,7 @@
             <details class="fs-more"><summary>Thông tin thêm <span class="small">${thu ? 'Ngày đơn, kho, người bán' : 'Địa chỉ, ngày đặt, kho, dự kiến nhận'}</span></summary>
             ${thu ? '' : `<label class="frow"><span>Địa chỉ</span><span class="fval"><input name="address" value="${esc(o.address)}" ${dis}></span></label>`}
             <label class="frow"><span>Ngày ${thu ? 'đơn' : 'đặt'}</span><span class="fval"><input name="order_date" type="date" value="${esc(o.order_date)}" ${dis}></span></label>
+            ${thu ? `<label class="frow"><span>Nguồn đơn</span><span class="fval"><select name="kenh" ${dis}><option value="">Chưa ghi</option>${Object.entries(D.KENH).map(([k, t]) => `<option value="${k}" ${(o.kenh || (isNew ? params.get('kenh') : '')) === k ? 'selected' : ''}>${t}</option>`).join('')}</select></span></label>` : ''}
             ${(S.locations || []).filter(l => l.active !== false).length > 1 ? `<label class="frow"><span>${thu ? 'Xuất từ kho' : 'Nhập vào kho'}</span><span class="fval"><select name="location_id" ${dis}><option value="">Kho mặc định (${esc(D.locFull ? D.locFull(Number(S.settings?.default_location_id) || 1) : '')})</option>${S.locations.filter(l => l.active !== false || l.id === o.location_id).map(l => `<option value="${l.id}" ${o.location_id === l.id ? 'selected' : ''}>${esc(l.code)} · ${esc(l.name)}</option>`).join('')}</select></span></label>` : ''}
             ${!thu ? `<label class="frow"><span>Dự kiến nhận</span><span class="fval"><input name="expected_date" type="date" value="${esc(o.expected_date || '')}" ${dis}></span></label>` : ''}
             ${thu ? (mgr && editable
@@ -883,6 +915,10 @@
         }
         const saved = await D.Store.saveDoc(cfg.type, head, items);
         if (saved?.updated_at) o.updated_at = saved.updated_at;
+        if (thu && saved?.id && f.kenh && f.kenh.value !== (o.kenh || '')) {
+          try { await D.Store.setKenh(saved.id, f.kenh.value); o.kenh = f.kenh.value; o.updated_at = null; }
+          catch (x) { D.toast('Đã lưu đơn nhưng chưa lưu được nguồn đơn: ' + D.Store.viErr(x), 'bad'); }
+        }
         if (thu && capBill && saved?.id && billKey(readBill()) !== billKey(o.bill_info)) {
           try { const at = await D.Store.saveOrderInfo(saved.id, readBill()); if (at) o.updated_at = at; o.bill_info = readBill(); }
           catch (x) { D.toast('Đã lưu đơn nhưng chưa lưu được thông tin xuất hoá đơn: ' + D.Store.viErr(x), 'bad'); }
@@ -924,6 +960,8 @@
     if (isNew) return;
 
     // ----- Hành động trạng thái (tự lưu trước nếu đang sửa) -----
+    // Bản 1.1.82 (GY_1226_578): phiếu giao đã ký, đính vào đơn (lưu như tệp trong Trao đổi)
+    if (thu && !isNew && ['da_xac_nhan', 'dang_giao', 'hoan_tat'].includes(o.status)) phieuKyCard(v, o);
     D.chatter($('#chat', v), cfg.type, id, `${o.code} · ${o.partner_name}`);
     const saveFirst = async () => { if (!dirty) return true; return !!(await save()); };
     const setStatus = async to => {

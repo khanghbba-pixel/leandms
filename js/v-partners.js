@@ -84,6 +84,7 @@
     v.innerHTML = `<div class="page-head"><div><h1>${pc.title}</h1><p class="sub">${pc.kind === 'customer' ? 'Khách mới cũng tự được thêm khi tạo báo giá.' : 'NCC mới cũng tự được thêm khi tạo đơn mua.'}</p></div></div><div id="lv"${pc.kind === 'customer' ? ' class="sales-list"' : ''}></div>`;
     D.listView($('#lv', v), {
       key: pc.kind, title: pc.title,
+      ...(pc.kind === 'customer' ? { quick: q => D.khGoiY(q), phoneRow(p) { return D.khDong(p, R(p).balance, this.phoneLine?.(p)); } } : {}),
       actions: `<a class="btn primary" href="#/${pc.route}/moi">+ Tạo mới</a>`,
       rows: () => S[pc.table],
       defaultOrder: (a, b) => a.name.localeCompare(b.name, 'vi'),
@@ -222,6 +223,7 @@
         { key: 'debt', label: 'Tình trạng công nợ', get: debtState }, { key: 'area', label: 'Khu vực', get: area }, { key: 'by', label: 'Người tạo', get: p => D.nameOf(p.created_by) }],
       pivotRow: 'area', pivotMeasure: 'debit'
     });
+    if (pc.kind === 'customer') D.khDau?.(v);
   }
 
   // Sổ công nợ 1 đối tác (như Sổ chi tiết công nợ của Odoo): chọn kỳ, đầu kỳ, tăng nợ, giảm nợ, cuối kỳ;

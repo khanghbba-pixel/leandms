@@ -320,7 +320,8 @@
     D.listView($('#lv', v), {
       key: 'visit-report', title: 'Báo cáo viếng thăm',
       rows: () => (mgr ? visits() : visits().filter(x => x.profile_id === me)),
-      defaultView: 'graph', graphX: 'date:ngay', graphMeasure: 'ok', graphType: 'bar',
+      // Bản 1.1.82 (GY_1226_757): mở ra là danh sách, lọc kỳ bằng một chạm; biểu đồ vẫn ở góc phải
+      defaultView: 'list', graphX: 'date:ngay', graphMeasure: 'ok', graphType: 'bar',
       defaultFilters: ['m:cur'],
       defaultOrder: (a, b) => String(b.check_in_at).localeCompare(String(a.check_in_at)),
       onRow: x => visitSheet(x),
@@ -342,6 +343,7 @@
       searchFields: [{ key: 'cust', label: 'Đại lý', get: x => x.partner_name }, { key: 'note', label: 'Ghi chú', get: x => x.note || '' }, ...(mgr ? [{ key: 'who', label: 'Sales', get: x => nameOf(x.profile_id) }] : [])],
       filters: [
         { key: 'today', group: 'Thời gian', label: 'Hôm nay', fn: x => x.visit_date === today() },
+        { key: 'w:cur', group: 'Thời gian', label: 'Tuần này', fn: x => { const d = new Date(today() + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return x.visit_date >= D.ymd(d) && x.visit_date <= today(); } },
         { key: 'm:cur', group: 'Thời gian', label: 'Tháng này', fn: x => String(x.visit_date).slice(0, 7) === curMonth() },
         { key: 'm:prev', group: 'Thời gian', label: 'Tháng trước', fn: x => String(x.visit_date).slice(0, 7) === prevMonth(curMonth()) },
         { key: 'ok', group: 'Tình trạng', label: 'Hợp lệ', fn: visitValid }, { key: 'bad', group: 'Tình trạng', label: 'Chưa hợp lệ (thiếu GPS hoặc ảnh)', fn: x => !visitValid(x) },
@@ -360,6 +362,10 @@
       ],
       pivotRow: mgr ? 'who' : 'cust', pivotCol: 'date:ngay', pivotMeasure: 'ok'
     });
+    const loc = D.filter('lv-visit-report', {}), KY_VT = [['today', 'Hôm nay'], ['w:cur', 'Tuần này'], ['m:cur', 'Tháng này'], ['', 'Tất cả']];
+    const chon = KY_VT.find(([k]) => k && loc.filters?.includes(k))?.[0] || '';
+    $('#lv', v).insertAdjacentHTML('beforebegin', `<div class="vt-loc"><div class="seg" role="group" aria-label="Kỳ xem">${KY_VT.map(([k, t]) => `<button type="button" data-vt="${k}" aria-pressed="${k === chon}">${t}</button>`).join('')}</div></div>`);
+    $$('[data-vt]', v).forEach(b => { b.onclick = () => { loc.filters = [...(loc.filters || []).filter(x => !KY_VT.some(y => y[0] === x)), ...(b.dataset.vt ? [b.dataset.vt] : [])]; loc.off = 0; D.route(); }; });
   }
 
   // Bản 8.0: nút Check-in và Tuyển Sales không còn trên thanh trên cùng; Check-in nằm ở thao tác nhanh (trang Hôm nay, nút + trên điện thoại), Tuyển Sales là link trên trang Hôm nay và trong "Thêm"

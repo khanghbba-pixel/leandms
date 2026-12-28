@@ -70,11 +70,26 @@
   const printStamp = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`; };
   const cleanName = (...parts) => [...parts.filter(Boolean), printStamp()].join(' - ').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 120);
   const pdfName = (kind, o) => cleanName(kind, o.partner?.name, o.period);
+  // Bản 1.1.82 (GY_1226_578): trong bản xem trước, mã đơn nào đã có phiếu giao ký thì có link mở (không in ra giấy)
+  const gapPhieuKy = async f => {
+    const cho = [...f.querySelectorAll('[data-ky]')], ids = cho.map(x => Number(x.dataset.ky)).filter(Boolean);
+    if (!ids.length || !D.Store.phieuKy) return;
+    const ds = await D.Store.phieuKy(ids).catch(() => []);
+    cho.forEach(el => {
+      const files = ds.filter(m => m.res_id === Number(el.dataset.ky)).flatMap(m => m.values?.files || []);
+      if (!files.length) return;
+      el.innerHTML = files.map((x, i) => ` <button type="button" class="pr-ky-b" data-i="${i}">Phiếu đã ký${files.length > 1 ? ' ' + (i + 1) : ''}</button>`).join('');
+      el.querySelectorAll('button').forEach(b => { b.onclick = async () => {
+        try { const u = await D.Store.chatFileUrl(files[Number(b.dataset.i)].path); const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.click(); }
+        catch (e) { D.toast(e.message || 'Không mở được tệp', 'bad'); }
+      }; });
+    });
+  };
   const preview = (title, kind, o, html) => D.sheet({ title, sub: `${esc(o.partner?.name || '')} · ${esc(o.period)}`, wide: true, submit: 'Xuất PDF',
     body: `<div class="pr-paper"><div class="pr">${html}</div></div><p class="small muted">Xuất PDF: trên máy tính chọn "Lưu dưới dạng PDF"; trên iPhone bấm nút Chia sẻ rồi chọn Lưu vào Tệp hoặc gửi Zalo. In: chọn máy in như thường.</p>`,
     onOpen: f => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = 'In';
       b.onclick = () => { f.closest('#modal').innerHTML = ''; D.printHtml(html, pdfName(kind, o)); };
-      f.querySelector('.foot button[type=submit]').before(b); },
+      f.querySelector('.foot button[type=submit]').before(b); gapPhieuKy(f); },
     onSubmit: () => { D.toast('Chế độ Xuất PDF: chọn "Lưu dưới dạng PDF" hoặc Chia sẻ › Lưu vào Tệp'); D.printHtml(html, pdfName(kind, o)); return true; } });
   // In nguyên trang báo cáo đang mở (ẩn menu, nút bấm; thêm đầu trang công ty)
   D.printPage = title => {
@@ -169,7 +184,7 @@
       const its = (d.items || []).slice().sort((a, b) => (a.line_no || 0) - (b.line_no || 0));
       const extra = [Number(d.discount) ? ['Chiết khấu đơn', -Number(d.discount)] : null, Number(d.shipping_fee) ? ['Phí vận chuyển', Number(d.shipping_fee)] : null, Number(d.vat_amount) ? ['Thuế GTGT', Number(d.vat_amount)] : null].filter(Boolean);
       const px = pxOf(d);
-      return `<tr class="pr-sumrow"><td colspan="2" class="pr-cs"></td><td colspan="4"><b>${esc(d.code)}</b> · ${fmtDate(d.order_date)}${px ? ` · ${esc(px)}` : ''}</td><td class="r"><b>${num(d.total)}</b></td></tr>`
+      return `<tr class="pr-sumrow"><td colspan="2" class="pr-cs"></td><td colspan="4"><b>${esc(d.code)}</b> · ${fmtDate(d.order_date)}${px ? ` · ${esc(px)}` : ''}<span class="pr-ky" data-ky="${Number(d.id) || 0}"></span></td><td class="r"><b>${num(d.total)}</b></td></tr>`
         + its.map(i => `<tr><td class="c">${++n}</td><td>${esc(skuOf(i.product_id))}</td><td><span class="pr-pname">${esc(i.product_name)}</span>${i.note ? `<small class="pr-dn">${esc(i.note)}</small>` : ''}</td><td class="c">${esc(i.unit || '')}</td><td class="r">${num(i.qty)}</td><td class="r">${num(Math.round(D.lineAmt(i) / (Number(i.qty) || 1)))}</td><td class="r">${num(D.lineAmt(i))}</td></tr>`).join('')
         + extra.map(([k, v]) => `<tr class="pr-x"><td colspan="2" class="pr-cs"></td><td colspan="4">${esc(k)}</td><td class="r">${num(v)}</td></tr>`).join('');
     }).join('');

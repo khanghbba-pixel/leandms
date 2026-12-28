@@ -32,8 +32,8 @@
       filters: [
         { key: 'in', group: 'Chiều', label: 'Nhập', fn: m => dir(m) === 'Nhập' }, { key: 'out', group: 'Chiều', label: 'Xuất', fn: m => dir(m) === 'Xuất' }, { key: 'kk', group: 'Chiều', label: 'Kiểm kê', fn: m => m.kind === 'kiem_ke' },
         { key: 'sale', group: 'Lý do', label: 'Bán hàng và trả hàng', fn: m => ['ban', 'tra_ban'].includes(m.kind) }, { key: 'buy', group: 'Lý do', label: 'Mua hàng và trả NCC', fn: m => ['mua', 'tra_mua'].includes(m.kind) },
-        { key: 'other', group: 'Lý do', label: 'Xuất khác (hỏng, tặng, dùng nội bộ)', fn: m => m.qty < 0 && !['ban', 'tra_mua', 'kiem_ke', 'chuyen_kho'].includes(m.kind) },
-        { key: 'loss', group: 'Lý do', label: 'Hao hụt, xuất khác và chênh lệch kiểm kê', fn: m => m.kind === 'kiem_ke' || (m.qty < 0 && !['ban', 'tra_mua', 'chuyen_kho'].includes(m.kind)) },
+        { key: 'other', group: 'Lý do', label: 'Xuất khác (hỏng, tặng, dùng nội bộ)', fn: m => m.qty < 0 && !['ban', 'tra_mua', 'kiem_ke', 'chuyen_kho', 'cho_muon', 'sua_co_phi', 'sua_khong_phi'].includes(m.kind) },
+        { key: 'loss', group: 'Lý do', label: 'Hao hụt, xuất khác và chênh lệch kiểm kê', fn: m => m.kind === 'kiem_ke' || (m.qty < 0 && !['ban', 'tra_mua', 'chuyen_kho', 'cho_muon', 'sua_co_phi', 'sua_khong_phi'].includes(m.kind)) },
         ...D.dateFilters(m => m.move_date.slice(0, 10))
       ],
       groupBys: [

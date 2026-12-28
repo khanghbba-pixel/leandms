@@ -41,7 +41,7 @@
     sales_teams: ['name', 'leader_id', 'active', 'note'],
     sales_team_members: ['team_id', 'profile_id'],
     sales_goals: ['period_type', 'date_from', 'date_to', 'parent_id', 'scope', 'team_id', 'profile_id', 'dim', 'brand_id', 'categ_id', 'product_id', 'province', 'customer_id',
-      'revenue_target', 'qty_target', 'orders_target', 'new_customers', 'note', 'cust_seg'],
+      'revenue_target', 'qty_target', 'orders_target', 'new_customers', 'note', 'cust_seg', 'don_vi'],
     suppliers: ['name', 'phone', 'email', 'address', 'tax_code', 'note'],
     products: ['sku', 'name', 'unit', 'price', 'cost', 'min_qty', 'active', 'tracking', 'brand_id', 'categ_id', 'image', 'invoice_name', 'category', 'warranty_months', 'kind'],
     product_categories: ['name', 'parent_id', 'note'],
@@ -366,6 +366,15 @@
       async history(type, id) { return chk(await sb.from('doc_history').select('*').eq('doc_type', type).eq('doc_id', id).order('changed_at')); },
 
       async savePicking(head, items) { return chk(await sb.rpc('save_picking', { p_head: head, p_items: items })); },
+      // Bản 1.1.82 (SQL 42): nguồn đơn, kế hoạch 8 chỉ số, phiếu giao đã ký (tệp trong Trao đổi của đơn)
+      async setKenh(id, kenh) { chk(await sb.rpc('dat_nguon_don', { p_id: id, p_kenh: kenh || '' })); },
+      async donBayList() { const { data, error } = await sb.from('ke_hoach_don_bay').select('*'); return error ? null : data || []; },
+      async donBaySave(r) { chk(await sb.from('ke_hoach_don_bay').upsert({ ky: r.ky, tu_ngay: r.tu_ngay, don_vi: r.don_vi || '', muc_tieu: r.muc_tieu, updated_at: new Date().toISOString() }, { onConflict: 'ky,tu_ngay,don_vi,is_trial' }).select().single()); },
+      async phieuKy(ids) {
+        if (!ids.length) return [];
+        const { data, error } = await sb.from('messages').select('id, res_id, values, created_at').eq('model', 'order').in('res_id', ids).not('values->phieu_ky', 'is', null).order('created_at');
+        return error ? [] : data || [];
+      },
       async pickingAction(id, action) { chk(await sb.rpc('picking_action', { p_id: id, p_action: action })); },
       // 8.4: giao theo lần, đề nghị xuất hoá đơn, hoá đơn điện tử (file ở kho riêng tư "hddt", xem bằng link ký 5 phút)
       async deliverPartial(id, lines) { return chk(await sb.rpc('deliver_partial', { p_id: id, p_lines: lines })); },
@@ -1308,6 +1317,18 @@
     const api = {
       mode: 'demo', pendingAuthType: null, dataset: DATASET,
       async hasCol() { return true; },
+      async setKenh(id, kenh) {
+        const o = db.orders.find(x => x.id === Number(id)); need(o && (isMgr() || o.created_by === uid || o.salesperson_id === uid));
+        o.kenh = kenh || ''; save(); return delay(true);
+      },
+      async donBayList() { return clone(db.ke_hoach_don_bay || []); },
+      async donBaySave(r) {
+        need(isMgr()); const list = (db.ke_hoach_don_bay ||= []);
+        const cur = list.find(x => x.ky === r.ky && x.tu_ngay === r.tu_ngay && x.don_vi === (r.don_vi || ''));
+        if (cur) cur.muc_tieu = r.muc_tieu; else list.push({ ky: r.ky, tu_ngay: r.tu_ngay, don_vi: r.don_vi || '', muc_tieu: r.muc_tieu });
+        save(); return delay(true);
+      },
+      async phieuKy(ids) { return clone((db.messages || []).filter(m => m.model === 'order' && ids.includes(m.res_id) && m.values?.phieu_ky)); },
       async touchSession(info) {
         if (!info?.device_id) return;
         const u = me(); if (!u) return;

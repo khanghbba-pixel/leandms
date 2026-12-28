@@ -165,6 +165,11 @@
     const editable = isNew || (!linked && p.status === 'nhap' && (mgr || p.created_by === S.me.id));
     const dis = editable ? '' : 'disabled';
     const reasons = Object.entries(D.REASON).filter(([, r]) => r.t === p.type && (r.manual || r === D.REASON[p.reason]));
+    // Bản 1.1.82 (GY_1226_773, 774): ô lý do chia nhóm cho dễ tìm
+    const lyDoChon = (ds, chon) => {
+      const o = ([k, r]) => `<option value="${k}" ${k === chon ? 'selected' : ''}>${esc(r.label)}</option>`;
+      return ds.filter(x => !x[1].g).map(o).join('') + [...new Set(ds.map(x => x[1].g).filter(Boolean))].map(g => `<optgroup label="${esc(g)}">${ds.filter(x => x[1].g === g).map(o).join('')}</optgroup>`).join('');
+    };
     if (!p.reason) p.reason = reasons[0][0];
     const noi = p.type === 'noi_bo';
     const moves = isNew ? [] : S.moves.filter(m => m.picking_id === p.id);
@@ -203,7 +208,7 @@
             <div id="spnl" class="gm" ${pnl ? '' : 'hidden'}><span class="k">Tính vào chi phí</span><b class="owe">${money(val)}</b></div>
           </div>
           <fieldset class="fs"><legend>Thông tin phiếu</legend>
-            <label class="frow"><span>Lý do</span><span class="fval"><select name="reason" ${editable && !linked ? '' : 'disabled'}>${reasons.map(([k, r]) => `<option value="${k}" ${k === p.reason ? 'selected' : ''}>${esc(r.label)}</option>`).join('')}</select></span></label>
+            <label class="frow"><span>Lý do</span><span class="fval"><select name="reason" ${editable && !linked ? '' : 'disabled'}>${lyDoChon(reasons, p.reason)}</select></span></label>
             ${noi ? `<label class="frow"><span>Từ kho</span><span class="fval"><select name="loc" ${dis}>${locOpts(p.location_id || Number(S.settings.default_location_id))}</select></span></label>
               <label class="frow"><span>Đến kho</span><span class="fval"><select name="dest" ${dis}>${locOpts(p.dest_location_id || S.locations.find(l => l.id !== Number(S.settings.default_location_id))?.id)}</select></span></label>`
               : `<label class="frow"><span>${p.type === 'nhap' ? 'Nhập vào kho' : 'Xuất từ kho'}</span><span class="fval"><select name="loc" ${dis}>${locOpts(p.location_id || (isNew && p.type === 'nhap' ? D.khoMacDinh() : null), p.type === 'nhap' ? (isNew ? '' : 'Kho mặc định') : 'Tự chọn theo tồn (lô cũ trước)')}</select></span></label>`}

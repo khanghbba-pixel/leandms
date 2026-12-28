@@ -485,7 +485,11 @@
       const q = sq.value.trim();
       if (!q) { sugg.hidden = true; return; }
       if (!panel.hidden) togglePanel(false);
-      sugg.innerHTML = cfg.searchFields.map((f, i) => `<button type="button" class="${i ? '' : 'act'}" data-sf="${esc(f.key)}">Tìm <b>${esc(f.label)}</b>: ${esc(q)}</button>`).join('');
+      // Bản 1.1.82 (GY_1226_735): có cfg.quick thì gợi ý ngay vài bản ghi khớp, ngắn gọn; bấm là mở
+      const nhanh = cfg.quick ? cfg.quick(q).slice(0, 6) : [];
+      const sfs = cfg.quick ? cfg.searchFields.slice(0, 1) : cfg.searchFields;
+      sugg.innerHTML = nhanh.map(x => `<a class="sugg-q" href="${esc(x.href)}"><b>${esc(x.t)}</b><span>${esc(x.s || '')}</span></a>`).join('')
+        + sfs.map((f, i) => `<button type="button" class="${i ? '' : 'act'}" data-sf="${esc(f.key)}">Tìm <b>${esc(f.label)}</b>: ${esc(q)}</button>`).join('');
       sugg.hidden = false;
       $$('[data-sf]', sugg).forEach(b => { b.onclick = () => addFacet(b.dataset.sf, q); });
     });
@@ -648,6 +652,8 @@
       const lim = Math.max(st.phoneLim || 40, 40);
       $('.pager', host).innerHTML = '';
       const card = r => {
+        // cfg.phoneRow(r): màn tự vẽ cả dòng (vd Khách hàng, GY_1226_794)
+        if (cfg.phoneRow) { const h = cfg.rowHref && cfg.rowHref(r); return `<div class="ml-row ml-own ${r && r.is_trial ? 'is-trial' : ''}" ${h ? `data-href="${esc(h)}"` : cfg.onRow ? `data-ri="${lastRows.indexOf(r)}"` : ''} tabindex="0" role="link">${cfg.phoneRow(r)}</div>`; }
         const has = h => h && String(h).replace(/<[^>]*>/g, '').trim();
         const parts = rest.filter(c => !c.phoneAlways).map(c => cellHtml(c, r)).filter(has);
         // Cột phoneAlways (vd nhân viên bán, người phụ trách): luôn có trên thẻ điện thoại, sau 2 ô đầu
