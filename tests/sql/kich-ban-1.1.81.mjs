@@ -36,6 +36,13 @@ try {
   ok('Quản lý xác nhận được');
   await status(nv, d2.id, 'huy'); assert.equal((await get(d2.id)).status, 'huy');
   ok('Nhân viên vẫn huỷ được báo giá của mình');
+  await assert.rejects(status(nv, d2.id, 'da_xac_nhan'), /Chỉ Quản lý|không có quyền/);
+  // Thử riêng trigger bằng quyền chủ bảng nhưng mang danh nhân viên: tạo thẳng đơn đã chốt, mở đơn huỷ thành đã chốt
+  const nhuNV = sql => db.transaction(async tx => { await tx.query("select set_config('request.jwt.claim.sub', $1, true), set_config('request.jwt.claims', $2, true)", [nv, JSON.stringify({ sub: nv })]); await tx.exec("select set_config('app.bypass', 'on', true)"); await tx.exec(sql); });
+  await assert.rejects(nhuNV("insert into public.orders(code, partner_name, status) values ('X1', 'Khách thử', 'da_xac_nhan')"), /Chỉ Quản lý/);
+  await assert.rejects(nhuNV(`update public.orders set status = 'da_xac_nhan' where id = ${d2.id}`), /Chỉ Quản lý/);
+  assert.equal((await get(d2.id)).status, 'huy');
+  ok('Không lách được qua đơn đã huỷ hay tạo thẳng đơn đã chốt');
   const review = (u, id, act) => as(db, u, tx => tx.query('select public.review_order_recording($1, $2, $3)', [id, act, '']));
   await review(nv, d3.id, 'request');
   await assert.rejects(review(nv, d3.id, 'approve'), /Chỉ Quản lý/);
