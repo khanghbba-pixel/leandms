@@ -887,6 +887,8 @@
     const open = v => { panel.hidden = !v; root.classList.toggle('open', v); if (v) { if (!log.childElementCount) say('bot', `Chào bạn 👋 Cứ hỏi tự nhiên, viết tắt cũng được, vd "ds t10 theo tỉnh", rồi hỏi tiếp "còn tháng trước?". Mỗi câu trả lời có mục <b>Nguồn</b> để mở xem các bản ghi đã dùng.`); setTimeout(() => input.focus(), 50); } };
     root.querySelector('.tl-fab').onclick = () => open(panel.hidden);
     root.querySelector('.tl-close').onclick = () => open(false);
+    // GY_1226_800: điện thoại chuyển sang mục khác thì đóng khung trợ lý
+    W.addEventListener('hashchange', () => { if (!panel.hidden && matchMedia('(max-width:899px)').matches) open(false); });
     const BIG_KEY = 'tl-big', bigBtn = root.querySelector('.tl-big');
     const setBig = v => { panel.classList.toggle('big', v); bigBtn.setAttribute('aria-pressed', String(v)); bigBtn.setAttribute('aria-label', v ? 'Thu nhỏ khung chat' : 'Phóng to khung chat'); bigBtn.title = v ? 'Thu nhỏ' : 'Phóng to'; try { W.localStorage.setItem(BIG_KEY, v ? '1' : ''); } catch (_) { /* bỏ qua */ } };
     bigBtn.onclick = () => setBig(!panel.classList.contains('big'));

@@ -122,7 +122,7 @@
     clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
     bell: '<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2h-14z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
     mail: '<rect x="3.5" y="6" width="17" height="12" rx="2"/><path d="m4 7.5 8 6 8-6"/>',
-    cart: '<path d="M3 4.5h2.8l2.2 10.5h9.8l2-7.5H6.8" stroke-width="1.4"/><circle cx="9.5" cy="19" r="1.3" stroke-width="1.4" fill="none"/><circle cx="16.5" cy="19" r="1.3" stroke-width="1.4" fill="none"/><path d="M13 8.5v4M11 10.5h4" stroke-width="2"/>',
+    cart: '<path d="M3 4.5h2.8l2.2 10.5h9.8l2-7.5H6.8" stroke-width="1.15"/><circle cx="9.5" cy="19" r="1.2" stroke-width="1.15" fill="none"/><circle cx="16.5" cy="19" r="1.2" stroke-width="1.15" fill="none"/><path d="M13 8.5v4M11 10.5h4" stroke-width="1.4"/>',
     tag: '<path d="M4 12.5V5a1 1 0 0 1 1-1h7.5l7.5 7.5-8.5 8.5z"/><circle cx="8.5" cy="8.5" r="1.3"/>',
     out: '<path d="M12 3.5 19.5 7.5v9L12 20.5 4.5 16.5v-9z"/><path d="M12 15V9M9.5 11.5 12 9l2.5 2.5"/>',
     in: '<path d="M12 3.5 19.5 7.5v9L12 20.5 4.5 16.5v-9z"/><path d="M12 9v6M9.5 12.5 12 15l2.5-2.5"/>',
@@ -174,7 +174,7 @@
     { t: 'Tạo đơn bán', i: 'cart', h: 'ban-hang/moi' },
     // Bản 1.1.5 (GY-1226-005): đang ở khách nào thì ô này thành "Đang ở <khách>", bấm là check-out
     ...[(o => (o ? { t: 'Check-out', sub: 'Đang ở ' + o.partner_name, i: 'pin', run: () => D.checkOut(), on: true } : { t: 'Check-in khách', i: 'pin', h: 'vieng-tham/chon' }))(D.openVisit?.())],
-    { t: 'Thu tiền', i: 'cash', run: () => {
+    { t: 'Thu tiền', i: 'cash', hai: D.isMgr() ? [['thu', 'cash', 'Lập phiếu thu'], ['chi', 'wallet', 'Lập phiếu chi']] : null, run: () => {
       // Bản 1.1.78 (GY_1226_760): Quản lý chọn lập phiếu thu hay phiếu chi; nhân viên chỉ được thu
       const lap = direction => D.paymentSheet?.({ direction, quick: true });
       if (!D.isMgr()) return lap('thu');
@@ -257,14 +257,16 @@
       .slice().sort((a, b) => String(b.order_date).localeCompare(String(a.order_date)) || b.id - a.id).slice(0, 5);
     const day = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric' });
     v.innerHTML = `${D.updCard ? D.updCard() : ''}<div class="home">
-      <div class="home-head"><div class="home-who">${D.profileMenu(true)}<div><p class="small">${esc(day.charAt(0).toUpperCase() + day.slice(1))}</p><h1>Hi! ${esc(String(S.me.full_name).split(' ').slice(-1)[0])}</h1></div></div>
+      <div class="home-head"><div class="home-who">${D.profileMenu(true)}<div><p class="home-day">${esc(day.charAt(0).toUpperCase() + day.slice(1))}</p><h1>Trang chủ</h1></div></div>
         <div class="home-acts"><a class="home-link" href="landing/" target="_blank" rel="noopener" title="Sản phẩm Yamasu và chính sách tuyển Sales (mở tab mới)">Trang tuyển Sales ↗</a>
+          <button type="button" class="home-ic ic-bot" aria-label="Hỏi trợ lý" title="Trợ lý">AI</button>
           <a class="home-ic ic-rep" href="#/bao-cao" aria-label="Báo cáo" title="Báo cáo">${D.tic('pie')}</a>
           <a class="home-ic ic-act" href="#/hoat-dong" aria-label="Hoạt động của tôi${al.due ? `: ${al.due} cần làm` : ''}" title="Hoạt động của tôi">${D.tic('clock')}${al.due ? `<span class="st-n">${al.due}</span>` : ''}</a>
           <a class="home-ic ic-noti" href="#/hop-thu" aria-label="Thông báo${al.unread ? `: ${al.unread} chưa đọc` : ''}" title="Thông báo">${D.tic('bell')}${al.unread ? `<span class="st-n">${al.unread}</span>` : ''}</a>
           </div></div>
-      <div class="home-sticky"><div class="home-find"><input type="search" id="home-find" placeholder="Tìm nhanh chức năng, menu (vd Đơn bán, Công nợ, Quét mã...)" autocomplete="off" aria-label="Tìm nhanh chức năng, menu"><div class="home-find-res" id="home-find-res" hidden></div></div></div>
-      <div class="quick">${D.QUICK().map((q, i) => `<button type="button" class="qa${q.on ? ' on' : ''}" data-q="${i}">${D.tic(q.i)}${q.sub ? `<span class="qa-t"><small>${esc(q.sub)}</small><span>${esc(q.t)}</span></span>` : `<span>${esc(q.t)}</span>`}</button>`).join('')}</div>
+      <div class="home-sticky"><div class="home-find"><div class="tim-ai"><svg class="tim-kinh" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="11.500" r="6.500"/><path d="m15.500 16.500 4.500 4.500M18.500 2.500v5M16 5h5"/></svg><input type="search" id="home-find" placeholder="Tìm kiếm thông minh" autocomplete="off" aria-label="Tìm nhanh chức năng, menu">${window.SpeechRecognition || window.webkitSpeechRecognition ? '<button type="button" class="tim-mic" aria-label="Nói để tìm"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.500" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg></button>' : ''}<button type="button" class="tim-bot" aria-label="Hỏi trợ lý">AI</button></div><button type="button" class="tim-loc" aria-label="Chọn nhóm chức năng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7.500V18l-4 2v-7.500z"/></svg></button><div class="home-find-res" id="home-find-res" hidden></div></div></div>
+      <div class="quick">${D.QUICK().map((q, i) => (q.hai ? `<div class="qa qa-hai" role="group" aria-label="Thu tiền, chi tiền">${q.hai.map(([k, ic, t]) => `<button type="button" data-lap="${k}">${D.tic(ic)}<span>${t}</span></button>`).join('')}</div>`
+        : `<button type="button" class="qa${q.on ? ' on' : ''}" data-q="${i}">${D.tic(q.i)}${q.sub ? `<span class="qa-t"><small>${esc(q.sub)}</small><span>${esc(q.t)}</span></span>` : `<span>${esc(q.t)}</span>`}</button>`)).join('')}</div>
       ${focusCard()}
       ${monthTiles()}
       <div class="home-cols home-cols-1">
@@ -277,6 +279,12 @@
         <span class="app-ic">${D.appIcon(m.g, m.c, 52)}${n[m.k] ? `<span class="badge-n">${n[m.k]}</span>` : ''}</span><span class="app-t">${esc(m.t)}</span></a>`).join('')}</div>
     </div>`;
     const hf = $('#home-find', v), hfr = $('#home-find-res', v);
+    $$('.tim-bot,.ic-bot', v).forEach(b => { b.onclick = () => D.moTroLy?.(); });
+    const mic = $('.tim-mic', v); if (mic) mic.onclick = () => D.noi?.(hf);
+    const loc = $('.tim-loc', v); if (loc) loc.onclick = () => D.sheet({
+      title: 'Chọn nhóm chức năng', body: `<div class="qs-list">${mods.map((m, i) => `<button type="button" class="qs-item" data-nhom="${i}">${khIcon(m)}<span>${esc(m.t)}</span></button>`).join('')}</div>`,
+      onOpen: f => $$('[data-nhom]', f).forEach(b => { b.onclick = () => { const m = mods[+b.dataset.nhom]; $('#modal').innerHTML = ''; if (m.k === 'qr' || ((m.menu || []).length === 1 && !m.menu[0].ch)) return D.go(m.home); D.moreSheet(m); }; })
+    });
     if (hf && hfr) {
       const entries = [];
       mods.forEach(m => {
@@ -306,6 +314,7 @@
       hf.onkeydown = e => { if (e.key === 'Escape') { hf.value = ''; renderFind(''); } else if (e.key === 'Enter') { const first = hfr.querySelector('[data-hf]'); if (first) { e.preventDefault(); first.click(); } } };
     }
     $$('.quick [data-q]', v).forEach(b => { b.onclick = () => quickRun(D.QUICK()[+b.dataset.q]); });
+    $$('.quick [data-lap]', v).forEach(b => { b.onclick = () => D.paymentSheet?.({ direction: b.dataset.lap, quick: true }); });
   }
   D.routes[''] = v => home(v);
 
@@ -389,17 +398,51 @@
     // Bản 9.1: kỳ này bằng 0 thì không hiện "▼ 100%" đỏ, chỉ ghi nhãn nhẹ
     const delta = (v, p, e) => !v ? `<span class="mt-d mt-none">${esc(e || 'Chưa có đơn trong kỳ')}</span>` : !p ? '<span class="mt-d up">Mới</span>'
       : (() => { const x = Math.round((v - p) / p * 100); return x === 0 ? '<span class="mt-d">Bằng kỳ trước</span>' : `<span class="mt-d ${x > 0 ? 'up' : 'down'}">${x > 0 ? '▲' : '▼'} ${Math.abs(x)}%</span>`; })();
-    // Bản 9.1: chọn kỳ bằng 1 ô thả xuống thay cho dãy nút
-    return `<section class="mtiles-w"><div class="mtiles-h"><select class="mt-sel" data-mpersel aria-label="Chọn kỳ (${esc(MPER[per.p][1])})" title="${esc(MPER[per.p][1])}">${Object.entries(MPER).map(([k, [l, h]]) => `<option value="${k}" ${per.p === k ? 'selected' : ''} title="${esc(h)}">${esc(l)}</option>`).join('')}</select>
-        <div class="seg home-dv" role="group" aria-label="Công ty">${[['', 'Tất cả'], ['TPT', 'TPT'], ['TK', 'TK']].map(([k, l]) => `<button type="button" data-hdv="${k}" aria-pressed="${dv === k}">${l}</button>`).join('')}</div>
-        <div class="seg home-seg" role="group" aria-label="Kênh khách">${[['all', 'Tất cả'], ['dai_ly', 'Đại lý'], ['du_an', 'Dự án']].map(([k, l]) => `<button type="button" data-hseg="${k}" aria-pressed="${seg === k}">${l}</button>`).join('')}</div></div>
-      ${per.p === 'custom' ? `<div class="mtiles-range"><label class="small muted">Từ <input type="date" data-mfrom value="${esc(per.from || t.slice(0, 8) + '01')}" aria-label="Từ ngày"></label><label class="small muted">Đến <input type="date" data-mto value="${esc(per.to || t)}" aria-label="Đến ngày"></label></div>` : ''}
-      <div class="mtiles">${tiles.map((x, i) => `<a class="mt mt-c${i}" href="#/${x.h}"><span class="mt-t">${esc(x.t)}</span><b class="mt-v num">${esc(x.f(x.v))}</b>${delta(x.v, x.p, x.e)}</a>`).join('')}</div></section>`;
+    // Bản 1.1.85 (GY_1226_807): trình bày theo mẫu anh Hai: tiêu đề + phễu lọc, dòng đang xem, 4 ô màu, mục tiêu doanh số
+    const segTxt = { all: 'Tất cả khách', dai_ly: 'Đại lý', du_an: 'Dự án' }[seg];
+    const kyTxt = per.p === 'custom' ? `${D.fmtDate(cur0)} - ${D.fmtDate(cur1)}` : MPER[per.p][0];
+    return `<section class="mtiles-w"><div class="tq-h"><h2>Tổng quan</h2><button type="button" class="tq-loc" data-tq aria-label="Tham số báo cáo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7.500V18l-4 2v-7.500z"/></svg></button></div>
+      <button type="button" class="tq-sub" data-tq title="${esc(MPER[per.p][1])}">${esc(kyTxt)} <i>•</i> ${esc(segTxt)}</button>
+      <div class="tq-tab" role="group" aria-label="Công ty">${[['', 'Tất cả'], ['TPT', 'CTY TPT'], ['TK', 'CTY TK']].map(([k, l]) => `<button type="button" data-hdv="${k}" aria-pressed="${dv === k}">${l}</button>`).join('')}</div>
+      <div class="mtiles">${tiles.map((x, i) => `<a class="mt mt-c${i}" href="#/${x.h}"><span class="mt-t">${esc(x.t)}</span><b class="mt-v num">${esc(x.f(x.v))}</b>${delta(x.v, x.p, x.e)}</a>`).join('')}</div>
+      ${mucTieu(per.p, t, dv, seg, sum(oc))}</section>`;
+  }
+  // Mục tiêu doanh số của kỳ đang xem, lấy từ chỉ tiêu công ty ở Giao doanh số. Chỉ Quản lý, vì nhân viên chỉ thấy đơn của mình
+  function mucTieu(p, t, dv, seg, dat) {
+    const lv = { m: 'thang', q: 'quy', y: 'nam' }[p];
+    if (!D.isMgr()) return '';
+    const gs = !lv ? [] : (S.sales_goals || []).filter(g => g.scope === 'cong_ty' && g.dim === 'tong' && g.period_type === lv && g.date_from <= t && t <= g.date_to && !g.is_trial && (!dv || D.dvOf(g) === dv));
+    const theo = gs.filter(g => (seg === 'all' ? !g.cust_seg : g.cust_seg === seg));
+    const mt = D.sum(seg === 'all' && !theo.length ? gs : theo, g => Number(g.revenue_target) || 0);
+    const pc = mt ? Math.round(dat / mt * 100) : 0;
+    return `<div class="tq-mt"><div class="tq-h"><h2>Mục tiêu doanh số</h2><a href="#/giao-doanh-so" class="small">${mt ? 'Chi tiết' : 'Đặt mục tiêu'}</a></div>
+      <div class="tq-bar"><i style="width:${mt ? Math.min(100, Math.max(pc, 4)) : 100}%" class="${mt ? '' : 'trong'}"></i><b class="num">${esc(D.short(dat))}${mt ? ` / ${esc(D.short(mt))}` : ''}</b></div>
+      <p class="tq-ghi${mt ? '' : ' chua'}">${mt ? `Đạt ${D.num(pc)}% mục tiêu` : lv ? 'Chưa có mục tiêu doanh số' : 'Mục tiêu đặt theo tháng, quý, năm'}</p></div>`;
+  }
+  function thamSo() {
+    const t = D.today(), per = D.filter('home-per', { p: 'm', seg: 'all' });
+    const chon = (n, l, o, cur) => `<label class="field wide"><span>${l}</span><select name="${n}">${o.map(([k, x]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>`;
+    D.sheet({
+      title: 'Tham số báo cáo', sub: 'Tổng quan', submit: 'Lưu',
+      body: `<div class="form-grid">${chon('p', 'Thời gian', Object.entries(MPER).map(([k, [l]]) => [k, l]), per.p || 'm')}
+        <label class="field"><span>Từ ngày</span><input type="date" name="tu" value="${esc(per.from || t.slice(0, 8) + '01')}"></label>
+        <label class="field"><span>Đến ngày</span><input type="date" name="den" value="${esc(per.to || t)}"></label>
+        ${chon('seg', 'Khách', [['all', 'Tất cả khách'], ['dai_ly', 'Đại lý'], ['du_an', 'Dự án']], per.seg || 'all')}</div>`,
+      onOpen: f => {
+        const an = () => [f.tu, f.den].forEach(x => { x.closest('label').hidden = f.p.value !== 'custom'; });
+        f.p.addEventListener('change', an); an();
+      },
+      onSubmit: f => {
+        Object.assign(per, { p: f.p.value, seg: f.seg.value, from: f.tu.value, to: f.den.value });
+        const sec = document.querySelector('.mtiles-w'); if (sec) sec.outerHTML = monthTiles();
+        return true;
+      }
+    });
   }
   document.addEventListener('click', e => {
-    const b = e.target.closest?.('[data-hseg],[data-hdv]'); if (!b) return;
-    const loc = D.filter('home-per', { p: 'm', seg: 'all' });
-    if (b.hasAttribute('data-hdv')) loc.dv = b.dataset.hdv; else loc.seg = b.dataset.hseg;
+    if (e.target.closest?.('[data-tq]')) return thamSo();
+    const b = e.target.closest?.('[data-hdv]'); if (!b) return;
+    D.filter('home-per', { p: 'm', seg: 'all' }).dv = b.dataset.hdv;
     const sec = b.closest('.mtiles-w'); if (sec) sec.outerHTML = monthTiles();
   });
   let sx = 0;
@@ -412,20 +455,6 @@
     f.seg = ord[(ord.indexOf(f.seg || 'all') + (dx < 0 ? 1 : 2)) % 3];
     sec.outerHTML = monthTiles();
   }, { passive: true });
-  document.addEventListener('change', e => {
-    const s = e.target.closest?.('[data-mpersel]');
-    if (s) {
-      D.filter('home-per', { p: 'm' }).p = s.value;
-      const sec = s.closest('.mtiles-w'); if (sec) { sec.outerHTML = monthTiles(); document.querySelector('[data-mpersel]')?.focus(); }
-      return;
-    }
-    const df = e.target.closest?.('[data-mfrom],[data-mto]');
-    if (df) {
-      const f = D.filter('home-per', { p: 'custom' });
-      if (df.hasAttribute('data-mfrom')) f.from = df.value; else f.to = df.value;
-      const sec = df.closest('.mtiles-w'); if (sec) sec.outerHTML = monthTiles();
-    }
-  });
   D.monthTiles = monthTiles;
 
   // ---------- Bản 8.6: trang "Khác" (mục cuối thanh dưới) như app CRM anh Hai gửi ----------
@@ -468,7 +497,7 @@
     v.innerHTML = `<div class="khac">
       <a class="kh-me" href="#/tai-khoan"><span class="avatar">${esc(D.initials(S.me.full_name))}</span><span class="kh-me-t"><b>${esc(S.me.full_name)}</b><small>${esc(D.ROLE[S.me.role] || '')}</small></span>${D.tic('chev', 'chev')}</a>
       <section class="kh-sec"><div class="kh-h"><h2>Đã ghim</h2></div>
-        ${pins.length ? `<div class="kh-khung">${[...new Set(pins.map(x => x.m?.t || 'Khác'))].map(t => `<h3 class="kh-nhom">${esc(t)}</h3><div class="kh-grid">${pins.filter(x => (x.m?.t || 'Khác') === t).map(tile).join('')}</div>`).join('')}</div>` : '<p class="muted small">Chưa ghim mục nào.</p>'}
+        ${pins.length ? `<div class="kh-khung"><div class="kh-grid">${pins.map(tile).join('')}</div></div>` : '<p class="muted small">Chưa ghim mục nào.</p>'}
         <button type="button" class="btn kh-edit" data-pin-edit>Tùy chỉnh</button></section>
       <section class="kh-sec"><div class="kh-h"><h2>Ứng dụng</h2></div>
         <div class="kh-grid">${mods.map(m => `<button type="button" class="kh-it" data-mod="${esc(m.k)}">${khIcon(m)}<span>${esc(m.t)}</span></button>`).join('')}</div></section>
@@ -478,6 +507,7 @@
       <section class="kh-sec"><div class="kh-h"><h2>Tiện ích</h2></div>
         <div class="kh-list"><a href="#/muc-tieu"><span>Mục tiêu & công việc</span>${D.tic('chev', 'chev')}</a>
           <a href="#/hoat-dong"><span>Hoạt động của tôi</span>${al.due ? `<small>${al.due} cần làm</small>` : ''}${D.tic('chev', 'chev')}</a>
+          <button type="button" data-troly><span>Hỏi trợ lý</span>${D.tic('chev', 'chev')}</button>
           <a href="#/hop-thu"><span>Thông báo, hộp thư</span>${al.unread ? `<small>${al.unread} chưa đọc</small>` : ''}${D.tic('chev', 'chev')}</a>
           <a href="landing/" target="_blank" rel="noopener"><span>Trang tuyển Sales và sản phẩm ↗</span></a></div></section>
     </div>`;
@@ -491,6 +521,7 @@
     });
     $$('.kh-grp', v).forEach(d => d.addEventListener('toggle', () => localStorage.setItem('leandms-rg', JSON.stringify($$('.kh-grp[open]', v).map(x => x.dataset.rg)))));
     $('[data-pin-edit]', v).onclick = () => pinSheet(v);
+    $('[data-troly]', v).onclick = () => D.moTroLy?.();
   }
   function pinSheet(v) {
     const all = leaves(), on = new Set(getPins());

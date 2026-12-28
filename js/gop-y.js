@@ -746,13 +746,7 @@
     tl.querySelector('.tl-fab')?.classList.toggle('gy-dot', ns.length > 0);
     if (!tlWatch) { tlWatch = new MutationObserver(() => { if (tl.classList.contains('open')) deliver(); }); tlWatch.observe(tl, { attributes: true, attributeFilter: ['class'] }); }
     if (tl.classList.contains('open')) { deliver(); return; }
-    // Tự mở khung trợ lý 1 lần cho mỗi tin mới, trừ lúc đang nhập liệu, đang góp ý, đang ở màn Góp ý
-    let done = []; try { done = JSON.parse(localStorage.getItem(BAO_K) || '[]'); } catch (_) { /* bỏ qua */ }
-    const fresh = ns.filter(n => !done.includes(n.key));
-    if (fresh.length && !on && !doc.querySelector('#modal .sheet') && !doc.body.classList.contains('in-form') && !/^gop-y/.test(node())) {
-      try { localStorage.setItem(BAO_K, JSON.stringify([...done, ...fresh.map(n => n.key)].slice(-300))); } catch (_) { /* bỏ qua */ }
-      tl.querySelector('.tl-fab')?.click();
-    }
+    // GY_1226_800: không tự mở khung trợ lý nữa, chỉ chấm đỏ; người dùng bấm mới mở
   }
   function deliver() {
     const log = doc.querySelector('.tl-root .tl-log'); if (!log) return;

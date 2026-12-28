@@ -103,13 +103,22 @@
   function danhSach(v, params) {
     D.nav = 'muc-tieu';
     const mgr = D.isMgr(), loc = params?.get?.('loc');
-    v.innerHTML = `${muc('muc-tieu')}<div id="lv" class="mt-lv"></div>`;
+    const cua = M.viec.filter(x => !mgr || cuaToi(x)), mo = cua.filter(conMo);
+    const oSo = [['Đang mở', mo.length, 'mo', 'xanh'], ['Quá hạn', mo.filter(x => M.canhBao(x)[0] === 'qua').length, 'cb:qua', 'do'], ['Đến hạn gần', mo.filter(x => ['nay', 'gan'].includes(M.canhBao(x)[0])).length, 'cb:nay,cb:gan', 'cam'], ['Đã xong', cua.filter(x => x.trang_thai === 'xong').length, 'tt:xong', 'luc']];
+    v.innerHTML = `${muc('muc-tieu')}<div class="mt-o">${oSo.map(([t, n, k, c]) => `<button type="button" class="${c}" data-o="${k}"><b class="num">${num(n)}</b><span>${t}</span></button>`).join('')}</div><div id="lv" class="mt-lv"></div>`;
+    $$('[data-o]', v).forEach(b => { b.onclick = () => { const st = D.filter('lv-muc-tieu', {}); st.filters = [...b.dataset.o.split(','), ...(mgr ? ['toi'] : [])]; st.facets = []; st.off = 0; D.route(); }; });
     D.listView($('#lv', v), {
       key: 'muc-tieu', title: 'Mục tiêu & công việc', rows: () => M.viec, rowHref: x => '#/muc-tieu/' + x.id,
       actions: '<a class="btn primary" href="#/muc-tieu/moi">+ Thêm việc</a>',
       defaultFilters: ['mo', ...(mgr ? ['toi'] : [])],
       init: st => { if (loc) st.filters = [...loc.split(',').filter(Boolean), ...(mgr ? ['toi'] : [])]; },
       defaultOrder: (a, b) => conMo(b) - conMo(a) || String(a.deadline || '9999').localeCompare(String(b.deadline || '9999')) || b.id - a.id,
+      phoneRow: x => {
+        const td = M.tienDo(x), c = M.canhBao(x), b = buocCo(x);
+        return `<div class="mt-the" style="--c:${UT[x.uu_tien]?.[2] || 'var(--gray)'}"><div class="mt-the-d"><span>${esc(x.ma)}${cuaToi(x) ? '' : ' · ' + esc(D.nameOf(x.user_id))}</span>${utP(x)}</div>
+          <b>${esc(x.noi_dung)}</b><div class="mt-the-t">${thanh(td)}<em class="num">${td == null ? 'Chưa có bước' : `${b.filter(i => i.tt === 'xong').length}/${b.length} bước`}</em></div>
+          <div class="mt-the-c"><span class="han" style="--h:${c[2]}">${x.deadline ? 'Hạn ' + fmtDate(x.deadline) : 'Chưa có hạn'}</span><span class="han" style="--h:${c[2]}">${esc(c[1])}</span><span class="tt">${esc(TT[x.trang_thai][0])}</span></div></div>`;
+      },
       phoneAmount: x => `<small class="ml-al">Tiến độ</small><b class="num">${M.tienDo(x) == null ? '-' : pt(M.tienDo(x))}</b>`,
       phoneMeta: x => [x.ma, x.deadline ? 'Hạn ' + fmtDate(x.deadline) : 'Chưa có hạn', ...(cuaToi(x) ? [] : [D.nameOf(x.user_id)])].map(esc),
       phoneTags: x => utP(x) + cbP(x),

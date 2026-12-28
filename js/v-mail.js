@@ -648,13 +648,13 @@
     const shown = rows.slice(0, ntMore);
     let last = '', list = '';
     shown.forEach(n => { const g = dayLabel(n.created_at.slice(0, 10)); if (g !== last) { list += `<h3 class="nt2-day">${g}</h3>`; last = g; } list += itemHtml(n); });
-    v.innerHTML = `<div class="page-head"><div><h1>Thông báo</h1><p class="sub">${unread.length ? `${unread.length} tin chưa đọc` : 'Đã đọc hết'}</p></div>
-        <div class="nt2-acts">${unread.length ? '<button type="button" class="btn" data-allread>Đọc hết</button>' : ''}<a class="btn" href="#/hop-thu/cai-dat">${svg('remind')} Cài đặt</a></div></div>
+    v.innerHTML = `<div class="nt2-dau"><h1>Thông báo</h1>
+        <select class="nt2-loc" aria-label="Lọc thông báo">${tabs.map(([k, t, c]) => `<option value="${k}" ${k === ntTab ? 'selected' : ''}>${esc(t)}${c ? ` (${c})` : ''}</option>`).join('')}</select>
+        ${unread.length ? '<button type="button" class="nt2-nut" data-allread aria-label="Đọc hết" title="Đọc hết"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2.500 13 4 4 8-9M11 16l1 1 9-10"/></svg></button>' : ''}<a class="nt2-nut" href="#/hop-thu/cai-dat" aria-label="Cài đặt thông báo" title="Cài đặt">${svg('remind')}</a></div>
       <div id="nt-push"></div>
-      <div class="seg nt2-tabs" role="group" aria-label="Lọc thông báo">${tabs.map(([k, t, c]) => `<button type="button" data-tab="${k}" aria-pressed="${k === ntTab}">${esc(t)}${c ? `<span class="c">${c}</span>` : ''}</button>`).join('')}</div>
       <section class="card nt2-list">${list || D.empty(ntTab === 'unread' ? 'Không có tin chưa đọc' : 'Chưa có thông báo', ntTab === 'unread' ? 'Bấm Tất cả để xem tin cũ.' : '')}
         ${rows.length > ntMore ? `<button type="button" class="btn nt2-more" data-more>Xem thêm ${Math.min(60, rows.length - ntMore)} tin</button>` : ''}</section>`;
-    $$('[data-tab]', v).forEach(b => { b.onclick = () => { ntTab = b.dataset.tab; ntMore = 60; sessionStorage.setItem('nt-tab', ntTab); inbox(v); }; });
+    $$('.nt2-loc', v).forEach(b => { b.onchange = () => { ntTab = b.value; ntMore = 60; sessionStorage.setItem('nt-tab', ntTab); inbox(v); }; });
     const more = $('[data-more]', v); if (more) more.onclick = () => { ntMore += 60; inbox(v); };
     const ar = $('[data-allread]', v); if (ar) ar.onclick = async () => { if (await D.attempt(() => D.Store.markRead(null), 'Đã đánh dấu đọc hết')) after(() => { D.pushSync(); inbox(v); }); };
     $('.nt2-list', v).addEventListener('click', e => {

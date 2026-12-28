@@ -9,19 +9,12 @@
   D.khGoiY = q => S.customers.filter(c => D.match(q, c.name, c.code, c.phone, c.contact_phone, c.contact_name))
     .slice(0, 6).map(c => ({ href: `#/khach-hang/${c.id}`, t: c.name, s: [c.code, c.phone || c.contact_phone, c.province].filter(Boolean).join(' · ') }));
 
-  // phu: dòng điểm hồ sơ, mục tiêu năm, hạn mức (GY-1226-512, 721). Tỉnh cũ đứng sau tỉnh mới (GY_1226_770)
-  D.khDong = (p, no, phu) => {
-    const dong = x => (x ? `<span class="kh-s">${esc(x)}</span>` : '');
-    const chu = p.salesperson_id ? D.ownerName(p) : 'Chưa giao nhân viên';
-    return `<div class="kh-d"><b class="kh-t">${esc(p.name)}</b>${dong([p.code || p.phone, p.cust_group].filter(Boolean).join(' - '))}${dong([p.address, p.ward].filter(Boolean).join(', '))}${dong([p.province, p.province_old && p.province_old !== p.province ? p.province_old + (p.province ? ' cũ' : '') : ''].filter(Boolean).join(' · '))}${dong(chu)}
-      <span class="kh-n num">${no < 0 ? 'Trả trước ' + D.num(-no) : D.num(no || 0)}</span>${phu ? `<span class="kh-phu">${phu}</span>` : ''}</div>`;
-  };
-
   const IC = {
     map: '<path d="M9 4 3.5 6v14L9 18l6 2 5.500-2V4L15 6zM9 4v14M15 6v14"/>',
     loc: '<path d="M4 5h16l-6 7.500V18l-4 2v-7.500z"/>',
     sap: '<path d="M8 19V5M4.500 8.500 8 5l3.500 3.500M16 5v14M12.500 15.500 16 19l3.500-3.500"/>',
     mic: '<rect x="9" y="3.500" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',
+    quet: '<path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3M4 12h16"/>',
     them: '<circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01" stroke-width="2.600"/>'
   };
   const ic = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
@@ -47,47 +40,47 @@
     });
   }
 
-  // Trang trí đầu danh sách khách: chỉ đổi phần đầu, danh sách và bộ lọc vẫn là khung dùng chung
-  D.khDau = v => {
+  // Đầu danh sách trên điện thoại theo mẫu app CRM (GY_1226_794, 795; dùng chung cho Đơn bán, Hàng hoá: GY_1226_803, 804).
+  // Chỉ đổi phần đầu, danh sách và bộ lọc vẫn là khung dùng chung.
+  D.lvDau = (v, o) => {
     const lv = $('#lv', v), top = lv && $('.cp', lv); if (!top) return;
     lv.classList.add('lv-kh');
-    const st = D.filter('lv-customer', {});
-    const chon = XEM.find(([k]) => k && st.filters?.includes(k))?.[0] || '';
+    const st = D.filter('lv-' + o.key, {});
+    const chon = o.xem.find(([k]) => k && st.filters?.includes(k))?.[0] || '';
     const tit = $('.cp-title', top);
     const sel = document.createElement('label');
     sel.className = 'kh-xem';
-    sel.innerHTML = `<select aria-label="Xem khách nào">${XEM.map(([k, t]) => `<option value="${k}" ${k === chon ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+    sel.innerHTML = `<select aria-label="Xem ${o.ten} nào">${o.xem.map(([k, t]) => `<option value="${k}" ${k === chon ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
     if (tit) tit.replaceWith(sel); else $('.cp-l', top)?.prepend(sel);
     $('select', sel).onchange = e => { st.filters = e.target.value ? [e.target.value] : []; st.facets = []; st.off = 0; D.route(); };
-    const gear = $('.cp-gear-w', top);
-    const map = document.createElement('button');
-    map.type = 'button'; map.className = 'cp-ic kh-only kh-map'; map.setAttribute('aria-label', 'Khách trên bản đồ'); map.innerHTML = ic('map'); map.onclick = banDo;
-    gear?.before(map);
+    if (o.map) {
+      const map = document.createElement('button');
+      map.type = 'button'; map.className = 'cp-ic kh-only kh-map'; map.setAttribute('aria-label', 'Khách trên bản đồ'); map.innerHTML = ic('map'); map.onclick = banDo;
+      $('.cp-gear-w', top)?.before(map);
+    }
     const box = $('.sfield', top), sq = $('.sq', top);
-    if (sq) sq.placeholder = 'Tìm kiếm thông minh';
+    if (sq) sq.placeholder = o.tim || 'Tìm kiếm thông minh';
+    // Đang lọc đúng theo tên màn thì không lặp lại thẻ lọc đó trong ô tìm
+    const gon = () => $$('.facet.f-filter', top).forEach(x => { x.hidden = !!chon && st.filters.length === 1; });
     if (box) {
+      gon(); new MutationObserver(gon).observe($('.facets', box), { childList: true });
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       const tools = document.createElement('span'); tools.className = 'kh-only kh-ai';
-      tools.innerHTML = `${SR ? `<button type="button" class="kh-mic" aria-label="Nói tên khách">${ic('mic')}</button>` : ''}<button type="button" class="kh-bot" aria-label="Hỏi trợ lý">AI</button>`;
+      tools.innerHTML = `${o.quet && D.scanQuick ? `<button type="button" class="kh-mic kh-quet" aria-label="Quét mã">${ic('quet')}</button>` : SR ? `<button type="button" class="kh-mic kh-noi" aria-label="Nói để tìm">${ic('mic')}</button>` : ''}<button type="button" class="kh-bot" aria-label="Hỏi trợ lý">AI</button>`;
       box.append(tools);
-      $('.kh-bot', tools).onclick = () => $('.tl-fab')?.click();
-      const mic = $('.kh-mic', tools);
-      if (mic) mic.onclick = () => {
-        const r = new SR(); r.lang = 'vi-VN'; r.maxAlternatives = 1;
-        r.onresult = e => { sq.value = e.results[0][0].transcript; sq.dispatchEvent(new Event('input', { bubbles: true })); sq.focus(); };
-        r.onerror = () => D.toast('Máy chưa cho nghe giọng nói. Gõ tên khách giúp em nhé.', 'bad');
-        try { r.start(); D.toast('Đang nghe, anh nói tên khách'); } catch (e) { D.toast('Máy không nghe được giọng nói', 'bad'); }
-      };
+      $('.kh-bot', tools).onclick = () => D.moTroLy();
+      const quet = $('.kh-quet', tools); if (quet) quet.onclick = () => D.scanQuick();
+      const mic = $('.kh-noi', tools); if (mic) mic.onclick = () => D.noi(sq);
     }
     const sbox = $('.sbox', top);
     if (sbox) {
-      const loc = document.createElement('button'); loc.type = 'button'; loc.className = 'kh-only kh-nut'; loc.setAttribute('aria-label', 'Lọc khách'); loc.innerHTML = ic('loc');
+      const loc = document.createElement('button'); loc.type = 'button'; loc.className = 'kh-only kh-nut'; loc.setAttribute('aria-label', 'Lọc'); loc.innerHTML = ic('loc');
       loc.onclick = e => { e.stopPropagation(); $('.sdrop', top)?.click(); };
       const sap = document.createElement('button'); sap.type = 'button'; sap.className = 'kh-only kh-nut'; sap.setAttribute('aria-label', 'Sắp xếp'); sap.innerHTML = ic('sap');
       sap.onclick = () => {
         const cur = st.sort ? `${st.sort.key}:${st.sort.dir}` : '';
         D.sheet({
-          title: 'Sắp xếp khách', body: `<div class="qs-list">${SAP.map(([k, t]) => `<button type="button" class="qs-item${k === cur ? ' on' : ''}" data-sap="${k}"><span>${t}</span></button>`).join('')}</div>`,
+          title: 'Sắp xếp ' + o.ten, body: `<div class="qs-list">${o.sap.map(([k, t]) => `<button type="button" class="qs-item${k === cur ? ' on' : ''}" data-sap="${k}"><span>${t}</span></button>`).join('')}</div>`,
           onOpen: f => $$('[data-sap]', f).forEach(b => { b.onclick = () => { const [key, dir] = b.dataset.sap.split(':'); st.sort = key ? { key, dir } : null; $('#modal').innerHTML = ''; D.route(); }; })
         });
       };
@@ -96,17 +89,35 @@
     const meta = $('.cp-r', top);
     if (meta) {
       const them = document.createElement('button'); them.type = 'button'; them.className = 'kh-only kh-them'; them.setAttribute('aria-label', 'Thêm thao tác'); them.innerHTML = ic('them');
-      them.onclick = () => D.sheet({
-        title: 'Khách hàng',
-        body: `<div class="qs-list"><a class="qs-item" href="#/khach-hang/moi"><span>Thêm khách mới</span></a><a class="qs-item" href="#/khach-hang/giai-doan"><span>Khách theo giai đoạn</span></a><a class="qs-item" href="#/khach-hang/vong-doi"><span>Vòng đời mua hàng</span></a><button type="button" class="qs-item" data-xuat><span>Xuất Excel</span></button></div>`,
-        onOpen: f => {
-          $$('a.qs-item', f).forEach(a => a.addEventListener('click', () => { $('#modal').innerHTML = ''; }));
-          $('[data-xuat]', f).onclick = () => { $('#modal').innerHTML = ''; $('[data-xls]', top)?.click(); };
-        }
-      });
+      them.onclick = () => {
+        const kieu = $$('.vsw button', top);
+        D.sheet({
+          title: o.tieuDe,
+          body: `${o.so ? `<p class="small muted kh-so">${o.so()}</p>` : ''}<div class="qs-list">${o.muc.map(([h, t]) => `<a class="qs-item" href="${h}"><span>${t}</span></a>`).join('')}${kieu.map((b, i) => `<button type="button" class="qs-item${b.getAttribute('aria-pressed') === 'true' ? ' on' : ''}" data-kieu="${i}"><span>Xem dạng ${esc((b.getAttribute('aria-label') || b.title || '').toLowerCase())}</span></button>`).join('')}<button type="button" class="qs-item" data-xuat><span>Xuất Excel</span></button></div>`,
+          onOpen: f => {
+            $$('a.qs-item', f).forEach(a => a.addEventListener('click', () => { $('#modal').innerHTML = ''; }));
+            $$('[data-kieu]', f).forEach(b => { b.onclick = () => { $('#modal').innerHTML = ''; kieu[+b.dataset.kieu].click(); }; });
+            $('[data-xuat]', f).onclick = () => { $('#modal').innerHTML = ''; $('[data-xls]', top)?.click(); };
+          }
+        });
+      };
       meta.prepend(them);
     }
   };
+  D.moTroLy = () => { const f = document.querySelector('.tl-root .tl-fab'); if (f) f.click(); else D.toast('Trợ lý chưa sẵn sàng, anh thử lại giúp em', 'bad'); };
+  D.noi = o => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return D.toast('Máy này chưa nghe được giọng nói', 'bad');
+    const r = new SR(); r.lang = 'vi-VN'; r.maxAlternatives = 1;
+    r.onresult = e => { o.value = e.results[0][0].transcript; o.dispatchEvent(new Event('input', { bubbles: true })); o.focus(); };
+    r.onerror = () => D.toast('Máy chưa cho nghe giọng nói. Gõ giúp em nhé.', 'bad');
+    try { r.start(); D.toast('Đang nghe, anh nói đi ạ'); } catch (e) { D.toast('Máy không nghe được giọng nói', 'bad'); }
+  };
+  D.khDau = v => D.lvDau(v, {
+    key: 'customer', ten: 'khách', tieuDe: 'Khách hàng', xem: XEM, sap: SAP, map: true,
+    muc: [['#/khach-hang/moi', 'Thêm khách mới'], ['#/khach-hang/giai-doan', 'Khách theo giai đoạn'], ['#/khach-hang/vong-doi', 'Vòng đời mua hàng']]
+  });
+
   // ================= Điều phối đơn hàng (GY_1226_777): đơn đã chốt chưa giao xong =================
   function dieuPhoi(v) {
     D.nav = 'dieu-phoi';
@@ -224,25 +235,27 @@
     const row = (luu || []).slice().sort((x, y) => Number(!!y.is_trial) - Number(!!x.is_trial)).find(r => r.ky === st.ky && String(r.tu_ngay).slice(0, 10) === k.a && (r.don_vi || '') === st.dv);
     const mt = row ? suyRa(chiSo(row.muc_tieu)) : null;
     const seg = (ten, ds, val) => `<div class="seg" role="group" aria-label="${ten}">${ds.map(([x, t]) => `<button type="button" data-${ten === 'Công ty' ? 'dv' : 'ky'}="${x}" aria-pressed="${val === x}">${t}</button>`).join('')}</div>`;
-    const o = i => {
-      const x = O[i];
-      if (x.lai && !lai) return `<div class="db-o ${x.bay ? 'bay' : 'kq'}"><span class="db-n">${i + 1}</span><span class="db-t">${x.t}</span><b class="muted">Ẩn</b><small>Cần quyền xem lợi nhuận</small></div>`;
-      const m = mgr && mt ? mt[x.k] : 0, p = m ? Math.round(act[x.k] / m * 100) : null;
-      return `<div class="db-o ${x.bay ? 'bay' : 'kq'}" title="${x.gt}"><span class="db-n">${i + 1}</span><span class="db-t">${x.t}</span><b class="num">${x.f(act[x.k])}</b>
-        <small>${m ? `Mục tiêu ${x.f(m)} · <em class="${p >= 100 ? 'ok' : p < 70 ? 'bad' : ''}">${p}%</em>` : x.gt}</small></div>`;
-    };
+    const pt = i => { const x = O[i], m = mgr && mt ? mt[x.k] : 0; return m ? Math.round(act[x.k] / m * 100) : null; };
+    const mau = p => (p >= 100 ? 'ok' : p < 70 ? 'bad' : 'vua');
+    const an = i => O[i].lai && !lai;
+    const so = i => (an(i) ? 'Ẩn' : O[i].f(act[O[i].k]));
+    const dich = i => (mgr && mt && mt[O[i].k] && !an(i) ? `<small>Mục tiêu ${O[i].f(mt[O[i].k])} · <em class="${mau(pt(i))}">${pt(i)}%</em></small>` : '');
+    const dong = i => `<div class="db-r"><span>${O[i].t}</span><b class="num">${so(i)}</b>${dich(i)}</div>`;
+    const the = (kq, tin, cong) => `<section class="card db-the"><header><span>${O[kq].t}</span><b class="num">${so(kq)}</b>${dich(kq)}</header>
+      ${mgr && mt && mt[O[kq].k] && !an(kq) ? `<div class="db-thanh"><i class="${mau(pt(kq))}" style="width:${Math.min(100, pt(kq))}%"></i></div>` : ''}
+      <p class="db-ct">${cong}</p>${tin.map(dong).join('')}</section>`;
     const kyTruoc = [0, -1, -2, -3, -4, -5].map(i => { const q = khung(st.ky, st.lech + i); return { ten: q.ten, ...D.donBay(q.a, q.b, st.dv, nguoi) }; });
     const cot = O.filter(x => lai || !x.lai);
-    v.innerHTML = `<div class="page-head"><div><h1>Kế hoạch hành động</h1><p class="sub">5 đòn bẩy để tác động, 3 chỉ số kết quả. Số thực đạt app tự tính${mgr ? '' : ' trên khách và đơn của bạn'}.</p></div>
+    v.innerHTML = `<div class="page-head db-dau"><div><h1>Kế hoạch hành động</h1>${mgr ? '' : '<p class="sub">Tính trên khách và đơn của bạn.</p>'}</div>
         <div class="acts">${mgr ? '<button type="button" class="btn primary" data-mt>Đặt mục tiêu</button>' : ''}<button type="button" class="btn" data-xuat>Xuất Excel</button></div></div>
       <div class="db-bar">${seg('Kỳ', Object.entries(KY), st.ky)}${seg('Công ty', D.DV_XEM, st.dv)}
         <div class="db-ky"><button type="button" class="btn sm" data-lech="-1" aria-label="Kỳ trước">‹</button><b>${k.ten}</b><button type="button" class="btn sm" data-lech="1" aria-label="Kỳ sau">›</button></div></div>
-      <div class="db-so">${o(0)}<i>×</i>${o(1)}<i>=</i>${o(2)}</div>
-      <div class="db-so">${o(3)}<i>×</i>${o(4)}<i>=</i>${o(5)}</div>
-      <div class="db-so hai">${o(6)}<i>→</i>${o(7)}</div>
-      <p class="small muted db-chu"><span class="db-c bay"></span> 5 đòn bẩy tác động <span class="db-c kq"></span> 3 chỉ số kết quả</p>
-      <section class="card db-bc"><h2>Báo cáo ${KY[st.ky].toLowerCase()} gần đây</h2><div class="db-cuon"><table class="lines"><thead><tr><th>Kỳ</th>${cot.map(x => `<th class="r">${x.t}</th>`).join('')}</tr></thead>
-        <tbody>${kyTruoc.map(r => `<tr><td>${r.ten}</td>${cot.map(x => `<td class="r num">${x.f(r[x.k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
+      ${the(2, [0, 1], `${so(0)} khách tiềm năng × ${so(1)} chuyển đổi`)}
+      ${the(5, [3, 4], `${so(2)} khách × ${so(3)} mỗi đơn × ${so(4)}`)}
+      ${the(7, [6], `${so(5)} doanh thu × ${so(6)} lợi nhuận`)}
+      <details class="card db-gt"><summary>Cách tính</summary>${O.filter(x => lai || !x.lai).map(x => `<p><b>${x.t}</b> ${x.gt}</p>`).join('')}</details>
+      <details class="card db-bc"><summary>Các kỳ gần đây</summary><div class="db-cuon"><table class="lines"><thead><tr><th>Kỳ</th>${cot.map(x => `<th class="r">${x.t}</th>`).join('')}</tr></thead>
+        <tbody>${kyTruoc.map(r => `<tr><td>${r.ten}</td>${cot.map(x => `<td class="r num">${x.f(r[x.k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
     $$('[data-ky]', v).forEach(b => { b.onclick = () => { st.ky = b.dataset.ky; st.lech = 0; donBayPage(v); }; });
     $$('[data-dv]', v).forEach(b => { b.onclick = () => { st.dv = b.dataset.dv; donBayPage(v); }; });
     $$('[data-lech]', v).forEach(b => { b.onclick = () => { st.lech += Number(b.dataset.lech); donBayPage(v); }; });

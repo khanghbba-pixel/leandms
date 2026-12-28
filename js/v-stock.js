@@ -873,6 +873,12 @@
       groupBys: [{ key: 'kind', label: 'Loại', get: p => D.PKIND[p.kind] || 'Hàng hoá' }, { key: 'brand', label: 'Brand', get: p => D.brandOf(p)?.name || 'Chưa gắn brand' }, { key: 'cgr', label: 'Danh mục cha', get: p => D.categRootName(p) || 'Chưa có danh mục' }, { key: 'cat', label: 'Danh mục', get: p => D.categName(p) || 'Chưa có danh mục' }, { key: 'state', label: 'Tình trạng tồn', get: p => stockState(p).label }, { key: 'unit', label: 'Đơn vị', get: p => p.unit }, { key: 'active', label: 'Đang bán', get: p => (p.active ? 'Đang bán' : 'Ngừng bán') }],
       pivotRow: 'state', pivotMeasure: 'value'
     });
+    D.lvDau?.(v, {
+      key: 'products_all', ten: 'hàng hóa', tieuDe: 'Hàng hóa', tim: 'Tìm kiếm', quet: true,
+      xem: [['act:1', 'Tất cả hàng hóa'], ['st:sap', 'Hàng sắp hết'], ['st:het', 'Hàng hết'], ['st:dat', 'Hàng khách đặt trước'], ['act:0', 'Hàng ngừng bán'], ['', 'Cả hàng ngừng bán']],
+      sap: [['', 'Tên A đến Z'], ['qty:desc', 'Tồn nhiều trước'], ['qty:asc', 'Tồn ít trước'], ['price:desc', 'Giá bán cao trước'], ['sold:desc', 'Bán nhiều 30 ngày']],
+      muc: [...(mgr ? [['#/san-pham/moi', 'Thêm sản phẩm']] : []), ['#/san-pham/danh-muc', 'Danh mục'], ['#/san-pham/brand', 'Brand']]
+    });
     list.addEventListener('click', e => {
       const button = e.target.closest('button[data-stock-metric]');
       if (!button) return;

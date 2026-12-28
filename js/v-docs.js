@@ -36,7 +36,7 @@
       { key: 'disc', label: 'Chiết khấu', get: discVal, align: 'r', sum: true, optional: 'hide' },
       { key: 'total', label: 'Tổng tiền', get: o => Number(o.total), align: 'r', sum: true, metaSum: true },
       { key: 'paid', label: cfg.paidLabel, get: o => ps(o)?.paid || 0, align: 'r', sum: true, optional: 'hide' },
-      { key: 'left', label: cfg.leftLabel, get: o => ps(o)?.left || 0, align: 'r', sum: true, metaSum: true, render: o => { const l = ps(o)?.left || 0; return l > 0 ? `<span class="owe">${money(l)}</span>` : '<span class="muted">0 ₫</span>'; } },
+      { key: 'left', label: cfg.leftLabel, get: o => ps(o)?.left || 0, align: 'r', sum: true, metaSum: !(thu && matchMedia('(max-width:640px)').matches), render: o => { const l = ps(o)?.left || 0; return l > 0 ? `<span class="owe">${money(l)}</span>` : '<span class="muted">0 ₫</span>'; } },
       ...(thu ? [{ key: 'nqh', label: 'Nợ quá hạn', get: nqh, align: 'r', sum: true, optional: 'hide', render: o => { const x = nqh(o); return x > 0 ? `<span class="owe">${money(x)}</span>` : ''; } }] : []),
       ...(thu && D.canSeeMargin() ? [{ key: 'gp', label: 'Lãi gộp', get: o => (o.status === 'huy' ? 0 : Math.round(o.total - D.calc.orderCost(o))), align: 'r', sum: true, optional: 'hide' }] : []),
       ...(thu && mgr ? [
@@ -123,6 +123,13 @@
         if (params.get('q')) st.facets = [{ field: 'code', values: [params.get('q')] }];
       },
       extraSheets: rows => [['Dòng hàng', itemRows(rows)]]
+    });
+    if (thu) D.lvDau?.(v, {
+      key: cfg.type, ten: 'đơn hàng', tieuDe: 'Đơn hàng', quet: true,
+      xem: [['', 'Tất cả đơn hàng'], ['st:moi', 'Báo giá'], ['st:da_xac_nhan', 'Đơn chờ xuất kho'], ['st:dang_giao', 'Đơn đã xuất kho'], ['st:hoan_tat', 'Đơn đã giao'], ['pay:Chưa thu', 'Đơn chưa thu tiền'], ['mine', 'Đơn tôi bán'], ['late', 'Đơn quá hạn giai đoạn']],
+      sap: [['', 'Ngày đơn mới trước'], ['date:asc', 'Ngày đơn cũ trước'], ['total:desc', 'Tổng tiền cao trước'], ['left:desc', 'Còn phải thu cao trước'], ['partner:asc', 'Khách hàng A đến Z']],
+      muc: [['#/ban-hang/moi', 'Tạo đơn bán'], ['#/ban-hang/giai-doan', 'Đơn theo giai đoạn'], ['#/ban-hang/chi-tiet', 'Chi tiết đơn hàng']],
+      so: () => { const t = sum(S.orders.filter(o => o.status !== 'huy'), o => ps(o)?.left || 0); return `Còn phải thu ${money(t)}`; }
     });
   }
 

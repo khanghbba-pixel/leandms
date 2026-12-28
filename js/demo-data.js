@@ -299,7 +299,7 @@ window.DMS_SEED_NTK = function (db, E, X) {
   db.profiles = window.DMS_DEMO_USERS.map(u => ({ ...u, active: true, created_at: created }));
   db.seq.profiles = db.profiles.length;
   // Kho: các tên kho trên sổ bán gom về 1 kho NTK (sổ nhập không ghi kho nên chưa tách tồn theo kho được)
-  db.locations = [{ id: E.nextId('locations'), code: 'NTK', name: 'Kho NTK', active: true, note: 'Sổ bán ghi các kho NTK, Kho NTK, NTK-A, NTK-T; sổ nhập không ghi kho nên tồn đang gom 1 kho', ...stamp }];
+  db.locations = [{ id: E.nextId('locations'), code: 'NTK', name: 'Kho TK', active: true, note: 'Sổ bán ghi các kho NTK, Kho NTK, NTK-A, NTK-T; sổ nhập không ghi kho nên tồn đang gom 1 kho', ...stamp }];
   db.settings.default_location_id = db.locations[0].id;
   db.settings.vat_in_cost = true;
   // Brand theo tiền tố mã hàng

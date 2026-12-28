@@ -84,7 +84,7 @@
     v.innerHTML = `<div class="page-head"><div><h1>${pc.title}</h1><p class="sub">${pc.kind === 'customer' ? 'Khách mới cũng tự được thêm khi tạo báo giá.' : 'NCC mới cũng tự được thêm khi tạo đơn mua.'}</p></div></div><div id="lv"${pc.kind === 'customer' ? ' class="sales-list"' : ''}></div>`;
     D.listView($('#lv', v), {
       key: pc.kind, title: pc.title,
-      ...(pc.kind === 'customer' ? { quick: q => D.khGoiY(q), phoneRow(p) { return D.khDong(p, R(p).balance, this.phoneLine?.(p)); } } : {}),
+      ...(pc.kind === 'customer' ? { quick: q => D.khGoiY(q) } : {}),
       actions: `<a class="btn primary" href="#/${pc.route}/moi">+ Tạo mới</a>`,
       rows: () => S[pc.table],
       defaultOrder: (a, b) => a.name.localeCompare(b.name, 'vi'),
