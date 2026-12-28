@@ -194,7 +194,7 @@
     v.innerHTML = `
       <div class="page-head"><div><h1>Tài khoản</h1></div></div>
       <div class="grid g2">
-        <div class="card"><div style="display:flex;gap:14px;align-items:center;margin-bottom:16px"><span class="avatar lg">${esc(D.initials(S.me.full_name))}</span>
+        <div class="card tk-dau"><div style="display:flex;gap:14px;align-items:center;margin-bottom:16px"><span class="avatar lg">${esc(D.initials(S.me.full_name))}</span>
           <div><h2 style="margin:0">${esc(S.me.full_name)}</h2><span class="muted">${esc(D.loginName(S.me.email))} · ${D.ROLE[S.me.role]}</span></div></div>
           <div class="actbar"><button class="btn" id="name">Sửa họ tên</button>${D.canSettings() ? '<a class="btn" href="#/thanh-vien">Thành viên</a><button class="btn" id="co">Thông tin công ty</button>' : ''}<button class="btn danger" id="out" data-act-stay>Đăng xuất</button></div></div>
         <div class="card"><h2>Bảo mật</h2>
