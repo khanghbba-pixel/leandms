@@ -83,6 +83,8 @@
     if (to === 'huy') return D.lostSheet(o);
     const st = STATUS_OF[to];
     const flow = D.DOCS.order.flow, a = flow.indexOf(o.status), b = flow.indexOf(st);
+    // Bản 1.1.81 (GY_1226_792): chỉ Quản lý chốt đơn từ báo giá, kể cả kéo thẻ Kanban
+    if (o.status === 'moi' && !D.isMgr()) return D.toast('Chỉ Quản lý xác nhận đơn. Mở đơn rồi bấm Đề nghị ghi số.', 'bad');
     // Đi tuần tự như nút trên form (xác nhận rồi mới xuất kho...)
     if (b > a + 1 && o.status !== 'moi') return D.toast(`Chuyển lần lượt từng bước: ${D.DOCS.order.next[o.status]?.[1] || ''}`, 'bad');
     if (o.status === 'moi' && b > 1) return D.toast('Chốt đơn trước, rồi mới xuất kho', 'bad');

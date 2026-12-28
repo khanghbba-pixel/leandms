@@ -1616,6 +1616,8 @@
         if (!d) throw new Error('Không tìm thấy chứng từ');
         need(canEditDoc(type, d));
         const fl = DOC[type].flow, a = fl.indexOf(d.status), b = fl.indexOf(status);
+        // Như trigger orders_chi_quan_ly_xac_nhan (supabase/41)
+        if (type === 'order' && d.status === 'moi' && !['moi', 'huy'].includes(status) && !isMgr()) throw new Error('Chỉ Quản lý xác nhận đơn. Dùng Đề nghị ghi số.');
         if (!(status === 'huy' || (a >= 0 && b > a) || isMgr())) throw new Error('Chỉ Quản lý được đưa chứng từ về trạng thái trước');
         if (d.status === 'huy' && status !== 'huy' && !isMgr()) throw new Error('Chỉ Quản lý được mở lại chứng từ đã huỷ');
         // Bản 9.0: như orders_debt_guard (supabase/11), chế độ "chặn"

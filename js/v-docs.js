@@ -69,7 +69,7 @@
       })(),
       bulk: [
         ...(thu ? [
-          { label: 'Xác nhận báo giá', only: o => o.status === 'moi', none: 'Chỉ báo giá mới xác nhận được', run: rs => D.bulkRun(rs, o => D.Store.setDocStatus('order', o.id, 'da_xac_nhan'), 'Đã xác nhận') },
+          { label: 'Xác nhận báo giá', mgr: true, only: o => o.status === 'moi', none: 'Chỉ báo giá mới xác nhận được', run: rs => D.bulkRun(rs, o => D.Store.setDocStatus('order', o.id, 'da_xac_nhan'), 'Đã xác nhận') },
           { label: 'Xuất kho', only: o => o.status === 'da_xac_nhan', none: 'Chỉ đơn bán đã xác nhận mới xuất kho được', confirm: rs => ['Xuất kho ' + rs.length + ' đơn?', 'Trừ tồn kho theo dòng hàng của từng đơn. Đơn thiếu hàng vẫn xuất (tồn có thể âm).', 'Xuất kho'], run: rs => D.bulkRun(rs, o => D.Store.setDocStatus('order', o.id, 'dang_giao'), 'Đã xuất kho') },
           { label: 'Đã giao xong', only: o => o.status === 'dang_giao', none: 'Chỉ đơn đã xuất kho mới đánh dấu giao xong được', run: rs => D.bulkRun(rs, o => D.Store.setDocStatus('order', o.id, 'hoan_tat'), 'Đã giao xong') }
         ] : [
