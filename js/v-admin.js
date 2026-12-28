@@ -357,7 +357,7 @@
   async function auditPage(v) {
     if (!D.canSettings()) return D.go('tai-khoan');
     D.nav = 'nhat-ky';
-    v.innerHTML = `<div class="page-head"><div><h1>Nhật ký hệ thống</h1><p class="sub">Ai làm gì, lúc nào, đổi gì. Hệ thống tự ghi, không ai sửa hay xoá từng dòng được. Chỉ Quản lý thấy trang này.</p></div></div><div id="aud"><p class="muted">Đang tải nhật ký</p></div>`;
+    v.innerHTML = `<div id="aud"><p class="muted">Đang tải nhật ký</p></div>`;
     // Đã tải trước đó: hiện ngay, lấy dòng mới ở nền rồi vẽ lại nếu có thay đổi và người dùng không đang thao tác
     if (audAt) {
       draw(v);

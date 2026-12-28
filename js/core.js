@@ -195,7 +195,7 @@
 
   // ================= Giai đoạn bán hàng (Kanban đơn bán) =================
   D.STAGES = {
-    bao_gia: { label: 'Báo giá', c: 'var(--s-moi)', sla: 3 }, dam_phan: { label: 'Đàm phán', c: 'var(--indigo)', sla: 5 },
+    bao_gia: { label: 'Báo giá (Triển khai MT)', c: 'var(--s-moi)', sla: 3 }, dam_phan: { label: 'Thuyết phục & đàm phán', c: 'var(--indigo)', sla: 5 },
     cho_duyet: { label: 'Chờ duyệt giá', c: 'var(--orange)', sla: 1 }, don_ban: { label: 'Đã chốt', c: 'var(--s-xn)', sla: 2 },
     xuat_kho: { label: 'Đã xuất kho', c: 'var(--s-giao)', sla: 3 }, da_giao: { label: 'Đã giao', c: 'var(--s-ht)', sla: 15 },
     thu_du: { label: 'Đã thu đủ', c: 'var(--good)', sla: 0 }, huy: { label: 'Huỷ / mất đơn', c: 'var(--s-huy)', sla: 0 }

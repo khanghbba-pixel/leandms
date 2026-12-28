@@ -155,7 +155,10 @@
   // cuối toa: tiền hàng trong kỳ, nợ cũ trước kỳ, đã thu trong kỳ, còn phải thu. o: { partner, period, open, docs: [đơn], paid, close }
   D.toaHtml = o => {
     const p = partnerOf(o.partner);
-    const pAddr = fullAddr(p), pPhone = p.phone || p.contact_phone || '';
+    // Bản 1.1.78 (GY_1226_734): hồ sơ khách thiếu ô nào thì lấy từ đơn gần nhất của khách
+    const donGan = [...(o.docs || []), ...(S.orders || []).filter(d => p.id && d.partner_id === p.id && d.status !== 'huy')].sort((a, b) => String(b.order_date).localeCompare(String(a.order_date)));
+    const lay = k => donGan.find(d => String(d[k] || '').trim())?.[k] || '';
+    const pAddr = fullAddr(p) && (p.address || p.bill_address) ? fullAddr(p) : lay('address') || fullAddr(p), pPhone = p.phone || p.contact_phone || p.ship_phone || lay('phone');
     const tot = (k, v, cls = '') => `<div class="${cls}"><span>${esc(k)}</span><b>${money(v)}</b></div>`;
     const goods = o.docs.reduce((s, d) => s + Number(d.total), 0);
     // 1.1.18 (GY-1226-034): NVBH không ghi trong từng đơn của toa, gom 1 dòng. 1.1.22 (GY-1226-039): đổi thành "Phụ trách", chữ nhỏ mờ; tiêu đề TOA HÀNG canh giữa
@@ -172,7 +175,7 @@
     }).join('');
     return `<div class="pr-toa-wrap">${head()}
       <div class="pr-toa-h"><h1>TOA HÀNG</h1><b>${esc(o.period)}</b></div>
-      <div class="pr-top"><div class="pr-party"><span>Khách hàng: <b>${esc(p.name || '')}</b></span><span>Địa chỉ: ${esc(pAddr || '............')}</span><span>SĐT liên hệ: ${esc(pPhone || '............')}</span><span>Đại diện: ${esc(p.contact_name || p.bill_name || '............')}</span></div></div>
+      <div class="pr-top"><div class="pr-party"><span>Khách hàng: <b>${esc(p.name || '')}</b></span><span>Địa chỉ: ${esc(pAddr || '............')}</span><span>SĐT liên hệ: ${esc(pPhone || '............')}</span><span>Đại diện: ${esc(p.contact_name || p.ship_contact || p.bill_name || '............')}</span></div></div>
       ${shipTo ? `<p class="pr-pt">Điểm giao, nhận hàng: ${esc(shipTo)}</p>` : ''}
       <table class="pr-tbl pr-toa"><thead><tr><th class="c">STT</th><th>Mã hàng</th><th>Tên hàng</th><th class="c">ĐVT</th><th class="r">SL</th><th class="r">Giá bán sau CK</th><th class="r">Thành tiền</th></tr></thead>
         <tbody>${body || '<tr><td colspan="7">Không có đơn bán trong kỳ.</td></tr>'}</tbody></table>

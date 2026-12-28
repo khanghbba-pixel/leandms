@@ -141,3 +141,17 @@ body:not(.gy-on) .scrim:has(.mk-section){z-index:62}
   .mk-f input{padding-inline:7px}
   .sheet .mk-f select{padding-left:7px}
 }
+
+/* Bản 1.1.78 (GY_1226_730, 731, 738, 740) */
+.mk-head .acts{display:flex;gap:8px;margin-left:auto}
+@media (max-width:640px){.mk-head .acts{width:100%;justify-content:flex-end}.mk-head .acts .btn{width:auto;flex:1}}
+.mk-bd{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:10px}
+.mk-bd section{min-width:0;border:1px solid var(--line);border-radius:12px;padding:12px}.mk-bd h3{margin:0 0 8px;font-size:13px;color:var(--muted)}
+.mk-tong{margin:0 0 14px;font-size:14px}
+@media (max-width:640px){.mk-bd{grid-template-columns:1fr}}
+.mk-goiy{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:6px}
+.mk-goiy button{display:flex;gap:10px;width:100%;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:400 14px/1.35 var(--font);cursor:pointer}
+.mk-goiy button b{color:var(--accent);flex:none;width:12px}.mk-goiy button:disabled{color:var(--muted);background:var(--fill);cursor:default}
+.mk-anh{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}.mk-anh:empty{display:none}
+.mk-anh span{position:relative;display:block;width:76px;height:76px}.mk-anh img{width:100%;height:100%;object-fit:cover;border-radius:10px}
+.mk-anh button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:12px;border:0;background:rgba(0,0,0,.6);color:#fff}

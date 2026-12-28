@@ -66,7 +66,7 @@
   // Giai đoạn bán hàng của đơn: tính từ trạng thái + giai đoạn trước chốt (Báo giá / Đàm phán) + duyệt giá
   const stageKey = d => (d.status === 'moi' ? (d.approval_state === 'can_duyet' ? 'cho_duyet' : d.stage || 'bao_gia')
     : d.status === 'da_xac_nhan' ? 'don_ban' : d.status === 'dang_giao' ? 'xuat_kho' : d.status === 'hoan_tat' ? 'da_giao' : 'huy');
-  const STAGE_LBL = { bao_gia: 'Báo giá', dam_phan: 'Đàm phán', cho_duyet: 'Chờ duyệt giá', don_ban: 'Đã chốt', xuat_kho: 'Đã xuất kho', da_giao: 'Đã giao', thu_du: 'Đã thu đủ', huy: 'Huỷ / mất đơn' };
+  const STAGE_LBL = { bao_gia: 'Báo giá (Triển khai MT)', dam_phan: 'Thuyết phục & đàm phán', cho_duyet: 'Chờ duyệt giá', don_ban: 'Đã chốt', xuat_kho: 'Đã xuất kho', da_giao: 'Đã giao', thu_du: 'Đã thu đủ', huy: 'Huỷ / mất đơn' };
   const HELP_LBL = { gia: 'Giá, chiết khấu', ton_kho: 'Tồn kho, hàng về', giao_hang: 'Giao hàng', cong_no: 'Công nợ khách', ky_thuat: 'Kỹ thuật, sản phẩm', khac: 'Khác' };
   const priceSig = (items, disc) => JSON.stringify([items.map(i => [i.product_id || i.product_name, Number(i.price), Number(i.discount || 0)]).sort(), Number(disc || 0)]);
   // Tiền 1 dòng hàng sau chiết khấu %

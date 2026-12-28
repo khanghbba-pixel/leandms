@@ -222,7 +222,7 @@
         <label class="field wide nf"><span>${thu ? 'Người nộp / nguồn thu' : 'Người nhận / đơn vị'} (không bắt buộc)</span><input name="pname" value="${esc(e && !kindOf(catInit) ? e.partner_name : '')}"></label>
         <label class="field"><span>Số tiền</span><input name="amount" class="money" inputmode="numeric" required value="${D.fmtMoneyInput(e ? e.amount : opts.amount)}"></label>
         <label class="field"><span>${thu ? 'Ngày lập phiếu thu' : 'Ngày lập phiếu chi'}</span><input name="pay_date" type="date" required value="${esc(e ? e.pay_date : D.today())}"></label>
-        <label class="field"><span>${thu ? 'Hình thức khách thanh toán' : 'Hình thức'}</span><select name="method">${thu && !e ? '<option value="" selected disabled>Chọn hình thức thanh toán</option>' : ''}${Object.entries(D.METHOD).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
+        <div class="field wide"><span>${thu ? 'Hình thức khách thanh toán' : 'Hình thức'}</span><div class="pay-m" role="radiogroup" aria-label="Hình thức thanh toán">${Object.entries(D.METHOD).map(([k, t], i) => `<label><input type="radio" name="method" value="${k}" ${!e && !thu && !i ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></div>
         <label class="field ck" hidden><span>Ngày khách chuyển</span><input name="transfer_date" type="date" value="${esc(e?.transfer_date || '')}"></label>
         <div class="field ckpf" hidden><span class="ckpf-l">Ảnh CK/UNC</span><label class="btn sm ck-up">${e?.proof_path ? 'Đổi ảnh' : 'Chọn ảnh'}<input type="file" name="proof" accept="image/*" hidden></label><img class="ck-th" alt="Ảnh chuyển khoản" hidden></div>
         <p class="wide small ck" hidden>Ngày khách chuyển: tối đa 1 ngày trước ngày lập phiếu. Ảnh lưu riêng tư, chỉ người trong đội xem.</p>
@@ -285,7 +285,7 @@
           pfL.classList.toggle('req', !!(ck && custThu()));
         };
         form.category.addEventListener('change', syncCk);
-        form.method.addEventListener('change', syncCk);
+        $$('[name=method]', form).forEach(r => r.addEventListener('change', syncCk));
         D.Store.hasCol('payments', 'transfer_date').then(c => { form._ck = c; syncCk(); if (c && e?.proof_path) D.Store.proofUrl(e.proof_path).then(showImg, () => {}); });
         form.proof.onchange = async () => {
           const f = form.proof.files[0]; if (!f) return;
@@ -307,7 +307,7 @@
           const bal = D.calc.balanceOf(kind, pid), cap = refund(cat) ? -bal : bal;
           if (amt > Math.max(cap, 0) + 0.5 && !(await D.confirm(refund(cat) ? 'Hoàn nhiều hơn số đang trả trước?' : 'Số tiền lớn hơn công nợ hiện tại?', refund(cat) ? `Đối tác đang trả trước ${money(Math.max(cap, 0))}. Hoàn ${money(amt)} sẽ làm phát sinh công nợ ${money(amt - Math.max(cap, 0))}.` : `Công nợ hiện tại ${money(Math.max(cap, 0))}. Phần thừa ${money(amt - Math.max(cap, 0))} thành tiền trả trước.`, 'Vẫn lập phiếu'))) return false;
         }
-        if (!form.method.value) { D.toast('Chọn hình thức khách thanh toán', 'bad'); form.method.focus(); return false; }
+        if (!form.method.value) { D.toast('Chọn hình thức khách thanh toán', 'bad'); $('[name=method]', form).focus(); return false; }
         const ck = form._ck && form.method.value === 'chuyen_khoan';
         if (ck) {
           const td = form.transfer_date.value;

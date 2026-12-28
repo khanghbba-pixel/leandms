@@ -39,7 +39,7 @@
         menu: [{ t: 'Đơn hàng', ch: [{ t: 'Theo giai đoạn (Kanban)', h: 'ban-hang/giai-doan' }, { t: 'Báo giá', h: 'ban-hang?status=moi' }, { t: 'Đơn bán', h: 'ban-hang' }, { t: 'Đơn web', h: 'don-web' }, { t: 'Khách web nhờ gọi', h: 'don-web/yeu-cau' }, { t: 'Chi tiết đơn hàng', h: 'ban-hang/chi-tiet' }, { t: 'Đề nghị xuất hoá đơn', h: 'hoa-don' }] },
           { t: 'Khách hàng', ch: [{ t: 'Khách hàng', h: 'khach-hang' }, { t: 'Vòng đời mua hàng', h: 'khach-hang/vong-doi' }, { t: 'Khách hàng theo giai đoạn', h: 'khach-hang/giai-doan' }] },
           { t: 'Sản phẩm', ch: [{ t: 'Sản phẩm', h: 'san-pham' }, { t: 'Danh mục sản phẩm', h: 'san-pham/danh-muc' }, { t: 'Bảng giá', h: 'ban-hang/bang-gia' }, { t: 'Brand', h: 'san-pham/brand' }] },
-          { t: 'Kế hoạch bán hàng', ch: [{ t: 'Chương trình bán hàng', h: 'chuong-trinh' }, { t: 'Kế hoạch & Hành động', h: 'ke-hoach-hanh-dong' }, { t: 'Giao doanh số', h: 'giao-doanh-so' }, { t: 'Đội bán hàng', h: 'doi-ban-hang' }, { t: 'Báo cáo chương trình', h: 'chuong-trinh/bao-cao' }] },
+          { t: 'Kế hoạch bán hàng', ch: [{ t: 'Chương trình bán hàng', h: 'chuong-trinh' }, { t: 'Kế hoạch doanh thu thuần', h: 'ke-hoach-hanh-dong' }, { t: 'Giao doanh số', h: 'giao-doanh-so' }, { t: 'Đội bán hàng', h: 'doi-ban-hang' }, { t: 'Báo cáo chương trình', h: 'chuong-trinh/bao-cao' }] },
           { t: 'Hoa hồng', ch: [{ t: 'Theo người hưởng', h: 'hoa-hong' }, { t: 'Chi tiết từng đơn', h: 'hoa-hong/chi-tiet' }, { t: 'Đối soát cộng tác viên', h: 'doi-soat-ctv', mgr: true }] },
           { t: 'Báo cáo', ch: [{ t: 'Phễu và doanh số theo nhân viên', h: 'ban-hang/pheu' }, { t: 'Khách hàng theo giai đoạn', h: 'khach-hang/giai-doan' }, { t: 'Báo cáo viếng thăm', h: 'vieng-tham/bao-cao' }, { t: 'Điểm kẹt bán hàng', h: 'ban-hang/diem-ket' }, { t: 'Phân tích bán hàng', h: 'ban-hang/phan-tich' }, { t: 'Phân tích giá bán', h: 'ban-hang/gia' }, { t: 'Chi tiết đơn hàng', h: 'ban-hang/chi-tiet' }, { t: 'Phân tích hoa hồng', h: 'hoa-hong/chi-tiet' }] },
           { t: 'Cấu hình', ch: [{ t: 'Danh mục khách hàng', h: 'cau-hinh/danh-muc' }, { t: 'Chính sách công nợ', h: 'cau-hinh/cong-no', mgr: true }, { t: 'Chính sách chiết khấu', h: 'chiet-khau' }, { t: 'Chính sách hoa hồng', h: 'hoa-hong/chinh-sach', mgr: true }, { t: 'Cộng tác viên', h: 'hoa-hong/ctv', mgr: true }, { t: 'Hàng trên web', h: 'don-web/hang', mgr: true }, { t: 'Cài đặt trang web', h: 'don-web/cai-dat', mgr: true }] }] },
@@ -167,11 +167,17 @@
     { t: 'Tạo đơn bán', i: 'cart', h: 'ban-hang/moi' },
     // Bản 1.1.5 (GY-1226-005): đang ở khách nào thì ô này thành "Đang ở <khách>", bấm là check-out
     ...[(o => (o ? { t: 'Check-out', sub: 'Đang ở ' + o.partner_name, i: 'pin', run: () => D.checkOut(), on: true } : { t: 'Check-in khách', i: 'pin', h: 'vieng-tham/chon' }))(D.openVisit?.())],
-    { t: 'Thu tiền', i: 'cash', run: () => D.paymentSheet?.({ direction: 'thu', quick: true }) },
+    { t: 'Thu tiền', i: 'cash', run: () => {
+      // Bản 1.1.78 (GY_1226_760): Quản lý chọn lập phiếu thu hay phiếu chi; nhân viên chỉ được thu
+      const lap = direction => D.paymentSheet?.({ direction, quick: true });
+      if (!D.isMgr()) return lap('thu');
+      D.sheet({ title: 'Thu tiền, chi tiền', body: `<div class="qs-list">${[['thu', 'cash', 'Phiếu thu'], ['chi', 'wallet', 'Phiếu chi']].map(([k, i, t]) => `<button type="button" class="qs-item" data-phieu="${k}">${D.tic(i)}<span>${t}</span>${D.tic('chev', 'chev')}</button>`).join('')}</div>` });
+      $$('#modal [data-phieu]').forEach(b => { b.onclick = () => { $('#modal').innerHTML = ''; lap(b.dataset.phieu); }; });
+    } },
     { t: 'Thêm khách', i: 'userplus', h: 'khach-hang/moi' },
     // Bản 9.5: tạo nhanh chiến dịch (chương trình bán hàng), form chia nhóm như Thêm khách; chỉ Quản lý tạo được
     // Bản 1.1.11 (GY-1226-018): bấm Chiến dịch chọn Chương trình chiến dịch hoặc CTKM nhóm sản phẩm
-    ...(D.isMgr() ? [{ t: 'Chiến dịch', i: 'target', run: () => (D.campaignPick ? D.campaignPick() : (location.hash = '#/chuong-trinh/moi')) }] : []),
+    ...(D.isMgr() ? [{ t: 'KH Hành động', i: 'target', run: () => (D.campaignPick ? D.campaignPick() : (location.hash = '#/chuong-trinh/moi')) }] : []),
     // Bản 1.1.7 (GY-1226-007): kế hoạch tách nhóm Đại lý / Dự án, nằm cạnh Chiến dịch
     // Bản 1.1.26 (GY-1226-503): tên ngắn để nút trên điện thoại không xuống 2 dòng
     { t: 'Kế hoạch', i: 'chart', h: 'ke-hoach-hanh-dong' }
@@ -244,12 +250,12 @@
       .slice().sort((a, b) => String(b.order_date).localeCompare(String(a.order_date)) || b.id - a.id).slice(0, 5);
     const day = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric' });
     v.innerHTML = `${D.updCard ? D.updCard() : ''}<div class="home">
-      <div class="home-head"><div><p class="small">${esc(day.charAt(0).toUpperCase() + day.slice(1))}</p><h1>Hi! ${esc(String(S.me.full_name).split(' ').slice(-1)[0])}</h1></div>
+      <div class="home-head"><div class="home-who">${D.profileMenu(true)}<div><p class="small">${esc(day.charAt(0).toUpperCase() + day.slice(1))}</p><h1>Hi! ${esc(String(S.me.full_name).split(' ').slice(-1)[0])}</h1></div></div>
         <div class="home-acts"><a class="home-link" href="landing/" target="_blank" rel="noopener" title="Sản phẩm Yamasu và chính sách tuyển Sales (mở tab mới)">Trang tuyển Sales ↗</a>
           <a class="home-ic ic-rep" href="#/bao-cao" aria-label="Báo cáo" title="Báo cáo">${D.tic('pie')}</a>
           <a class="home-ic ic-act" href="#/hoat-dong" aria-label="Hoạt động của tôi${al.due ? `: ${al.due} cần làm` : ''}" title="Hoạt động của tôi">${D.tic('clock')}${al.due ? `<span class="st-n">${al.due}</span>` : ''}</a>
           <a class="home-ic ic-noti" href="#/hop-thu" aria-label="Thông báo${al.unread ? `: ${al.unread} chưa đọc` : ''}" title="Thông báo">${D.tic('bell')}${al.unread ? `<span class="st-n">${al.unread}</span>` : ''}</a>
-          ${D.profileMenu(true)}</div></div>
+          </div></div>
       <div class="home-sticky"><div class="home-find"><input type="search" id="home-find" placeholder="Tìm nhanh chức năng, menu (vd Đơn bán, Công nợ, Quét mã...)" autocomplete="off" aria-label="Tìm nhanh chức năng, menu"><div class="home-find-res" id="home-find-res" hidden></div></div></div>
       <div class="quick">${D.QUICK().map((q, i) => `<button type="button" class="qa${q.on ? ' on' : ''}" data-q="${i}">${D.tic(q.i)}${q.sub ? `<span class="qa-t"><small>${esc(q.sub)}</small><span>${esc(q.t)}</span></span>` : `<span>${esc(q.t)}</span>`}</button>`).join('')}</div>
       ${focusCard()}

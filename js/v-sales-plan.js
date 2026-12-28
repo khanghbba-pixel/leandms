@@ -470,8 +470,8 @@
         : empty(`Chưa có tỉnh / thành mục tiêu nhóm ${segName} cho ${perTxt}.`),
       addBtn({ period_type: st.per, dim: 'tinh', cust_seg: seg }, '+ Tỉnh'));
 
-    v.innerHTML = `<div class="page-head"><div><h1>Kế hoạch & Hành động</h1><p class="sub">Kế hoạch bán tách riêng nhóm Đại lý và nhóm Dự án. Chỉ tiêu giao ở Giao doanh số, chọn Nhóm khách khi giao.</p></div>
-        <div class="acts"><a class="btn" href="#/giao-doanh-so">Giao doanh số</a></div></div>
+    v.innerHTML = `<div class="page-head"><div><h1>Kế hoạch doanh thu thuần</h1><p class="sub">Kế hoạch bán tách riêng nhóm Đại lý và nhóm Dự án. Chỉ tiêu giao ở Giao doanh số, chọn Nhóm khách khi giao.</p></div>
+        <div class="acts"><a class="btn" href="#/chuong-trinh">KH Hành động</a><a class="btn" href="#/giao-doanh-so">Giao doanh số</a></div></div>
       <div class="sp-bar-top"><div class="seg" role="group" aria-label="Nhóm khách">${Object.entries(SEG).map(([k, l]) => `<button type="button" data-seg="${k}" aria-pressed="${seg === k}">${l}</button>`).join('')}</div>
         <div class="seg" role="group" aria-label="Kỳ">${[['thang', 'Tháng này'], ['quy', 'Quý này'], ['nam', 'Năm nay']].map(([k, l]) => `<button type="button" data-per="${k}" aria-pressed="${st.per === k}">${l}</button>`).join('')}</div>
         <span class="small muted">${groups.length ? esc(groups.join(', ')) : 'Chưa có nhóm khách ' + (seg === 'dai_ly' ? 'DL...' : 'DA...')} · ${num(segCust.length)} khách</span></div>

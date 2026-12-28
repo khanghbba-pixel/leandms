@@ -144,7 +144,7 @@
       // Thẻ điện thoại: số bên phải là công nợ (có nhãn), không phải tổng mua
       phoneAmt: 'balance',
       ...(pc.kind === 'customer' ? {
-        phoneMeta: p => [p.province || p.province_old, p.cust_group, p.salesperson_id ? D.ownerName(p) : 'Chưa giao'].filter(Boolean).map(esc),
+        phoneMeta: p => [p.province, p.province_old && p.province_old !== p.province ? p.province_old + (p.province ? ' cũ' : '') : '', p.cust_group, p.salesperson_id ? D.ownerName(p) : 'Chưa giao'].filter(Boolean).map(esc),
         phoneLine: p => { const g = D.custYearGoal(p.id), tr = x => num(Math.round(Number(x) / 1e5) / 10) + 'tr';
         const no = '<span class="muted" title="chưa đặt">-</span>';
         const ps = D.profileScore(p, 'customer');
@@ -257,7 +257,7 @@
         <div><span class="k">Đầu kỳ</span><b>${from ? balTxt(open) : '<span class="muted">-</span>'}</b></div>
         <div><span class="k">Tăng nợ</span><b>${money(inc)}</b></div>
         <div><span class="k">Giảm nợ</span><b>${money(dec)}</b></div>
-        <div class="${close > 0 ? 'is-owe' : ''}"><span class="k">Còn lại</span><b>${close > 0 ? money(close) : close < 0 ? money(-close) : '0 ₫'}</b><small class="muted">${close > 0 ? L.owe : close < 0 ? L.pre : 'Hết nợ'}</small></div>
+        <div class="${close > 0 ? 'is-owe' : ''}"><span class="k">Tổng nợ còn lại</span><b>${close > 0 ? money(close) : close < 0 ? money(-close) : '0 ₫'}</b><small class="muted">${close > 0 ? L.owe : close < 0 ? L.pre : 'Hết nợ'}</small></div>
       </div>`;
     let body = '';
     if (f.view === 'doc') {
@@ -287,7 +287,7 @@
       body = rows.length || from ? `<div class="tbl-scroll"><table class="lines ledger lg-time"><thead><tr><th>Ngày</th><th>Loại</th><th>Chứng từ</th><th>Nội dung</th><th class="r">Tăng nợ</th><th class="r">Giảm nợ</th><th class="r">Còn nợ</th></tr></thead><tbody>
           ${from ? `<tr class="lg-open"><td class="num">${fmtDate(from)}</td><td colspan="5"><b>Số dư đầu kỳ</b></td><td class="r"><b>${balTxt(open)}</b></td></tr>` : ''}
           ${lines || '<tr><td colspan="7" class="muted">Không có phát sinh trong kỳ.</td></tr>'}
-          <tr class="lg-sum"><td colspan="4"><b>Cộng ${from ? 'kỳ này' : 'tất cả'}</b></td><td class="r"><b>${money(inc)}</b></td><td class="r"><b>${money(dec)}</b></td><td class="r"><b>${balCell(close, 'Còn lại')}</b></td></tr>
+          <tr class="lg-sum"><td colspan="4"><b>Cộng ${from ? 'kỳ này' : 'tất cả'}</b></td><td class="r"><b>${money(inc)}</b></td><td class="r"><b>${money(dec)}</b></td><td class="r"><b>${balCell(close, 'Tổng nợ còn lại')}</b></td></tr>
         </tbody></table></div>` : D.empty('Chưa phát sinh công nợ');
     }
     el.innerHTML = ctl + body + `<p class="small lg-note">Tăng nợ khi ${cus ? 'đơn bán được xác nhận' : 'đơn mua đã nhận hàng'}, không tính báo giá và đơn huỷ. Giảm nợ khi có ${L.pay.toLowerCase()}. Cột Còn nợ là số ${cus ? 'khách' : 'mình'} còn nợ ngay sau dòng đó.</p>`;

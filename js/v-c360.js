@@ -73,12 +73,11 @@
     const groups = groupsOf(rows);
     el.innerHTML = `<div class="mk-head"><div><h2>Thị trường của khách</h2><p class="small">Khách đang lấy hàng của NCC nào, sản phẩm nào bán chạy, giá net bao nhiêu. Sales ghi khi đi thị trường.</p></div>
         <div class="acts">${rows.length ? '<button type="button" class="btn" data-mkxls>Xuất Excel</button>' : ''}<button type="button" class="btn primary" data-mknew>+ Ghi nhận</button></div></div>
-      ${rows.length ? `<div class="c360-kpi mk-sum">
-        <div><span class="k">Đang lấy hàng của</span><b>${supList.length ? supList.map(([n, p]) => `${esc(n)}${p ? ` <small>${num(p)}%</small>` : ''}`).join('<br>') : '<span class="muted">Chưa ghi</span>'}</b></div>
-        <div><span class="k">Sản phẩm chủ lực</span><b>${topProds.length ? topProds.map(x => esc(x.name)).join('<br>') : '<span class="muted">Chưa ghi</span>'}</b></div>
-        <div><span class="k">Sản lượng ước / tháng</span><b>${totalQty ? `Tổng sl ${qtyTxt(Math.round(totalQty * 10) / 10)} đv${val ? ` chiếm ${Math.round(val / 1e6)}tr/thg` : ''}` : '<span class="muted">Chưa ghi số lượng</span>'}</b></div>
-        <div class="wide"><span class="k">Gợi ý hành động</span><b>${esc(suggest)}</b></div>
-      </div>` : ''}
+      ${rows.length ? `<div class="mk-bd">
+        <section><h3>Đang lấy hàng của (tỉ trọng)</h3>${D.chart.hbars(supList.map(([n, p], i) => ({ name: n, value: p || 0, sub: p ? '' : 'chưa ghi %', color: `var(--series-${i % 3 + 1})` })), { fmt: x => num(x) + '%', empty: 'Chưa ghi NCC' })}</section>
+        <section><h3>Sản phẩm chủ lực (ước mỗi tháng)</h3>${D.chart.hbars(topProds.map(x => ({ name: x.name, value: x.v, color: 'var(--series-1)' })), { fmt: x => (x ? money(x) : 'chưa đủ giá, số lượng'), empty: 'Chưa ghi sản phẩm' })}</section>
+      </div>
+      <p class="mk-tong">${totalQty ? `Sản lượng ước ${qtyTxt(Math.round(totalQty * 10) / 10)} mỗi tháng${val ? `, khoảng ${money(Math.round(val))}` : ''}. ` : ''}<b>Gợi ý:</b> ${esc(suggest)}</p>` : ''}
       ${rows.length ? `<div class="sp-wrap"><table class="lines mk-tbl no-card"><thead><tr><th>Nhà cung cấp</th><th>Sản phẩm chủ lực</th><th class="r">Giá net đang mua</th><th class="r">Sản lượng</th><th class="r">Chiếm</th><th>Ngày, người ghi</th><th>Ghi chú</th></tr></thead>
         ${groups.map(list => { const h = list[0], n = list.length; return `<tbody class="mk-g">${list.map((m, i) => `<tr data-mk="${m.id}" tabindex="0" role="button" aria-label="Mở ghi nhận ${esc(h.supplier_name || m.product_name || '')}">
           ${i ? '' : `<td rowspan="${n}"><b>${esc(h.supplier_name ? nccTxt(h.supplier_name) : 'Chưa ghi NCC')}</b>${h.pay_days != null && h.pay_days !== '' ? `<small>thanh toán ${num(h.pay_days)} ngày</small>` : ''}</td>`}
@@ -100,7 +99,7 @@
     });
   }
 
-  function marketAction(form) {
+  function marketAction(form, no = 0) {
     const supplier = form.supplier_name.value.trim();
     const payDays = form.pay_days.value.trim();
     const share = Number(form.share_pct.value.trim().replace(',', '.'));
@@ -127,7 +126,11 @@
     }
     if (form.other_prog.value.trim()) steps.push('Hỏi điều kiện của chương trình khách đang hưởng để đối chiếu phương án chào.');
     if (supplier && share > 0 && share <= 100) steps.push(`Hỏi khách có thể nhập thử bao nhiêu khi ${nccTxt(supplier)} đang chiếm ${num(share)}% tại cửa hàng.`);
-    return steps.join(' ');
+    // Bản 1.1.78 (GY_1226_738, 739): mỗi việc một dòng, bấm dòng nào thì thêm dòng đó; tính cả công nợ đang có
+    if (no > 0) steps.push(`Nhắc thu công nợ ${money(no)} trước khi chốt đơn mới.`);
+    if (!form.share_pct.value.trim() && supplier) steps.push(`Hỏi ${nccTxt(supplier)} đang chiếm bao nhiêu phần trăm hàng trong cửa hàng.`);
+    steps.push('Hẹn ngày gặp lại và gửi báo giá.');
+    return steps;
   }
 
   // list: các dòng của 1 lần ghi nhận (null = ghi mới)
@@ -160,18 +163,19 @@
         <h3 id="mk-s1" class="mk-step mk-s1 wide">1. Nhà cung cấp</h3>
         <label class="field wide"><span>NCC khách đang lấy hàng</span><input name="supplier_name" list="mk-sup" value="${esc(h?.supplier_name || '')}" placeholder="Có thể là đối thủ hoặc chính mình" ${dis}>${dl('mk-sup', all.map(x => x.supplier_name))}</label>
         <label class="field"><span>Số ngày thanh toán</span><input name="pay_days" inputmode="numeric" value="${esc(h?.pay_days ?? '')}" placeholder="${D.cap20 === false ? 'Chờ cập nhật máy chủ' : 'NCC cho khách nợ bao nhiêu ngày, vd 30'}" ${D.cap20 === false ? 'disabled' : dis}></label>
+        <label class="field wide"><span>Chương trình khác (nếu có)</span><input name="other_prog" value="${esc(initCt)}" placeholder="vd 300tr/tháng tặng vé du lịch..." ${dis}></label>
         </section>
         <section class="mk-section form-grid" data-market-info aria-labelledby="mk-s2">
         <h3 id="mk-s2" class="mk-step mk-s2 wide">2. Sản phẩm KD chủ lực</h3>
-        <label class="field"><span>Tỉ trọng NCC này trong cửa hàng (%)</span><input name="share_pct" inputmode="decimal" value="${esc(h?.share_pct ?? '')}" placeholder="vd 40" ${dis}></label>
-        <label class="field wide"><span>Chương trình khác (nếu có)</span><input name="other_prog" value="${esc(initCt)}" placeholder="vd 300tr/tháng tặng vé du lịch..." ${dis}></label>
         <div class="field wide"><div class="mk-lines">${(isNew ? [{}] : list).map(line).join('')}</div>
           ${can ? '<button type="button" class="btn sm mk-add">+ Thêm sản phẩm</button>' : ''}
           ${dl('mk-pr', [...all.map(x => x.product_name), ...(S.products || []).map(p => p.name)])}</div>
+        <label class="field"><span>Tỉ trọng NCC này trong cửa hàng (%)</span><input name="share_pct" inputmode="decimal" value="${esc(h?.share_pct ?? '')}" placeholder="vd 40" ${dis}></label>
+        ${can ? '<div class="field wide"><span>Ảnh, chụp hình (nếu có)</span><div class="mk-anh"></div><button type="button" class="btn sm mk-chup">Chụp hình / tải ảnh</button></div>' : ''}
         </section>
         <section class="mk-section form-grid" aria-labelledby="mk-s3">
         <h3 id="mk-s3" class="mk-step mk-s3 wide">3. Kế hoạch hành động (nếu có)</h3>
-        ${can ? '<div class="mk-action wide"><p data-market-action></p><button type="button" class="btn sm tint" data-market-apply>Thêm gợi ý vào kế hoạch</button></div>' : ''}
+        ${can ? '<div class="mk-action wide"><ul class="mk-goiy" data-market-action></ul><button type="button" class="btn sm tint" data-market-apply>Thêm tất cả vào kế hoạch</button></div>' : ''}
         <label class="field wide"><span>Kế hoạch tiếp theo</span><textarea name="action_plan" rows="3" placeholder="vd gửi báo giá, hẹn gặp tuần sau..." ${dis}>${esc(initAction)}</textarea></label>
         </section>
         <section class="mk-section form-grid" aria-labelledby="mk-s4">
@@ -185,19 +189,35 @@
         if (!can) return;
         const preview = $('[data-market-action]', form);
         const apply = $('[data-market-apply]', form);
-        const updateAction = () => {
-          preview.textContent = marketAction(form);
-          apply.disabled = form.action_plan.value.includes(preview.textContent);
+        let viec = [];
+        const coRoi = x => form.action_plan.value.includes(x);
+        const themViec = ds => {
+          let cur = form.action_plan.value.trim();
+          ds.filter(x => !cur.includes(x)).forEach(x => { cur = [cur, x].filter(Boolean).join(cur && !/[.!?]$/.test(cur) ? '. ' : ' '); });
+          form.action_plan.value = cur; form.action_plan.dispatchEvent(new Event('input', { bubbles: true }));
         };
+        const updateAction = () => {
+          viec = marketAction(form, D.calc.balanceOf('customer', c.id));
+          // Chỉ vẽ lại khi đổi nội dung: vẽ lại lúc ô vừa gõ mất con trỏ sẽ làm mất cú chạm đầu tiên vào gợi ý
+          const html = viec.map((x, i) => `<li><button type="button" data-viec="${i}" ${coRoi(x) ? 'disabled' : ''}><b aria-hidden="true">${coRoi(x) ? '✓' : '+'}</b><span>${esc(x)}</span></button></li>`).join('');
+          if (html !== preview._html) preview.innerHTML = preview._html = html;
+          apply.disabled = viec.every(coRoi);
+        };
+        preview.addEventListener('click', ev => { const b = ev.target.closest('[data-viec]'); if (b) themViec([viec[+b.dataset.viec]]); });
         $$('[data-market-info]', form).forEach(section => {
           section.addEventListener('input', updateAction);
           section.addEventListener('change', updateAction);
         });
         form.action_plan.addEventListener('input', updateAction);
-        apply.onclick = () => {
-          const current = form.action_plan.value.trim();
-          form.action_plan.value = [current, preview.textContent].filter(Boolean).join(current && !/[.!?]$/.test(current) ? '. ' : ' ');
-          updateAction();
+        apply.onclick = () => themViec(viec);
+        // GY_1226_740: ảnh chụp lúc ghi nhận, lưu cùng ảnh cửa hàng của khách khi bấm Lưu
+        const anh = $('.mk-anh', form);
+        const veAnh = () => { anh.innerHTML = form._anh.map((u, i) => `<span><img src="${esc(u)}" alt="Ảnh ${i + 1}"><button type="button" data-bo="${i}" aria-label="Bỏ ảnh">×</button></span>`).join(''); };
+        form._anh = [];
+        anh.addEventListener('click', ev => { const b = ev.target.closest('[data-bo]'); if (b) { form._anh.splice(+b.dataset.bo, 1); veAnh(); } });
+        $('.mk-chup', form).onclick = async () => {
+          if (form._anh.length >= 6) return D.toast('Tối đa 6 ảnh mỗi lần ghi nhận', 'bad');
+          try { form._anh.push(await D.pickImage(1600)); veAnh(); } catch (err) { if (!/Chưa chọn/.test(err.message)) D.toast(err.message, 'bad'); }
         };
         const tb = $('.mk-lines', form);
         const wire = r => {
@@ -239,6 +259,11 @@
           if (!lines.length && out[0].id) keep.add(out[0].id);
           for (const l of out) await D.Store.saveRow('customer_markets', { ...head, ...l, id: l.id });
           for (const m of list || []) if (!keep.has(m.id)) await D.Store.deleteRow('customer_markets', m.id);
+          while (form._anh?.length) {
+            const url = await D.saveImage('customers', form._anh[0], 1200);
+            await D.Store.saveRow('customer_photos', { customer_id: c.id, photo: url, kind: 'khac', note: ('Ghi nhận thị trường ' + head.supplier_name).trim(), taken_at: new Date().toISOString() });
+            form._anh.shift();
+          }
         }, isNew ? 'Đã ghi nhận' : 'Đã lưu');
         if (!ok) return false;
         await D.refresh(true); after?.();

@@ -77,7 +77,7 @@
   const nextCode = (pre = 'CT') => { const re = new RegExp('^' + pre + '(\\d+)$', 'i'); const n = Math.max(0, ...progs().map(p => Number((re.exec(p.code || '') || [])[1] || 0))) + 1; return pre + String(n).padStart(3, '0'); };
   // Nút Chiến dịch ở Trang chủ / nút +: chọn 1 trong 2 form
   D.campaignPick = () => {
-    D.sheet({ title: 'Chiến dịch', body: `<div class="qs-list">${[['chuong-trinh/moi', 'target', FORM_T.ct, 'Khuyến mãi, tích luỹ, trưng bày cho mọi sản phẩm hoặc 1 sản phẩm'], ['chuong-trinh/moi-km', 'tag', FORM_T.km, 'Giảm %, giảm tiền hoặc tặng hàng khi mua hàng thuộc 1 danh mục / brand']].map(([h, i, t, s]) => `<button type="button" class="qs-item" data-cp="${h}">${D.tic(i)}<span>${esc(t)}<small>${esc(s)}</small></span>${D.tic('chev', 'chev')}</button>`).join('')}</div>` });
+    D.sheet({ title: 'KH Hành động', body: `<div class="qs-list">${[['chuong-trinh/moi', 'target', FORM_T.ct, 'Khuyến mãi, tích luỹ, trưng bày cho mọi sản phẩm hoặc 1 sản phẩm'], ['chuong-trinh/moi-km', 'tag', FORM_T.km, 'Giảm %, giảm tiền hoặc tặng hàng khi mua hàng thuộc 1 danh mục / brand']].map(([h, i, t, s]) => `<button type="button" class="qs-item" data-cp="${h}">${D.tic(i)}<span>${esc(t)}<small>${esc(s)}</small></span>${D.tic('chev', 'chev')}</button>`).join('')}</div>` });
     $$('#modal [data-cp]').forEach(b => { b.onclick = () => { $('#modal').innerHTML = ''; location.hash = '#/' + b.dataset.cp; }; });
   };
 
