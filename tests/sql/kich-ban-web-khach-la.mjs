@@ -27,7 +27,16 @@ try {
   for (const f of readdirSync(folder).filter(f => /^\d\d-.*\.sql$/.test(f) && f < '37').sort()) await run(f);
   await assert.rejects(nhu('anon', { role: 'anon' }), /permission denied for schema leandms_session/);
   ok('Tái hiện: trước SQL 38, khách chưa đăng nhập bị chặn ngay cửa');
+  // Đúng thứ tự trên máy chủ thật: 39, 40, 41 đã chạy rồi mới tới 38
+  for (const f of ['39-don-vi-hai-cong-ty.sql', '40-muc-tieu-cong-viec.sql', '41-chi-quan-ly-xac-nhan-don.sql']) await run(f);
+  const quyen = async vai => (await db.query("select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosecdef and p.prorettype not in ('trigger'::regtype, 'event_trigger'::regtype) and has_function_privilege($1, p.oid, 'execute') order by 1", [vai])).rows.map(r => r.proname);
+  const truocDN = await quyen('authenticated');
   await run('38-web-nhan-don.sql'); await run('38-web-nhan-don.sql');
+  assert.deepEqual(await quyen('anon'), ['web_dat_don', 'web_gui_yeu_cau', 'web_khach_doi', 'web_khach_ghi', 'web_tra_don', 'web_trang']);
+  ok('Khách chưa đăng nhập chỉ gọi được đúng 6 hàm của web trong số hàm quyền cao');
+  const sauDN = await quyen('authenticated');
+  assert.deepEqual(truocDN.filter(f => !sauDN.includes(f)), []);
+  ok('Người đã đăng nhập không mất hàm nào');
   const r = await nhu('anon', { role: 'anon' }, "select public.web_trang('tk') as d");
   assert.ok(r[0].d);
   ok('Sau SQL 38, khách chưa đăng nhập đọc được cấu hình trang');

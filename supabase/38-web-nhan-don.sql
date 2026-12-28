@@ -515,4 +515,20 @@ on conflict (site, ma) do update set product_id = coalesce(web_san_pham.product_
 
 select public.trial_setup();
 
+-- ---------- Khách chưa đăng nhập chỉ gọi được đúng 6 hàm của web ----------
+-- Trước file này khách bị chặn ngay cửa kiểm phiên nên các hàm quyền cao còn mở cho PUBLIC không ai gọi tới. Mở cửa rồi thì phải thu lại.
+-- Người đã đăng nhập, leandms_app, service_role giữ nguyên quyền đang có.
+do $$ declare r record; ai text; co text[]; begin
+  for r in select p.oid, p.oid::regprocedure::text f from pg_proc p
+           where p.pronamespace = 'public'::regnamespace and p.prosecdef
+             and p.prorettype not in ('trigger'::regtype, 'event_trigger'::regtype)
+             and p.proname not in ('web_trang', 'web_dat_don', 'web_tra_don', 'web_khach_doi', 'web_khach_ghi', 'web_gui_yeu_cau')
+             and has_function_privilege('anon', p.oid, 'execute') loop
+    select coalesce(array_agg(x), '{}') into co from unnest(array['authenticated', 'service_role', 'leandms_app']) x
+      where exists (select 1 from pg_roles where rolname = x) and has_function_privilege(x, r.oid, 'execute');
+    foreach ai in array co loop execute format('grant execute on function %s to %I', r.f, ai); end loop;
+    execute format('revoke execute on function %s from public, anon', r.f);
+  end loop;
+end $$;
+
 commit;
