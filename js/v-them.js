@@ -212,6 +212,7 @@
     { k: 'tln', t: 'Tỷ lệ lợi nhuận', f: x => le(x) + '%', bay: 1, lai: 1, gt: 'Lãi gộp chia doanh thu' },
     { k: 'ln', t: 'Lợi nhuận', f: x => D.short(x), lai: 1, gt: 'Doanh thu trừ giá vốn và thuế' }
   ];
+  const chiSo = m => Object.fromEntries(['tn', 'tl', 'gt', 'ts', 'tln'].map(k => [k, Number(m?.[k]) || 0]));
   const suyRa = m => { const gd = m.tn && m.tl ? m.tn * m.tl / 100 : 0, dt = gd * (m.gt || 0) * (m.ts || 0); return { ...m, gd: Math.round(gd), dt, ln: dt * (m.tln || 0) / 100 }; };
   async function donBayPage(v) {
     D.nav = 'ke-hoach-don-bay';
@@ -221,7 +222,7 @@
     const luu = mgr ? await D.Store.donBayList().catch(() => null) : [];
     if (!location.hash.startsWith('#/ke-hoach-don-bay')) return;
     const row = (luu || []).slice().sort((x, y) => Number(!!y.is_trial) - Number(!!x.is_trial)).find(r => r.ky === st.ky && String(r.tu_ngay).slice(0, 10) === k.a && (r.don_vi || '') === st.dv);
-    const mt = row ? suyRa(row.muc_tieu) : null;
+    const mt = row ? suyRa(chiSo(row.muc_tieu)) : null;
     const seg = (ten, ds, val) => `<div class="seg" role="group" aria-label="${ten}">${ds.map(([x, t]) => `<button type="button" data-${ten === 'Công ty' ? 'dv' : 'ky'}="${x}" aria-pressed="${val === x}">${t}</button>`).join('')}</div>`;
     const o = i => {
       const x = O[i];
@@ -254,10 +255,10 @@
     const nut = $('[data-mt]', v);
     if (nut) nut.onclick = () => {
       if (luu === null) return D.toast('Máy chủ chưa cập nhật (SQL 42), chưa lưu được mục tiêu', 'bad');
-      const cu = row?.muc_tieu || {};
+      const cu = chiSo(row?.muc_tieu);
       D.sheet({
         title: 'Mục tiêu ' + k.ten.toLowerCase(), sub: 'Nhập 5 đòn bẩy, app tự nhân ra KH giao dịch, doanh thu, lợi nhuận.' + (st.dv ? ' CTY ' + st.dv : ' Cả hai công ty'),
-        body: `<div class="form-grid">${O.filter(x => x.bay && (lai || !x.lai)).map(x => `<label class="field"><span>${x.t}${x.k === 'tl' || x.k === 'tln' ? ' (%)' : x.k === 'gt' ? ' (đ)' : ''}</span><input name="${x.k}" ${x.k === 'gt' ? 'class="money"' : ''} inputmode="decimal" value="${x.k === 'gt' ? D.fmtMoneyInput(cu.gt || 0) : String(cu[x.k] ?? '').replace('.', ',')}"></label>`).join('')}</div><p class="small muted" id="db-xem" aria-live="polite"></p>`,
+        body: `<div class="form-grid">${O.filter(x => x.bay && (lai || !x.lai)).map(x => `<label class="field"><span>${x.t}${x.k === 'tl' || x.k === 'tln' ? ' (%)' : x.k === 'gt' ? ' (đ)' : ''}</span><input name="${x.k}" ${x.k === 'gt' ? 'class="money"' : ''} inputmode="decimal" value="${x.k === 'gt' ? D.fmtMoneyInput(cu.gt) : cu[x.k] ? String(cu[x.k]).replace('.', ',') : ''}"></label>`).join('')}</div><p class="small muted" id="db-xem" aria-live="polite"></p>`,
         onOpen: f => {
           const doc = () => Object.fromEntries(O.filter(x => x.bay).map(x => [x.k, f[x.k] ? (x.k === 'gt' ? D.parseMoney(f[x.k].value) : D.parseQty(f[x.k].value) || 0) : cu[x.k] || 0]));
           const xem = () => { const r = suyRa(doc()); $('#db-xem', f).textContent = `Ra: ${num(r.gd)} khách giao dịch, doanh thu ${D.short(r.dt)}${lai ? ', lợi nhuận ' + D.short(r.ln) : ''}.`; };

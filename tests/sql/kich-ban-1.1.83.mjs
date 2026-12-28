@@ -45,4 +45,10 @@ await test('Mục tiêu: Quản lý đọc được, nhân viên không thấy',
   assert.equal((await q(ql, 'select * from ke_hoach_don_bay')).length, 1);
   assert.equal((await q(nv, 'select * from ke_hoach_don_bay')).length, 0);
 });
+await test('SQL 44 chạy hai lần; mục tiêu chỉ nhận số', async () => {
+  await run('44-muc-tieu-chi-nhan-so.sql'); await run('44-muc-tieu-chi-nhan-so.sql');
+  const ghi = v => q(ql, "insert into ke_hoach_don_bay (ky, tu_ngay, muc_tieu) values ('tuan', '2026-12-28', $1::jsonb) on conflict (ky, tu_ngay, don_vi, is_trial) do update set muc_tieu = excluded.muc_tieu", [v]);
+  await ghi({ tn: 1, tl: 2.5, gt: 3, ts: 1.5, tln: 8 });
+  await assert.rejects(ghi({ tn: '"><img src=x>' })); await assert.rejects(ghi({ la: 1 })); await assert.rejects(ghi({ tl: null }));
+});
 console.log(passed + ' đạt, ' + failed + ' hỏng'); await db.close();
