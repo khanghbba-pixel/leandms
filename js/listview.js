@@ -954,7 +954,22 @@
         return;
       }
       if (!rows.length) return D.toast('Không có dòng để xuất', 'bad');
-      const vc = visCols();
+      // Bản 1.1.80 (GY_1226_771, 772): hỏi chọn cột trước khi xuất, mặc định là các cột đang hiện
+      const dangHien = new Set(visCols().map(c => c.key));
+      D.sheet({
+        title: 'Xuất Excel', sub: `${num(rows.length)} dòng. Chọn cột cần xuất.`, submit: 'Xuất file',
+        body: `<div class="xls-nut"><button type="button" class="btn sm" data-xc="1">Chọn tất cả</button><button type="button" class="btn sm" data-xc="">Bỏ chọn</button></div>
+          <div class="xls-cot">${cols.map(c => `<label class="check"><input type="checkbox" name="xc" value="${esc(c.key)}" ${dangHien.has(c.key) ? 'checked' : ''}> ${esc(c.label)}</label>`).join('')}</div>`,
+        onOpen: f => { $$('[data-xc]', f).forEach(b => { b.onclick = () => $$('[name=xc]', f).forEach(i => { i.checked = !!b.dataset.xc; }); }); },
+        onSubmit: async f => {
+          const chon = new Set($$('[name=xc]:checked', f).map(i => i.value)), vc = cols.filter(c => chon.has(c.key));
+          if (!vc.length) { D.toast('Chọn ít nhất một cột', 'bad'); return false; }
+          xuatCot(rows, vc);
+          return true;
+        }
+      });
+    }
+    function xuatCot(rows, vc) {
       D.writeBook(`${cfg.key}-${D.today()}`, [[cfg.title || 'Danh sách', rows.map(r => Object.fromEntries(vc.map(c => { const v = c.get(r); return [c.label, c.exp ? c.exp(r) : typeof v === 'number' ? v : (c.text ? c.text(r) : txt(c.fmt ? c.fmt(v) : v))]; })))]].concat(cfg.extraSheets ? cfg.extraSheets(rows) : []));
     }
 

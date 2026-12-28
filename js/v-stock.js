@@ -209,7 +209,8 @@
               : `<label class="frow"><span>${p.type === 'nhap' ? 'Nhập vào kho' : 'Xuất từ kho'}</span><span class="fval"><select name="loc" ${dis}>${locOpts(p.location_id || (isNew && p.type === 'nhap' ? D.khoMacDinh() : null), p.type === 'nhap' ? (isNew ? '' : 'Kho mặc định') : 'Tự chọn theo tồn (lô cũ trước)')}</select></span></label>`}
             ${pending || isNew ? `<label class="frow"><span>Ngày dự kiến</span><span class="fval"><input name="pick_date" type="date" value="${esc(p.pick_date || D.today())}" ${dis}></span></label>`
               : `<div class="frow"><span>Ngày ghi sổ</span><span class="fval ro-val">${p.done_at ? D.fmtDT(p.done_at) : fmtDate(p.pick_date)}</span></div>`}
-            <label class="frow"><span>${p.type === 'nhap' ? 'Nhà cung cấp / người giao' : 'Đối tác / người nhận'}</span><span class="fval"><input name="partner_name" value="${esc(p.partner_name || '')}" placeholder="Không bắt buộc" ${dis}></span></label>
+            ${editable && !linked && !noi ? `<label class="frow"><span>Đối tượng</span><span class="fval"><select name="doi_tuong">${[['suppliers', 'Nhà cung cấp'], ['customers', 'Khách hàng']].map(([k, t]) => `<option value="${k}" ${(p.partner_name && S.customers.some(c => c.name === p.partner_name) ? 'customers' : p.type === 'nhap' ? 'suppliers' : 'customers') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></span></label>` : ''}
+            <label class="frow"><span data-dt-nhan>${p.type === 'nhap' ? 'Nhà cung cấp / người giao' : 'Đối tác / người nhận'}</span><span class="fval"><input name="partner_name" value="${esc(p.partner_name || '')}" list="pk-ds" autocomplete="off" placeholder="Không bắt buộc" ${dis}><datalist id="pk-ds"></datalist></span></label>
             ${(() => { const ord = p.src_type === 'order' ? S.orders.find(x => x.id === p.src_id) : null; const cus = ord ? S.customers.find(x => x.id === ord.partner_id) : null; return ord ? `<div class="frow"><span>SĐT khách</span><span class="fval ro-val">${esc(cus?.phone || 'Chưa có')}</span></div><div class="frow"><span>Điểm giao</span><span class="fval ro-val">${esc(ord.delivery_address || cus?.address || 'Chưa có')}</span></div><div class="frow"><span>NV bán hàng</span><span class="fval ro-val">${esc(D.nameOf(D.salesOf?.(ord) || ord.salesperson_id) || 'Chưa giao')}</span></div>${ord.note ? `<div class="frow"><span>Ghi chú đơn</span><span class="fval ro-val">${esc(ord.note)}</span></div>` : ''}` : ''; })()}
             ${!isNew ? `<div class="frow"><span>Người tạo</span><span class="fval ro-val">${esc(D.nameOf(p.created_by))}</span></div>` : ''}
             ${!isNew && p.updated_at ? `<div class="frow"><span>Sửa lần cuối</span><span class="fval ro-val">${D.fmtDT(p.updated_at)}</span></div>` : ''}
@@ -247,6 +248,17 @@
     showTab(ft.t);
 
     const f = $('#pkf', v);
+    // Bản 1.1.80 (GY_1226_775, 776): đổi đối tượng thì danh sách gợi ý đổi theo
+    if (f.doi_tuong) {
+      const napDs = () => {
+        const bang = f.doi_tuong.value, kh = bang === 'customers';
+        $('#pk-ds', f).innerHTML = (S[bang] || []).map(x => `<option value="${esc(x.name)}">${esc(x.phone || '')}</option>`).join('');
+        $('[data-dt-nhan]', f).textContent = kh ? 'Khách hàng' : 'Nhà cung cấp';
+        f.partner_name.placeholder = kh ? 'Gõ tên khách' : 'Gõ tên nhà cung cấp';
+      };
+      f.doi_tuong.addEventListener('change', () => { f.partner_name.value = ''; napDs(); });
+      napDs();
+    }
     let dirty = isNew;
     const savebar = $('.savebar', v);
     const markDirty = () => { if (!editable || dirty) return; dirty = true; savebar.hidden = false; };

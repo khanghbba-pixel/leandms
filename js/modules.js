@@ -459,7 +459,7 @@
     v.innerHTML = `<div class="khac">
       <a class="kh-me" href="#/tai-khoan"><span class="avatar">${esc(D.initials(S.me.full_name))}</span><span class="kh-me-t"><b>${esc(S.me.full_name)}</b><small>${esc(D.ROLE[S.me.role] || '')}</small></span>${D.tic('chev', 'chev')}</a>
       <section class="kh-sec"><div class="kh-h"><h2>Đã ghim</h2></div>
-        <div class="kh-grid">${pins.map(tile).join('') || '<p class="muted small">Chưa ghim mục nào.</p>'}</div>
+        ${pins.length ? [...new Set(pins.map(x => x.m?.t || 'Khác'))].map(t => `<h3 class="kh-nhom">${esc(t)}</h3><div class="kh-grid">${pins.filter(x => (x.m?.t || 'Khác') === t).map(tile).join('')}</div>`).join('') : '<p class="muted small">Chưa ghim mục nào.</p>'}
         <button type="button" class="btn kh-edit" data-pin-edit>Tùy chỉnh</button></section>
       <section class="kh-sec"><div class="kh-h"><h2>Ứng dụng</h2></div>
         <div class="kh-grid">${mods.map(m => `<button type="button" class="kh-it" data-mod="${esc(m.k)}">${khIcon(m)}<span>${esc(m.t)}</span></button>`).join('')}</div></section>

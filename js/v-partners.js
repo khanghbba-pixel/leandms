@@ -154,7 +154,10 @@
       searchFields: [{ key: 'name', label: 'Tên', get: p => p.name }, { key: 'phone', label: 'Điện thoại', get: p => [p.phone, p.contact_phone, p.ship_phone].filter(Boolean) },
         ...(pc.kind === 'customer' ? [{ key: 'code', label: 'Mã khách', get: p => p.code || '' }, { key: 'prov', label: 'Tỉnh (mới hoặc cũ)', get: p => [p.province, p.province_old].filter(Boolean) }, { key: 'contact', label: 'Người liên hệ', get: p => p.contact_name || '' }, { key: 'chanh', label: 'Chành xe', get: p => p.chanh_name || '' }] : []),
         { key: 'address', label: 'Địa chỉ', get: p => [p.address, p.ward, p.ship_address, p.bill_address].filter(Boolean) }, { key: 'tax', label: 'Mã số thuế', get: p => p.tax_code }, { key: 'note', label: 'Ghi chú', get: p => p.note }],
+      // Bản 1.1.80 (GY_1226_779): bấm số khách ở Tổng quan thì mở đúng danh sách theo vòng đời
+      init: st => { const m = location.hash.match(/[?&]vd=([a-z_]+)/); if (m && pc.kind === 'customer') { st.filters = ['vd:' + m[1]]; st.facets = []; } },
       filters: [
+        ...(pc.kind === 'customer' ? Object.entries(D.LIFE).map(([k, x]) => ({ key: 'vd:' + k, group: 'Vòng đời', label: x.label, fn: p => D.lifecycleOf(p) === k })) : []),
         { key: 'debt', group: 'Công nợ', label: pc.kind === 'customer' ? 'Còn nợ' : 'Mình còn nợ', fn: p => R(p).balance > 0 },
         { key: 'over', group: 'Công nợ', get label() { return 'Nợ ' + D.agingLateTxt(); }, fn: p => D.agingLate(R(p)) > 0 },
         { key: 'pre', group: 'Công nợ', label: 'Trả trước', fn: p => R(p).balance < 0 },

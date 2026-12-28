@@ -2897,3 +2897,12 @@ tr.dr.is-trial>td:nth-child(2)::before,.ml-row.is-trial .ml-t::before,.kb-card.i
   body.in-form.pin-on:has(#view>.bc .savebar:not([hidden])):not(:has(#view .doc-top)) .ftabs{top:calc(env(safe-area-inset-top) + 98px)}
   #view .gy-head-dinh{position:sticky;top:env(safe-area-inset-top);z-index:8;background:var(--bg);padding:6px 0}
 }
+
+/* Bản 1.1.80: chọn cột xuất Excel (771, 772), tiêu đề trong menu thao tác (791), nhóm mục ghim (781), màu tên trường trang kế hoạch (744) */
+.xls-nut{display:flex;gap:8px;margin-bottom:10px}
+.xls-cot{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}.xls-cot .check{min-height:40px}
+.act-menu .act-h{padding:8px 12px 2px;font:700 11.5px var(--font);color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.act-menu .act-h:not(:first-child){border-top:.5px solid var(--line);margin-top:4px}
+.kh-nhom{margin:8px 0 6px;font-size:13px;color:var(--muted);font-weight:600}
+.khd-grid h2,.khd-grid h3{color:var(--accent)}
+.khd-grid thead th{color:var(--accent)}

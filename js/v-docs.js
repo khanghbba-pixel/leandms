@@ -280,13 +280,14 @@
     const collectAction = canCollect ? `<button type="button" class="btn" id="pay">${thu ? 'Lập phiếu thu' : cfg.payVerb}</button>` : '';
     const refundAction = mgr && overPaid > 0.5 ? `<button type="button" class="btn" id="refund" title="${o.status === 'huy' ? 'Đơn đã huỷ nhưng còn tiền đã ' + (thu ? 'thu' : 'trả') : 'Đã ' + (thu ? 'thu' : 'trả') + ' thừa'} ${money(overPaid)}">${thu ? 'Hoàn tiền khách' : 'NCC hoàn tiền'}</button>` : '';
     const canPropose = !isFinal && (canEdit || o.salesperson_id === S.me.id);
-    const draftActions = `${canPropose && !o.help_reason ? '<button type="button" class="btn" id="help">Đề xuất</button>' : ''}
+    const draftActions = `${canPropose && !o.help_reason ? '<button type="button" class="btn" id="help">Đề xuất giá, công nợ</button>' : ''}
       ${o.help_reason && (mgr || o.help_to === S.me.id || o.help_by === S.me.id) ? '<button type="button" class="btn" id="helpok">Đã xử lý đề xuất</button>' : ''}
       ${collectAction}
       ${canEdit && o.status === 'moi' && o.approval_state !== 'can_duyet' ? '<button type="button" class="btn" id="req_post">Đề nghị ghi số</button>' : ''}`;
     const awaitingApproval = o.approval_state === 'can_duyet';
     const recordingDeclined = o.approval_state === 'tu_choi' && /^(Yêu cầu sửa đơn|Từ chối ghi số): /.test(o.approval_note);
-    const recordingActions = thu && o.status === 'moi' && canEdit && !recordingDeclined && (!awaitingApproval || mgr) ? `
+    // Bản 1.1.80 (GY_1226_792): chỉ Quản lý xác nhận đơn; nhân viên dùng Đề nghị ghi số
+    const recordingActions = thu && mgr && o.status === 'moi' && canEdit && !recordingDeclined ? `
       <button type="button" class="btn" ${awaitingApproval ? 'id="apv"' : 'data-to="da_xac_nhan"'}>Đồng ý ghi số</button>
       ${mgr && awaitingApproval ? '<button type="button" class="btn" id="rej">Từ chối ghi số</button><button type="button" class="btn" id="revise">Sửa lại đơn ghi số</button>' : ''}` : '';
     const lifecycleActions = `${canEdit && !isFinal ? '<button class="btn danger" data-to="huy">Huỷ</button>' : ''}
@@ -301,10 +302,9 @@
       ${!isNew ? `<div class="doc-top">
         <div class="actbar${thu ? ' order-actions' : ''}">
           ${canEdit && next && !(thu && o.status === 'moi') ? `<button class="btn primary" data-to="${next[0]}">${next[1]}</button>` : ''}
-          ${thu ? `${actionGroup('Xác nhận đơn', recordingActions, true)}${actionGroup('Đơn nháp', draftActions)}
-            ${actionGroup('Chứng từ', '<button type="button" class="btn" id="zalo">Copy Zalo</button>')}
-            ${['dang_giao', 'hoan_tat'].includes(o.status) ? actionGroup('Sau bán', `${mgr && !lockedDoc ? '<button class="btn" id="ret">Khách trả hàng</button>' : ''}<a class="btn" href="#/bao-hanh/moi?don=${o.id}">Bảo hành</a>`) : ''}
-            ${actionGroup('Quản lý đơn', '<button type="button" class="btn" id="print">In đơn</button><button type="button" class="btn" id="pdf">Xuất file PDF</button>' + refundAction + lifecycleActions + deleteAction)}` : `${collectAction}${refundAction}${lifecycleActions}${printAction}${deleteAction}`}
+          ${thu ? `${actionGroup('Xác nhận đơn', recordingActions, true)}
+            ${actionGroup('Trạng thái', [['Đơn nháp', draftActions], ['Chứng từ', '<button type="button" class="btn" id="zalo">Copy Zalo</button><button type="button" class="btn" id="print">In đơn</button><button type="button" class="btn" id="pdf">Xuất file PDF</button>'], ['Quản lý đơn', refundAction + lifecycleActions + deleteAction]].map(([t, x]) => (x.trim() ? `<span class="act-h">${t}</span>${x}` : '')).join(''))}
+            ${['dang_giao', 'hoan_tat'].includes(o.status) ? actionGroup('Sau bán', `${mgr && !lockedDoc ? '<button class="btn" id="ret">Khách trả hàng</button>' : ''}<a class="btn" href="#/bao-hanh/moi?don=${o.id}">Bảo hành</a>`) : ''}` : `${collectAction}${refundAction}${lifecycleActions}${printAction}${deleteAction}`}
         </div>
         <div class="statusbar">${o.status === 'huy' ? `<span class="cur cancel">Đã huỷ${live.lost_reason ? ' · ' + esc(D.LOST[live.lost_reason] || '') : ''}</span>` : thu
           ? (() => { const sk = D.stageOf(live), si = D.STAGE_ORDER.indexOf(sk); return D.STAGE_ORDER.filter(k => k !== 'cho_duyet' || sk === 'cho_duyet').map(k => { const i = D.STAGE_ORDER.indexOf(k); return `<span class="${i < si ? 'done' : i === si ? 'cur' : ''} ${i === si && D.isOverdue(live) ? 'late' : ''}">${D.STAGES[k].label}${i === si && !['thu_du'].includes(k) ? ` · ${D.stageDays(live) < 1 ? 'hôm nay' : num(D.stageDays(live)) + ' ngày'}` : ''}</span>`; }).join(''); })()

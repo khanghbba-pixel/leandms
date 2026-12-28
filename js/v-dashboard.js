@@ -160,7 +160,7 @@
       const po = cu?.province_old || cu?.province || 'Chưa rõ tỉnh'; byProvOld[po] = (byProvOld[po] || 0) + Number(o.total);
       (o.items || []).forEach(i => { const b = D.brandOf(S.products.find(x => x.id === i.product_id))?.name || 'Khác'; byBrand[b] = (byBrand[b] || 0) + D.lineAmt(i); const cg = D.categLabel(i.product_id); byCateg[cg] = (byCateg[cg] || 0) + D.lineAmt(i); });
     });
-    const life = Object.entries(D.LIFE).map(([k, x]) => ({ name: x.label, value: S.customers.filter(cu => D.lifecycleOf(cu) === k).length, color: x.c, href: '#/khach-hang/vong-doi' })).filter(x => x.value);
+    const life = Object.entries(D.LIFE).map(([k, x]) => ({ name: x.label, value: S.customers.filter(cu => D.lifecycleOf(cu) === k).length, color: x.c, href: '#/khach-hang?vd=' + k })).filter(x => x.value);
     const agingRows = D.AGING.map((n, i) => ({ name: n, value: sum(recv, r => r.aging[i]), color: i === 3 ? 'var(--bad)' : i === 2 ? 'var(--orange)' : 'var(--series-1)', href: '#/cong-no' }));
     const hb = (o, n = 6) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([name, value]) => ({ name, value }));
     return `${todo.length ? `<div class="todo">${todo.map(([n, t, h, w, m]) => `<a href="${h}" class="${w ? 'warn' : ''}"><b>${m ? D.short(n) : num(n)}</b><span>${t}</span></a>`).join('')}</div>` : ''}
