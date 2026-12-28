@@ -6,6 +6,18 @@
 -- Trang mới tạo ở chế độ 'thu': chạy file này xong chưa nhận đơn nào, Quản lý bấm mở bán trong LeanDMS mới nhận.
 begin;
 
+-- ---------- 0. Cửa kiểm phiên (SQL 33) đang chặn mọi khách chưa đăng nhập ----------
+-- Một biểu thức IF gộp cả hai điều kiện làm Postgres kiểm quyền schema leandms_session ngay cả khi người gọi là anon,
+-- nên mọi yêu cầu từ trang web đều bị "permission denied". Tách thành hai IF lồng nhau: người đăng nhập vẫn bị kiểm như cũ.
+create or replace function public.require_live_session() returns void language plpgsql stable set search_path = '' as $$
+begin
+  if auth.role() = 'authenticated' then
+    if not leandms_session.is_live() then
+      raise sqlstate 'PT401' using message = 'Phiên đăng nhập đã kết thúc';
+    end if;
+  end if;
+end $$;
+
 -- ---------- 1. Bảng ----------
 create table if not exists public.web_cau_hinh (
   site text primary key check (site in ('tpt', 'tk')),
