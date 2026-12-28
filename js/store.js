@@ -66,7 +66,7 @@
   // Giai đoạn bán hàng của đơn: tính từ trạng thái + giai đoạn trước chốt (Báo giá / Đàm phán) + duyệt giá
   const stageKey = d => (d.status === 'moi' ? (d.approval_state === 'can_duyet' ? 'cho_duyet' : d.stage || 'bao_gia')
     : d.status === 'da_xac_nhan' ? 'don_ban' : d.status === 'dang_giao' ? 'xuat_kho' : d.status === 'hoan_tat' ? 'da_giao' : 'huy');
-  const STAGE_LBL = { bao_gia: 'Báo giá (Triển khai MT)', dam_phan: 'Thuyết phục & đàm phán', cho_duyet: 'Chờ duyệt giá', don_ban: 'Đã chốt', xuat_kho: 'Đã xuất kho', da_giao: 'Đã giao', thu_du: 'Đã thu đủ', huy: 'Huỷ / mất đơn' };
+  const STAGE_LBL = { bao_gia: 'Báo giá mục tiêu', dam_phan: 'Thuyết phục & đàm phán', cho_duyet: 'Chờ duyệt giá', don_ban: 'Đã chốt', xuat_kho: 'Đã xuất kho', da_giao: 'Đã giao', thu_du: 'Đã thu đủ', huy: 'Huỷ / mất đơn' };
   const HELP_LBL = { gia: 'Giá, chiết khấu', ton_kho: 'Tồn kho, hàng về', giao_hang: 'Giao hàng', cong_no: 'Công nợ khách', ky_thuat: 'Kỹ thuật, sản phẩm', khac: 'Khác' };
   const priceSig = (items, disc) => JSON.stringify([items.map(i => [i.product_id || i.product_name, Number(i.price), Number(i.discount || 0)]).sort(), Number(disc || 0)]);
   // Tiền 1 dòng hàng sau chiết khấu %
@@ -373,7 +373,7 @@
       // Bản 1.1.82 (SQL 42): nguồn đơn, kế hoạch 8 chỉ số, phiếu giao đã ký (tệp trong Trao đổi của đơn)
       async setKenh(id, kenh) { chk(await sb.rpc('dat_nguon_don', { p_id: id, p_kenh: kenh || '' })); },
       async donBayList() { const { data, error } = await sb.from('ke_hoach_don_bay').select('*'); return error ? null : data || []; },
-      async donBaySave(r) { chk(await sb.from('ke_hoach_don_bay').upsert({ ky: r.ky, tu_ngay: r.tu_ngay, don_vi: r.don_vi || '', muc_tieu: r.muc_tieu, updated_at: new Date().toISOString() }, { onConflict: 'ky,tu_ngay,don_vi,is_trial' }).select().single()); },
+      async donBaySave(r) { chk(await sb.from('ke_hoach_don_bay').upsert({ ky: r.ky, tu_ngay: r.tu_ngay, don_vi: r.don_vi || '', muc_tieu: r.muc_tieu, ...(r.viec ? { viec: r.viec } : {}), updated_at: new Date().toISOString() }, { onConflict: 'ky,tu_ngay,don_vi,is_trial' }).select().single()); },
       async phieuKy(ids) {
         if (!ids.length) return [];
         const { data, error } = await sb.from('messages').select('id, res_id, values, created_at').eq('model', 'order').in('res_id', ids).not('values->phieu_ky', 'is', null).order('created_at');
@@ -1329,7 +1329,7 @@
       async donBaySave(r) {
         need(isMgr()); const list = (db.ke_hoach_don_bay ||= []);
         const cur = list.find(x => x.ky === r.ky && x.tu_ngay === r.tu_ngay && x.don_vi === (r.don_vi || ''));
-        if (cur) cur.muc_tieu = r.muc_tieu; else list.push({ ky: r.ky, tu_ngay: r.tu_ngay, don_vi: r.don_vi || '', muc_tieu: r.muc_tieu });
+        if (cur) Object.assign(cur, { muc_tieu: r.muc_tieu }, r.viec ? { viec: r.viec } : {}); else list.push({ ky: r.ky, tu_ngay: r.tu_ngay, don_vi: r.don_vi || '', muc_tieu: r.muc_tieu, viec: r.viec || {} });
         save(); return delay(true);
       },
       async phieuKy(ids) { return clone((db.messages || []).filter(m => m.model === 'order' && ids.includes(m.res_id) && m.values?.phieu_ky)); },

@@ -209,7 +209,7 @@
 
   // ================= Giai đoạn bán hàng (Kanban đơn bán) =================
   D.STAGES = {
-    bao_gia: { label: 'Báo giá (Triển khai MT)', c: 'var(--s-moi)', sla: 3 }, dam_phan: { label: 'Thuyết phục & đàm phán', c: 'var(--indigo)', sla: 5 },
+    bao_gia: { label: 'Báo giá mục tiêu', c: 'var(--s-moi)', sla: 3 }, dam_phan: { label: 'Thuyết phục & đàm phán', c: 'var(--indigo)', sla: 5 },
     cho_duyet: { label: 'Chờ duyệt giá', c: 'var(--orange)', sla: 1 }, don_ban: { label: 'Đã chốt', c: 'var(--s-xn)', sla: 2 },
     xuat_kho: { label: 'Đã xuất kho', c: 'var(--s-giao)', sla: 3 }, da_giao: { label: 'Đã giao', c: 'var(--s-ht)', sla: 15 },
     thu_du: { label: 'Đã thu đủ', c: 'var(--good)', sla: 0 }, huy: { label: 'Huỷ / mất đơn', c: 'var(--s-huy)', sla: 0 }
@@ -445,7 +445,7 @@
     if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
     return rows;
   };
-  D.DV_XEM = [['', 'Tất cả'], ['TPT', 'CTY TPT'], ['TK', 'CTY TK']];
+  D.DV_XEM = [['', 'Tất cả'], ['TPT', 'TPT'], ['TK', 'TK']];
   D.donViOpts = trong => [['', trong], ...Object.entries(D.DON_VI).map(([k, t]) => [k, `${k} · ${t}`])];
   D.khoMacDinh = () => { const ls = (D.S.locations || []).filter(l => l.active !== false); return ls.find(l => l.id === Number(D.S.settings?.default_location_id))?.id || ls.map(l => l.id).sort((a, b) => a - b)[0] || null; };
   D.khoDonVi = dv => { const ls = dv ? (D.S.locations || []).filter(l => l.active !== false && l.don_vi === dv).sort((a, b) => a.id - b.id) : []; return ls.find(l => l.id === D.khoMacDinh()) || ls[0] || null; };

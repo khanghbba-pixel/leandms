@@ -555,6 +555,13 @@
       ],
       pivotRow: 'user', pivotCol: 'state'
     });
+    // GY_1226_875: đầu danh sách gọn, lọc bằng phễu
+    D.lvDau?.(v, {
+      key: 'activities', ten: 'hoạt động', tieuDe: 'Hoạt động', tim: 'Tìm kiếm',
+      xem: [['mine', 'Hoạt động của tôi'], ['', 'Tất cả hoạt động']],
+      sap: [['', 'Hạn gần trước'], ['due:desc', 'Hạn xa trước'], ['user:asc', 'Theo người làm']],
+      muc: [['#/viec', 'Việc cần làm']], tao: () => $('[data-newact]', v)?.click()
+    });
     $('#lv', v).addEventListener('click', e => {
       const d = e.target.closest('[data-adone]'); if (d) { e.stopPropagation(); const a = S.activities.find(x => x.id === +d.dataset.adone); if (a) D.quickDone(a); }
       if (e.target.closest('[data-newact]')) D.activitySheet({});

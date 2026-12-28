@@ -145,7 +145,7 @@
         ${D.isMgr() ? '<div class="acts"><button type="button" class="btn primary" data-new>+ Giao chỉ tiêu</button></div>' : ''}</div>
       ${kp ? `<div class="kpis sp-kpis">${kp}</div>` : ''}
       <div class="sp-bar-top"><label class="sp-y"><span class="small">Năm</span><select data-y aria-label="Chọn năm">${years.map(y => `<option ${y === st.y ? 'selected' : ''}>${y}</option>`).join('')}</select></label>
-        <div class="seg" role="group" aria-label="Xem theo">${[['', 'Tất cả'], ['cong_ty:TPT', 'CTY TPT'], ['cong_ty:TK', 'CTY TK'], ['nhom', SCOPE.nhom], ['nhan_vien', SCOPE.nhan_vien]].map(([k, l]) => `<button type="button" data-sc="${k}" aria-pressed="${st.sc === k}">${l}</button>`).join('')}</div></div>
+        <div class="seg" role="group" aria-label="Xem theo">${[['', 'Tất cả'], ['cong_ty:TPT', 'TPT'], ['cong_ty:TK', 'TK'], ['nhom', SCOPE.nhom], ['nhan_vien', SCOPE.nhan_vien]].map(([k, l]) => `<button type="button" data-sc="${k}" aria-pressed="${st.sc === k}">${l}</button>`).join('')}</div></div>
       <div class="card sp-list ${D.isMgr() ? 'mgr' : ''}">${roots.length ? `<div class="sp-head" aria-hidden="true"><span>Kỳ</span><span>Chỉ tiêu</span><span>Thực đạt</span><span>Đạt</span>${D.isMgr() ? '<span></span>' : ''}</div>${roots.map(g => row(g, 0)).join('')}`
         : `<div class="empty">Năm ${esc(st.y)} chưa có chỉ tiêu${st.sc ? ' cho ' + (scDv ? 'CTY ' + scDv : SCOPE[sc0].toLowerCase()) : ''}.${D.isMgr() ? ' Bấm "+ Giao chỉ tiêu" để bắt đầu.' : ''}</div>`}</div>`;
     $('[data-y]', v).onchange = e => { st.y = e.target.value; st.open = null; goals(v); };
@@ -177,7 +177,7 @@
       ${lock ? `<p class="small muted">${esc(perLabel(r))}${child ? ', là kỳ con nên không đổi kỳ, đối tượng, chiều' : ''}. Muốn đổi kỳ thì xoá rồi giao lại.</p>` : ''}
       <div class="g2f">
         <label class="field"><span>Giao cho</span>${sel('scope', Object.entries(SCOPE), r.scope, child)}</label>
-        <label class="field" data-show="dv"><span>Công ty nào</span>${sel('don_vi', [['TK', 'CTY TK (Thành Khang)'], ['TPT', 'CTY TPT (Trường Phú Thành)']], D.dvOf(r), child)}</label>
+        <label class="field" data-show="dv"><span>Công ty nào</span>${sel('don_vi', [['TK', 'TK (Thành Khang)'], ['TPT', 'TPT (Trường Phú Thành)']], D.dvOf(r), child)}</label>
         ${m2o('team_id', 'Đội', 'sales_teams', r.team_id)}${m2o('profile_id', 'Nhân viên', 'profiles', r.profile_id)}
       </div>
       <div class="g2f">
@@ -484,7 +484,7 @@
 
     v.innerHTML = `<div class="page-head"><div><h1>Kế hoạch doanh thu thuần</h1><p class="sub">Kế hoạch bán tách riêng nhóm Đại lý và nhóm Dự án. Chỉ tiêu giao ở Giao doanh số, chọn Nhóm khách khi giao.</p></div>
         <div class="acts"><a class="btn" href="#/chuong-trinh">KH Hành động</a><a class="btn" href="#/giao-doanh-so">Giao doanh số</a></div></div>
-      <div class="sp-bar-top"><div class="seg khd-dv" role="group" aria-label="Công ty">${[['TPT', 'CTY TPT'], ['TK', 'CTY TK']].map(([k, l]) => `<button type="button" data-dv="${k}" aria-pressed="${dv === k}">${l}</button>`).join('')}</div>
+      <div class="sp-bar-top"><div class="seg khd-dv" role="group" aria-label="Công ty">${[['TPT', 'TPT'], ['TK', 'TK']].map(([k, l]) => `<button type="button" data-dv="${k}" aria-pressed="${dv === k}">${l}</button>`).join('')}</div>
         <div class="seg" role="group" aria-label="Nhóm khách">${Object.entries(SEG).map(([k, l]) => `<button type="button" data-seg="${k}" aria-pressed="${seg === k}">${l}</button>`).join('')}</div>
         <div class="seg" role="group" aria-label="Kỳ">${[['thang', 'Tháng này'], ['quy', 'Quý này'], ['nam', 'Năm nay']].map(([k, l]) => `<button type="button" data-per="${k}" aria-pressed="${st.per === k}">${l}</button>`).join('')}</div>
         <span class="small muted">${groups.length ? esc(groups.join(', ')) : 'Chưa có nhóm khách ' + (seg === 'dai_ly' ? 'DL...' : 'DA...')} · ${num(segCust.length)} khách</span></div>

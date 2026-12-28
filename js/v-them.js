@@ -93,8 +93,9 @@
         const kieu = $$('.vsw button', top);
         D.sheet({
           title: o.tieuDe,
-          body: `${o.so ? `<p class="small muted kh-so">${o.so()}</p>` : ''}<div class="qs-list">${o.muc.map(([h, t]) => `<a class="qs-item" href="${h}"><span>${t}</span></a>`).join('')}${kieu.map((b, i) => `<button type="button" class="qs-item${b.getAttribute('aria-pressed') === 'true' ? ' on' : ''}" data-kieu="${i}"><span>Xem dạng ${esc((b.getAttribute('aria-label') || b.title || '').toLowerCase())}</span></button>`).join('')}<button type="button" class="qs-item" data-xuat><span>Xuất Excel</span></button></div>`,
+          body: `${o.so ? `<p class="small muted kh-so">${o.so()}</p>` : ''}<div class="qs-list qs-gon">${o.tao ? '<button type="button" class="qs-item" data-tao><span>Tạo mới</span></button>' : ''}${o.muc.map(([h, t]) => `<a class="qs-item" href="${h}"><span>${t}</span></a>`).join('')}${kieu.map((b, i) => `<button type="button" class="qs-item${b.getAttribute('aria-pressed') === 'true' ? ' on' : ''}" data-kieu="${i}"><span>Xem dạng ${esc((b.getAttribute('aria-label') || b.title || '').toLowerCase())}</span></button>`).join('')}<button type="button" class="qs-item" data-xuat><span>Xuất Excel</span></button></div>`,
           onOpen: f => {
+            $('[data-tao]', f)?.addEventListener('click', () => { $('#modal').innerHTML = ''; o.tao(); });
             $$('a.qs-item', f).forEach(a => a.addEventListener('click', () => { $('#modal').innerHTML = ''; }));
             $$('[data-kieu]', f).forEach(b => { b.onclick = () => { $('#modal').innerHTML = ''; kieu[+b.dataset.kieu].click(); }; });
             $('[data-xuat]', f).onclick = () => { $('#modal').innerHTML = ''; $('[data-xls]', top)?.click(); };
@@ -209,8 +210,12 @@
     const gd = new Set(chot.map(khoa)).size;
     const dt = sum(chot, o => Number(o.total || 0) - Number(o.shipping_fee || 0));
     const von = sum(chot.flatMap(o => o.items || []), i => Number(i.qty || 0) * Number(i.unit_cost ?? S.products.find(p => p.id === i.product_id)?.cost ?? 0));
-    const ln = dt - von - sum(chot, o => Number(o.vat_amount || 0));
-    return { tn: tn.size, gd, tl: tn.size ? gd / tn.size * 100 : 0, gt: chot.length ? dt / chot.length : 0, ts: gd ? chot.length / gd : 0, dt, tln: dt ? ln / dt * 100 : 0, ln };
+    // GY_1226_831: doanh số trước VAT 10%, rồi trừ giá vốn và chi phí. Chi phí chưa tách theo công ty, người bán
+    const truocVat = sum(chot, o => { const g = Number(o.total || 0) - Number(o.shipping_fee || 0), vat = Number(o.vat_amount || 0); return vat > 0 ? g - vat : g / 1.1; });
+    const lnTruoc = truocVat - von;
+    const cp = dv || nguoi ? 0 : sum((S.payments || []).filter(p => D.isExpense(p) && trong(p.pay_date)), p => Number(p.amount));
+    const ln = lnTruoc - cp;
+    return { tn: tn.size, gd, tl: tn.size ? gd / tn.size * 100 : 0, gt: chot.length ? dt / chot.length : 0, ts: gd ? chot.length / gd : 0, dt, tln: dt ? ln / dt * 100 : 0, ln, truocVat, von, lnTruoc, cp };
   };
   const le = x => (Math.round(x * 10) / 10).toLocaleString('vi-VN');
   const O = [
@@ -221,44 +226,61 @@
     { k: 'ts', t: 'Số lần mua trung bình', f: x => le(x) + ' lần', bay: 1, gt: 'Số đơn chia số khách giao dịch' },
     { k: 'dt', t: 'Doanh thu', f: x => D.short(x), gt: 'Đơn đã chốt, không tính ship' },
     { k: 'tln', t: 'Tỷ lệ lợi nhuận', f: x => le(x) + '%', bay: 1, lai: 1, gt: 'Lãi gộp chia doanh thu' },
-    { k: 'ln', t: 'Lợi nhuận', f: x => D.short(x), lai: 1, gt: 'Doanh thu trừ giá vốn và thuế' }
+    { k: 'ln', t: 'Lợi nhuận', f: x => D.short(x), lai: 1, gt: 'Lợi nhuận trước chi phí trừ chi phí hoạt động' }
   ];
   const chiSo = m => Object.fromEntries(['tn', 'tl', 'gt', 'ts', 'tln'].map(k => [k, Number(m?.[k]) || 0]));
   const suyRa = m => { const gd = m.tn && m.tl ? m.tn * m.tl / 100 : 0, dt = gd * (m.gt || 0) * (m.ts || 0); return { ...m, gd: Math.round(gd), dt, ln: dt * (m.tln || 0) / 100 }; };
+  // Bản 1.1.86 (GY_1226_831..837): một phễu chọn kỳ, ba thẻ màu có gợi ý chiến lược, form lập kế hoạch kèm việc sẽ làm
+  const THE = [
+    { kq: 2, tin: [0, 1], v: 'kh', mau: '#3354d6', ct: s => `${s(0)} khách tiềm năng × ${s(1)} chuyển đổi`, cl: ['Lọc khách chưa mua hơn 30 ngày, gọi lại ngay trong tuần', 'Lên tuyến viếng thăm, mỗi ngày thêm 1 đến 2 điểm bán mới', 'Khách đã báo giá mà chưa chốt: hẹn ngày chốt cụ thể'] },
+    { kq: 5, tin: [3, 4], v: 'dt', mau: '#5b3fd9', ct: s => `${s(2)} khách × ${s(3)} mỗi đơn × ${s(4)}`, cl: ['Chào theo bộ: máy, pin, sạc, phụ kiện để tăng giá trị đơn', 'Đặt mức đơn để được chiết khấu hoặc quà theo chương trình', 'Hẹn lịch nhập lại theo sức bán của từng khách'] },
+    { kq: 7, tin: [6], v: 'ln', mau: '#1f7a3f', ct: s => `${s(5)} doanh thu × ${s(6)} lợi nhuận`, cl: ['Giữ chiết khấu trong khung, vượt khung phải xin duyệt', 'Đẩy nhóm hàng có lãi cao, hạn chế bán phá giá', 'Gộp chuyến giao hàng, thu tiền đúng hạn để giảm chi phí'] }
+  ];
   async function donBayPage(v) {
     D.nav = 'ke-hoach-don-bay';
     const st = D.filter('don-bay', { ky: 'thang', lech: 0, dv: '' });
     const mgr = D.isMgr(), lai = D.canSeeMargin(), nguoi = mgr ? '' : S.me.id;
     const k = khung(st.ky, st.lech), act = D.donBay(k.a, k.b, st.dv, nguoi);
     const luu = mgr ? await D.Store.donBayList().catch(() => null) : [];
+    const coViec = mgr && (await D.Store.hasCol?.('ke_hoach_don_bay', 'viec').catch(() => false));
     if (!location.hash.startsWith('#/ke-hoach-don-bay')) return;
-    const row = (luu || []).slice().sort((x, y) => Number(!!y.is_trial) - Number(!!x.is_trial)).find(r => r.ky === st.ky && String(r.tu_ngay).slice(0, 10) === k.a && (r.don_vi || '') === st.dv);
+    const tim = (ky, a, dv) => (luu || []).slice().sort((x, y) => Number(!!y.is_trial) - Number(!!x.is_trial)).find(r => r.ky === ky && String(r.tu_ngay).slice(0, 10) === a && (r.don_vi || '') === dv);
+    const row = tim(st.ky, k.a, st.dv);
     const mt = row ? suyRa(chiSo(row.muc_tieu)) : null;
-    const seg = (ten, ds, val) => `<div class="seg" role="group" aria-label="${ten}">${ds.map(([x, t]) => `<button type="button" data-${ten === 'Công ty' ? 'dv' : 'ky'}="${x}" aria-pressed="${val === x}">${t}</button>`).join('')}</div>`;
     const pt = i => { const x = O[i], m = mgr && mt ? mt[x.k] : 0; return m ? Math.round(act[x.k] / m * 100) : null; };
     const mau = p => (p >= 100 ? 'ok' : p < 70 ? 'bad' : 'vua');
     const an = i => O[i].lai && !lai;
     const so = i => (an(i) ? 'Ẩn' : O[i].f(act[O[i].k]));
     const dich = i => (mgr && mt && mt[O[i].k] && !an(i) ? `<small>Mục tiêu ${O[i].f(mt[O[i].k])} · <em class="${mau(pt(i))}">${pt(i)}%</em></small>` : '');
     const dong = i => `<div class="db-r"><span>${O[i].t}</span><b class="num">${so(i)}</b>${dich(i)}</div>`;
-    const the = (kq, tin, cong) => `<section class="card db-the"><header><span>${O[kq].t}</span><b class="num">${so(kq)}</b>${dich(kq)}</header>
-      ${mgr && mt && mt[O[kq].k] && !an(kq) ? `<div class="db-thanh"><i class="${mau(pt(kq))}" style="width:${Math.min(100, pt(kq))}%"></i></div>` : ''}
-      <p class="db-ct">${cong}</p>${tin.map(dong).join('')}</section>`;
+    const tien = x => (lai ? D.money(Math.round(x)) : 'Ẩn');
+    const boc = () => `<div class="db-boc">${[['Doanh thu', D.money(Math.round(act.dt))], ['Doanh số trước VAT 10%', D.money(Math.round(act.truocVat))], ['Trừ giá vốn', tien(act.von)], ['Lợi nhuận trước chi phí', tien(act.lnTruoc)],
+      ...(st.dv || nguoi ? [] : [['Trừ chi phí hoạt động', tien(act.cp)]]), ['Lợi nhuận', tien(act.ln)]].map(([t, x]) => `<div><span>${t}</span><b class="num">${x}</b></div>`).join('')}${st.dv ? '<p class="small muted">Chi phí chưa tách theo công ty nên chưa trừ khi lọc TK hoặc TPT.</p>' : ''}</div>`;
+    const the = t => { const viec = String(row?.viec?.[t.v] || '').trim();
+      return `<section class="card db-the" style="--m:${t.mau}"><header><span>${O[t.kq].t}</span><b class="num">${so(t.kq)}</b></header><div class="db-than">${dich(t.kq)}
+      ${mgr && mt && mt[O[t.kq].k] && !an(t.kq) ? `<div class="db-thanh"><i class="${mau(pt(t.kq))}" style="width:${Math.min(100, pt(t.kq))}%"></i></div>` : ''}
+      <p class="db-ct">${t.ct(so)}</p>${t.tin.map(dong).join('')}${t.v === 'ln' ? boc() : ''}
+      ${viec ? `<div class="db-viec"><b>Việc sẽ làm</b><p>${esc(viec)}</p></div>` : ''}
+      <details class="db-cl"><summary>Chiến lược cho đòn bẩy</summary><ul>${t.cl.map(x => `<li>${x}</li>`).join('')}</ul></details></div></section>`; };
     const kyTruoc = [0, -1, -2, -3, -4, -5].map(i => { const q = khung(st.ky, st.lech + i); return { ten: q.ten, ...D.donBay(q.a, q.b, st.dv, nguoi) }; });
     const cot = O.filter(x => lai || !x.lai);
+    const tenDv = (D.DV_XEM.find(([x]) => x === st.dv) || [])[1] || 'Tất cả';
     v.innerHTML = `<div class="page-head db-dau"><div><h1>Kế hoạch hành động</h1>${mgr ? '' : '<p class="sub">Tính trên khách và đơn của bạn.</p>'}</div>
-        <div class="acts">${mgr ? '<button type="button" class="btn primary" data-mt>Đặt mục tiêu</button>' : ''}<button type="button" class="btn" data-xuat>Xuất Excel</button></div></div>
-      <div class="db-bar">${seg('Kỳ', Object.entries(KY), st.ky)}${seg('Công ty', D.DV_XEM, st.dv)}
-        <div class="db-ky"><button type="button" class="btn sm" data-lech="-1" aria-label="Kỳ trước">‹</button><b>${k.ten}</b><button type="button" class="btn sm" data-lech="1" aria-label="Kỳ sau">›</button></div></div>
-      ${the(2, [0, 1], `${so(0)} khách tiềm năng × ${so(1)} chuyển đổi`)}
-      ${the(5, [3, 4], `${so(2)} khách × ${so(3)} mỗi đơn × ${so(4)}`)}
-      ${the(7, [6], `${so(5)} doanh thu × ${so(6)} lợi nhuận`)}
-      <details class="card db-gt"><summary>Cách tính</summary>${O.filter(x => lai || !x.lai).map(x => `<p><b>${x.t}</b> ${x.gt}</p>`).join('')}</details>
+        <div class="acts">${mgr ? '<button type="button" class="btn primary" data-mt>Lập kế hoạch</button>' : ''}<button type="button" class="btn" data-xuat>Xuất Excel</button></div></div>
+      <button type="button" class="db-loc" data-loc aria-label="Chọn kỳ và công ty"><span><b>${k.ten}</b><small>${esc(st.dv ? 'Công ty ' + tenDv : 'Cả hai công ty')}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7.500V18l-4 2v-7.500z"/></svg></button>
+      ${THE.map(the).join('')}
+      <details class="card db-gt"><summary>Cách tính</summary>${O.filter(x => lai || !x.lai).map(x => `<p><b>${x.t}</b> ${x.gt}</p>`).join('')}
+        <p><b>Doanh số trước VAT 10%</b> Đơn có ghi tiền VAT thì trừ đúng số đó, đơn không ghi thì lấy doanh thu chia 1,1</p><p><b>Lợi nhuận trước chi phí</b> Doanh số trước VAT trừ giá vốn</p><p><b>Chi phí hoạt động</b> Các phiếu chi thuộc nhóm chi phí trong kỳ</p></details>
       <details class="card db-bc"><summary>Các kỳ gần đây</summary><div class="db-cuon"><table class="lines"><thead><tr><th>Kỳ</th>${cot.map(x => `<th class="r">${x.t}</th>`).join('')}</tr></thead>
         <tbody>${kyTruoc.map(r => `<tr><td>${r.ten}</td>${cot.map(x => `<td class="r num">${x.f(r[x.k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
-    $$('[data-ky]', v).forEach(b => { b.onclick = () => { st.ky = b.dataset.ky; st.lech = 0; donBayPage(v); }; });
-    $$('[data-dv]', v).forEach(b => { b.onclick = () => { st.dv = b.dataset.dv; donBayPage(v); }; });
-    $$('[data-lech]', v).forEach(b => { b.onclick = () => { st.lech += Number(b.dataset.lech); donBayPage(v); }; });
+    const chon = (n, l, o, cur) => `<label class="field"><span>${l}</span><select name="${n}">${o.map(([x, t]) => `<option value="${x}" ${String(x) === String(cur) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+    const cacKy = (ky, tu, den) => Array.from({ length: den - tu + 1 }, (_, i) => den - i).map(l => [l, khung(ky, l).ten]);
+    const dvXem = D.DV_XEM.map(([x, t]) => [x, x ? t : 'Cả hai công ty']);
+    $('[data-loc]', v).onclick = () => D.sheet({
+      title: 'Bộ lọc', submit: 'Xem', body: `<div class="form-grid">${chon('ky', 'Kỳ', Object.entries(KY), st.ky)}${chon('lech', 'Thời gian', cacKy(st.ky, -11, 1), st.lech)}${chon('dv', 'Công ty', dvXem, st.dv)}</div>`,
+      onOpen: f => f.ky.addEventListener('change', () => { f.lech.innerHTML = cacKy(f.ky.value, -11, 1).map(([x, t]) => `<option value="${x}" ${x === 0 ? 'selected' : ''}>${t}</option>`).join(''); }),
+      onSubmit: f => { Object.assign(st, { ky: f.ky.value, lech: Number(f.lech.value), dv: f.dv.value }); donBayPage(v); return true; }
+    });
     $('[data-xuat]', v).onclick = async () => {
       try { await D.loadXLSX(); } catch (e) { return D.toast(e.message, 'bad'); }
       const ws = window.XLSX.utils.json_to_sheet(kyTruoc.map(r => Object.fromEntries([['Kỳ', r.ten], ...cot.map(x => [x.t, Math.round(r[x.k] * 10) / 10])])));
@@ -268,21 +290,38 @@
     const nut = $('[data-mt]', v);
     if (nut) nut.onclick = () => {
       if (luu === null) return D.toast('Máy chủ chưa cập nhật (SQL 42), chưa lưu được mục tiêu', 'bad');
-      const cu = chiSo(row?.muc_tieu);
+      const NHOM = [['kh', 'Khách giao dịch', ['tn', 'tl']], ['dt', 'Doanh thu', ['gt', 'ts']], ['ln', 'Lợi nhuận', ['tln']]];
+      const o = key => O.find(x => x.k === key);
+      const oNhap = key => (o(key).lai && !lai ? '' : `<label class="field"><span>${o(key).t}${key === 'tl' || key === 'tln' ? ' (%)' : key === 'gt' ? ' (đ)' : ''}</span><input name="${key}" ${key === 'gt' ? 'class="money"' : ''} inputmode="decimal"></label>`);
       D.sheet({
-        title: 'Mục tiêu ' + k.ten.toLowerCase(), sub: 'Nhập 5 đòn bẩy, app tự nhân ra KH giao dịch, doanh thu, lợi nhuận.' + (st.dv ? ' CTY ' + st.dv : ' Cả hai công ty'),
-        body: `<div class="form-grid">${O.filter(x => x.bay && (lai || !x.lai)).map(x => `<label class="field"><span>${x.t}${x.k === 'tl' || x.k === 'tln' ? ' (%)' : x.k === 'gt' ? ' (đ)' : ''}</span><input name="${x.k}" ${x.k === 'gt' ? 'class="money"' : ''} inputmode="decimal" value="${x.k === 'gt' ? D.fmtMoneyInput(cu.gt) : cu[x.k] ? String(cu[x.k]).replace('.', ',') : ''}"></label>`).join('')}</div><p class="small muted" id="db-xem" aria-live="polite"></p>`,
+        title: 'Lập kế hoạch', sub: 'Chọn kỳ, nhập đòn bẩy, app tự nhân ra 3 chỉ số.', submit: 'Lưu kế hoạch',
+        body: `<div class="form-grid">${chon('ky', 'Kế hoạch theo', Object.entries(KY), st.ky)}${chon('lech', 'Thời gian', cacKy(st.ky, -3, 3), st.lech)}${chon('dv', 'Công ty', dvXem, st.dv)}</div>
+          ${NHOM.map(([nv, ten, ks], i) => `<fieldset class="db-nhom" style="--m:${THE[i].mau}"><legend>${ten}</legend><div class="form-grid">${ks.map(oNhap).join('')}
+            ${coViec ? `<label class="field wide"><span>Việc sẽ làm</span><textarea name="viec_${nv}" rows="3" maxlength="1000" placeholder="${esc(THE[i].cl.slice(0, 2).join('. '))}"></textarea></label>` : ''}</div></fieldset>`).join('')}
+          ${coViec ? '' : '<p class="small muted">Ô Việc sẽ làm mở sau khi máy chủ cập nhật.</p>'}<p class="small muted" id="db-xem" aria-live="polite"></p>`,
         onOpen: f => {
+          let cu = chiSo(null);
           const doc = () => Object.fromEntries(O.filter(x => x.bay).map(x => [x.k, f[x.k] ? (x.k === 'gt' ? D.parseMoney(f[x.k].value) : D.parseQty(f[x.k].value) || 0) : cu[x.k] || 0]));
           const xem = () => { const r = suyRa(doc()); $('#db-xem', f).textContent = `Ra: ${num(r.gd)} khách giao dịch, doanh thu ${D.short(r.dt)}${lai ? ', lợi nhuận ' + D.short(r.ln) : ''}.`; };
-          f.addEventListener('input', xem); D.moneyBlur(f); xem();
+          const nap = () => {
+            const dong = tim(f.ky.value, khung(f.ky.value, Number(f.lech.value)).a, f.dv.value);
+            cu = chiSo(dong?.muc_tieu);
+            O.filter(x => x.bay && f[x.k]).forEach(x => { f[x.k].value = x.k === 'gt' ? D.fmtMoneyInput(cu.gt) : cu[x.k] ? String(cu[x.k]).replace('.', ',') : ''; });
+            if (coViec) NHOM.forEach(([nv]) => { f['viec_' + nv].value = String(dong?.viec?.[nv] || ''); });
+            xem();
+          };
+          f.ky.addEventListener('change', () => { f.lech.innerHTML = cacKy(f.ky.value, -3, 3).map(([x, t]) => `<option value="${x}" ${x === 0 ? 'selected' : ''}>${t}</option>`).join(''); nap(); });
+          f.lech.addEventListener('change', nap); f.dv.addEventListener('change', nap);
+          f.addEventListener('input', xem); D.moneyBlur(f); nap();
           f._doc = doc;
         },
         onSubmit: async f => {
           const m = f._doc();
           if (m.tl > 100 || m.tln > 100) { D.toast('Tỷ lệ không quá 100%', 'bad'); return false; }
-          const ok = await D.attempt(() => D.Store.donBaySave({ ky: st.ky, tu_ngay: k.a, don_vi: st.dv, muc_tieu: m }), 'Đã lưu mục tiêu');
-          if (ok) donBayPage(v);
+          const moi = { ky: f.ky.value, lech: Number(f.lech.value), dv: f.dv.value };
+          const viec = coViec ? Object.fromEntries(NHOM.map(([nv]) => [nv, f['viec_' + nv].value.trim()])) : null;
+          const ok = await D.attempt(() => D.Store.donBaySave({ ky: moi.ky, tu_ngay: khung(moi.ky, moi.lech).a, don_vi: moi.dv, muc_tieu: m, ...(viec ? { viec } : {}) }), 'Đã lưu kế hoạch');
+          if (ok) { Object.assign(st, moi); donBayPage(v); }
           return ok;
         }
       });

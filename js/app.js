@@ -520,4 +520,19 @@
 
   Object.assign(D, { route, shell, viewLogin, enter });
   document.addEventListener('DOMContentLoaded', boot);
+  // Điện thoại: không cho kéo quá đầu hay quá cuối trang, để đầu trang và thanh dưới đứng yên (GY_1226_793, 819, 822).
+  // Vùng cuộn riêng bên trong còn cuộn được, và vuốt ngang, thì để nguyên.
+  let x0 = 0, y0 = 0;
+  addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  addEventListener('touchmove', e => {
+    if (e.touches.length !== 1 || !e.cancelable || !matchMedia('(max-width:899px)').matches) return;
+    const dx = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+    if (!dy || Math.abs(dx) > Math.abs(dy)) return;
+    const het = el => (dy > 0 ? el.scrollTop <= 0 : el.scrollTop + el.clientHeight >= el.scrollHeight - 1);
+    for (let el = e.target; el instanceof Element && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+      if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)) { if (het(el)) e.preventDefault(); return; }
+    }
+    if (het(document.scrollingElement)) e.preventDefault();
+  }, { passive: false });
 })();

@@ -341,7 +341,7 @@
         <div class="actbar${thu ? ' order-actions' : ''}">
           ${canEdit && next && !(thu && o.status === 'moi') ? `<button class="btn primary" data-to="${next[0]}">${next[1]}</button>` : ''}
           ${thu ? `${actionGroup('Xác nhận đơn', recordingActions, true)}
-            ${actionGroup('Trạng thái', [['Đơn nháp', draftActions], ['Chứng từ', '<button type="button" class="btn" id="zalo">Copy Zalo</button><button type="button" class="btn" id="print">In đơn</button><button type="button" class="btn" id="pdf">Xuất file PDF</button>'], ['Quản lý đơn', refundAction + lifecycleActions + deleteAction]].map(([t, x]) => (x.trim() ? `<span class="act-h">${t}</span>${x}` : '')).join(''))}
+            ${actionGroup('Trạng thái', [['Đơn nháp', draftActions], ['Chứng từ', '<button type="button" class="btn" id="zalo">Copy Zalo</button><button type="button" class="btn" id="print">In đơn</button><button type="button" class="btn" id="pdf">Xuất file PDF</button>'], ['Quản lý đơn', refundAction + lifecycleActions]].map(([t, x]) => (x.trim() ? `<span class="act-h">${t}</span>${x}` : '')).join(''))}
             ${['dang_giao', 'hoan_tat'].includes(o.status) ? actionGroup('Sau bán', `${mgr && !lockedDoc ? '<button class="btn" id="ret">Khách trả hàng</button>' : ''}<a class="btn" href="#/bao-hanh/moi?don=${o.id}">Bảo hành</a>`) : ''}` : `${collectAction}${refundAction}${lifecycleActions}${printAction}${deleteAction}`}
         </div>
         <div class="statusbar">${o.status === 'huy' ? `<span class="cur cancel">Đã huỷ${live.lost_reason ? ' · ' + esc(D.LOST[live.lost_reason] || '') : ''}</span>` : thu
@@ -369,7 +369,7 @@
           </div>` : ''}
           <fieldset class="fs"><legend>${thu ? 'Khách hàng và đơn hàng' : 'Nhà cung cấp và đơn mua'}</legend>
             <label class="frow"><span>${cfg.partnerLabel}</span><span class="fval"><input name="partner_name" value="${esc(o.partner_name)}" placeholder="Gõ tên hoặc số điện thoại" ${dis}></span></label>
-            ${thu && D.coDonVi() ? '<div class="frow"><span>Đơn vị</span><span class="fval ro-val" id="don-vi" aria-live="polite"></span></div>' : ''}
+            ${thu && D.coDonVi() ? '<div class="frow frow-dv"><span>Đơn vị</span><span class="fval ro-val" id="don-vi" aria-live="polite"></span></div>' : ''}
             <label class="frow"><span>Điện thoại</span><span class="fval"><input name="phone" type="tel" inputmode="tel" value="${esc(o.phone)}" ${dis}></span></label>
             <details class="fs-more"><summary>Thông tin thêm <span class="small">${thu ? 'Ngày đơn, kho, người bán' : 'Địa chỉ, ngày đặt, kho, dự kiến nhận'}</span></summary>
             ${thu ? '' : `<label class="frow"><span>Địa chỉ</span><span class="fval"><input name="address" value="${esc(o.address)}" ${dis}></span></label>`}
@@ -608,7 +608,7 @@
       const chon = f.location_id ? Number(f.location_id.value) || null : pick || isNew ? kho?.id : o.location_id || kho?.id;
       el.innerHTML = !partnerId ? '<span class="muted">Chọn khách trước</span>'
         : !dv ? `<span class="muted">Khách chưa có đơn vị.</span>${c ? ` <a href="#/khach-hang/${c.id}">Mở hồ sơ khách</a>` : ''}`
-          : `<b>${esc(dv)}</b> <span class="small">${chon ? `trừ ${esc(D.locFull(chon))}` : `chưa khai báo kho ${esc(dv)}, đang trừ kho mặc định`}</span>`;
+          : `<b>${esc(dv)}</b> <span class="${chon ? 'small' : 'dv-thieu'}">${chon ? `trừ ${esc(D.locFull(chon))}` : `chưa khai báo kho ${esc(dv)}, đang trừ kho mặc định`}</span>`;
     }
     if (f.location_id) f.location_id.addEventListener('change', () => showDonVi());
     showDonVi();

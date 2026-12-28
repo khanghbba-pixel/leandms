@@ -143,6 +143,13 @@
       pivotRow: 'date:thang', pivotCol: 'reason', pivotMeasure: 'qty',
       init: st => { if (params.get('st')) st.filters = ['st:' + params.get('st')]; }
     });
+    // GY_1226_856, 857: đầu danh sách gọn, lọc bằng phễu
+    D.lvDau?.(v, {
+      key: 'pk-' + type, ten: 'phiếu', tieuDe: typeName(type), tim: 'Tìm kiếm', quet: true,
+      xem: [['', 'Tất cả phiếu ' + (type === 'nhap' ? 'nhập' : 'xuất')], ['st:cho', 'Phiếu chờ xử lý'], ['st:hoan_tat', 'Phiếu hoàn tất'], ['late', 'Phiếu trễ hẹn'], ['st:huy', 'Phiếu đã huỷ']],
+      sap: [['', 'Ngày mới trước'], ['date:asc', 'Ngày cũ trước'], ['qty:desc', 'Số lượng nhiều trước'], ['partner:asc', 'Đối tác A đến Z']],
+      muc: [[`#/kho/phieu/moi?type=${type}`, 'Tạo phiếu'], ['#/kho', 'Tổng quan kho']]
+    });
   }
 
   // ================= Chi tiết phiếu =================

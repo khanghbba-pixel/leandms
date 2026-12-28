@@ -166,6 +166,16 @@
       <p class="pr-words">Nếu có sai lệch, đề nghị ${o.cus ? 'Quý khách' : 'Quý công ty'} báo lại trong 7 ngày kể từ ngày nhận biên bản. Quá hạn trên, hai bên coi như đã xác nhận số liệu.</p>
       <div class="pr-sign">${['ĐẠI DIỆN BÊN A', 'ĐẠI DIỆN BÊN B'].map(n => `<div><b>${n}</b><span>(Ký, ghi rõ họ tên, đóng dấu)</span></div>`).join('')}</div>${foot()}`;
   };
+  // Đầu toa theo công ty. Địa chỉ, điện thoại, mã số thuế chỉ lấy từ "Thông tin công ty" trong Cài đặt và chỉ in khi đúng công ty:
+  // tên trong Cài đặt ghi Trường Phú Thành thì thuộc TPT, còn lại thuộc TK (công ty gốc). Không đúng công ty thì chỉ in tên công ty
+  const toaHead = (dv, period) => {
+    const c = D.company(), ten = String(S.settings?.company?.name || '').normalize('NFC'), thuong = x => x.toLocaleLowerCase('vi');
+    const dung = (dv === 'TPT') === thuong(ten).includes(thuong(D.DON_VI.TPT));
+    const dong = dung ? [thuong(ten) === thuong(D.DON_VI[dv]) ? '' : ten, c.address, [c.phone && 'Điện thoại: ' + c.phone, c.tax && 'Mã số thuế: ' + c.tax].filter(Boolean).join(' · ')].filter(Boolean) : [];
+    return `<header class="pr-dv"><div class="pr-dv-co"><b>${esc(D.DON_VI[dv])}</b>${dong.map(x => `<span>${esc(x)}</span>`).join('')}</div>
+      <div class="pr-dv-t"><h1>TOA HÀNG</h1><b>${esc(period)}</b></div></header>`;
+  };
+
   // Bản 1.1.12 (GY-1226-023): Toa hàng: mọi đơn bán trong kỳ (chọn 1 ngày là toa hàng ngày), mỗi đơn kê từng dòng hàng,
   // cuối toa: tiền hàng trong kỳ, nợ cũ trước kỳ, đã thu trong kỳ, còn phải thu. o: { partner, period, open, docs: [đơn], paid, close }
   D.toaHtml = o => {
@@ -178,24 +188,25 @@
     const goods = o.docs.reduce((s, d) => s + Number(d.total), 0);
     // 1.1.18 (GY-1226-034): NVBH không ghi trong từng đơn của toa, gom 1 dòng. 1.1.22 (GY-1226-039): đổi thành "Phụ trách", chữ nhỏ mờ; tiêu đề TOA HÀNG canh giữa
     const shipTo = p.chanh_name ? `Qua chành ${p.chanh_name}${p.chanh_address ? ' · ' + p.chanh_address : ''}` : (p.ship_address || p.address || '');
-    const pxOf = d => (S.pickings || []).filter(x => (x.src_id === d.id && x.src_type === 'order' || x.doc_id === d.id) && x.type === 'xuat' && x.status !== 'huy').map(x => x.code).join(', ');
     let n = 0;
     const body = o.docs.map(d => {
       const its = (d.items || []).slice().sort((a, b) => (a.line_no || 0) - (b.line_no || 0));
       const extra = [Number(d.discount) ? ['Chiết khấu đơn', -Number(d.discount)] : null, Number(d.shipping_fee) ? ['Phí vận chuyển', Number(d.shipping_fee)] : null, Number(d.vat_amount) ? ['Thuế GTGT', Number(d.vat_amount)] : null].filter(Boolean);
-      const px = pxOf(d);
-      return `<tr class="pr-sumrow"><td colspan="2" class="pr-cs"></td><td colspan="4"><b>${esc(d.code)}</b> · ${fmtDate(d.order_date)}${px ? ` · ${esc(px)}` : ''}<span class="pr-ky" data-ky="${Number(d.id) || 0}"></span></td><td class="r"><b>${num(d.total)}</b></td></tr>`
+      return `<tr class="pr-sumrow"><td colspan="2" class="pr-cs"></td><td colspan="4"><b>${esc(d.code)}</b> · ${fmtDate(d.order_date)}<span class="pr-ky" data-ky="${Number(d.id) || 0}"></span></td><td class="r"><b>${num(d.total)}</b></td></tr>`
         + its.map(i => `<tr><td class="c">${++n}</td><td>${esc(skuOf(i.product_id))}</td><td><span class="pr-pname">${esc(i.product_name)}</span>${i.note ? `<small class="pr-dn">${esc(i.note)}</small>` : ''}</td><td class="c">${esc(i.unit || '')}</td><td class="r">${num(i.qty)}</td><td class="r">${num(Math.round(D.lineAmt(i) / (Number(i.qty) || 1)))}</td><td class="r">${num(D.lineAmt(i))}</td></tr>`).join('')
         + extra.map(([k, v]) => `<tr class="pr-x"><td colspan="2" class="pr-cs"></td><td colspan="4">${esc(k)}</td><td class="r">${num(v)}</td></tr>`).join('');
     }).join('');
-    return `<div class="pr-toa-wrap">${head()}
-      <div class="pr-toa-h"><h1>TOA HÀNG</h1><b>${esc(o.period)}</b></div>
+    // Bản 1.1.86 (GY_1226_865): 2 mẫu toa theo công ty của khách (TK, TPT). Máy chủ chưa có cột đơn vị thì giữ mẫu cũ
+    const dv = D.coDonVi?.() ? D.dvOf({ don_vi: p.don_vi || o.docs?.[0]?.don_vi }) : '';
+    const mau = D.DON_VI?.[dv] ? dv : '';
+    return `<div class="pr-toa-wrap"${mau ? ` data-dv="${mau}"` : ''}>${mau ? toaHead(mau, o.period) : `${head()}
+      <div class="pr-toa-h"><h1>TOA HÀNG</h1><b>${esc(o.period)}</b></div>`}
       <div class="pr-top"><div class="pr-party"><span>Khách hàng: <b>${esc(p.name || '')}</b></span><span>Địa chỉ: ${esc(pAddr || '............')}</span><span>SĐT liên hệ: ${esc(pPhone || '............')}</span><span>Đại diện: ${esc(p.contact_name || p.ship_contact || p.bill_name || '............')}</span></div></div>
       ${shipTo ? `<p class="pr-pt">Điểm giao, nhận hàng: ${esc(shipTo)}</p>` : ''}
       <table class="pr-tbl pr-toa"><thead><tr><th class="c">STT</th><th>Mã hàng</th><th>Tên hàng</th><th class="c">ĐVT</th><th class="r">SL</th><th class="r">Giá bán sau CK</th><th class="r">Thành tiền</th></tr></thead>
         <tbody>${body || '<tr><td colspan="7">Không có đơn bán trong kỳ.</td></tr>'}</tbody></table>
       <div class="pr-bot pr-toa-bot">
-        <div class="pr-tot">${tot('Tiền hàng trong kỳ', goods)}${tot('Nợ cũ trước kỳ', o.open)}${tot('Cộng', goods + o.open)}${o.paid ? tot('Đã thu trong kỳ', -o.paid) : ''}${tot(o.close >= 0 ? 'Tổng nợ' : 'Khách trả trước', Math.abs(o.close), o.close >= 0 ? 'sum red' : 'sum')}</div></div>
+        <div class="pr-tot">${tot('Tiền hàng trong kỳ', goods)}${tot('Nợ cũ trước kỳ', o.open)}${tot('Cộng', goods + o.open)}${o.paid ? tot('Đã thu trong kỳ', -o.paid) : ''}${tot(o.close >= 0 ? 'Tổng nợ' : 'Dư', Math.abs(o.close), o.close >= 0 ? 'sum red' : 'sum')}</div></div>
       <p class="pr-words">Bằng chữ: <i>${esc(D.moneyWords(Math.abs(o.close)))}</i></p>
       ${signs(['Khách hàng', 'Người lập'])}<div class="pr-pg"></div></div>`;
   };
@@ -204,7 +215,7 @@
     const customer = S.customers.find(x => x.id === order.partner_id) || {};
     const paid = D.calc.docPaid('order', order.id);
     const toa = {
-      partner: { ...customer, name: order.partner_name || customer.name, phone: order.phone || customer.phone || customer.contact_phone, address: order.address || fullAddr(customer), ship_address: order.address || customer.ship_address },
+      partner: { ...customer, don_vi: order.don_vi || customer.don_vi, name: order.partner_name || customer.name, phone: order.phone || customer.phone || customer.contact_phone, address: order.address || fullAddr(customer), ship_address: order.address || customer.ship_address },
       period: `Ngày ${fmtDate(order.order_date)}`, open: 0, docs: [order], paid, close: Number(order.total) - paid, single: true
     };
     const html = D.toaHtml(toa);

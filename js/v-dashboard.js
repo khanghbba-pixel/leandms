@@ -355,12 +355,16 @@
   // ---------- Tài chính ----------
   function finance(c) {
     if (!D.canSeeMargin()) return `<div class="card">${D.empty('Chỉ tài khoản được cấp quyền Xem lợi nhuận mới xem được mục này', 'Thu chi xem ở Kế toán > Báo cáo dòng tiền.')}</div>`;
-    const data = { orders: S.orders, moves: S.moves, payments: S.payments, commissions: S.commissions };
+    // GY_1226_858: xem riêng TK hoặc TPT. Chi phí, hao hụt dùng chung hai công ty nên chỉ tính ở Tất cả
+    const dv = D.filter('tc-dv', { dv: '' }).dv;
+    const data = { orders: dv ? S.orders.filter(o => D.dvOf(o) === dv) : S.orders, moves: S.moves, payments: S.payments, commissions: S.commissions };
     const p = D.pnlOf(data, c.from, c.to);
+    const chonDv = `<div class="seg tc-dv" role="group" aria-label="Công ty">${[['', 'Tất cả'], ['TK', 'TK'], ['TPT', 'TPT']].map(([k, t]) => `<button type="button" data-tcdv="${k}" aria-pressed="${dv === k}">${t}</button>`).join('')}</div>`;
+    if (dv) return `${chonDv}<div class="kpis k6">${kpi('Doanh thu thuần', money(p.revenue), `${p.orders} đơn`)}${kpi('Giá vốn', money(p.cogs), D.pct(p.cogs, p.revenue) + ' doanh thu')}${kpi('Lãi gộp', money(p.gross), `biên ${D.pct(p.gross, p.revenue)}`, 'hero')}${kpi('Chi hoa hồng', money(p.commission), D.pct(p.commission, p.revenue) + ' doanh thu')}</div><p class="small muted">Chi phí hoạt động và hao hụt dùng chung hai công ty, xem ở mục Tất cả.</p>`;
     const t = new Date();
     const months = Array.from({ length: 12 }, (_, i) => { const d = new Date(t.getFullYear(), t.getMonth() - 11 + i, 1); const f = D.ymd(d), e = D.ymd(new Date(d.getFullYear(), d.getMonth() + 1, 0)); return { label: `T${d.getMonth() + 1}/${String(d.getFullYear()).slice(2)}`, r: D.pnlOf(data, f, e) }; }).filter(x => x.r.revenue || x.r.opex || x.r.net);
     const exp = Object.entries(p.expenses).map(([k, v]) => ({ name: D.CAT.chi[k] || k, value: v, sub: D.pct(v, p.opex), color: 'var(--series-2)' })).sort((a, b) => b.value - a.value);
-    return `<div class="kpis k6">
+    return `${chonDv}<div class="kpis k6">
         ${kpi('Doanh thu thuần', money(p.revenue), `${p.orders} đơn`)}
         ${kpi('Lãi gộp', money(p.gross), `biên ${D.pct(p.gross, p.revenue)}`)}
         ${kpi('Chi phí hoạt động', money(p.opex), D.pct(p.opex, p.revenue) + ' doanh thu')}
@@ -409,6 +413,7 @@
       <nav class="topics" aria-label="Chủ đề">${TOPICS.map(([k, x]) => `<a href="#/tong-quan/${k}" aria-current="${k === t ? 'page' : 'false'}">${x}</a>`).join('')}</nav>
       <div class="dash">${body}</div>`;
     if (pending) pending();
+    $$('[data-tcdv]', v).forEach(b => { b.onclick = () => { D.filter('tc-dv', { dv: '' }).dv = b.dataset.tcdv; dashboard(v, t); }; });
     $$('[data-p]', v).forEach(b => { b.onclick = () => { S.period = b.dataset.p; S.periodPicked = true; dashboard(v, t); }; });
     /* Bản 9.1: điện thoại chọn kỳ bằng ô thả xuống như Trang chủ */
     const dp = $('[data-dper]', v); if (dp) dp.onchange = () => { S.period = dp.value; S.periodPicked = true; dashboard(v, t); $('[data-dper]', v)?.focus(); };

@@ -28,7 +28,7 @@
           <div class="kpi hero"><div class="k">${cust ? 'Tổng phải thu' : 'Tổng phải trả'}</div><div class="v">${money(total)}</div><div class="d">${live.length} ${cust ? 'khách' : 'nhà cung cấp'} còn nợ</div></div>
           <div class="kpi ${overdue > 0 ? 'warnk' : ''}"><div class="k">Nợ ${D.agingLateTxt()}</div><div class="v">${money(overdue)}</div><div class="d">${D.pct(overdue, total)} tổng nợ</div></div>
           <div class="kpi"><div class="k">Nợ ${D.agingBadTxt()}</div><div class="v">${money(buckets[3])}</div><div class="d">${buckets[3] ? 'Nên nhắc nợ ngay' : 'Không có'}</div></div>
-          <div class="kpi"><div class="k">${cust ? 'Khách trả trước' : 'Đã ứng trước NCC'}</div><div class="v">${money(prepaid)}</div><div class="d">trừ vào đơn sau</div></div>
+          <div class="kpi"><div class="k">${cust ? 'Khách còn dư' : 'Đã ứng trước NCC'}</div><div class="v">${money(prepaid)}</div><div class="d">trừ vào đơn sau</div></div>
         </div>
         <div class="card"><h2>Tuổi nợ</h2>${D.chart.hbars(D.AGING.map((t, i) => ({ name: t, value: buckets[i], sub: D.pct(buckets[i], total), color: `var(--age-${i + 1})` })), { empty: 'Không còn công nợ' })}</div>`,
       rows: () => partners,
@@ -52,7 +52,7 @@
         { key: 'owe', group: 'Công nợ', label: 'Còn nợ', fn: p => R(p).balance > 0 },
         { key: 'over', group: 'Công nợ', get label() { return 'Nợ ' + D.agingLateTxt(); }, fn: p => D.agingLate(R(p)) > 0 },
         { key: 'o90', group: 'Công nợ', get label() { return 'Nợ ' + D.agingBadTxt(); }, fn: p => R(p).aging[3] > 0 },
-        { key: 'pre', group: 'Công nợ', label: cust ? 'Trả trước' : 'Đã ứng trước', fn: p => R(p).balance < 0 },
+        { key: 'pre', group: 'Công nợ', label: cust ? 'Dư' : 'Đã ứng trước', fn: p => R(p).balance < 0 },
         ...(cust ? [{ key: 'own:me', group: 'Phụ trách', label: 'Khách tôi phụ trách', fn: p => p.salesperson_id === S.me.id }, { key: 'own:none', group: 'Phụ trách', label: 'Chưa giao nhân viên', fn: p => !p.salesperson_id }] : [])
       ],
       groupBys: [...(cust ? [{ key: 'owner', label: 'Nhân viên phụ trách', get: p => D.ownerName(p) || 'Chưa giao' }] : []), { key: 'age', label: 'Tuổi nợ lâu nhất', get: ageOf }, { key: 'by', label: 'Người tạo', get: p => D.nameOf(p.created_by) }],
@@ -222,7 +222,7 @@
         <label class="field wide nf"><span>${thu ? 'Người nộp / nguồn thu' : 'Người nhận / đơn vị'} (không bắt buộc)</span><input name="pname" value="${esc(e && !kindOf(catInit) ? e.partner_name : '')}"></label>
         <label class="field"><span>Số tiền</span><input name="amount" class="money" inputmode="numeric" required value="${D.fmtMoneyInput(e ? e.amount : opts.amount)}"></label>
         <label class="field"><span>${thu ? 'Ngày lập phiếu thu' : 'Ngày lập phiếu chi'}</span><input name="pay_date" type="date" required value="${esc(e ? e.pay_date : D.today())}"></label>
-        <label class="field wide"><span>${thu ? 'Hình thức khách thanh toán' : 'Hình thức'}</span><select name="method">${!e && thu ? '<option value="">Chọn hình thức</option>' : ''}${Object.entries(D.METHOD).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
+        <label class="field wide"><span>${thu ? 'Hình thức khách thanh toán' : 'Hình thức'}</span><select name="method" class="chon-an">${!e ? `<option value="">Chọn: ${Object.values(D.METHOD).join(', ')}</option>` : ''}${Object.entries(D.METHOD).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
         <label class="field ck" hidden><span>Ngày khách chuyển</span><input name="transfer_date" type="date" value="${esc(e?.transfer_date || '')}"></label>
         <div class="field ckpf" hidden><span class="ckpf-l">Ảnh CK/UNC</span><label class="btn sm ck-up">${e?.proof_path ? 'Đổi ảnh' : 'Chọn ảnh'}<input type="file" name="proof" accept="image/*" hidden></label><img class="ck-th" alt="Ảnh chuyển khoản" hidden></div>
         <p class="wide small ck" hidden>Ngày khách chuyển: tối đa 1 ngày trước ngày lập phiếu. Ảnh lưu riêng tư, chỉ người trong đội xem.</p>
@@ -240,17 +240,19 @@
         form.querySelector('#prn')?.addEventListener('click', () => D.printPayment(e));
         form.category.value = catInit;
         if (e) form.method.value = e.method;
+        const toMau = () => form.method.classList.toggle('trong', !form.method.value);
+        form.method.addEventListener('change', toMau); toMau();
         const pidEl = () => form['p_' + (kindOf(form.category.value) || 'customer')];
         const fillDocs = keepAmount => {
           const c = form.category.value, kind = kindOf(c), pid = +pidEl().value;
           const docs = pid ? docsOf(c, pid) : [];
-          form.doc.innerHTML = `<option value="">${refund(c) ? 'Không gắn (hoàn từ số trả trước)' : 'Không gắn (tự trừ vào đơn cũ nhất còn nợ)'}</option>` + docs.map(x => `<option value="${x.d.id}">${esc(x.d.code)} · ${fmtDate(x.d.order_date)} · ${refund(c) ? 'có thể hoàn' : 'còn'} ${money(x.left)}${cfgOf(c).counted.includes(x.d.status) ? '' : ' · ' + cfgOf(c).STATUS[x.d.status].label}</option>`).join('');
+          form.doc.innerHTML = `<option value="">${refund(c) ? 'Không gắn (hoàn từ số dư)' : 'Không gắn (tự trừ vào đơn cũ nhất còn nợ)'}</option>` + docs.map(x => `<option value="${x.d.id}">${esc(x.d.code)} · ${fmtDate(x.d.order_date)} · ${refund(c) ? 'có thể hoàn' : 'còn'} ${money(x.left)}${cfgOf(c).counted.includes(x.d.status) ? '' : ' · ' + cfgOf(c).STATUS[x.d.status].label}</option>`).join('');
           if (docInit && docs.some(x => x.d.id === docInit)) form.doc.value = docInit;
           const bal = pid ? D.calc.balanceOf(kind, pid) : 0;
           const cus = kind === 'customer';
           // Bản 1.1.26 (GY-1226-504): số công nợ in đậm, nợ thì đỏ, trả trước thì xanh
           $('#bal', form).dataset.k = bal > 0 ? 'no' : bal < 0 ? 'tra-truoc' : '';
-          $('#bal', form).textContent = !pid ? '' : bal > 0 ? `Công nợ hiện tại: ${money(bal)}` : bal < 0 ? `${cus ? 'Khách đang trả trước' : 'Đã ứng trước NCC'} ${money(-bal)}` : 'Không còn công nợ';
+          $('#bal', form).textContent = !pid ? '' : bal > 0 ? `Công nợ hiện tại: ${money(bal)}` : bal < 0 ? `${cus ? 'Khách đang dư' : 'Đã ứng trước NCC'} ${money(-bal)}` : 'Không còn công nợ';
           if (!keepAmount && !e && pid) form.amount.value = D.fmtMoneyInput(refund(c) ? Math.max(-bal, 0) : Math.max(bal, 0));
         };
         const syncCat = () => {
@@ -266,7 +268,7 @@
           form['p_' + kind].value = init || '';
           D.m2oPartner(form['p_' + kind + '_txt'], kind, {
             value: init,
-            sub: p => { const b = D.calc.balanceOf(kind, p.id); return [p.phone, b > 0 ? `nợ ${money(b)}` : b < 0 ? `trả trước ${money(-b)}` : ''].filter(Boolean).join(' · '); },
+            sub: p => { const b = D.calc.balanceOf(kind, p.id); return [p.phone, b > 0 ? `nợ ${money(b)}` : b < 0 ? `${kind === 'customer' ? 'dư' : 'trả trước'} ${money(-b)}` : ''].filter(Boolean).join(' · '); },
             onPick: p => { form['p_' + kind].value = p ? p.id : ''; fillDocs(false); }
           });
         });
@@ -305,9 +307,9 @@
         // Thu (trả) vượt số còn nợ, hoặc hoàn vượt số trả trước: hỏi lại
         if (kind && !e) {
           const bal = D.calc.balanceOf(kind, pid), cap = refund(cat) ? -bal : bal;
-          if (amt > Math.max(cap, 0) + 0.5 && !(await D.confirm(refund(cat) ? 'Hoàn nhiều hơn số đang trả trước?' : 'Số tiền lớn hơn công nợ hiện tại?', refund(cat) ? `Đối tác đang trả trước ${money(Math.max(cap, 0))}. Hoàn ${money(amt)} sẽ làm phát sinh công nợ ${money(amt - Math.max(cap, 0))}.` : `Công nợ hiện tại ${money(Math.max(cap, 0))}. Phần thừa ${money(amt - Math.max(cap, 0))} thành tiền trả trước.`, 'Vẫn lập phiếu'))) return false;
+          if (amt > Math.max(cap, 0) + 0.5 && !(await D.confirm(refund(cat) ? 'Hoàn nhiều hơn số đang dư?' : 'Số tiền lớn hơn công nợ hiện tại?', refund(cat) ? `Đối tác đang trả trước ${money(Math.max(cap, 0))}. Hoàn ${money(amt)} sẽ làm phát sinh công nợ ${money(amt - Math.max(cap, 0))}.` : `Công nợ hiện tại ${money(Math.max(cap, 0))}. Phần thừa ${money(amt - Math.max(cap, 0))} thành tiền ${kindOf(cat) === 'customer' ? 'dư' : 'trả trước'}.`, 'Vẫn lập phiếu'))) return false;
         }
-        if (!form.method.value) { D.toast('Chọn hình thức khách thanh toán', 'bad'); $('[name=method]', form).focus(); return false; }
+        if (!form.method.value) { D.toast(thu ? 'Chọn hình thức khách thanh toán' : 'Chọn hình thức thanh toán', 'bad'); $('[name=method]', form).focus(); return false; }
         const ck = form._ck && form.method.value === 'chuyen_khoan';
         if (ck) {
           const td = form.transfer_date.value;

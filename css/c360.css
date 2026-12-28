@@ -73,18 +73,6 @@ a.ctl-card:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
   .ph-it{border-radius:8px}
   .ph-k{font-size:10.5px;padding:1px 6px;left:4px;bottom:4px}
 }
-/* Bản 9.5: Thị trường dạng bảng ngang, chữ dài xuống dòng (giống bảng thưởng năng suất) */
-.mk-tbl{min-width:0}
-.mk-tbl td{white-space:normal;overflow-wrap:break-word;word-break:normal}
-@media (max-width:640px){.mk-tbl td:nth-child(1),.mk-tbl td:nth-child(3){min-width:160px}.mk-tbl td:nth-child(2){min-width:90px}.mk-tbl td:nth-child(4),.mk-tbl td:nth-child(7){min-width:110px}.mk-tbl td:nth-child(8){min-width:180px}}
-.mk-tbl tbody tr{cursor:pointer}
-.mk-tbl tbody tr:hover td{background:var(--bg2,rgba(0,0,0,.03))}
-.mk-tbl tbody tr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-/* Bản 9.6: Thị trường theo NCC + danh sách sản phẩm chủ lực */
-.mk-tbl .mk-g+.mk-g td{border-top:1.5px solid var(--line)}
-.mk-tbl td small{display:block;color:var(--muted)}
-.mk-no{color:var(--muted);font-variant-numeric:tabular-nums}
-@media (max-width:640px){.mk-tbl td:nth-child(1),.mk-tbl td:nth-child(2){min-width:150px}.mk-tbl td:nth-child(6){min-width:110px}.mk-tbl td:nth-child(7){min-width:170px}}
 .mk-ed{margin:4px 0 8px}
 .mk-edt{min-width:620px}
 .mk-edt td{padding:4px}
@@ -123,8 +111,6 @@ body:not(.gy-on) .scrim:has(.mk-section){z-index:62}
 .mk-step.mk-s4{color:var(--indigo);border-left-color:var(--indigo);background:color-mix(in srgb,var(--indigo) 8%,transparent)}
 .mk-step small{text-transform:none;letter-spacing:0;font-weight:400}
 .mk-lines{display:flex;flex-direction:column;gap:8px;margin:2px 0 8px}
-.mk-action{display:grid;gap:8px;justify-items:start}
-.mk-action p{margin:0;overflow-wrap:anywhere}
 .mk-ln{border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--card,transparent)}
 .mk-l1{display:flex;align-items:center;gap:8px}
 .mk-l1 .mk-no{flex:none;min-width:18px;text-align:center}
@@ -145,13 +131,6 @@ body:not(.gy-on) .scrim:has(.mk-section){z-index:62}
 /* Bản 1.1.78 (GY_1226_730, 731, 738, 740) */
 .mk-head .acts{display:flex;gap:8px;margin-left:auto}
 @media (max-width:640px){.mk-head .acts{width:100%;justify-content:flex-end}.mk-head .acts .btn{width:auto;flex:1}}
-.mk-bd{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:10px}
-.mk-bd section{min-width:0;border:1px solid var(--line);border-radius:12px;padding:12px}.mk-bd h3{margin:0 0 8px;font-size:13px;color:var(--muted)}
-.mk-tong{margin:0 0 14px;font-size:14px}
-@media (max-width:640px){.mk-bd{grid-template-columns:1fr}}
-.mk-goiy{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:6px}
-.mk-goiy button{display:flex;gap:10px;width:100%;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:400 14px/1.35 var(--font);cursor:pointer}
-.mk-goiy button b{color:var(--accent);flex:none;width:12px}.mk-goiy button:disabled{color:var(--muted);background:var(--fill);cursor:default}
 .mk-anh{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}.mk-anh:empty{display:none}
 .mk-anh span{position:relative;display:block;width:76px;height:76px}.mk-anh img{width:100%;height:100%;object-fit:cover;border-radius:10px}
 .mk-anh button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:12px;border:0;background:rgba(0,0,0,.6);color:#fff}

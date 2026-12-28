@@ -88,7 +88,7 @@
       ${cfg.actions ? `<div class="actbar" style="margin-bottom:12px">${cfg.actions}</div>` : ''}
       ${cfg.tabs && !cfg.isNew ? '<div class="split">' : ''}
       <form class="card doc-sheet rec ${cfg.tabs && !cfg.isNew ? 'split-l' : ''} ${cfg.editable ? '' : 'ro'}" novalidate>
-        <div class="rec-title">${cfg.avatar || ''}<input class="title-in" name="${cfg.titleKey}" value="${esc(r[cfg.titleKey] || '')}" placeholder="${esc(cfg.titleLabel)} *" aria-label="${esc(cfg.titleLabel)} (bắt buộc)" required aria-required="true" ${dis}></div>
+        <div class="rec-title${cfg.crumbs?.[0]?.[0] === '#/san-pham' ? ' rec-sp' : ''}">${cfg.avatar || ''}<textarea class="title-in" rows="1" name="${cfg.titleKey}" placeholder="${esc(cfg.titleLabel)} *" aria-label="${esc(cfg.titleLabel)} (bắt buộc)" required aria-required="true" ${dis}>${esc(r[cfg.titleKey] || '')}</textarea></div>
         ${!cfg.isNew && r.id && D.barcodeBlock ? D.barcodeBlock(cfg.tabKey || '', r.id, r.code || r.sku || '') : ''}
         ${cfg.summary || ''}
         <div class="fgrid">${(() => { let sec = null; return cfg.fields.map(f => {
@@ -150,6 +150,21 @@
       return saved;
     };
     D.formGuard = { dirty: () => dirty && cfg.editable && !cfg.isNew, save };
+    // GY_1226_847, 852: tên dài thì ô tự xuống dòng và cao theo chữ, chữ nhỏ bớt khi quá dài
+    const ten = $('.title-in', host);
+    if (ten) {
+      const vua = () => {
+        ten.style.removeProperty('font-size');
+        const n = ten.value.length;
+        if (n > 40) ten.style.setProperty('font-size', (n > 80 ? 16 : 19) + 'px', 'important');
+        ten.style.height = 'auto';
+        if (ten.scrollHeight) ten.style.height = ten.scrollHeight + 2 + 'px';
+      };
+      ten.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+      ten.addEventListener('input', () => { if (/[\r\n]/.test(ten.value)) ten.value = ten.value.replace(/[\r\n]+/g, ' '); vua(); });
+      vua(); requestAnimationFrame(vua);
+      window.addEventListener('resize', function lai() { if (!ten.isConnected) return window.removeEventListener('resize', lai); vua(); });
+    }
     $('[data-save]', host).onclick = async e => { e.target.disabled = true; const s = await save(); e.target.disabled = false; if (s) { D.toast(cfg.isNew ? 'Đã tạo' : 'Đã lưu', 'good'); cfg.afterSave ? cfg.afterSave(s) : D.route(); } };
     $('[data-discard]', host).onclick = () => { dirty = false; D.formGuard = null; cfg.isNew ? history.back() : D.route(); };
     if (cfg.isNew) setTimeout(() => form[cfg.titleKey].focus(), 30);
