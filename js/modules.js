@@ -258,13 +258,12 @@
       .slice().sort((a, b) => String(b.order_date).localeCompare(String(a.order_date)) || b.id - a.id).slice(0, 5);
     const day = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric' });
     v.innerHTML = `${D.updCard ? D.updCard() : ''}<div class="home">
-      <div class="home-top"><div class="home-head"><div class="home-who"><div><p class="home-day">${esc(day.charAt(0).toUpperCase() + day.slice(1))}</p><h1>Trang chủ</h1></div></div>
+      <div class="home-top"><div class="home-head"><div class="home-who">${D.profileMenu(true)}<div><p class="home-day">${esc(day.charAt(0).toUpperCase() + day.slice(1))}</p><h1>Trang chủ</h1></div></div>
         <div class="home-acts"><a class="home-link" href="landing/" target="_blank" rel="noopener" title="Sản phẩm Yamasu và chính sách tuyển Sales (mở tab mới)">Trang tuyển Sales ↗</a>
           <button type="button" class="home-ic ic-bot" aria-label="Hỏi trợ lý" title="Trợ lý"><svg class="tic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6V3.500M7 6h10a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3zM2 11.500v3M22 11.500v3M9 12h.01M15 12h.01M9.500 15.500h5"/><circle cx="12" cy="3" r="1"/></svg></button>
           <a class="home-ic ic-rep" href="#/bao-cao" aria-label="Báo cáo" title="Báo cáo">${D.tic('pie')}</a>
           <a class="home-ic ic-noti" href="#/hop-thu" aria-label="Thông báo${al.unread ? `: ${al.unread} chưa đọc` : ''}" title="Thông báo">${D.tic('bell')}${al.unread ? `<span class="st-n">${al.unread}</span>` : ''}</a>
-          
-          ${D.profileMenu(true)}</div></div>
+          </div></div>
       <div class="home-sticky"><div class="home-find"><div class="tim-ai"><svg class="tim-kinh" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="11.500" r="6.500"/><path d="m15.500 16.500 4.500 4.500M18.500 2.500v5M16 5h5"/></svg><input type="search" id="home-find" placeholder="Tìm kiếm thông minh" autocomplete="off" aria-label="Tìm nhanh chức năng, menu">${window.SpeechRecognition || window.webkitSpeechRecognition ? '<button type="button" class="tim-mic" aria-label="Nói để tìm"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.500" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg></button>' : ''}<button type="button" class="tim-bot" aria-label="Hỏi trợ lý">AI</button></div><button type="button" class="tim-loc" aria-label="Chọn nhóm chức năng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7.500V18l-4 2v-7.500z"/></svg></button><div class="home-find-res" id="home-find-res" hidden></div></div></div>
       <div class="quick qk">${D.QUICK().map((q, i) => `<button type="button" class="qa${q.on ? ' on' : ''}" data-q="${i}"><i>${D.tic(q.i)}</i>${q.sub ? `<span class="qa-t"><small>${esc(q.sub)}</small><span>${esc(q.t)}</span></span>` : `<span>${esc(q.t)}</span>`}</button>`).join('')}</div></div>
       ${D.homeDeXuat ? D.homeDeXuat() : ''}
@@ -512,13 +511,13 @@
   const KH_MOD_ICON = { dash: 'chart', cv: 'check', lh: 'people', ban: 'order', mua: 'cart', kho: 'box',
     kt: 'wallet', lt: 'cash', bh: 'shield', gy: 'chat', qr: 'qr', cd: 'sliders', ht: 'server' };
   // Bản 1.1.82 (GY_1226_753): mỗi mục một hình riêng (D.leafIcon, js/v-them.js)
-  const khIcon = (m, h) => `<span class="kh-icon" style="--kh-icon-color:${m.c}">${(h && D.leafIcon?.(h)) || (D.APP_HINH?.[m.k] ? `<svg class="tic" viewBox="0 0 24 24" aria-hidden="true">${D.APP_HINH[m.k]}</svg>` : D.tic(KH_MOD_ICON[m.k]))}</span>`;
+  const khIcon = (m, h, gon) => `<span class="kh-icon" style="--kh-icon-color:${m.c}">${(h && D.leafIcon?.(h, gon)) || (D.APP_HINH?.[m.k] ? `<svg class="tic" viewBox="0 0 24 24" aria-hidden="true">${D.APP_HINH[m.k]}</svg>` : D.tic(KH_MOD_ICON[m.k]))}</span>`;
   // Mục "Tổng quan" / "Tổng hợp" của module nào cũng trùng tên: ghim thì hiện tên module cho dễ phân biệt.
   const PIN_LABEL = { 'ban-hang/chi-tiet': 'Chi tiết đơn', 'ban-hang/diem-ket': 'Điểm kẹt', 'chiet-khau': 'Chiết khấu', 'cong-no': 'Phải thu',
     'cong-no/nhan-vien': 'Nợ theo NV', 'luong-thuong/kpi': 'KPI lương', 'vieng-tham/chon': 'Check-in' };
   const tile = ({ h, t, m }) => {
     const label = PIN_LABEL[h] || (/^Tổng (quan|hợp)$/.test(t) ? m.t : t);
-    return `<a class="kh-it kh-pin" href="#/${esc(h)}" title="${esc(t)}">${khIcon(m, h)}<span>${esc(label)}</span></a>`;
+    return `<a class="kh-it kh-pin" href="#/${esc(h)}" title="${esc(t)}">${khIcon(m, h, true)}<span>${esc(label)}</span></a>`;
   };
   // Bản 9.2 (góp ý anh Hai 06/12): gom báo cáo theo nhóm nghiệp vụ, mở/đóng từng nhóm, nhớ nhóm đang mở
   const REP_GRP = [['ban', 'Bán hàng', ['ban', 'lt', 'lh']], ['kt', 'Kế toán', ['kt']], ['kho', 'Kho vận', ['kho']], ['mua', 'Mua hàng', ['mua']], ['khac', 'Dịch vụ sau bán hàng', ['cv', 'bh', 'dash']]];

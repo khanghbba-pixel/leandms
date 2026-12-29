@@ -390,9 +390,11 @@
     'gop-y': ['chat', 'them'], 'gop-y?tab=bao-cao': ['chat', 'so'], 'quet-ma': ['qr', 'tim'], 'tai-khoan': ['mot', 'cai'], 'thanh-vien': ['nguoi', 'cai'], 'phan-quyen': ['khien', 'ng'], 'nhat-ky': ['to', 'lai2'], 'nhap-du-lieu': ['to', 'them'], 'he-thong': ['may', 'cai'], 'dieu-phoi': ['xe', 'gio']
   };
   D.LEAF_ICON = M;
-  D.leafIcon = h => {
+  D.leafIcon = (h, gon) => {
     const x = M[h]; if (!x) return '';
     const [chu, dau] = x;
+    // GY_1226_1005: gọn thì chỉ vẽ hình chính, không kèm dấu nhỏ; vài mục đổi hình để không trùng nhau
+    if (gon) return `<svg class="tic" viewBox="0 0 24 24" aria-hidden="true">${H[{ 'cong-no/nhan-vien': 'nguoi', 'luong-thuong/kpi': 'dich', 'tuyen-dung': 'mot' }[h] || chu]}</svg>`;
     return `<svg class="tic" viewBox="0 0 24 24" aria-hidden="true">${dau ? `<g transform="translate(-1 -1) scale(.86)">${H[chu]}</g><circle cx="17.500" cy="17.500" r="6.500" style="fill:currentColor;stroke:none"/><path transform="translate(11.500 11.500)" d="${B[dau]}" style="stroke:#fff;stroke-width:1.300;fill:none"/>` : H[chu]}</svg>`;
   };
   D.APP_HINH = { tc: H.nh, ns: '<rect x="3.500" y="5" width="17" height="14" rx="2.500"/><circle cx="9" cy="10.500" r="2"/><path d="M6 16a3 2.500 0 0 1 6 0M14.500 10h3.500M14.500 13.500h3.500"/>', dp: H.xe };

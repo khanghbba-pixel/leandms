@@ -472,8 +472,8 @@ body,h1,h2,h3,.kpi .v,button,input,select,textarea{font-family:var(--font)}
   body:not(.in-form) .msub:not([hidden])+main .dinh-dau .page-head,.dinh-dau .page-head{position:static}
   .dinh-dau .db-loc,.dinh-dau .dx-so{margin-bottom:8px}
 }
-/* 967 */
-.home .home-acts .profile-menu{margin-left:2px}
+/* 1001 */
+@media (max-width:899px){.home .home-who .profile-menu{margin-left:-2px}}
 /* 969 */
 .home .tq-sub{margin:8px 0;padding:4px 0 8px}
 /* 970..974, 978: số không in đậm, cỡ đều */
@@ -481,7 +481,10 @@ body,h1,h2,h3,.kpi .v,button,input,select,textarea{font-family:var(--font)}
 .db-than .db-r b,.db-than .db-boc b,.db-than .db-boc>div:last-of-type,.db-than .db-boc>div:last-of-type b{font-size:14px;font-weight:400}
 .db-than .db-boc span{font-size:13.5px}
 /* 977: QH là thông tin phụ, chữ nhỏ thanh */
-#view .lv .owe{font-size:12px;font-weight:300}
+#view .lv span.owe{font-size:12px;font-weight:300}
+/* 1002: số tiền bên phải danh sách rõ màu */
+#view .lv .ml-side b.owe{font-size:15px;font-weight:600;color:var(--bad)}
+#view .lv .ml-side .muted{color:var(--ink);font-weight:500}
 /* 983 */
 .mk-goiy{margin:4px 0 12px;font-size:13px;font-weight:300;line-height:1.45}
 .mk-goiy>span{display:block;color:var(--muted);font-size:12px}
@@ -489,3 +492,5 @@ body,h1,h2,h3,.kpi .v,button,input,select,textarea{font-family:var(--font)}
 /* 984..987 */
 #modal .mk-section input::placeholder{font-size:13px}
 #modal .mk-section .mk-l1 input{font-weight:400}
+/* 1003, 1004: thẻ trạng thái trong danh sách chữ thanh, nền nhạt, chữ đậm màu hơn cho dễ đọc */
+#view .lv .ml-row .pill{font-size:12px;font-weight:400;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--c) 9%,transparent);color:color-mix(in srgb,var(--c) 80%,var(--ink));box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--c) 35%,transparent)}
