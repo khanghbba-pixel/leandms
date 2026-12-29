@@ -322,7 +322,7 @@
         ledgerTab(el, pc, cfg, entries);
         return true;
       }
-    });
+    }); });
     // Bản 1.1.12 (GY-1226-023): khách có 2 chế độ in: Toa hàng (đơn bán trong kỳ, chọn 1 ngày là toa hàng ngày) và Biên bản đối chiếu công nợ định kỳ
     const perTxt = () => (from && from === to ? `Ngày ${fmtDate(from)}` : from || to ? `${from ? fmtDate(from) : 'đầu'} - ${fmtDate(to || today)}` : `Đến ngày ${fmtDate(today)}`);
     const toa = () => {
