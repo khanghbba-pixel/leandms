@@ -145,3 +145,8 @@ form.mt-form:not(.split-l){max-width:680px;overflow:visible}
 @media (max-width:640px){.mt-lv.lv-kh .kh-xem select{font-size:15px}}
 /* iPhone tự phóng to khi chạm ô chữ dưới 16px */
 @supports (-webkit-touch-callout:none){.mt-form .mt-card .frow .fval input:focus,.mt-form .mt-card .frow .fval select:focus,.mt-form .mt-card .frow .fval textarea:focus,.mt-lv.lv-kh .kh-xem select:focus{font-size:16px}}
+
+/* 1.1.96: GY_1226_1007, 1008: hai ô ngày canh giữa */
+.mt-form .mt-card.mt-c1 .frow:has(input[type=date])>span:first-child{text-align:center}
+.mt-form .mt-card .frow .fval input[type=date]{text-align:center}
+.mt-form .mt-card .frow .fval input[type=date]::-webkit-date-and-time-value{text-align:center}

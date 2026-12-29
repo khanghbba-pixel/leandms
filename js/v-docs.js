@@ -369,7 +369,7 @@
           </div>` : ''}
           <fieldset class="fs"><legend>${thu ? 'Khách hàng và đơn hàng' : 'Nhà cung cấp và đơn mua'}</legend>
             <label class="frow"><span>${cfg.partnerLabel}</span><span class="fval"><input name="partner_name" value="${esc(o.partner_name)}" placeholder="Gõ tên hoặc số điện thoại" ${dis}></span></label>
-            ${thu && D.coDonVi() ? '<div class="frow frow-dv"><span>Đơn vị</span><span class="fval ro-val" id="don-vi" aria-live="polite"></span></div>' : ''}
+            ${thu && D.coDonVi() ? '<div class="frow frow-dv"><span>Thuộc CTY</span><span class="fval ro-val" id="don-vi" aria-live="polite"></span></div>' : ''}
             <label class="frow"><span>Điện thoại</span><span class="fval"><input name="phone" type="tel" inputmode="tel" value="${esc(o.phone)}" ${dis}></span></label>
             <details class="fs-more"><summary>Thông tin thêm <span class="small">${thu ? 'Ngày đơn, kho, người bán' : 'Địa chỉ, ngày đặt, kho, dự kiến nhận'}</span></summary>
             ${thu ? '' : `<label class="frow"><span>Địa chỉ</span><span class="fval"><input name="address" value="${esc(o.address)}" ${dis}></span></label>`}
