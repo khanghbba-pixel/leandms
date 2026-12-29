@@ -82,8 +82,8 @@
         { label: 'Xoá', danger: true, mgr: true, only: o => !cfg.stockOn.includes(o.status), none: 'Chứng từ đã xuất / nhập kho phải Huỷ trước rồi mới xoá', confirm: rs => ['Xoá vĩnh viễn ' + rs.length + ' chứng từ?', 'Xoá hẳn chứng từ và dòng hàng, không khôi phục được.', 'Xoá vĩnh viễn'], run: rs => D.bulkRun(rs, o => D.Store.deleteDoc(cfg.type, o.id), 'Đã xoá') }
       ],
       columns,
-      // Thẻ điện thoại: đơn quá hạn nợ thì hiện "NQH <số tiền>" dưới tổng tiền
-      ...(thu ? { phoneSub: o => { const x = nqh(o); return x > 0 ? `<span class="owe">NQH ${money(x)}</span>` : ''; } } : {}),
+      // Thẻ điện thoại: đơn quá hạn nợ thì hiện "QH <số tiền>" dưới tổng tiền (GY_1226_965)
+      ...(thu ? { phoneSub: o => { const x = nqh(o); return x > 0 ? `<span class="owe">QH ${money(x)}</span>` : ''; } } : {}),
       staff: thu ? { of: o => D.salesOf(o), group: 'Nhân viên bán hàng' } : { of: o => o.created_by, group: 'Người tạo' },
       searchFields: [
         { key: 'code', label: 'Mã', get: o => o.code },

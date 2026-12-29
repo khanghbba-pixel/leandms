@@ -799,8 +799,9 @@
         let pTK = 0, pTPT = 0;
         res.forEach(({ doc, qty }) => { if (D.dvOf?.(doc) === 'TPT') pTPT += qty; else pTK += qty; });
         headHtml = `<table class="ton-kho" style="margin-bottom:12px"><thead><tr><th>Đơn vị</th><th class="r">Đặt trước</th></tr></thead><tbody><tr><td>Kho đặt trước TK</td>${so(pTK)}</tr><tr><td>Kho đặt trước TPT</td>${so(pTPT)}</tr></tbody><tfoot><tr><th>Tổng kho đặt trước</th>${so(pTK + pTPT)}</tr></tfoot></table>`;
-        rows = res.map(({ doc, qty }) =>
-          item(docLink(`#/ban-hang/${doc.id}`, doc.code), qty, esc([D.dvOf?.(doc) || 'TK', doc.partner_name, doc.order_date && fmtDate(doc.order_date)].filter(Boolean).join(' · '))));
+        // GY_1226_963, 964: danh sách đơn cũng là bảng như phần tổng phía trên để cột số canh thẳng nhau
+        if (res.length) headHtml += `<table class="ton-kho"><thead><tr><th>Đơn hàng</th><th class="r">Đặt trước</th></tr></thead><tbody>${res.map(({ doc, qty }) => `<tr><td>${docLink(`#/ban-hang/${doc.id}`, doc.code)}<div class="small muted">${esc([D.dvOf?.(doc) || 'TK', doc.partner_name, doc.order_date && fmtDate(doc.order_date)].filter(Boolean).join(' · '))}</div></td>${so(qty)}</tr>`).join('')}</tbody></table>`;
+        rows = [];
       } else if (key === 'avail') {
         const q = { TK: 0, TPT: 0 }, giu = { TK: 0, TPT: 0 };
         D.quants().filter(x => x.product_id === p.id).forEach(x => { const dv = dvOfLoc(x.location_id); q[dv] = (q[dv] || 0) + x.qty; });
