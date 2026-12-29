@@ -281,12 +281,7 @@
       onOpen: f => f.ky.addEventListener('change', () => { f.lech.innerHTML = cacKy(f.ky.value, -11, 1).map(([x, t]) => `<option value="${x}" ${x === 0 ? 'selected' : ''}>${t}</option>`).join(''); }),
       onSubmit: f => { Object.assign(st, { ky: f.ky.value, lech: Number(f.lech.value), dv: f.dv.value }); donBayPage(v); return true; }
     });
-    $('[data-xuat]', v).onclick = async () => {
-      try { await D.loadXLSX(); } catch (e) { return D.toast(e.message, 'bad'); }
-      const ws = window.XLSX.utils.json_to_sheet(kyTruoc.map(r => Object.fromEntries([['Kỳ', r.ten], ...cot.map(x => [x.t, Math.round(r[x.k] * 10) / 10])])));
-      const wb = window.XLSX.utils.book_new(); window.XLSX.utils.book_append_sheet(wb, ws, 'Ke hoach');
-      window.XLSX.writeFile(wb, `ke-hoach-hanh-dong-${st.ky}-${D.today()}.xlsx`);
-    };
+    $('[data-xuat]', v).onclick = () => D.writeBook(`ke-hoach-hanh-dong-${st.ky}-${D.today()}`, [['Ke hoach', kyTruoc.map(r => Object.fromEntries([['Kỳ', r.ten], ...cot.map(x => [x.t, Math.round(r[x.k] * 10) / 10])]))]]);
     const nut = $('[data-mt]', v);
     if (nut) nut.onclick = () => {
       if (luu === null) return D.toast('Máy chủ chưa cập nhật (SQL 42), chưa lưu được mục tiêu', 'bad');

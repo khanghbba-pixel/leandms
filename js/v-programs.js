@@ -268,6 +268,7 @@
           catch (err) { return D.toast(err.message, 'bad'); }
           const ws = window.XLSX.utils.json_to_sheet(kmRows.map(r => ({ 'Mã CTKM': r.code, 'Tên CTKM': r.name, 'Nhóm SP / Brand': r.obj, 'Model': r.model_name || 'Tất cả', 'SL Min': r.min_qty || 0, 'SL Max': r.max_qty || '', 'Hình thức': r.kind, 'Giá trị': r.val, 'Đơn vị': unitOf(r.kind), 'Từ ngày': r.from_date, 'Đến ngày': r.to_date, 'Đối tượng áp dụng': r.target, 'Đối tượng loại trừ': r.excl })));
           const wb = window.XLSX.utils.book_new(); window.XLSX.utils.book_append_sheet(wb, ws, 'CTKM');
+          D.Store.logEvent?.('xuat_excel', { label: `CTKM-nhom-sp (${D.num(kmRows.length)} dòng)` });
           window.XLSX.writeFile(wb, `CTKM-nhom-sp-${D.today()}.xlsx`);
         });
         $('#km-pdf', box)?.addEventListener('click', () => {

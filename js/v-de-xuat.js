@@ -78,12 +78,7 @@
     $$('[data-thieu]', v).forEach(b => { b.onclick = () => { st.thieu = st.thieu === b.dataset.thieu ? '' : b.dataset.thieu; ve(); }; });
     $$('[data-dien]', v).forEach(b => { b.onclick = () => dienKhach(S.customers.find(c => c.id === Number(b.dataset.dien)), ve); });
     $$('[data-ghim]', v).forEach(b => { b.onclick = () => D.pinStoreSheet?.(S.customers.find(c => c.id === Number(b.dataset.ghim))); });
-    const xuat = $('[data-xuat]', v); if (xuat) xuat.onclick = async () => {
-      try { await D.loadXLSX(); } catch (e) { return D.toast(e.message, 'bad'); }
-      const ws = window.XLSX.utils.json_to_sheet(dsKh.map(({ c }) => ({ 'Số hồ sơ': c.id, 'Mã khách': c.code || '', 'Tên khách': c.name, 'Điện thoại': c.phone || '', 'Hạn mức tiền nợ': c.debt_limit || '', 'Số ngày được nợ': c.debt_days ?? '', 'Công ty (TK/TPT)': c.don_vi || '' })));
-      const wb = window.XLSX.utils.book_new(); window.XLSX.utils.book_append_sheet(wb, ws, 'Bo sung');
-      window.XLSX.writeFile(wb, `ho-so-khach-con-thieu-${D.today()}.xlsx`);
-    };
+    const xuat = $('[data-xuat]', v); if (xuat) xuat.onclick = () => D.writeBook(`ho-so-khach-con-thieu-${D.today()}`, [['Bo sung', dsKh.map(({ c }) => ({ 'Số hồ sơ': c.id, 'Mã khách': c.code || '', 'Tên khách': c.name, 'Điện thoại': c.phone || '', 'Hạn mức tiền nợ': c.debt_limit || '', 'Số ngày được nợ': c.debt_days ?? '', 'Công ty (TK/TPT)': c.don_vi || '' }))]]);
     const nap = $('[data-nap]', v); if (nap) nap.onchange = async () => {
       const f = nap.files[0]; nap.value = ''; if (!f) return;
       try {
@@ -102,6 +97,7 @@
         if (!(await D.confirm(`Cập nhật ${sua.length} khách?`, 'Chỉ ghi những ô có điền và khác hồ sơ đang có. Ô để trống không xoá gì.', 'Cập nhật', false))) return;
         let xong = 0;
         for (const m of sua) { try { await D.Store.saveRow('customers', m); xong++; } catch (e) { D.toast(`Dừng ở khách số ${m.id}: ${e.message}`, 'bad'); break; } }
+        D.Store.logEvent?.('nhap_du_lieu', { label: `Bổ sung hồ sơ khách từ Excel (${xong} khách)` });
         await D.refresh(true); D.toast(`Đã cập nhật ${xong} khách`, 'good'); ve();
       } catch (e) { D.toast('Không đọc được tệp: ' + (e.message || e), 'bad'); }
     };
