@@ -124,7 +124,7 @@
         const td = M.tienDo(x), c = M.canhBao(x), b = buocCo(x);
         const dvTag = x.don_vi ? `<span class="mt-ic" title="Thuộc đơn vị: ${esc(x.don_vi)}">🏢 ${esc(x.don_vi)}</span>` : '';
         const dmTag = x.phoi_hop || x.dau_moi ? `<span class="mt-ic" title="Phối hợp: ${esc([x.phoi_hop, x.dau_moi].filter(Boolean).join(' · '))}">🤝 ${esc(x.phoi_hop || x.dau_moi)}</span>` : '';
-        return `<div class="mt-the" style="--c:${UT[x.uu_tien]?.[2] || 'var(--gray)'}"><div class="mt-the-d"><span>${esc(x.ma)}${cuaToi(x) ? '' : ' · ' + esc(D.nameOf(x.user_id))} ${dvTag} ${dmTag}</span>${utP(x)}</div>
+        return `<div class="mt-the" style="--c:${UT[x.uu_tien]?.[2] || 'var(--gray)'}"><div class="mt-the-d"><span>${esc(x.ma)} · ${esc(D.nameOf(x.user_id))} ${dvTag} ${dmTag}</span>${utP(x)}</div>
           <b>${esc(x.noi_dung)}</b><div class="mt-the-t">${thanh(td)}<em class="num">${td == null ? 'Chưa có bước' : `${b.filter(i => i.tt === 'xong').length}/${b.length} bước`}</em></div>
           <div class="mt-the-c"><span class="han" style="--h:${c[2]}">${x.deadline ? `Hạn ${x.deadline.slice(0, 4) === D.today().slice(0, 4) ? fmtDate(x.deadline).slice(0, 5) : fmtDate(x.deadline)} · ${esc(c[1])}` : c[0] === 'thieu' ? 'Chưa có hạn' : 'Chưa có hạn · ' + esc(c[1])}</span><span class="tt">${esc(TT[x.trang_thai][0])}</span>${cuaToi(x) ? `<button type="button" class="mt-upd-btn" data-mt-upd="${x.id}">Update</button>` : ''}</div></div>`;
       },
@@ -276,6 +276,7 @@
     form.classList.add('mt-form');
     const the = veThe(form);
     chipUuTien(form, sua);
+    D.tuGian(form);
     const phanMot = '<h2 class="mt-phan">Phần 1<small>Điền khi tạo việc</small></h2>';
     if (moi) $('.rec-title', form).insertAdjacentHTML('beforebegin', phanMot); else the[0].insertAdjacentHTML('beforebegin', phanMot);
     const moPhan2 = () => {

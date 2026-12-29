@@ -459,3 +459,33 @@ body,h1,h2,h3,.kpi .v,button,input,select,textarea{font-family:var(--font)}
 .ledger tr.lg-sum .lg-mb,.ledger tr.lg-sum .lg-dk{color:var(--bad)}
 .ledger tr.lg-sum .lg-mb[data-l="Hết nợ"]{color:var(--ink)}
 .ledger tr.lg-sum :is(.lg-dk,.lg-mb) .pos{color:var(--good)}
+
+/* 1.1.94, góp ý GY_1226_966..1000 */
+@media (max-width:899px){
+  /* 966: đầu Trang chủ nằm yên ngay từ đầu, không trượt lên một đoạn khi bắt đầu cuộn */
+  body.at-home #app,body.at-home #view{padding-top:0}
+  .home{margin-top:0}
+  .home .home-top{margin-top:0}
+  /* 968, 976: tiêu đề và ô chọn đứng yên cùng nhau */
+  .dinh-dau{position:sticky;top:env(safe-area-inset-top);z-index:11;background:var(--bg);padding-bottom:2px}
+  .msub:not([hidden])+main .dinh-dau{top:calc(50px + env(safe-area-inset-top))}
+  body:not(.in-form) .msub:not([hidden])+main .dinh-dau .page-head,.dinh-dau .page-head{position:static}
+  .dinh-dau .db-loc,.dinh-dau .dx-so{margin-bottom:8px}
+}
+/* 967 */
+.home .home-acts .profile-menu{margin-left:2px}
+/* 969 */
+.home .tq-sub{margin:8px 0;padding:4px 0 8px}
+/* 970..974, 978: số không in đậm, cỡ đều */
+.db-the header>b{font-size:17px;font-weight:400}
+.db-than .db-r b,.db-than .db-boc b,.db-than .db-boc>div:last-of-type,.db-than .db-boc>div:last-of-type b{font-size:14px;font-weight:400}
+.db-than .db-boc span{font-size:13.5px}
+/* 977: QH là thông tin phụ, chữ nhỏ thanh */
+#view .lv .owe{font-size:12px;font-weight:300}
+/* 983 */
+.mk-goiy{margin:4px 0 12px;font-size:13px;font-weight:300;line-height:1.45}
+.mk-goiy>span{display:block;color:var(--muted);font-size:12px}
+.mk-goiy ol{margin:4px 0 0;padding-left:18px}
+/* 984..987 */
+#modal .mk-section input::placeholder{font-size:13px}
+#modal .mk-section .mk-l1 input{font-weight:400}

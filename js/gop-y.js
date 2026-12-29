@@ -49,7 +49,9 @@
   const vi = e => {
     const m = String(e?.message || e || '');
     if (/feedback_replies|anchor|files|schema cache|column|relation|bucket not found|Bucket not found|feedback_seen/i.test(m)) return 'Máy chủ chưa cập nhật tính năng góp ý. Anh/chị gửi tạm qua nhóm Telegram nhé.';
-    if (/row-level security|permission|violates/i.test(m)) return 'Bạn không có quyền thao tác này';
+    if (/row-level security|permission/i.test(m)) return 'Bạn không có quyền thao tác này';
+    // 29/12: trùng mã từng bị báo nhầm thành thiếu quyền
+    if (/violates|duplicate key/i.test(m)) return 'Máy chủ chưa lưu được góp ý (lỗi dữ liệu). Anh/chị giữ nguyên nội dung và báo Khang';
     if (/exceeded|too large|maximum allowed size/i.test(m)) return 'Tệp quá lớn (tối đa 10 MB mỗi tệp)';
     return m || 'Có lỗi, thử lại sau';
   };

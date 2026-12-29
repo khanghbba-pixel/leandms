@@ -71,7 +71,7 @@
   };
   // Bản 1.1.11 (GY-1226-018): Chiến dịch tách 2 form. CTKM nhóm sản phẩm là chương trình áp cho cả 1 danh mục hoặc 1 brand, mã bắt đầu bằng KM
   const isKM = p => /^KM/i.test(String(p.code || '').trim());
-  const FORM_T = { ct: 'Chương trình chiến dịch', km: 'CTKM nhóm sản phẩm' };
+  const FORM_T = { ct: 'Chiến dịch bán hàng', km: 'CTKM nhóm sản phẩm' };
   const KM_KIND = ['chiet_khau', 'giam_tien', 'tang_hang'];
   const KM_APPLY = { categ: 'Theo danh mục (nhóm hàng)', brand: 'Theo brand' };
   const nextCode = (pre = 'CT') => { const re = new RegExp('^' + pre + '(\\d+)$', 'i'); const n = Math.max(0, ...progs().map(p => Number((re.exec(p.code || '') || [])[1] || 0))) + 1; return pre + String(n).padStart(3, '0'); };

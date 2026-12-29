@@ -416,6 +416,18 @@
   D.locName = id => { const l = (D.S.locations || []).find(x => x.id === id); return l ? l.code : 'Không rõ'; };
   D.locFull = id => { const l = (D.S.locations || []).find(x => x.id === id); return l ? `${l.code} · ${l.name}` : 'Không rõ'; };
   // Bản 1.1.74 (GY_1226_724, 725): đơn vị TK / TPT trên khách, kho, đơn bán. Máy chủ chưa chạy SQL 39 thì ẩn các ô này
+  // GY_1226_984..987: chữ trong ô tự nhỏ lại cho vừa khi rời ô (đang gõ giữ 16px để iPhone không tự phóng to)
+  D.vuaChu = root => {
+    const vua = e => { e.style.fontSize = ''; for (let c = 15; c >= 10 && e.scrollWidth > e.clientWidth + 1; c--) e.style.fontSize = c + 'px'; };
+    root.querySelectorAll('input:not([type]),input[type=text]').forEach(e => { requestAnimationFrame(() => vua(e)); e.addEventListener('focus', () => { e.style.fontSize = ''; }); e.addEventListener('blur', () => vua(e)); });
+  };
+  // GY_1226_991..998: ô nhiều dòng tự cao theo chữ
+  D.tuGian = root => {
+    const gian = e => { if (!e.offsetParent) return; e.style.height = 'auto'; e.style.height = e.scrollHeight + 2 + 'px'; };
+    const tat = () => requestAnimationFrame(() => root.querySelectorAll('textarea').forEach(gian));
+    root.addEventListener('input', e => { if (e.target.tagName === 'TEXTAREA') gian(e.target); });
+    root.addEventListener('click', tat); tat();
+  };
   D.DON_VI = { TK: 'Thành Khang', TPT: 'Trường Phú Thành' };
   D.coDonVi = () => D.Store?.mode === 'demo' || (D.S.locations || []).some(l => 'don_vi' in l);
   // Bản 1.1.82 (GY_1226_742, 743): xem theo công ty. Chưa chọn đơn vị thì tính vào Thành Khang (đơn, khách cũ đều của Thành Khang)

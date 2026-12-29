@@ -172,7 +172,7 @@
     const c = D.company(), ten = String(S.settings?.company?.name || '').normalize('NFC'), thuong = x => x.toLocaleLowerCase('vi');
     const dung = (dv === 'TPT') === thuong(ten).includes(thuong(D.DON_VI.TPT));
     const dong = dung ? [thuong(ten) === thuong(D.DON_VI[dv]) ? '' : ten, c.address, [c.phone && 'Điện thoại: ' + c.phone, c.tax && 'Mã số thuế: ' + c.tax].filter(Boolean).join(' · ')].filter(Boolean) : [];
-    return `<header class="pr-dv pr-dv-center"><div class="pr-dv-co"><b>${esc(D.DON_VI[dv])}</b>${dong.map(x => `<span>${esc(x)}</span>`).join('')}</div>
+    return `<header class="pr-dv pr-dv-center"><div class="pr-dv-co">${dong.map(x => `<span>${esc(x)}</span>`).join('')}</div>
       <div class="pr-dv-t"><h1>TOA HÀNG</h1><b>${esc(period)}</b></div></header>`;
   };
 
@@ -201,7 +201,7 @@
     const mau = D.DON_VI?.[dv] ? dv : '';
     return `<div class="pr-toa-wrap"${mau ? ` data-dv="${mau}"` : ''}>${mau ? toaHead(mau, o.period) : `<div class="pr-head-nologo"><b>${esc(D.company().name || '')}</b></div>
       <div class="pr-toa-h pr-toa-h-center"><h1>TOA HÀNG</h1><b>${esc(o.period)}</b></div>`}
-      <div class="pr-top"><div class="pr-party"><span>Khách hàng: <b>${esc(p.name || '')}</b></span><span>Địa chỉ: ${esc(pAddr || '............')}</span><span>SĐT liên hệ: ${esc(pPhone || '............')}</span><span>Đại diện: ${esc(p.contact_name || p.ship_contact || p.bill_name || '............')}</span></div></div>
+      <div class="pr-top"><div class="pr-party"><span>Khách hàng: <b>${esc(p.name || '')}</b></span><span>Địa chỉ: ${esc(pAddr || '............')}</span><span>SĐT liên hệ: ${esc(pPhone || '............')}</span><span>Đại diện: ${esc(p.contact_name || p.ship_contact || p.bill_name || '............')}</span>${mau ? `<span>Xuất từ kho: <b>${mau}</b></span>` : ''}</div></div>
       ${shipTo ? `<p class="pr-pt">Điểm giao, nhận hàng: ${esc(shipTo)}</p>` : ''}
       <table class="pr-tbl pr-toa"><thead><tr><th class="c">STT</th><th>Mã hàng</th><th>Tên hàng</th><th class="c">ĐVT</th><th class="r">SL</th><th class="r">Giá bán sau CK</th><th class="r">Thành tiền</th></tr></thead>
         <tbody>${body || '<tr><td colspan="7">Không có đơn bán trong kỳ.</td></tr>'}</tbody></table>

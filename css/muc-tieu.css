@@ -135,3 +135,13 @@ form.mt-form:not(.split-l){max-width:680px;overflow:visible}
 .mt-ma-o b{font-size:26px;color:var(--c);line-height:1.1}
 .mt-ma-o span{font-size:13.5px;font-weight:600;color:var(--c)}
 .mt-ma-o small{font-size:11.5px;color:var(--muted)}
+
+/* 1.1.94: GY_1226_989..1000, khung vừa vặn, chữ nhỏ gọn */
+.mt-form .mt-card .frow .fval input:not([type=hidden]):not([type=checkbox]),.mt-form .mt-card .frow .fval select,.mt-form .mt-card .frow .fval textarea{font-size:14px}
+.mt-form .mt-card .frow .fval input[type=date]{-webkit-appearance:none;appearance:none;display:block;width:100%;max-width:100%;min-width:0;padding-inline:10px}
+.mt-form .mt-card .frow .fval input[type=date]::-webkit-date-and-time-value{text-align:left}
+.mt-form .mt-card .frow .fval textarea{min-height:92px;resize:none;line-height:1.45}
+.mt-form .mt-card.mt-c1 .frow{min-width:0}
+@media (max-width:640px){.mt-lv.lv-kh .kh-xem select{font-size:15px}}
+/* iPhone tự phóng to khi chạm ô chữ dưới 16px */
+@supports (-webkit-touch-callout:none){.mt-form .mt-card .frow .fval input:focus,.mt-form .mt-card .frow .fval select:focus,.mt-form .mt-card .frow .fval textarea:focus,.mt-lv.lv-kh .kh-xem select:focus{font-size:16px}}
