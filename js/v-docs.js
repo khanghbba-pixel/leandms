@@ -780,6 +780,7 @@
       return { items: items.map(i => ({ ...i, amount: D.lineAmt({ ...i, amount: null }), unit_cost: (thu && ['dang_giao', 'hoan_tat'].includes(o.status) ? o.items.find(x => x.product_id === i.product_id)?.unit_cost : null) ?? (S.products.find(p => p.id === i.product_id)?.cost || 0) })), subtotal: s, shipping_fee: ship, discount: disc, vat_amount: vat, total: Math.max(s + ship - disc + vat, 0) };
     };
     let comm = null;
+    let ctkm = null;
     // Lần gần nhất bán (mua) sản phẩm này cho đúng khách (NCC) đang chọn, không tính chính đơn này
     const lastPrice = pid => S[cfg.listKey].filter(x => x.id !== o.id && x.partner_id === partnerId && cfg.counted.includes(x.status))
       .flatMap(x => x.items.filter(i => i.product_id === pid && Number(i.qty) > 0).map(i => ({ o: x, i })))
@@ -793,6 +794,7 @@
       if (wasOpen && html) $('details', box).open = true;
     }
     function calc() {
+      ctkm?.sync();
       let list = 0;
       $$('.li', lines).forEach(r => {
         const i = readRow(r), dealer = dealerLine(r);
@@ -846,6 +848,7 @@
       $('#dwarn', v).innerHTML = thu && editable && why && (isNew || dirty)
         ? `<div class="banner warn" style="margin:12px 0 0">${D.icon('alert')}<span>${why} (hạn mức nhân viên ${maxDisc}%, ngoài bảng giá và chính sách).${mgr ? ' Bạn là Quản lý nên vẫn lưu được.' : ' Lưu được, nhưng đơn sẽ chờ Quản lý duyệt giá trước khi chốt.'}</span></div>` : '';
       if (comm) comm.calc();
+      ctkm?.refresh();
     }
     if (f.salesperson_id) {
       f.salesperson_id.value = isNew ? (spOfCust(o.partner_id) || S.me.id) : D.salesOf(o);
@@ -870,6 +873,12 @@
     f.addEventListener('input', () => { markDirty(); calc(); });
     f.addEventListener('change', markDirty);
     D.moneyBlur(f);
+    // Bản 1.1.90: đơn bán nháp có khung "Chương trình áp được" (js/v-ctkm.js)
+    if (thu && editable && (isNew || o.status === 'moi')) ctkm = D.ctkm?.mount({
+      lines, addLine, ckOf, editLineCk, activateDealer, dealerPolicy, dealerGroup, setCk, applyRule,
+      partnerId: () => partnerId, date: () => f.order_date.value || today(),
+      changed: () => { markDirty(); calc(); f.dispatchEvent(new Event('change')); }
+    });
     if (thu && $('#comm', v)) {
       const cbox = $('#comm', v);
       comm = D.commEditor(cbox, commLines, draft, !mgr || !editable);

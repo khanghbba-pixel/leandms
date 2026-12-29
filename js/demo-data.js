@@ -253,6 +253,14 @@ window.DMS_DEMO_CATALOG = function (db, E) {
     });
   }
   const bOf = n => db.brands.find(b => b.name === n)?.id || null;
+  // 2 chương trình khuyến mãi mẫu để thử khung "Chương trình áp được" trên đơn
+  db.sales_programs ||= [];
+  if (!db.sales_programs.length) {
+    const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    [{ code: 'KM001', name: 'Mua từ 5 áo thun giảm 10.000 ₫ mỗi cái', kind: 'giam_tien', product_id: 1, min_qty: 5, reward_amount: 10000 },
+      { code: 'KM002', name: 'Mua 3 quần jean tặng 1 thắt lưng da', kind: 'tang_hang', product_id: 3, min_qty: 3, gift_product_id: 8, gift_qty: 1 }]
+      .forEach(r => db.sales_programs.push({ id: E.nextId('sales_programs'), apply: 'product', state: 'dang_chay', from_date: day(-10), to_date: day(60), min_amount: 0, cust_groups: [], provinces: [], customer_ids: [], description: '', note: '', ...r, ...stamp }));
+  }
   const map = { 1: 'Basic Wear', 2: 'Basic Wear', 5: 'Basic Wear', 3: 'Denim Co', 4: 'Denim Co', 6: 'Mây Accessories', 7: 'Mây Accessories', 8: 'Mây Accessories', 10: 'Mây Accessories', 9: 'SneakPro' };
   const cat = { 1: 'Áo', 2: 'Áo', 5: 'Áo', 3: 'Quần váy', 4: 'Quần váy', 6: 'Phụ kiện', 7: 'Phụ kiện', 8: 'Phụ kiện', 10: 'Phụ kiện', 9: 'Giày' };
   db.products.forEach(p => {

@@ -1,0 +1,16 @@
+/* Khung "Chương trình áp được" trong đơn bán */
+.ctkm{margin-top:12px;border:1px solid var(--line);border-radius:var(--r-inner);padding:4px 12px;min-width:0}
+.ctkm[hidden]{display:none}
+.ctkm h3{margin:8px 0 2px;font-size:13px;font-weight:700}
+.ctkm h3 .c{color:var(--muted);font-weight:600}
+.ctkm-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:8px 0;border-top:.5px solid var(--line)}
+.ctkm h3+.ctkm-row{border-top:0}
+.ctkm-m{display:flex;flex-direction:column;gap:1px;flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.ctkm-m b{font-size:13.5px}
+.ctkm-sub{font-size:12.5px;color:var(--muted)}
+.ctkm-st{font-size:12.5px}
+.ctkm-st.good{color:var(--good);font-weight:600}
+.ctkm-st.warn{color:var(--warn)}
+.ctkm-a{display:flex;gap:6px;margin-left:auto}
+.ctkm-a .btn{white-space:nowrap}
+@media (max-width:640px){.ctkm-a .btn{min-height:44px;min-width:64px}}
