@@ -232,9 +232,9 @@
   const suyRa = m => { const gd = m.tn && m.tl ? m.tn * m.tl / 100 : 0, dt = gd * (m.gt || 0) * (m.ts || 0); return { ...m, gd: Math.round(gd), dt, ln: dt * (m.tln || 0) / 100 }; };
   // Bản 1.1.86 (GY_1226_831..837): một phễu chọn kỳ, ba thẻ màu có gợi ý chiến lược, form lập kế hoạch kèm việc sẽ làm
   const THE = [
-    { kq: 2, tin: [0, 1], v: 'kh', mau: '#3354d6', ct: s => `${s(0)} khách tiềm năng × ${s(1)} chuyển đổi`, cl: ['Lọc khách chưa mua hơn 30 ngày, gọi lại ngay trong tuần', 'Lên tuyến viếng thăm, mỗi ngày thêm 1 đến 2 điểm bán mới', 'Khách đã báo giá mà chưa chốt: hẹn ngày chốt cụ thể'] },
-    { kq: 5, tin: [3, 4], v: 'dt', mau: '#5b3fd9', ct: s => `${s(2)} khách × ${s(3)} mỗi đơn × ${s(4)}`, cl: ['Chào theo bộ: máy, pin, sạc, phụ kiện để tăng giá trị đơn', 'Đặt mức đơn để được chiết khấu hoặc quà theo chương trình', 'Hẹn lịch nhập lại theo sức bán của từng khách'] },
-    { kq: 7, tin: [6], v: 'ln', mau: '#1f7a3f', ct: s => `${s(5)} doanh thu × ${s(6)} lợi nhuận`, cl: ['Giữ chiết khấu trong khung, vượt khung phải xin duyệt', 'Đẩy nhóm hàng có lãi cao, hạn chế bán phá giá', 'Gộp chuyến giao hàng, thu tiền đúng hạn để giảm chi phí'] }
+    { kq: 2, tin: [0, 1], v: 'kh', mau: '#4f6ec4', ct: s => `${s(0)} khách tiềm năng × ${s(1)} chuyển đổi`, cl: ['Lọc khách chưa mua hơn 30 ngày, gọi lại ngay trong tuần', 'Lên tuyến viếng thăm, mỗi ngày thêm 1 đến 2 điểm bán mới', 'Khách đã báo giá mà chưa chốt: hẹn ngày chốt cụ thể'] },
+    { kq: 5, tin: [3, 4], v: 'dt', mau: '#7560c4', ct: s => `${s(2)} khách × ${s(3)} mỗi đơn × ${s(4)}`, cl: ['Chào theo bộ: máy, pin, sạc, phụ kiện để tăng giá trị đơn', 'Đặt mức đơn để được chiết khấu hoặc quà theo chương trình', 'Hẹn lịch nhập lại theo sức bán của từng khách'] },
+    { kq: 7, tin: [6], v: 'ln', mau: '#3e8c5a', ct: s => `${s(5)} doanh thu × ${s(6)} lợi nhuận`, cl: ['Giữ chiết khấu trong khung, vượt khung phải xin duyệt', 'Đẩy nhóm hàng có lãi cao, hạn chế bán phá giá', 'Gộp chuyến giao hàng, thu tiền đúng hạn để giảm chi phí'] }
   ];
   async function donBayPage(v) {
     D.nav = 'ke-hoach-don-bay';
@@ -250,10 +250,10 @@
     const pt = i => { const x = O[i], m = mgr && mt ? mt[x.k] : 0; return m ? Math.round(act[x.k] / m * 100) : null; };
     const mau = p => (p >= 100 ? 'ok' : p < 70 ? 'bad' : 'vua');
     const an = i => O[i].lai && !lai;
-    const so = i => (an(i) ? 'Ẩn' : O[i].f(act[O[i].k]));
+    const so = i => (an(i) ? 'Tạm ẩn' : O[i].f(act[O[i].k]));
     const dich = i => (mgr && mt && mt[O[i].k] && !an(i) ? `<small>Mục tiêu ${O[i].f(mt[O[i].k])} · <em class="${mau(pt(i))}">${pt(i)}%</em></small>` : '');
     const dong = i => `<div class="db-r"><span>${O[i].t}</span><b class="num">${so(i)}</b>${dich(i)}</div>`;
-    const tien = x => (lai ? D.money(Math.round(x)) : 'Ẩn');
+    const tien = x => (lai ? D.money(Math.round(x)) : 'Tạm tính (chờ quyền)');
     const boc = () => `<div class="db-boc">${[['Doanh thu', D.money(Math.round(act.dt))], ['Doanh số trước VAT 10%', D.money(Math.round(act.truocVat))], ['Trừ giá vốn', tien(act.von)], ['Lợi nhuận trước chi phí', tien(act.lnTruoc)],
       ...(st.dv || nguoi ? [] : [['Trừ chi phí hoạt động', tien(act.cp)]]), ['Lợi nhuận', tien(act.ln)]].map(([t, x]) => `<div><span>${t}</span><b class="num">${x}</b></div>`).join('')}${st.dv ? '<p class="small muted">Chi phí chưa tách theo công ty nên chưa trừ khi lọc TK hoặc TPT.</p>' : ''}</div>`;
     const the = t => { const viec = String(row?.viec?.[t.v] || '').trim();

@@ -266,10 +266,12 @@
     const lost = os.filter(o => o.status === 'huy');
     const lostBy = {}; lost.forEach(o => { const k = o.lost_reason || 'chua_ghi'; (lostBy[k] ||= []).push(o); });
     const ks = NHOM.map(x => x[0]);
-    v.innerHTML = `<div class="page-head"><div><h1>Điểm kẹt bán hàng</h1><p class="sub">Đơn nằm lâu ở giai đoạn nào, ai đang cần hỗ trợ, vì sao mất đơn. Tính trên đơn lập ${fmtDate(from)} đến ${fmtDate(to)}${mgr ? '' : ' của bạn'}.</p></div>
-        <div class="seg" role="group" aria-label="Khoảng thời gian">${D.PERIODS.map(([k, x]) => `<button type="button" data-p="${k}" aria-pressed="${st.p === k}">${x}</button>`).join('')}</div></div>
-      <div class="seg kx-seg" role="group" aria-label="Kênh khách">${[['', 'Tất cả khách'], ['dai_ly', 'Đại lý, cửa hàng'], ['du_an', 'Dự án']].map(([k, t]) => `<button type="button" data-kenh="${k}" aria-pressed="${st.kenh === k}">${t}</button>`).join('')}</div>
-      <div class="kx-luong">${NHOM.map(x => `<span>${x[1]}</span>`).join('<i>›</i>')}</div>
+    const pLabel = (D.PERIODS.find(([k]) => k === st.p) || D.PERIODS[0])[1];
+    const kLabel = ({ '': 'Tất cả khách', dai_ly: 'Đại lý, cửa hàng', du_an: 'Dự án' })[st.kenh] || 'Tất cả khách';
+    v.innerHTML = `<div class="page-head kx-head"><div><h1>Điểm kẹt bán hàng</h1><p class="sub">${esc(pLabel)} · ${esc(kLabel)} · ${fmtDate(from)} đến ${fmtDate(to)}${mgr ? '' : ' của bạn'}</p></div>
+        <button type="button" class="btn lg-pheu kx-pheu" data-kx-loc aria-label="Lọc mốc thời gian và kênh"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/></svg></button></div>
+      <details class="kx-luong-wrap" open><summary class="kx-luong-h"><span>Quy trình ${st.kenh === 'dai_ly' ? 'đại lý' : 'bán hàng'} (${NHOM.length} bước)</span>${D.tic('chev', 'chev')}</summary>
+        <div class="kx-luong">${NHOM.map(x => `<span>${x[1]}</span>`).join('<i>›</i>')}</div></details>
       <div class="grid g2">
         <div class="card"><div class="card-head"><h2>Số ngày trung bình mỗi giai đoạn</h2><span class="small">so với hạn</span></div>
           ${D.chart.hbars(ks.filter(k => agg[k]).map(k => { const a = avg(agg[k]), s = slaCua(k); return { name: tenCua(k), value: a, sub: `${agg[k].length} lượt${s ? ` · hạn ${s} ngày` : ''}`, color: s && a > s ? 'var(--bad)' : D.STAGES[NHOM.find(x => x[0] === k)[2][0]].c }; }), { fmt: x => d1(x) + ' ngày', empty: 'Chưa có đơn chuyển giai đoạn trong kỳ' })}</div>
@@ -285,8 +287,14 @@
       ${mgr ? `<div class="card mt16"><div class="card-head"><h2>Theo nhân viên bán hàng</h2><span class="small">số ngày trung bình mỗi giai đoạn</span></div>
         <div class="sp-wrap"><table class="lines sp-tbl"><thead><tr><th>Nhân viên</th>${ks.map(k => `<th class="r">${tenCua(k)}</th>`).join('')}<th class="r">Đang quá hạn</th><th class="r">Cần hỗ trợ</th></tr></thead>
         <tbody>${Object.keys({ ...per, ...Object.fromEntries(open.map(o => [D.salesOf(o), 1])) }).map(id => `<tr><td><b>${esc(D.nameOf(id) || 'Không rõ')}</b></td>${ks.map(k => { const a = per[id]?.[k]; const x = avg(a), s = slaCua(k); return `<td class="r ${a && s && x > s ? 'owe' : ''}">${a ? d1(x) : '<span class="muted">-</span>'}</td>`; }).join('')}<td class="r">${num(late.filter(o => D.salesOf(o) === id).length)}</td><td class="r">${num(helps.filter(o => D.salesOf(o) === id).length)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}`;
-    $$('[data-p]', v).forEach(b => { b.onclick = () => { st.p = b.dataset.p; stuck(v); }; });
-    $$('[data-kenh]', v).forEach(b => { b.onclick = () => { st.kenh = b.dataset.kenh; stuck(v); }; });
+    $('[data-kx-loc]', v).onclick = () => D.sheet({
+      title: 'Bộ lọc điểm kẹt', submit: 'Xem',
+      body: `<div class="form-grid">
+        <label class="field wide"><span>Khoảng thời gian</span><select name="p">${D.PERIODS.map(([k, x]) => `<option value="${k}" ${st.p === k ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+        <label class="field wide"><span>Kênh khách</span><select name="kenh">${[['', 'Tất cả khách'], ['dai_ly', 'Đại lý, cửa hàng'], ['du_an', 'Dự án']].map(([k, t]) => `<option value="${k}" ${st.kenh === k ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+      </div>`,
+      onSubmit: f => { st.p = f.p.value; st.kenh = f.kenh.value; stuck(v); return true; }
+    });
   }
 
   // ================= Vòng đời khách: bảng Kanban theo trạng thái =================

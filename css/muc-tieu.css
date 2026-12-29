@@ -118,3 +118,20 @@ form.mt-form:not(.split-l){max-width:680px;overflow:visible}
 .mt-sau{padding:14px;border-radius:16px;border:1.5px dashed color-mix(in srgb,#7a5cf0 45%,var(--line));background:color-mix(in srgb,#7a5cf0 6%,var(--surface))}
 .mt-sau p{margin:4px 0 0;color:var(--muted);font-size:13.5px}
 .mt-sau .btn{margin-top:10px;width:100%;justify-content:center;min-height:46px}
+
+/* GY_1226_886..893, 928, 929 */
+.mt-form .rec-title>span,.mt-form .rec-title>textarea.title-in,.mt-form .rec-title>input.title-in{font-weight:400!important}
+.mt-form .rec-title>textarea.title-in,.mt-form .rec-title>input.title-in{font-size:clamp(15px,4vw,19px)!important;line-height:1.35}
+.mt-card.mt-c1{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.mt-card.mt-c1>.fsec,.mt-card.mt-c1>.frow:last-child{grid-column:1/-1}
+.mt-card.mt-c1>.frow{padding:8px 10px 6px}
+.mt-card.mt-c1>.frow .fval input[type=date]{min-height:40px;padding:6px 8px;font-size:15px}
+.mt-add-btn{min-height:34px!important;padding:0 12px!important;font-size:13.5px!important;border-radius:999px!important;white-space:nowrap}
+.mt-the-tags{display:flex;flex-wrap:wrap;gap:6px}
+.mt-ic{font-size:12px;color:var(--muted);background:var(--fill);padding:2px 8px;border-radius:999px}
+.mt-upd-btn{margin-left:auto;border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);background:var(--accent-soft);color:var(--accent);font:600 12px/1 var(--font);padding:5px 10px;border-radius:999px;cursor:pointer}
+.mt-ma.mt-ma-gon{grid-template-columns:repeat(2,1fr);gap:10px}
+.mt-ma-o{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:14px 10px;border-radius:14px;background:color-mix(in srgb,var(--c) 11%,var(--surface));border:1px solid color-mix(in srgb,var(--c) 28%,transparent);text-decoration:none;text-align:center}
+.mt-ma-o b{font-size:26px;color:var(--c);line-height:1.1}
+.mt-ma-o span{font-size:13.5px;font-weight:600;color:var(--c)}
+.mt-ma-o small{font-size:11.5px;color:var(--muted)}

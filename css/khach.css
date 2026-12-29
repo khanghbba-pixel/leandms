@@ -1,10 +1,10 @@
 /* Bản 1.1.86: khách hàng (biểu mẫu, chi tiết, toa hàng) */
 
-/* GY_1226_871: tiêu đề nhóm và nhãn ô viết hoa, có màu */
-form.rec.kh-form .fsec{color:var(--accent);text-transform:uppercase;letter-spacing:.02em;font-size:14px;font-weight:700;background:color-mix(in srgb,var(--accent) 9%,var(--surface));border:0;border-left:4px solid var(--accent);border-radius:9px;padding:9px 12px;margin:16px 0 2px}
+/* GY_1226_896, 897, 906: tiêu đề chính viết hoa màu nhẹ nền xám, tiêu đề phụ viết thường chữ đen */
+form.rec.kh-form .fsec{color:color-mix(in srgb,var(--accent) 70%,var(--ink));text-transform:uppercase;letter-spacing:.02em;font-size:13.5px;font-weight:600;background:var(--fill);border:0;border-left:3px solid color-mix(in srgb,var(--accent) 55%,var(--gray));border-radius:8px;padding:8px 12px;margin:16px 0 2px}
 form.rec.kh-form .fsec:first-child{margin-top:0}
 form.rec.kh-form .fsec small{color:var(--muted);text-transform:none;letter-spacing:0;font-weight:400}
-form.rec.kh-form .frow>span:first-child{color:color-mix(in srgb,var(--accent) 72%,var(--ink));text-transform:uppercase;font-size:11.5px;font-weight:650;letter-spacing:.01em}
+form.rec.kh-form .frow>span:first-child{color:var(--ink);text-transform:none;font-size:13.5px;font-weight:400;letter-spacing:0}
 
 /* GY_1226_866, 867: nút phễu của Sổ công nợ */
 .lg-loc{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 220px}
@@ -79,6 +79,21 @@ form.rec.kh-form .frow>span:first-child{color:color-mix(in srgb,var(--accent) 72
 .pr .pr-toa-wrap[data-dv="TPT"] .pr-dv{flex-direction:column;gap:6px;text-align:center;border:2px solid var(--dv);border-radius:14px;background:var(--dv-nen);padding:12px}
 .pr .pr-toa-wrap[data-dv="TPT"] .pr-dv-t{text-align:center;margin-left:0}
 .pr .pr-toa-wrap[data-dv] .pr-toa th{background:var(--dv-nen);border-bottom:2px solid var(--dv);color:var(--dv)}
+/* GY_1226_895: bỏ logo, canh giữa tiêu đề toa hàng */
+.pr .pr-dv.pr-dv-center,.pr .pr-head-nologo,.pr .pr-toa-h-center{flex-direction:column;text-align:center;justify-content:center;align-items:center}
+.pr .pr-dv.pr-dv-center .pr-dv-t{text-align:center;margin-left:0;width:100%}
+.pr .pr-dv.pr-dv-center .pr-dv-co{text-align:center;width:100%}
+.pr .pr-head-nologo{display:flex;padding:8px 0 4px;font-size:18px;text-transform:uppercase}
+/* GY_1226_898, 899, 901..904, 921 */
+.lg-chip{border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:999px;background:color-mix(in srgb,var(--accent) 9%,var(--surface));color:var(--accent);font:500 13.5px/1.2 var(--font);padding:8px 13px;cursor:pointer;min-height:38px;text-align:left}
+.lg-chip b{color:var(--accent);font-weight:600}
+.lg-kpi .lg-conlai{background:color-mix(in srgb,var(--bad) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--bad) 32%,transparent);border-radius:12px}
+.lg-kpi .lg-conlai .k,.lg-kpi .lg-conlai b{color:var(--bad)}
+.mk-open{color:var(--bad);font-weight:600}
+.mk-tong-smart{color:var(--muted)}
+.mk-actions-row{display:flex!important;flex-direction:row!important;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.mk-actions-row .btn{flex:1;min-width:130px;justify-content:center}
+.kh-qh{display:block;font-size:11.5px;color:var(--bad);font-weight:500;margin-top:2px}
 @media screen and (max-width:640px){
   .pr-paper .pr .pr-dv-co b{font-size:17px;white-space:nowrap}
   .pr-paper .pr .pr-dv-t h1{font-size:18px}

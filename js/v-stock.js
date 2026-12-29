@@ -715,8 +715,9 @@
 
   // ================= Sản phẩm =================
   const stockMetrics = {
-    qty: { label: 'Tồn', title: 'Tồn theo kho', empty: 'Chưa khai báo kho nào' },
-    pend: { label: 'Đặt trước', title: 'Đơn đặt trước', empty: 'Sản phẩm chưa có đơn đặt trước' },
+    qty: { label: 'Tồn', title: 'Tồn theo vị trí kho', empty: 'Chưa khai báo kho nào' },
+    pend: { label: 'Đặt trước', title: 'Đặt trước theo đơn vị', empty: 'Sản phẩm chưa có đơn đặt trước' },
+    avail: { label: 'Khả dụng', title: 'Khả dụng theo đơn vị', empty: 'Chưa có dữ liệu tồn kho' },
     retq: { label: 'Hàng trả', title: 'Phiếu hàng trả', empty: 'Sản phẩm chưa có phiếu hàng trả' }
   };
 
@@ -743,7 +744,7 @@
     const returned = docsByProduct(S.pickings.filter(k => ['tra_ban', 'tra_hang'].includes(k.reason) && k.status !== 'huy'));
     const pendOutOf = pid => sum(reserved.get(pid) || [], 'qty');
     const retOf = pid => sum(returned.get(pid) || [], 'qty');
-    const quantities = { qty: D.calc.qty, pend: pendOutOf, retq: retOf };
+    const quantities = { qty: D.calc.qty, pend: pendOutOf, avail: D.calc.avail, retq: retOf };
     const metric = (p, key, label = stockMetrics[key].label, stacked = false) => {
       const qty = quantities[key](p.id);
       return `<button type="button" class="product-stock-link${stacked ? ' product-stock-stack' : ''}" data-stock-metric="${key}" data-pid="${esc(p.id)}" aria-haspopup="dialog" aria-label="${stockMetrics[key].label} ${num(qty)}">${label ? `<span>${label}</span> ` : ''}<b class="${key === 'qty' ? 'stock-number' : ''}${qty < 0 ? ' stock-negative' : ''}">${num(qty)}</b></button>`;
@@ -766,7 +767,7 @@
       const theoLo = [...lo].filter(([, n]) => lam(n) !== 0).sort((a, b) => a[0].localeCompare(b[0], 'vi'));
       const coLo = theoLo.some(([k]) => k !== 'Không theo lô'), tra = returned.get(p.id) || [];
       const bang = (dau, dong, cuoi) => `<table class="ton-kho"><thead><tr><th>${dau}</th>${cuoi.length > 1 ? '<th class="r">Có thể đặt</th>' : ''}<th class="r">Tồn</th></tr></thead><tbody>${dong}</tbody><tfoot><tr><th>Tổng tồn</th>${cuoi.map(so).join('')}</tr></tfoot></table>`;
-      const sheet = D.sheet({ title: 'Tồn theo kho', sub: `${esc(p.name)} · ${esc(p.unit || '')}`,
+      const sheet = D.sheet({ title: 'Tồn theo vị trí kho', sub: `${esc(p.name)} · ${esc(p.unit || '')}`,
         body: `${coLo ? '<div class="seg ton-tab"><button type="button" data-ton="kho" aria-pressed="true">Theo kho</button><button type="button" data-ton="lo" aria-pressed="false">Theo lô</button></div>' : ''}
           <div data-bang="kho">${bang('Kho', theoKho.map(([t, n, dat]) => `<tr><td>${esc(t)}</td>${so(dat)}${so(n)}</tr>`).join(''), [D.calc.avail(p.id), D.calc.qty(p.id)])}
             ${treo ? `<p class="small muted">Tổng có thể đặt đã trừ ${num(lam(treo))} đang giữ cho đơn chưa chọn kho.</p>` : ''}</div>
@@ -788,17 +789,31 @@
       return item(docLink(`#/kho/phieu/${doc.id}`, doc.code), qty, sub);
     }).join('');
     const openMetric = (p, key) => {
-      let rows;
+      let rows, headHtml = '';
       if (key === 'qty') return openTon(p);
+      const lam = n => Math.round(n * 100) / 100;
+      const so = n => `<td class="r"><b class="stock-number${n < 0 ? ' stock-negative' : ''}">${num(lam(n))}</b></td>`;
+      const dvOfLoc = id => { const l = S.locations.find(x => x.id === id); return D.dvOf?.(l) || 'TK'; };
       if (key === 'pend') {
-        rows = (reserved.get(p.id) || []).map(({ doc, qty }) =>
-          item(docLink(`#/ban-hang/${doc.id}`, doc.code), qty, esc([doc.partner_name, doc.order_date && fmtDate(doc.order_date)].filter(Boolean).join(' · '))));
+        const res = reserved.get(p.id) || [];
+        let pTK = 0, pTPT = 0;
+        res.forEach(({ doc, qty }) => { if (D.dvOf?.(doc) === 'TPT') pTPT += qty; else pTK += qty; });
+        headHtml = `<table class="ton-kho" style="margin-bottom:12px"><thead><tr><th>Đơn vị</th><th class="r">Đặt trước</th></tr></thead><tbody><tr><td>Kho đặt trước TK</td>${so(pTK)}</tr><tr><td>Kho đặt trước TPT</td>${so(pTPT)}</tr></tbody><tfoot><tr><th>Tổng kho đặt trước</th>${so(pTK + pTPT)}</tr></tfoot></table>`;
+        rows = res.map(({ doc, qty }) =>
+          item(docLink(`#/ban-hang/${doc.id}`, doc.code), qty, esc([D.dvOf?.(doc) || 'TK', doc.partner_name, doc.order_date && fmtDate(doc.order_date)].filter(Boolean).join(' · '))));
+      } else if (key === 'avail') {
+        const q = { TK: 0, TPT: 0 }, giu = { TK: 0, TPT: 0 };
+        D.quants().filter(x => x.product_id === p.id).forEach(x => { const dv = dvOfLoc(x.location_id); q[dv] = (q[dv] || 0) + x.qty; });
+        (reserved.get(p.id) || []).forEach(({ doc, qty }) => { const dv = D.dvOf?.(doc) === 'TPT' ? 'TPT' : 'TK'; giu[dv] = (giu[dv] || 0) + qty; });
+        const aTK = q.TK - giu.TK, aTPT = q.TPT - giu.TPT;
+        headHtml = `<table class="ton-kho" style="margin-bottom:12px"><thead><tr><th>Đơn vị</th><th class="r">Tồn</th><th class="r">Đặt trước</th><th class="r">Khả dụng</th></tr></thead><tbody><tr><td>Khả dụng TK</td>${so(q.TK)}${so(giu.TK)}${so(aTK)}</tr><tr><td>Khả dụng TPT</td>${so(q.TPT)}${so(giu.TPT)}${so(aTPT)}</tr></tbody><tfoot><tr><th>Tổng khả dụng</th>${so(q.TK + q.TPT)}${so(giu.TK + giu.TPT)}${so(aTK + aTPT)}</tr></tfoot></table>`;
+        rows = [];
       } else {
         rows = [dongTra(p)].filter(Boolean);
       }
       const { title, empty } = stockMetrics[key];
       const sheet = D.sheet({ title, sub: `${esc(p.name)} · ${num(quantities[key](p.id))} ${esc(p.unit || '')}`,
-        body: rows.length ? `<div class="list">${rows.join('')}</div>` : D.empty(empty) });
+        body: `${headHtml}${rows.length ? `<div class="list">${rows.join('')}</div>` : headHtml ? '' : D.empty(empty)}` });
       sheet.form.parentElement.classList.add('product-stock-scrim');
       sheet.form.addEventListener('click', e => {
         if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && e.target.closest('a[href]')) sheet.close();
@@ -838,7 +853,7 @@
         const st = stockState(p), status = D.pill(st.label, st.c);
         if (D.isService(p)) return status;
         const avail = D.calc.avail(p.id);
-        return `${status}<span>Khả dụng <b class="${avail < 0 ? 'owe' : ''}">${num(avail)}</b></span>${metric(p, 'pend')}`;
+        return `${status}${metric(p, 'avail', 'Khả dụng')}${metric(p, 'pend')}`;
       },
       card: p => {
         const st = stockState(p), goods = D.isGoods(p);
@@ -856,7 +871,7 @@
         { key: 'price', label: 'Giá bán', get: p => Number(p.price), align: 'r', fmt: money },
         ...(D.canSeeMargin() ? [{ key: 'cost', label: 'Giá vốn', get: p => Number(p.cost), align: 'r', fmt: money, cls: 'muted' }, { key: 'margin', label: 'Biên lãi', get: p => (p.price ? Math.round((p.price - p.cost) / p.price * 1000) / 10 : 0), align: 'r', fmt: n => String(n).replace('.', ',') + '%', optional: 'hide' }] : []),
         { key: 'qty', label: 'Tồn', get: p => (D.isService(p) ? 0 : D.calc.qty(p.id)), align: 'r', sum: true, fmt: num, render: p => (D.isService(p) ? '<span class="muted">-</span>' : metric(p, 'qty', '')) },
-        { key: 'avail', label: 'Khả dụng', get: p => (D.isService(p) ? 0 : D.calc.avail(p.id)), align: 'r', fmt: num, render: p => (D.isService(p) ? '<span class="muted">-</span>' : `<b class="${D.calc.avail(p.id) < 0 ? 'owe' : ''}">${num(D.calc.avail(p.id))}</b>`) },
+        { key: 'avail', label: 'Khả dụng', get: p => (D.isService(p) ? 0 : D.calc.avail(p.id)), align: 'r', fmt: num, render: p => (D.isService(p) ? '<span class="muted">-</span>' : metric(p, 'avail', '')) },
         { key: 'pend', label: 'Đặt trước', get: p => (D.isService(p) ? 0 : pendOutOf(p.id)), align: 'r', fmt: num, optional: 'hide', render: p => D.isService(p) ? '0' : metric(p, 'pend', '') },
         { key: 'retq', label: 'Hàng trả', get: p => (D.isService(p) ? 0 : retOf(p.id)), align: 'r', fmt: num, optional: 'hide', render: p => D.isService(p) ? '0' : metric(p, 'retq', '') },
         { key: 'locs', label: 'Vị trí còn tồn', get: p => D.calc.locs(p.id).map(x => D.locName(x.location_id) + ' ' + num(x.qty)).join(', '), render: p => (D.isService(p) ? '' : locLine(p)), optional: 'hide', cls: 'clip' },

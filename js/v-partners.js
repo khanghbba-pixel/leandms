@@ -141,7 +141,7 @@
         { key: 'last', label: 'Giao dịch gần nhất', get: lastOf, fmt: fmtDate },
         { key: 'debit', label: pc.buyLabel, get: p => R(p).debit, align: 'r', sum: true },
         { key: 'credit', label: pc.kind === 'customer' ? 'Đã thu' : 'Đã trả', get: p => R(p).credit, align: 'r', sum: true, optional: 'hide' },
-        { key: 'balance', label: 'Công nợ', get: p => R(p).balance, align: 'r', sum: true, metaSum: true, render: p => { const b = R(p).balance; return b > 0 ? `<b class="owe">${money(b)}</b>` : b < 0 ? `<span class="pos">${pc.kind === 'customer' ? 'Dư' : 'trả trước'} ${money(-b)}</span>` : '<span class="muted">0 ₫</span>'; } },
+        { key: 'balance', label: 'Công nợ', get: p => R(p).balance, align: 'r', sum: true, metaSum: true, render: p => { const b = R(p).balance, qh = pc.kind === 'customer' ? D.agingLate(R(p)) : 0; return b > 0 ? `<b class="owe">${money(b)}</b>${qh > 0 ? `<small class="kh-qh">QH ${money(qh)}</small>` : ''}` : b < 0 ? `<span class="pos">${pc.kind === 'customer' ? 'Dư' : 'trả trước'} ${money(-b)}</span>` : '<span class="muted">0 ₫</span>'; } },
         { key: 'note', label: 'Ghi chú', get: p => p.note, optional: 'hide', cls: 'clip' },
         { key: 'by', label: 'Người tạo', get: p => D.nameOf(p.created_by), optional: 'hide' }
       ],
@@ -261,14 +261,14 @@
     const perNow = f.per === 'tu' ? `${fmtDate(from)} đến ${fmtDate(to)}` : (PER[f.per] || PER.all)[0];
     const ctl = `<div class="lg-ctl">
         <div class="lg-loc"><button type="button" class="btn lg-pheu" data-lloc aria-label="Lọc: Kỳ và Cách xem" title="Lọc: Kỳ và Cách xem"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/></svg></button>
-          <span class="small" data-lsel>Kỳ: <b>${esc(perNow)}</b> · <b>${VIEWS.find(x => x[0] === view)[1]}</b></span></div>
+          <button type="button" class="lg-chip" data-lloc><span data-lsel>Kỳ: <b>${esc(perNow)}</b> · <b>${VIEWS.find(x => x[0] === view)[1]}</b></span></button></div>
         ${cus ? `<div class="lg-print"><button type="button" class="btn sm" data-lpm="toa">Toa hàng: in, PDF</button><button type="button" class="btn sm" data-lpm="dc">Đối chiếu: in, PDF</button></div>` : '<button type="button" class="btn sm" data-lprint>Xem bản in, xuất PDF</button>'}
       </div>
       <div class="lg-kpi">
         <div><span class="k">Đầu kỳ</span><b>${from ? balTxt(open) : '<span class="muted">-</span>'}</b></div>
         <div><span class="k">Tăng nợ</span><b>${money(inc)}</b></div>
         <div><span class="k">Giảm nợ</span><b>${money(dec)}</b></div>
-        <div class="${close > 0 ? 'is-owe' : ''}"><span class="k">Tổng nợ còn lại</span><b>${close > 0 ? money(close) : close < 0 ? money(-close) : '0 ₫'}</b><small class="muted">${close > 0 ? L.owe : close < 0 ? L.pre : 'Hết nợ'}</small></div>
+        <div class="${close > 0 ? 'is-owe lg-conlai' : ''}"><span class="k">Còn lại</span><b>${close > 0 ? money(close) : close < 0 ? money(-close) : '0 ₫'}</b><small class="muted">${close > 0 ? L.owe : close < 0 ? L.pre : 'Hết nợ'}</small></div>
       </div>`;
     let body = '';
     if (f.view === 'doc') {
@@ -302,7 +302,7 @@
         </tbody></table></div>` : D.empty('Chưa phát sinh công nợ');
     }
     el.innerHTML = ctl + body + `<p class="small lg-note">Tăng nợ khi ${cus ? 'đơn bán được xác nhận' : 'đơn mua đã nhận hàng'}, không tính báo giá và đơn huỷ. Giảm nợ khi có ${L.pay.toLowerCase()}. Cột Còn nợ là số ${cus ? 'khách' : 'mình'} còn nợ ngay sau dòng đó.</p>`;
-    $('[data-lloc]', el).onclick = () => D.sheet({
+    $$('[data-lloc]', el).forEach(b => { b.onclick = () => D.sheet({
       title: 'Lọc sổ công nợ', submit: 'Áp dụng',
       body: `<div class="form-grid lg-sheet">
         <label class="field wide"><span>Kỳ</span><select name="ky">${Object.entries(PER).map(([k, [t]]) => `<option value="${k}" ${f.per === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
@@ -526,7 +526,7 @@
       { key: 'party_type', label: 'Loại hình', type: 'select', req: true, options: [['', 'Chọn loại hình'], ...Object.entries(D.PARTY_TYPE)] },
       { key: 'cust_group', label: 'Nhóm khách', type: 'm2o', rel: 'nhom_khach', req: true, placeholder: 'Chọn nhóm: DLA, DLB, LE...' },
       { key: 'code', label: 'Mã khách', placeholder: p?.id ? '' : 'App tự tạo khi lưu, vd TGN_ANPHAT011226', ro: true },
-      ...(D.coDonVi() ? [{ key: 'don_vi', label: 'Đơn vị', type: 'select', options: donViGon('Chọn đơn vị') }] : []),
+      ...(D.coDonVi() ? [{ key: 'don_vi', label: 'Thuộc CTY', type: 'select', options: donViGon('Chọn công ty: TK, TPT') }] : []),
       { type: 'sec', key: '_dc', label: 'Địa chỉ', hint: 'Tỉnh mới theo sáp nhập 01/07/2025. Chọn tỉnh cũ thì app tự điền tỉnh mới.' },
       { key: 'address', label: 'Số nhà, đường', wide: true },
       { key: 'ward', label: 'Phường / xã' },

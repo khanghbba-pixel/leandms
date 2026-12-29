@@ -61,7 +61,7 @@
     return `<div class="mk-lan" data-mk="${h.id}" tabindex="0" role="button" aria-label="Mở ghi nhận ${esc(h.supplier_name || h.product_name || '')} ngày ${fmtDate(h.seen_date)}">
       ${prods.length ? `<ol class="mk-sp">${prods.map(m => `<li><span class="mk-ten">${esc(m.product_name || 'Chưa ghi tên sản phẩm')}</span><span class="mk-so">${m.price != null && m.price !== '' ? `<b>${money(m.price)}</b>` : '<span class="muted">chưa có giá</span>'}${qtyCell(m) ? `<small>${esc(qtyCell(m))}</small>` : ''}</span></li>`).join('')}</ol>` : '<p class="muted small">Chưa ghi sản phẩm.</p>'}
       ${extra.map(([k, t, x]) => `<p class="mk-gc mk-${k}"><b>${t}:</b> ${esc(x)}</p>`).join('')}
-      <span class="mk-ai"><span>${fmtDate(h.seen_date)} · ${esc(D.nameOf(h.created_by))}</span><span aria-hidden="true">Mở ›</span></span></div>`;
+      <span class="mk-ai"><span>${fmtDate(h.seen_date)} · ${esc(D.nameOf(h.created_by))}</span><span class="mk-open" aria-hidden="true">Mở ›</span></span></div>`;
   };
   function supCard(name, lans, est, i) {
     const last = k => lans.map(g => g[0][k]).find(x => x != null && x !== '');
@@ -101,9 +101,9 @@
     ].filter(Boolean).join(' · ') || 'Cập nhật giá net đối thủ và sản phẩm chủ lực để app gợi ý chào hàng.';
     const groups = groupsOf(rows);
     el.innerHTML = `<div class="mk-head"><div><h2>Thị trường của khách</h2><p class="small">Khách đang lấy hàng của NCC nào, sản phẩm nào bán chạy, giá net bao nhiêu. Sales ghi khi đi thị trường.</p></div>
-        <div class="acts">${rows.length ? '<button type="button" class="btn" data-mkxls>Xuất Excel</button>' : ''}<button type="button" class="btn primary" data-mknew>+ Ghi nhận</button></div></div>
+        <div class="acts">${rows.length ? '<button type="button" class="btn" data-mkxls>Xuất Excel</button>' : ''}<button type="button" class="btn primary" data-mknew>Ghi mới</button></div></div>
       ${rows.length ? `<section class="mk-ds" aria-label="Nhà cung cấp và sản phẩm chủ lực"><h3>Nhà cung cấp và sản phẩm chủ lực</h3>
-      <p class="mk-tong">${totalQty ? `Sản lượng ước ${qtyTxt(Math.round(totalQty * 10) / 10)} mỗi tháng${val ? `, khoảng ${money(Math.round(val))}` : ''}. ` : ''}<b>Gợi ý:</b> ${esc(suggest)}</p>
+      <p class="mk-tong mk-tong-smart">${totalQty ? `Sản lượng ước ${qtyTxt(Math.round(totalQty * 10) / 10)} mỗi tháng${val ? `, khoảng ${money(Math.round(val))}` : ''}. ` : ''}<b>Gợi ý SMART:</b> ${esc(suggest)} (mục tiêu cụ thể, đo được bằng số lượng/đơn trong 7 ngày tới).</p>
       <div class="mk-cards">${supList.map(([name], i) => supCard(name, groups.filter(g => (g[0].supplier_name || '') === name), est.filter(m => (m.supplier_name || '') === name), i)).join('')}</div></section>`
         : `<div class="mk-empty">${D.empty('Chưa có ghi nhận thị trường')}<p class="small muted">Ví dụ: khách lấy hàng của NCC Minh Phát, bán chạy máy khoan pin 20V khoảng 20 cái mỗi tháng, giá net 1.200.000 ₫.</p></div>`}`;
     $('[data-mknew]', el).onclick = () => marketSheet(c, null, () => marketTab(el, c));
@@ -189,8 +189,7 @@
         <div class="field wide"><div class="mk-lines">${(isNew ? [{}] : list).map(line).join('')}</div>
           ${dl('mk-pr', [...all.map(x => x.product_name), ...(S.products || []).map(p => p.name)])}</div>
         <label class="field"><span>Tỉ trọng NCC này trong cửa hàng (%)</span><input name="share_pct" inputmode="decimal" value="${esc(h?.share_pct ?? '')}" placeholder="vd 40" ${dis}></label>
-        ${can ? '<div class="field wide"><span>Ảnh, chụp hình (nếu có)</span><div class="mk-anh"></div><button type="button" class="btn sm mk-chup">Chụp hình / tải ảnh</button></div>' : ''}
-        ${can ? '<div class="field wide mk-them"><button type="button" class="btn sm mk-add">+ Thêm sản phẩm</button></div>' : ''}
+        ${can ? '<div class="field wide mk-actions-row"><button type="button" class="btn sm mk-add">+ Thêm sản phẩm</button><button type="button" class="btn sm mk-chup">Chụp hình / tải ảnh</button></div><div class="field wide"><div class="mk-anh"></div></div>' : ''}
         </section>
         <section class="mk-section form-grid" aria-labelledby="mk-s3">
         <h3 id="mk-s3" class="mk-step mk-s3 wide">3. Kế hoạch hành động (nếu có)</h3>
@@ -207,7 +206,7 @@
         if (!can) return;
         const plan = form.action_plan;
         const updateAction = () => {
-          plan.placeholder = 'Gợi ý trước khi ghi:\n' + marketAction(form).map(x => '• ' + x).join('\n');
+          plan.placeholder = 'Gợi ý hành động SMART (cụ thể, đo được, có hạn):\n' + marketAction(form).map(x => '• ' + x).join('\n');
           if (plan.value) return;
           // Cao ô theo chữ gợi ý để đọc được hết: đo bằng cách đặt tạm vào ô rồi xoá
           plan.style.height = ''; plan.value = plan.placeholder;

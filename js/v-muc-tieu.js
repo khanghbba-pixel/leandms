@@ -102,7 +102,7 @@
   const chuP2 = x => (soP2(x) ? `Đã điền ${soP2(x)}/${P2.length} ô` : 'Chưa bổ sung');
 
   // ================= Danh sách =================
-  const muc = (cur, them = '') => `<div class="mt-dau"><div class="seg dw-seg" role="navigation" aria-label="Mục tiêu và công việc">${[['muc-tieu', 'Công việc'], ['muc-tieu/tong-quan', 'Tổng quan']].map(([h, t]) => `<a href="#/${h}" aria-current="${h === cur ? 'page' : 'false'}">${t}</a>`).join('')}</div>${them}</div>`;
+  const muc = (cur, them = '') => `<div class="mt-dau"><div class="seg dw-seg" role="navigation" aria-label="Quản lý công việc">${[['muc-tieu', 'Công việc'], ['muc-tieu/tong-quan', 'Tổng quan']].map(([h, t]) => `<a href="#/${h}" aria-current="${h === cur ? 'page' : 'false'}">${t}</a>`).join('')}</div>${them}</div>`;
   const utP = x => (UT[x.uu_tien] ? D.pill(UT[x.uu_tien][1], UT[x.uu_tien][2]) : '');
   const cbP = x => { const c = M.canhBao(x); return D.pill(c[1], c[2]); };
   function danhSach(v, params) {
@@ -110,21 +110,23 @@
     const mgr = D.isMgr(), loc = params?.get?.('loc');
     const cua = M.viec.filter(x => !mgr || cuaToi(x)), mo = cua.filter(conMo);
     const oSo = [['Đang mở', mo.length, 'mo', 'xanh'], ['Quá hạn', mo.filter(x => M.canhBao(x)[0] === 'qua').length, 'cb:qua', 'do'], ['Đến hạn gần', mo.filter(x => ['nay', 'gan'].includes(M.canhBao(x)[0])).length, 'cb:nay,cb:gan', 'cam'], ['Đã xong', cua.filter(x => x.trang_thai === 'xong').length, 'tt:xong', 'luc']];
-    v.innerHTML = `${muc('muc-tieu', M.viec.some(cuaToi) ? '<a class="btn tint mt-bs" href="#/muc-tieu/bo-sung">Bổ sung phần 2</a>' : '')}<div class="mt-o">${oSo.map(([t, n, k, c]) => `<button type="button" class="${c}" data-o="${k}"><b class="num">${num(n)}</b><span>${t}</span></button>`).join('')}</div><div id="lv" class="mt-lv"></div>`;
+    v.innerHTML = `${muc('muc-tieu')}<div class="mt-o">${oSo.map(([t, n, k, c]) => `<button type="button" class="${c}" data-o="${k}"><b class="num">${num(n)}</b><span>${t}</span></button>`).join('')}</div><div id="lv" class="mt-lv"></div>`;
     // Mở từ Tổng quan (?loc=) thì đổi bộ lọc phải bỏ tham số đó đi, không thì màn vẽ lại lọc như cũ
     const locTheo = filters => { const st = D.filter('lv-muc-tieu', {}); st.filters = filters; st.facets = []; st.off = 0; if (params?.get?.('loc')) D.go('muc-tieu'); else D.route(); };
     $$('[data-o]', v).forEach(b => { b.onclick = () => locTheo([...b.dataset.o.split(','), ...(mgr ? ['toi'] : [])]); });
     D.listView($('#lv', v), {
-      key: 'muc-tieu', title: 'Mục tiêu & công việc', rows: () => M.viec, rowHref: x => '#/muc-tieu/' + x.id,
-      actions: '<a class="btn primary" href="#/muc-tieu/moi">+ Thêm việc</a>',
+      key: 'muc-tieu', title: 'Quản lý công việc', rows: () => M.viec, rowHref: x => '#/muc-tieu/' + x.id,
+      actions: '<a class="btn sm primary mt-add-btn" href="#/muc-tieu/moi" aria-label="Thêm việc">+ Thêm</a>',
       defaultFilters: ['mo', ...(mgr ? ['toi'] : [])],
       init: st => { if (loc) st.filters = [...loc.split(',').filter(Boolean), ...(mgr ? ['toi'] : [])]; },
       defaultOrder: (a, b) => conMo(b) - conMo(a) || String(a.deadline || '9999').localeCompare(String(b.deadline || '9999')) || b.id - a.id,
       phoneRow: x => {
         const td = M.tienDo(x), c = M.canhBao(x), b = buocCo(x);
+        const dvTag = x.don_vi ? `<span class="mt-ic" title="Thuộc đơn vị: ${esc(x.don_vi)}">🏢 ${esc(x.don_vi)}</span>` : '';
+        const dmTag = x.phoi_hop || x.dau_moi ? `<span class="mt-ic" title="Phối hợp: ${esc([x.phoi_hop, x.dau_moi].filter(Boolean).join(' · '))}">🤝 ${esc(x.phoi_hop || x.dau_moi)}</span>` : '';
         return `<div class="mt-the" style="--c:${UT[x.uu_tien]?.[2] || 'var(--gray)'}"><div class="mt-the-d"><span>${esc(x.ma)}${cuaToi(x) ? '' : ' · ' + esc(D.nameOf(x.user_id))}</span>${utP(x)}</div>
-          <b>${esc(x.noi_dung)}</b><div class="mt-the-t">${thanh(td)}<em class="num">${td == null ? 'Chưa có bước' : `${b.filter(i => i.tt === 'xong').length}/${b.length} bước`}</em></div>
-          <div class="mt-the-c"><span class="han" style="--h:${c[2]}">${x.deadline ? 'Hạn ' + fmtDate(x.deadline) : 'Chưa có hạn'}</span><span class="han" style="--h:${c[2]}">${esc(c[1])}</span><span class="tt">${esc(TT[x.trang_thai][0])}</span></div></div>`;
+          <b>${esc(x.noi_dung)}</b>${dvTag || dmTag ? `<div class="mt-the-tags">${dvTag}${dmTag}</div>` : ''}<div class="mt-the-t">${thanh(td)}<em class="num">${td == null ? 'Chưa có bước' : `${b.filter(i => i.tt === 'xong').length}/${b.length} bước`}</em></div>
+          <div class="mt-the-c"><span class="han" style="--h:${c[2]}">${x.deadline ? 'Hạn ' + fmtDate(x.deadline) : 'Chưa có hạn'}</span><span class="han" style="--h:${c[2]}">${esc(c[1])}</span><span class="tt">${esc(TT[x.trang_thai][0])}</span>${cuaToi(x) ? `<button type="button" class="mt-upd-btn" data-mt-upd="${x.id}">Update</button>` : ''}</div></div>`;
       },
       phoneAmount: x => `<small class="ml-al">Tiến độ</small><b class="num">${M.tienDo(x) == null ? '-' : pt(M.tienDo(x))}</b>`,
       phoneMeta: x => [x.ma, x.deadline ? 'Hạn ' + fmtDate(x.deadline) : 'Chưa có hạn', ...(cuaToi(x) ? [] : [D.nameOf(x.user_id)])].map(esc),
@@ -151,15 +153,39 @@
       groupBys: [{ key: 'ut', label: 'Ưu tiên', get: x => UT[x.uu_tien]?.[1] || 'Chưa xếp ưu tiên', sortKey: x => (Object.keys(UT).indexOf(x.uu_tien) + 5) % 5 }, { key: 'tt', label: 'Trạng thái', get: x => TT[x.trang_thai][0] }, { key: 'dv', label: 'Đơn vị', get: x => x.don_vi || 'Cá nhân' }, { key: 'nhom', label: 'Nhóm công việc', get: x => x.nhom || 'Chưa chọn nhóm' }, ...(mgr ? [{ key: 'ai', label: 'Người ghi', get: x => D.nameOf(x.user_id) }] : [])]
     });
     dauDs(v, mgr, locTheo);
+    // GY_1226_887, 928: bấm nút Update trên thẻ việc để cập nhật nhanh tiến độ / kết quả lần 2, 3...
+    v.addEventListener('click', e => {
+      const btn = e.target.closest('[data-mt-upd]'); if (!btn) return;
+      e.preventDefault(); e.stopPropagation();
+      const x = M.viec.find(i => i.id === Number(btn.dataset.mtUpd)); if (!x) return;
+      const oldKq = String(x.ket_qua || '').trim();
+      const lan = oldKq ? (oldKq.match(/\n?\[Lần \d+/g) || []).length + 2 : 1;
+      D.sheet({
+        title: `Cập nhật ${x.ma}`, sub: esc(x.noi_dung), submit: 'Lưu cập nhật',
+        body: `<div class="form-grid">
+          <label class="field wide"><span>Trạng thái</span><select name="tt">${Object.entries(TT).map(([k, t]) => `<option value="${k}" ${x.trang_thai === k ? 'selected' : ''}>${t[0]}</option>`).join('')}</select></label>
+          <label class="field wide"><span>Tiến độ / kết quả lần ${lan}</span><textarea name="kq" rows="3" placeholder="Ghi nhanh kết quả mới, vướng mắc hoặc bước tiếp theo..."></textarea></label>
+          ${oldKq ? `<div class="field wide"><span class="small muted">Lịch sử trước đó</span><p class="small" style="white-space:pre-line;margin:0;color:var(--muted)">${esc(oldKq)}</p></div>` : ''}
+        </div>`,
+        onSubmit: async f => {
+          const note = f.kq.value.trim(), stamp = fmtDate(D.today());
+          const patch = { trang_thai: f.tt.value };
+          if (note) patch.ket_qua = oldKq ? `${oldKq}\n[Lần ${lan} · ${stamp}] ${note}` : `[Lần 1 · ${stamp}] ${note}`;
+          const ok = await D.attempt(() => luu(x.id, patch), 'Đã cập nhật ' + x.ma);
+          if (ok) danhSach(v, params);
+          return ok;
+        }
+      });
+    });
   }
   // GY_1226_842, 848: đầu danh sách gọn theo mẫu app CRM, dùng chung khung D.lvDau (chỉ đổi phần đầu)
   function dauDs(v, mgr, locTheo) {
     const toi = mgr ? ',toi' : '';
     const xem = [...(mgr ? [['mo,toi', 'Việc của tôi'], ['mo', 'Cả đội']] : [['mo', 'Đang mở']]), ['cb:qua' + toi, 'Quá hạn'], ['cb:nay,cb:gan' + toi, 'Đến hạn gần'], ['tt:xong' + toi, 'Đã xong'], ['', 'Tất cả việc']];
     D.lvDau?.(v, {
-      key: 'muc-tieu', ten: 'việc', tieuDe: 'Mục tiêu & công việc', xem,
+      key: 'muc-tieu', ten: 'việc', tieuDe: 'Quản lý công việc', xem,
       sap: [['', 'Còn mở, hạn gần trước'], ['han:desc', 'Hạn xa trước'], ['viec:asc', 'Tên A đến Z'], ['td:asc', 'Tiến độ thấp trước']],
-      muc: [['#/muc-tieu/moi', 'Thêm việc mới'], ['#/muc-tieu/bo-sung', 'Bổ sung phần 2'], ['#/muc-tieu/tong-quan', 'Tổng quan công việc']]
+      muc: [['#/muc-tieu/moi', 'Thêm việc mới'], ['#/muc-tieu/tong-quan', 'Tổng quan công việc']]
     });
     const lv = $('#lv', v), sel = lv && $('.kh-xem select', lv), facets = lv && $('.facets', lv);
     if (!sel || !facets) return;
@@ -328,7 +354,7 @@
     v.innerHTML = `${muc('muc-tieu/tong-quan')}<div class="page-head"><div><h1>Tổng quan công việc</h1></div>${mgr && nguoi.length ? `<div class="acts"><select id="mt-ai" aria-label="Xem việc của ai"><option value="toi">Việc của tôi</option><option value="tat" ${f.ai === 'tat' ? 'selected' : ''}>Cả đội</option>${nguoi.map(u => `<option value="${esc(u)}" ${f.ai === u ? 'selected' : ''}>${esc(D.nameOf(u))}</option>`).join('')}</select></div>` : ''}</div>
       ${L.length ? '' : `<section class="card">${D.empty('Chưa có việc nào', 'Thêm việc đầu tiên, chia thành vài bước là có tổng quan.')}<p class="mt-giua"><a class="btn primary" href="#/muc-tieu/moi">+ Thêm việc</a></p></section>`}
       <div class="mt-kpi">${[['Còn mở', num(t.mo.length)], ['Hoàn thành', `${num(t.xong)}/${num(t.tong)}`, `${num(t.du)} việc đủ điều kiện`], ['Tỷ lệ hoàn thành', t.tyLe == null ? '-' : pt(t.tyLe), 'không tính việc hủy'], ['Tiến độ bình quân', t.tienDo == null ? '-' : pt(t.tienDo), 'việc có chia bước'], ['Điều kiện đạt', t.dieuKien == null ? '-' : pt(t.dieuKien), 'bình quân']].map(([k, n, s]) => `<div class="card"><span>${k}</span><b>${n}</b><small>${s || 'việc cần theo dõi'}</small></div>`).join('')}</div>
-      <section class="card"><h2>Việc còn mở theo ưu tiên</h2><div class="mt-ma">${Object.entries(UT).map(([k, u]) => { const l = t.mo.filter(x => x.uu_tien === k).sort((a, b) => String(a.deadline || '9').localeCompare(String(b.deadline || '9'))); return `<div style="--c:${u[2]}"><p><b>${u[1]}</b><span>${num(l.length)}</span></p><small>${u[0]}</small>${l.slice(0, 3).map(x => `<a href="#/muc-tieu/${x.id}">${esc(x.noi_dung)}</a>`).join('')}${l.length > 3 ? mo('mo,ut:' + k, `Xem cả ${num(l.length)} việc`) : ''}</div>`; }).join('')}</div>${t.mo.some(x => !x.uu_tien) ? `<p class="small">${mo('mo,ut:0', `${num(t.mo.filter(x => !x.uu_tien).length)} việc chưa xếp ưu tiên`)}</p>` : ''}</section>
+      <section class="card"><h2>Việc còn mở theo ưu tiên</h2><div class="mt-ma mt-ma-gon">${Object.entries(UT).map(([k, u]) => { const l = t.mo.filter(x => x.uu_tien === k); return `<a class="mt-ma-o" style="--c:${u[2]}" href="#/muc-tieu?loc=${encodeURIComponent('mo,ut:' + k)}"><b class="num">${num(l.length)}</b><span>${u[1]}</span><small>${u[0]}</small></a>`; }).join('')}</div>${t.mo.some(x => !x.uu_tien) ? `<p class="small">${mo('mo,ut:0', `${num(t.mo.filter(x => !x.uu_tien).length)} việc chưa xếp ưu tiên`)}</p>` : ''}</section>
       <div class="mt-hai"><section class="card"><h2>Cảnh báo</h2><div class="mt-ds">${[['Quá hạn', 'qua'], ['Đến hạn hôm nay', 'nay'], ['Còn 3 ngày trở xuống', 'gan'], ['Thiếu deadline', 'thieu'], ['Ngày bắt đầu sau deadline', 'sai'], ['Kiểm tra mục tiêu', 'kiem']].map(([n, k]) => dong(n, dem(k), 'cb:' + k, true)).join('')}<div><span>Bước thiếu điều kiện đầu ra</span><b>${num(L.reduce((a, x) => a + (x.buoc || []).filter(thieuBuoc).length, 0))}</b></div></div></section>
       <section class="card"><h2>Trạng thái</h2><div class="mt-ds">${Object.entries(TT).map(([k, n]) => dong(n[0], L.filter(x => x.trang_thai === k).length, 'tt:' + k)).join('')}</div></section>
       <section class="card"><h2>Theo đơn vị</h2><div class="mt-ds">${[...DON_VI, ''].map(k => { const l = L.filter(x => (DON_VI.includes(x.don_vi) ? x.don_vi : '') === k); return `<div><span>${esc(k || 'Cá nhân')}</span><b>${num(l.filter(conMo).length)} <small>còn mở / ${num(l.length)}</small></b></div>`; }).join('')}</div></section>
@@ -340,7 +366,7 @@
   // ================= Đường dẫn =================
   D.routes['muc-tieu'] = async (v, p, params) => {
     try { await M.nap(); } catch (e) { v.innerHTML = `<section class="card">${D.empty('Chưa tải được công việc', e.message)}</section>`; return; }
-    if (M.off) { v.innerHTML = `<section class="card">${D.empty('Mục tiêu & công việc sắp mở', 'Màn hình đã có, đang chờ cập nhật máy chủ.')}</section>`; return; }
+    if (M.off) { v.innerHTML = `<section class="card">${D.empty('Quản lý công việc sắp mở', 'Màn hình đã có, đang chờ cập nhật máy chủ.')}</section>`; return; }
     if (p[0] === 'tong-quan') return tongQuan(v);
     if (p[0] === 'moi') return motViec(v, null);
     if (p[0] === 'bo-sung') return chonViec(v);

@@ -112,7 +112,7 @@
     D.nav = 'giao-doanh-so';
     const st = D.filter('sp-goals', { y: D.today().slice(0, 4), sc: '', open: null });
     const all = (S.sales_goals || []).filter(canSee);
-    const years = [...new Set([...all.map(g => g.date_from.slice(0, 4)), String(Number(D.today().slice(0, 4)) - 1), D.today().slice(0, 4), String(Number(D.today().slice(0, 4)) + 1)])].sort();
+    const years = [...new Set([...all.map(g => g.date_from.slice(0, 4)), String(Number(D.today().slice(0, 4)) - 1), D.today().slice(0, 4), String(Number(D.today().slice(0, 4)) + 1), String(Number(D.today().slice(0, 4)) + 2)])].sort();
     if (st.sc === 'cong_ty') st.sc = '';
     const [sc0, scDv] = String(st.sc).split(':');
     const inY = all.filter(g => g.date_from.slice(0, 4) === st.y && (!st.sc || (g.scope === sc0 && (!scDv || D.dvOf(g) === scDv))));
@@ -125,9 +125,13 @@
     const row = (g, depth) => {
       const a = actualOf(g), p = pctOf(a.rev, Number(g.revenue_target)), ch = kids(g.id), isOpen = open.has(g.id), cur = g.date_from <= t && t <= g.date_to;
       const extra = [g.qty_target ? `SL ${num(a.qty)} / ${num(g.qty_target)}` : '', g.orders_target ? `${num(a.orders)} / ${num(g.orders_target)} đơn` : '', g.new_customers ? `${num(a.newc)} / ${num(g.new_customers)} khách mới` : ''].filter(Boolean).join(' · ');
+      const wkSug = g.period_type === 'thang' && Number(g.revenue_target) > 0 ? `Gợi ý chia tuần: ≈ ${D.short(Number(g.revenue_target) / Math.max(1, Math.round(days(g.date_from, g.date_to) / 7)))}/tuần` : '';
+      const qSum = g.period_type === 'nam' && ch.length && ch[0].period_type === 'thang'
+        ? [1, 2, 3, 4].map(q => { const ms = ch.filter(m => Math.floor((Number(m.date_from.slice(5, 7)) - 1) / 3) + 1 === q); return ms.length ? `Q${q}: ${D.short(sum(ms, x => Number(x.revenue_target)))}` : ''; }).filter(Boolean).join(' · ')
+        : '';
       return `<div class="sp-row ${cur ? 'cur' : ''}" style="--d:${depth}" data-id="${g.id}">
         <div class="sp-name">${ch.length ? `<button type="button" class="sp-tg" data-tg="${g.id}" aria-expanded="${isOpen}" aria-label="${isOpen ? 'Thu gọn' : 'Mở'} ${esc(perLabel(g))}">${isOpen ? '▾' : '▸'}</button>` : '<span class="sp-tg0"></span>'}
-          <div><b>${esc(perLabel(g))}</b>${cur ? ' <span class="sp-now">Kỳ này</span>' : ''}${depth === 0 || g.period_type === 'nam' ? `<div class="small">${esc(whoText(g))} · ${esc(dimText(g))}</div>` : ''}${extra ? `<div class="small muted">${esc(extra)}</div>` : ''}${ch.length && !isOpen ? `<div class="small muted">${num(ch.length)} ${PER[ch[0].period_type].toLowerCase()}</div>` : ''}</div></div>
+          <div><b>${esc(perLabel(g))}</b>${cur ? ' <span class="sp-now">Kỳ này</span>' : ''}${depth === 0 || g.period_type === 'nam' ? `<div class="small">${esc(whoText(g))} · ${esc(dimText(g))}</div>` : ''}${extra ? `<div class="small muted">${esc(extra)}</div>` : ''}${qSum ? `<div class="small muted">Tổng hợp quý: ${esc(qSum)}</div>` : ''}${wkSug ? `<div class="small muted">${esc(wkSug)}</div>` : ''}${ch.length && !isOpen ? `<div class="small muted">${num(ch.length)} ${PER[ch[0].period_type].toLowerCase()}</div>` : ''}</div></div>
         <div class="sp-num"><span class="sp-l">Chỉ tiêu</span><b>${money(g.revenue_target)}</b></div>
         <div class="sp-num"><span class="sp-l">Thực đạt</span><b>${money(a.rev)}</b></div>
         <div class="sp-pct ${tone(p, g)}">${bar(p, tone(p, g))}<b>${p == null ? '-' : p + '%'}</b></div>
@@ -144,8 +148,9 @@
     v.innerHTML = `<div class="page-head"><div><h1>Giao doanh số</h1><p class="sub">Giao chỉ tiêu năm cho công ty, đội hoặc từng nhân viên, rồi chia xuống quý, tháng, tuần. Thực đạt tính theo đơn bán đã chốt, không tính phí ship. Chỉ tiêu tháng tổng của nhân viên tự chép sang trang KPI lương nếu tháng đó chưa chốt lương.</p></div>
         ${D.isMgr() ? '<div class="acts"><button type="button" class="btn primary" data-new>+ Giao chỉ tiêu</button></div>' : ''}</div>
       ${kp ? `<div class="kpis sp-kpis">${kp}</div>` : ''}
-      <div class="sp-bar-top"><label class="sp-y"><span class="small">Năm</span><select data-y aria-label="Chọn năm">${years.map(y => `<option ${y === st.y ? 'selected' : ''}>${y}</option>`).join('')}</select></label>
-        <div class="seg" role="group" aria-label="Xem theo">${[['', 'Tất cả'], ['cong_ty:TPT', 'TPT'], ['cong_ty:TK', 'TK'], ['nhom', SCOPE.nhom], ['nhan_vien', SCOPE.nhan_vien]].map(([k, l]) => `<button type="button" data-sc="${k}" aria-pressed="${st.sc === k}">${l}</button>`).join('')}</div></div>
+      <div class="sp-bar-top sp-bar-gon">
+        <div class="seg" role="group" aria-label="Xem theo">${[['', 'Tất cả'], ['cong_ty:TPT', 'TPT'], ['cong_ty:TK', 'TK'], ['nhom', SCOPE.nhom], ['nhan_vien', SCOPE.nhan_vien]].map(([k, l]) => `<button type="button" data-sc="${k}" aria-pressed="${st.sc === k}">${l}</button>`).join('')}</div>
+        <label class="sp-y sp-y-row"><span class="small">Năm</span><select data-y aria-label="Chọn năm">${years.map(y => `<option ${y === st.y ? 'selected' : ''}>${y}</option>`).join('')}</select></label></div>
       <div class="card sp-list ${D.isMgr() ? 'mgr' : ''}">${roots.length ? `<div class="sp-head" aria-hidden="true"><span>Kỳ</span><span>Chỉ tiêu</span><span>Thực đạt</span><span>Đạt</span>${D.isMgr() ? '<span></span>' : ''}</div>${roots.map(g => row(g, 0)).join('')}`
         : `<div class="empty">Năm ${esc(st.y)} chưa có chỉ tiêu${st.sc ? ' cho ' + (scDv ? 'CTY ' + scDv : SCOPE[sc0].toLowerCase()) : ''}.${D.isMgr() ? ' Bấm "+ Giao chỉ tiêu" để bắt đầu.' : ''}</div>`}</div>`;
     $('[data-y]', v).onchange = e => { st.y = e.target.value; st.open = null; goals(v); };
@@ -254,9 +259,9 @@
       submit: 'Chia',
       body: `<label class="field"><span>Chia thành</span><select name="lv">${lower.map(l => `<option value="${l}" ${l === (g.period_type === 'nam' ? 'thang' : lower[0]) ? 'selected' : ''}>${PER[l]}</option>`).join('')}</select></label>
         <fieldset class="field sp-how"><legend>Cách chia</legend>
-          <label class="check"><input type="radio" name="how" value="deu" checked> Đều theo số ngày của mỗi kỳ</label>
-          <label class="check"><input type="radio" name="how" value="ly"> Theo doanh số cùng kỳ năm trước (kỳ nào năm trước bán nhiều thì giao nhiều hơn)</label>
-          <label class="check"><input type="radio" name="how" value="tay"> Theo tỷ trọng tự nhập (điền % cho từng kỳ)</label></fieldset>
+          <label class="check"><input type="radio" name="how" value="deu" checked> Chia đều theo số ngày</label>
+          <label class="check"><input type="radio" name="how" value="ly"> Theo tỷ lệ cùng kỳ năm trước</label>
+          <label class="check"><input type="radio" name="how" value="tay"> Tự nhập % cho từng kỳ (đủ 100%)</label></fieldset>
         <div class="sp-tay" data-tay hidden></div>
         <div class="sp-prev small" data-prev></div>
         ${exist.length ? `<p class="banner warn small">${D.icon('alert')}<span>Đã có ${num(exist.length)} kỳ con. Chia lại sẽ xoá các kỳ con cũ (kể cả kỳ nhỏ hơn bên dưới) rồi tạo mới.</span></p>` : ''}`,
@@ -423,11 +428,12 @@
     D.nav = 'giao-doanh-so';
     const st = D.filter('kh-hd', { seg: 'dai_ly', per: 'nam', dv: 'TK' });
     const dv = st.dv || 'TK';
-    const t = D.today(), y = Number(t.slice(0, 4)), m = Number(t.slice(5, 7)), q = Math.floor((m - 1) / 3) + 1;
-    const [a, b] = st.per === 'thang' ? [t.slice(0, 8) + '01', monthEnd(y, m)] : st.per === 'quy' ? [`${y}-${pad((q - 1) * 3 + 1)}-01`, monthEnd(y, q * 3)] : [`${y}-01-01`, `${y}-12-31`];
+    const t = D.today(), yNow = Number(t.slice(0, 4)), y = Number(st.y) || yNow, m = Number(t.slice(5, 7)), q = Math.floor((m - 1) / 3) + 1;
+    const planYears = [yNow - 1, yNow, yNow + 1, yNow + 2];
+    const [a, b] = st.per === 'thang' ? [`${y}-${pad(m)}-01`, monthEnd(y, m)] : st.per === 'quy' ? [`${y}-${pad((q - 1) * 3 + 1)}-01`, monthEnd(y, q * 3)] : [`${y}-01-01`, `${y}-12-31`];
     const perTxt = st.per === 'thang' ? `tháng ${m}/${y}` : st.per === 'quy' ? `quý ${q}/${y}` : `năm ${y}`;
     const segOf = g => (g.dim === 'khach' ? custSeg(custOf(g.customer_id)) : g.cust_seg || '');
-    const gs = (S.sales_goals || []).filter(g => canSee(g) && g.period_type === st.per && g.date_from <= t && t <= g.date_to && segOf(g) === st.seg
+    const gs = (S.sales_goals || []).filter(g => canSee(g) && g.period_type === st.per && g.date_from <= b && g.date_to >= a && segOf(g) === st.seg
       && (g.dim === 'khach' ? D.dvOf(custOf(g.customer_id)) === dv : g.scope !== 'cong_ty' || D.dvOf(g) === dv));
     const mgr = D.isMgr(), seg = st.seg, segName = SEG[seg];
     const groups = [...new Set([...(S.master_items || []).filter(x => x.kind === 'nhom_khach' && x.active !== false).map(x => x.name), ...S.customers.map(c => c.cust_group || '')])]
@@ -484,9 +490,10 @@
 
     v.innerHTML = `<div class="page-head"><div><h1>Kế hoạch doanh thu thuần</h1><p class="sub">Kế hoạch bán tách riêng nhóm Đại lý và nhóm Dự án. Chỉ tiêu giao ở Giao doanh số, chọn Nhóm khách khi giao.</p></div>
         <div class="acts"><a class="btn" href="#/chuong-trinh">KH Hành động</a><a class="btn" href="#/giao-doanh-so">Giao doanh số</a></div></div>
-      <div class="sp-bar-top"><div class="seg khd-dv" role="group" aria-label="Công ty">${[['TPT', 'TPT'], ['TK', 'TK']].map(([k, l]) => `<button type="button" data-dv="${k}" aria-pressed="${dv === k}">${l}</button>`).join('')}</div>
+      <div class="sp-bar-top sp-bar-gon"><div class="seg khd-dv" role="group" aria-label="Công ty">${[['TPT', 'TPT'], ['TK', 'TK']].map(([k, l]) => `<button type="button" data-dv="${k}" aria-pressed="${dv === k}">${l}</button>`).join('')}</div>
         <div class="seg" role="group" aria-label="Nhóm khách">${Object.entries(SEG).map(([k, l]) => `<button type="button" data-seg="${k}" aria-pressed="${seg === k}">${l}</button>`).join('')}</div>
-        <div class="seg" role="group" aria-label="Kỳ">${[['thang', 'Tháng này'], ['quy', 'Quý này'], ['nam', 'Năm nay']].map(([k, l]) => `<button type="button" data-per="${k}" aria-pressed="${st.per === k}">${l}</button>`).join('')}</div>
+        <div class="seg" role="group" aria-label="Kỳ">${[['thang', 'Tháng'], ['quy', 'Quý'], ['nam', 'Năm']].map(([k, l]) => `<button type="button" data-per="${k}" aria-pressed="${st.per === k}">${l}</button>`).join('')}</div>
+        <label class="sp-y sp-y-row"><span class="small">Năm</span><select data-py aria-label="Chọn năm kế hoạch">${planYears.map(yr => `<option value="${yr}" ${yr === y ? 'selected' : ''}>${yr}</option>`).join('')}</select></label>
         <span class="small muted">${groups.length ? esc(groups.join(', ')) : 'Chưa có nhóm khách ' + (seg === 'dai_ly' ? 'DL...' : 'DA...')} · ${num(segCust.length)} khách</span></div>
       <div class="khd-grid">${sec1}${sec2}${sec3}${sec4}</div>
       <section class="card khd-card khd-ds"><div class="khd-h"><div><h2>Danh sách đã lập</h2><p class="small muted">Mọi chỉ tiêu CTY ${dv}, nhóm ${segName}, ${perTxt} đã nhập ở trên. Bấm một dòng để sửa.</p></div></div>
@@ -511,6 +518,7 @@
     $$('[data-dv]', v).forEach(x => { x.onclick = () => { st.dv = x.dataset.dv; planAction(v); }; });
     $$('[data-seg]', v).forEach(x => { x.onclick = () => { st.seg = x.dataset.seg; planAction(v); }; });
     $$('[data-per]', v).forEach(x => { x.onclick = () => { st.per = x.dataset.per; planAction(v); }; });
+    const py = $('[data-py]', v); if (py) py.onchange = e => { st.y = Number(e.target.value); planAction(v); };
     $$('[data-add]', v).forEach(x => { x.onclick = () => { const pre = JSON.parse(x.dataset.add); const d0 = st.per === 'thang' ? `${y}-${pad(m)}-01` : st.per === 'quy' ? `${y}-${pad((q - 1) * 3 + 1)}-01` : `${y}-01-01`; goalSheet(null, { pre: { ...pre, date_from: d0 } }); }; });
     $$('[data-ci]', v).forEach(x => { x.onclick = () => { const c = custOf(Number(x.dataset.ci)); if (c) D.checkInAt(c); }; });
   }
