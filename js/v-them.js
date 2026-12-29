@@ -234,29 +234,35 @@
   const THE = [
     { kq: 2, tin: [0, 1], v: 'kh', mau: '#4f6ec4', ct: s => `${s(0)} khách tiềm năng × ${s(1)} chuyển đổi`, cl: ['Lọc khách chưa mua hơn 30 ngày, gọi lại ngay trong tuần', 'Lên tuyến viếng thăm, mỗi ngày thêm 1 đến 2 điểm bán mới', 'Khách đã báo giá mà chưa chốt: hẹn ngày chốt cụ thể'] },
     { kq: 5, tin: [3, 4], v: 'dt', mau: '#7560c4', ct: s => `${s(2)} khách × ${s(3)} mỗi đơn × ${s(4)}`, cl: ['Chào theo bộ: máy, pin, sạc, phụ kiện để tăng giá trị đơn', 'Đặt mức đơn để được chiết khấu hoặc quà theo chương trình', 'Hẹn lịch nhập lại theo sức bán của từng khách'] },
-    { kq: 7, tin: [6], v: 'ln', mau: '#3e8c5a', ct: s => `${s(5)} doanh thu × ${s(6)} lợi nhuận`, cl: ['Giữ chiết khấu trong khung, vượt khung phải xin duyệt', 'Đẩy nhóm hàng có lãi cao, hạn chế bán phá giá', 'Gộp chuyến giao hàng, thu tiền đúng hạn để giảm chi phí'] }
+    { kq: 7, tin: [6], v: 'ln', mau: '#3e8c5a', ct: s => `Doanh thu ${s(5)} × tỷ suất lợi nhuận ${s(6)} (tạm tính)`, cl: ['Giữ chiết khấu trong khung, vượt khung phải xin duyệt', 'Đẩy nhóm hàng có lãi cao, hạn chế bán phá giá', 'Gộp chuyến giao hàng, thu tiền đúng hạn để giảm chi phí'] }
   ];
   async function donBayPage(v) {
     D.nav = 'ke-hoach-don-bay';
-    const st = D.filter('don-bay', { ky: 'thang', lech: 0, dv: '' });
-    const mgr = D.isMgr(), lai = D.canSeeMargin(), nguoi = mgr ? '' : S.me.id;
+    const st = D.filter('don-bay', { ky: 'thang', lech: 0, dv: '', nv: '' });
+    // GY_1226_948..953: trang này hiện lợi nhuận cho cả nhân viên và Quản lý (anh Hai yêu cầu). Màn khác vẫn theo cờ Xem lợi nhuận
+    const mgr = D.isMgr(), lai = true;
+    // GY_1226_955: Quản lý xem và đặt mục tiêu riêng cho từng nhân viên
+    const nvDs = mgr ? S.profiles.filter(p => p.active) : [];
+    if (st.nv && !nvDs.some(p => p.id === st.nv)) st.nv = '';
+    const nguoi = mgr ? st.nv || '' : S.me.id;
+    const cuaNv = (o, nv) => (nv ? o?.nv?.[nv] : o) || null;
     const k = khung(st.ky, st.lech), act = D.donBay(k.a, k.b, st.dv, nguoi);
     const luu = mgr ? await D.Store.donBayList().catch(() => null) : [];
     const coViec = mgr && (await D.Store.hasCol?.('ke_hoach_don_bay', 'viec').catch(() => false));
     if (!location.hash.startsWith('#/ke-hoach-don-bay')) return;
     const tim = (ky, a, dv) => (luu || []).slice().sort((x, y) => Number(!!y.is_trial) - Number(!!x.is_trial)).find(r => r.ky === ky && String(r.tu_ngay).slice(0, 10) === a && (r.don_vi || '') === dv);
     const row = tim(st.ky, k.a, st.dv);
-    const mt = row ? suyRa(chiSo(row.muc_tieu)) : null;
+    const mt = row && cuaNv(row.muc_tieu, st.nv) ? suyRa(chiSo(cuaNv(row.muc_tieu, st.nv))) : null;
     const pt = i => { const x = O[i], m = mgr && mt ? mt[x.k] : 0; return m ? Math.round(act[x.k] / m * 100) : null; };
     const mau = p => (p >= 100 ? 'ok' : p < 70 ? 'bad' : 'vua');
     const an = i => O[i].lai && !lai;
     const so = i => (an(i) ? 'Tạm ẩn' : O[i].f(act[O[i].k]));
     const dich = i => (mgr && mt && mt[O[i].k] && !an(i) ? `<small>Mục tiêu ${O[i].f(mt[O[i].k])} · <em class="${mau(pt(i))}">${pt(i)}%</em></small>` : '');
     const dong = i => `<div class="db-r"><span>${O[i].t}</span><b class="num">${so(i)}</b>${dich(i)}</div>`;
-    const tien = x => (lai ? D.money(Math.round(x)) : 'Tạm tính (chờ quyền)');
+    const tien = x => D.money(Math.round(x));
     const boc = () => `<div class="db-boc">${[['Doanh thu', D.money(Math.round(act.dt))], ['Doanh số trước VAT 10%', D.money(Math.round(act.truocVat))], ['Trừ giá vốn', tien(act.von)], ['Lợi nhuận trước chi phí', tien(act.lnTruoc)],
-      ...(st.dv || nguoi ? [] : [['Trừ chi phí hoạt động', tien(act.cp)]]), ['Lợi nhuận', tien(act.ln)]].map(([t, x]) => `<div><span>${t}</span><b class="num">${x}</b></div>`).join('')}${st.dv ? '<p class="small muted">Chi phí chưa tách theo công ty nên chưa trừ khi lọc TK hoặc TPT.</p>' : ''}</div>`;
-    const the = t => { const viec = String(row?.viec?.[t.v] || '').trim();
+      ...(st.dv || nguoi ? [] : [['Trừ chi phí hoạt động', tien(act.cp)]]), ['Lợi nhuận', tien(act.ln)]].map(([t, x]) => `<div><span>${t}</span><b class="num">${x}</b></div>`).join('')}${st.dv ? '<p class="small muted">Chi phí chưa tách theo công ty nên chưa trừ khi lọc TK hoặc TPT.</p>' : nguoi ? '<p class="small muted">Chi phí hoạt động tính chung cả đội, chưa trừ cho từng người.</p>' : ''}</div>`;
+    const the = t => { const viec = String(cuaNv(row?.viec, st.nv)?.[t.v] || '').trim();
       return `<section class="card db-the" style="--m:${t.mau}"><header><span>${O[t.kq].t}</span><b class="num">${so(t.kq)}</b></header><div class="db-than">${dich(t.kq)}
       ${mgr && mt && mt[O[t.kq].k] && !an(t.kq) ? `<div class="db-thanh"><i class="${mau(pt(t.kq))}" style="width:${Math.min(100, pt(t.kq))}%"></i></div>` : ''}
       <p class="db-ct">${t.ct(so)}</p>${t.tin.map(dong).join('')}${t.v === 'ln' ? boc() : ''}
@@ -267,7 +273,7 @@
     const tenDv = (D.DV_XEM.find(([x]) => x === st.dv) || [])[1] || 'Tất cả';
     v.innerHTML = `<div class="page-head db-dau"><div><h1>Kế hoạch hành động</h1>${mgr ? '' : '<p class="sub">Tính trên khách và đơn của bạn.</p>'}</div>
         <div class="acts">${mgr ? '<button type="button" class="btn primary" data-mt>Lập kế hoạch</button>' : ''}<button type="button" class="btn" data-xuat>Xuất Excel</button></div></div>
-      <button type="button" class="db-loc" data-loc aria-label="Chọn kỳ và công ty"><span><b>${k.ten}</b><small>${esc(st.dv ? 'Công ty ' + tenDv : 'Cả hai công ty')}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7.500V18l-4 2v-7.500z"/></svg></button>
+      <button type="button" class="db-loc" data-loc aria-label="Chọn kỳ và công ty"><span><b>${k.ten}</b><small>${esc(st.dv ? 'Công ty ' + tenDv : 'Cả hai công ty')}${mgr ? esc(' · ' + (st.nv ? D.nameOf(st.nv) : 'Cả đội')) : ''}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7.500V18l-4 2v-7.500z"/></svg></button>
       ${THE.map(the).join('')}
       <details class="card db-gt"><summary>Cách tính</summary>${O.filter(x => lai || !x.lai).map(x => `<p><b>${x.t}</b> ${x.gt}</p>`).join('')}
         <p><b>Doanh số trước VAT 10%</b> Đơn có ghi tiền VAT thì trừ đúng số đó, đơn không ghi thì lấy doanh thu chia 1,1</p><p><b>Lợi nhuận trước chi phí</b> Doanh số trước VAT trừ giá vốn</p><p><b>Chi phí hoạt động</b> Các phiếu chi thuộc nhóm chi phí trong kỳ</p></details>
@@ -276,12 +282,14 @@
     const chon = (n, l, o, cur) => `<label class="field"><span>${l}</span><select name="${n}">${o.map(([x, t]) => `<option value="${x}" ${String(x) === String(cur) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
     const cacKy = (ky, tu, den) => Array.from({ length: den - tu + 1 }, (_, i) => den - i).map(l => [l, khung(ky, l).ten]);
     const dvXem = D.DV_XEM.map(([x, t]) => [x, x ? t : 'Cả hai công ty']);
+    const nvXem = [['', 'Cả đội'], ...nvDs.map(p => [p.id, p.full_name])];
+    const oNv = () => (mgr ? chon('nv', 'Nhân viên', nvXem, st.nv) : '');
     $('[data-loc]', v).onclick = () => D.sheet({
-      title: 'Bộ lọc', submit: 'Xem', body: `<div class="form-grid">${chon('ky', 'Kỳ', Object.entries(KY), st.ky)}${chon('lech', 'Thời gian', cacKy(st.ky, -11, 1), st.lech)}${chon('dv', 'Công ty', dvXem, st.dv)}</div>`,
+      title: 'Bộ lọc', submit: 'Xem', body: `<div class="form-grid">${chon('ky', 'Kỳ', Object.entries(KY), st.ky)}${chon('lech', 'Thời gian', cacKy(st.ky, -11, 1), st.lech)}${chon('dv', 'Công ty', dvXem, st.dv)}${oNv()}</div>`,
       onOpen: f => f.ky.addEventListener('change', () => { f.lech.innerHTML = cacKy(f.ky.value, -11, 1).map(([x, t]) => `<option value="${x}" ${x === 0 ? 'selected' : ''}>${t}</option>`).join(''); }),
-      onSubmit: f => { Object.assign(st, { ky: f.ky.value, lech: Number(f.lech.value), dv: f.dv.value }); donBayPage(v); return true; }
+      onSubmit: f => { Object.assign(st, { ky: f.ky.value, lech: Number(f.lech.value), dv: f.dv.value, nv: f.nv?.value || '' }); donBayPage(v); return true; }
     });
-    $('[data-xuat]', v).onclick = () => D.writeBook(`ke-hoach-hanh-dong-${st.ky}-${D.today()}`, [['Ke hoach', kyTruoc.map(r => Object.fromEntries([['Kỳ', r.ten], ...cot.map(x => [x.t, Math.round(r[x.k] * 10) / 10])]))]]);
+    $('[data-xuat]', v).onclick = () => D.writeBook(`ke-hoach-hanh-dong-${st.ky}-${D.today()}${st.nv ? '-' + D.nameOf(st.nv) : ''}`, [['Ke hoach', kyTruoc.map(r => Object.fromEntries([['Kỳ', r.ten], ...cot.map(x => [x.t, Math.round(r[x.k] * 10) / 10])]))]]);
     const nut = $('[data-mt]', v);
     if (nut) nut.onclick = () => {
       if (luu === null) return D.toast('Máy chủ chưa cập nhật (SQL 42), chưa lưu được mục tiêu', 'bad');
@@ -290,7 +298,7 @@
       const oNhap = key => (o(key).lai && !lai ? '' : `<label class="field"><span>${o(key).t}${key === 'tl' || key === 'tln' ? ' (%)' : key === 'gt' ? ' (đ)' : ''}</span><input name="${key}" ${key === 'gt' ? 'class="money"' : ''} inputmode="decimal"></label>`);
       D.sheet({
         title: 'Lập kế hoạch', sub: 'Chọn kỳ, nhập đòn bẩy, app tự nhân ra 3 chỉ số.', submit: 'Lưu kế hoạch',
-        body: `<div class="form-grid">${chon('ky', 'Kế hoạch theo', Object.entries(KY), st.ky)}${chon('lech', 'Thời gian', cacKy(st.ky, -3, 3), st.lech)}${chon('dv', 'Công ty', dvXem, st.dv)}</div>
+        body: `<div class="form-grid">${chon('ky', 'Kế hoạch theo', Object.entries(KY), st.ky)}${chon('lech', 'Thời gian', cacKy(st.ky, -3, 3), st.lech)}${chon('dv', 'Công ty', dvXem, st.dv)}${oNv()}</div>
           ${NHOM.map(([nv, ten, ks], i) => `<fieldset class="db-nhom" style="--m:${THE[i].mau}"><legend>${ten}</legend><div class="form-grid">${ks.map(oNhap).join('')}
             ${coViec ? `<label class="field wide"><span>Việc sẽ làm</span><textarea name="viec_${nv}" rows="3" maxlength="1000" placeholder="${esc(THE[i].cl.slice(0, 2).join('. '))}"></textarea></label>` : ''}</div></fieldset>`).join('')}
           ${coViec ? '' : '<p class="small muted">Ô Việc sẽ làm mở sau khi máy chủ cập nhật.</p>'}<p class="small muted" id="db-xem" aria-live="polite"></p>`,
@@ -300,22 +308,27 @@
           const xem = () => { const r = suyRa(doc()); $('#db-xem', f).textContent = `Ra: ${num(r.gd)} khách giao dịch, doanh thu ${D.short(r.dt)}${lai ? ', lợi nhuận ' + D.short(r.ln) : ''}.`; };
           const nap = () => {
             const dong = tim(f.ky.value, khung(f.ky.value, Number(f.lech.value)).a, f.dv.value);
-            cu = chiSo(dong?.muc_tieu);
+            const nv = f.nv?.value || '';
+            cu = chiSo(cuaNv(dong?.muc_tieu, nv));
             O.filter(x => x.bay && f[x.k]).forEach(x => { f[x.k].value = x.k === 'gt' ? D.fmtMoneyInput(cu.gt) : cu[x.k] ? String(cu[x.k]).replace('.', ',') : ''; });
-            if (coViec) NHOM.forEach(([nv]) => { f['viec_' + nv].value = String(dong?.viec?.[nv] || ''); });
+            if (coViec) NHOM.forEach(([n]) => { f['viec_' + n].value = String(cuaNv(dong?.viec, nv)?.[n] || ''); });
             xem();
           };
           f.ky.addEventListener('change', () => { f.lech.innerHTML = cacKy(f.ky.value, -3, 3).map(([x, t]) => `<option value="${x}" ${x === 0 ? 'selected' : ''}>${t}</option>`).join(''); nap(); });
-          f.lech.addEventListener('change', nap); f.dv.addEventListener('change', nap);
+          f.lech.addEventListener('change', nap); f.dv.addEventListener('change', nap); f.nv?.addEventListener('change', nap);
           f.addEventListener('input', xem); D.moneyBlur(f); nap();
           f._doc = doc;
         },
         onSubmit: async f => {
           const m = f._doc();
           if (m.tl > 100 || m.tln > 100) { D.toast('Tỷ lệ không quá 100%', 'bad'); return false; }
-          const moi = { ky: f.ky.value, lech: Number(f.lech.value), dv: f.dv.value };
-          const viec = coViec ? Object.fromEntries(NHOM.map(([nv]) => [nv, f['viec_' + nv].value.trim()])) : null;
-          const ok = await D.attempt(() => D.Store.donBaySave({ ky: moi.ky, tu_ngay: khung(moi.ky, moi.lech).a, don_vi: moi.dv, muc_tieu: m, ...(viec ? { viec } : {}) }), 'Đã lưu kế hoạch');
+          const moi = { ky: f.ky.value, lech: Number(f.lech.value), dv: f.dv.value, nv: f.nv?.value || '' };
+          const viecMoi = coViec ? Object.fromEntries(NHOM.map(([n]) => [n, f['viec_' + n].value.trim()])) : null;
+          // Mục tiêu cả đội và từng người nằm chung một dòng: lưu phần này thì giữ nguyên phần kia
+          const cuDong = tim(moi.ky, khung(moi.ky, moi.lech).a, moi.dv);
+          const ghep = (cuO, m2) => (moi.nv ? { ...(cuO || {}), nv: { ...(cuO?.nv || {}), [moi.nv]: m2 } } : { ...m2, ...(cuO?.nv ? { nv: cuO.nv } : {}) });
+          const muc_tieu = ghep(cuDong?.muc_tieu, m), viec = viecMoi ? ghep(cuDong?.viec, viecMoi) : null;
+          const ok = await D.attempt(() => D.Store.donBaySave({ ky: moi.ky, tu_ngay: khung(moi.ky, moi.lech).a, don_vi: moi.dv, muc_tieu, ...(viec ? { viec } : {}) }), 'Đã lưu kế hoạch');
           if (ok) { Object.assign(st, moi); donBayPage(v); }
           return ok;
         }

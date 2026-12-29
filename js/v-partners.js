@@ -141,7 +141,7 @@
         { key: 'last', label: 'Giao dịch gần nhất', get: lastOf, fmt: fmtDate },
         { key: 'debit', label: pc.buyLabel, get: p => R(p).debit, align: 'r', sum: true },
         { key: 'credit', label: pc.kind === 'customer' ? 'Đã thu' : 'Đã trả', get: p => R(p).credit, align: 'r', sum: true, optional: 'hide' },
-        { key: 'balance', label: 'Công nợ', get: p => R(p).balance, align: 'r', sum: true, metaSum: true, render: p => { const b = R(p).balance, qh = pc.kind === 'customer' ? D.agingLate(R(p)) : 0; return b > 0 ? `<b class="owe">${money(b)}</b>${qh > 0 ? `<small class="kh-qh">QH ${money(qh)}</small>` : ''}` : b < 0 ? `<span class="pos">${pc.kind === 'customer' ? 'Dư' : 'trả trước'} ${money(-b)}</span>` : '<span class="muted">0 ₫</span>'; } },
+        { key: 'balance', label: 'Công nợ', get: p => R(p).balance, align: 'r', sum: true, metaSum: true, render: p => { const b = R(p).balance; return b > 0 ? `<b class="owe">${money(b)}</b>` : b < 0 ? `<span class="pos">${pc.kind === 'customer' ? 'Dư' : 'trả trước'} ${money(-b)}</span>` : '<span class="muted">0 ₫</span>'; } },
         { key: 'note', label: 'Ghi chú', get: p => p.note, optional: 'hide', cls: 'clip' },
         { key: 'by', label: 'Người tạo', get: p => D.nameOf(p.created_by), optional: 'hide' }
       ],

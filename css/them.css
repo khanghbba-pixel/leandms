@@ -298,7 +298,7 @@ select.chon-an.trong{color:var(--muted);text-overflow:ellipsis}
 }
 /* GY_1226_839: menu ba chấm xếp 2 cột */
 .qs-list.qs-gon{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:none;box-shadow:none;border:0}
-.qs-list.qs-gon .qs-item{display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;margin:0;padding:8px 10px;border:.5px solid var(--line);border-radius:12px;background:var(--surface);font-size:14px}
+.qs-list.qs-gon .qs-item{display:flex;align-items:center;justify-content:flex-start;text-align:left;gap:10px;min-height:46px;margin:0;padding:8px 10px;border:.5px solid var(--line);border-radius:12px;background:var(--surface);font-size:14px}
 .qs-list.qs-gon .qs-item.on{border-color:var(--accent);color:var(--accent)}
 /* GY_1226_849: thanh chọn của Pivot, Biểu đồ gọn thành lưới */
 @media (max-width:640px){
@@ -374,10 +374,10 @@ body,h1,h2,h3,.kpi .v,button,input,select,textarea{font-family:var(--font)}
 .quick.qk .qa:active i,.quick.qk .qa.on i{background:color-mix(in srgb,var(--accent) 22%,var(--surface));box-shadow:inset 0 0 0 2px var(--accent)}
 .quick.qk .qa.on span{color:var(--accent);font-weight:600}
 .mtiles-w{background:var(--surface);border-radius:var(--r-card);padding:14px;box-shadow:0 0 0 .5px var(--line)}
-.tq-h{position:relative;justify-content:center}
-.tq-h h2{margin:0;font-size:18px;font-weight:600;text-align:center;flex:1}
+.tq-h{position:relative;justify-content:flex-start}
+.tq-h h2{margin:0;font-size:18px;font-weight:600;text-align:left;flex:1;padding-right:44px}
 .tq-h .tq-loc{position:absolute;right:0;top:50%;transform:translateY(-50%)}
-.tq-sub{justify-content:center;width:100%}
+.tq-sub{justify-content:flex-start;width:100%}
 .mtiles-w .mtiles button.mt{border:0;text-align:left;cursor:pointer;font-family:var(--font);width:100%}
 .tq-mt-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:8px}
 .tq-mt-top b{font-size:16px}
@@ -428,3 +428,34 @@ body,h1,h2,h3,.kpi .v,button,input,select,textarea{font-family:var(--font)}
 .sp-tay-g label{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
 .sp-tay-g .sfx{justify-self:end;display:inline-flex;align-items:center;gap:4px}
 .sp-tay-g .sfx input{text-align:right;width:82px}
+
+/* GY_1226_947: thẻ 3 chỉ số màu nhạt, cỡ chữ cân đối */
+.db-the header{background:color-mix(in srgb,var(--m) 13%,var(--surface));color:color-mix(in srgb,var(--m) 78%,var(--ink));padding:10px 14px}
+.db-the header>span{font-size:15px}
+.db-the header>b{font-size:19px}
+
+/* GY_1226_958, 959: chữ trong ô ngày nhỏ lại. Cỡ ô vẫn 16px để iPhone không tự phóng to khi chạm */
+.mt-form input[type=date]::-webkit-datetime-edit,.mt-form input[type=datetime-local]::-webkit-datetime-edit,
+.mt-form input[type=date]::-webkit-date-and-time-value,.mt-form input[type=datetime-local]::-webkit-date-and-time-value{font-size:14px;text-align:left}
+
+/* GY_1226_957: thẻ công việc đủ thông tin nhưng gọn */
+.mt-the{gap:4px;padding-left:10px}
+.mt-the-d{font-size:11.5px}
+.mt-the-d>span:first-child{min-width:0;overflow-wrap:anywhere}
+.mt-lv .lv .mt-the>b{font-size:14.5px;line-height:1.35}
+.mt-the-t em{font-size:11.5px}
+.mt-the-c{gap:4px;font-size:11.5px;align-items:center}
+.mt-the-c span{padding:2px 6px}
+.mt-upd-btn{padding:4px 10px}
+
+/* GY_1226_961: hàng tìm kiếm đầu danh sách đứng yên, nền liền với hàng nút phía trên */
+@media (max-width:899px){
+  .msub:not([hidden])+main :is(.sales-list,.product-list) .lv{margin-top:0}
+  body:not(.in-form) .msub:not([hidden])+main :is(.sales-list,.product-list) .lv>.cp{top:calc(52px + env(safe-area-inset-top));box-shadow:-10px 0 0 var(--bg),10px 0 0 var(--bg)}
+  .msub:not([hidden])+main :is(.sales-list,.product-list) .lv>.cp::before{content:'';position:absolute;left:-10px;right:-10px;bottom:100%;height:10px;background:var(--bg)}
+}
+
+/* GY_1226_962: tổng còn nợ ở sổ công nợ tô đỏ */
+.ledger tr.lg-sum .lg-mb,.ledger tr.lg-sum .lg-dk{color:var(--bad)}
+.ledger tr.lg-sum .lg-mb[data-l="Hết nợ"]{color:var(--ink)}
+.ledger tr.lg-sum :is(.lg-dk,.lg-mb) .pos{color:var(--good)}
