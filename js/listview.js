@@ -58,6 +58,15 @@
   // ================= Form bản ghi dùng chung (xem và sửa trên cùng 1 trang, như Odoo) =================
   // cfg: crumbs [[href,label]], titleKey, titleLabel, fields [{key,label,type:'text'|'money'|'qty'|'date'|'select'|'check'|'textarea',options,wide,placeholder}],
   //      record, editable, isNew, actions (html), onSave(vals) => saved|false, onDelete(), avatar(html)
+  // Chiều cao hàng tên (--bch) và hàng nút (--abh) để các hàng ghim xếp đúng dưới nhau
+  D.doHangDau = host => {
+    if (!window.ResizeObserver) return;
+    [['.bc', '--bch'], ['.actbar', '--abh']].forEach(([sel, bien]) => {
+      const e = $(sel, host); if (!e) return;
+      const dat = () => { if (e.offsetHeight) host.style.setProperty(bien, e.offsetHeight + 'px'); };
+      dat(); new ResizeObserver(dat).observe(e, { box: 'border-box' });
+    });
+  };
   D.recordForm = (host, cfg) => {
     const r = cfg.record || {};
     const dis = cfg.editable ? '' : 'disabled';
@@ -109,7 +118,7 @@
     form.addEventListener('input', mark); form.addEventListener('change', mark);
     if (cfg.editable) D.formUndo(form, { bar });
     // Thanh Thao tác dính trên đầu (điện thoại): hàng tab nằm ngay dưới, đo chiều cao thật vì nút có thể xuống 2 hàng
-    const abar = $('.actbar', host); if (abar && window.ResizeObserver) { const setH = () => host.style.setProperty('--abh', abar.offsetHeight + 'px'); setH(); new ResizeObserver(setH).observe(abar); }
+    D.doHangDau(host);
     form.addEventListener('input', e => { e.target.classList?.remove('invalid'); e.target.closest?.('.frow')?.classList.remove('invalid'); });
     const setFold = (k, open) => {
       const b = $(`[data-fold="${k}"]`, form); if (!b) return;

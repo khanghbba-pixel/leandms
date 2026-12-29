@@ -283,6 +283,11 @@
   }
 
   // ================= 6. So giá đối thủ =================
+  // Mã của mình ứng với tên hàng Sales ghi ngoài thị trường (trùng tên, hoặc tên mình chứa tên đã ghi)
+  D.maCuaMinh = ten => {
+    const k = D.norm(String(ten || '')).trim();
+    return k ? S.products.find(p => D.norm(p.name).trim() === k) || (k.length >= 6 ? S.products.find(p => D.norm(p.name).includes(k)) : null) : null;
+  };
   D.soGia = () => {
     const nhom = new Map();
     (S.customer_markets || []).filter(m => String(m.product_name || '').trim() && Number(m.price) > 0).forEach(m => {
@@ -292,7 +297,7 @@
     });
     const giua = a => { const s = a.slice().sort((x, y) => x - y), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
     return [...nhom.entries()].map(([k, g]) => {
-      const minh = S.products.find(p => D.norm(p.name).trim() === k) || (k.length >= 6 ? S.products.find(p => D.norm(p.name).includes(k)) : null);
+      const minh = D.maCuaMinh(k);
       const hang = new Map();
       g.dong.forEach(m => { const h = String(m.supplier_name || m.brand_name || 'Chưa ghi NCC').trim(); if (!hang.has(h)) hang.set(h, []); hang.get(h).push(m); });
       return { ten: g.ten, minh, ncc: [...hang.entries()].map(([ten, l]) => ({ ten, gia: giua(l.map(m => Number(m.price))), khach: new Set(l.map(m => m.customer_id)).size, moi: l.map(m => m.seen_date || '').sort().pop() })).sort((a, b) => a.gia - b.gia), so: new Set(g.dong.map(m => m.customer_id)).size };
@@ -303,10 +308,10 @@
     if (!D.isMgr()) return D.go('khach-hang');
     const ck = Number(demCau('ck')) || 0, ds = D.soGia(), ve = () => soGiaTrang(v);
     v.innerHTML = `${dau('So giá với đối thủ', 'Giá net khách đang mua, lấy từ Ghi nhận thị trường. Giá của mình là giá niêm yết trừ mức chiết khấu chọn dưới đây.')}
-      <div class="dx-loc">${chon('ck', [[0, 'So với giá niêm yết'], [5, 'Trừ chiết khấu 5%'], [10, 'Trừ chiết khấu 10%'], [15, 'Trừ chiết khấu 15%'], [20, 'Trừ chiết khấu 20%'], [25, 'Trừ chiết khấu 25%']], ck, 'Mức chiết khấu dùng để so')}</div>
+      <label class="dx-muc"><span>Mức giá mình dùng để so</span>${chon('ck', [[0, 'Giá niêm yết'], [5, 'Trừ chiết khấu 5%'], [10, 'Trừ chiết khấu 10%'], [15, 'Trừ chiết khấu 15%'], [20, 'Trừ chiết khấu 20%'], [25, 'Trừ chiết khấu 25%']], ck, 'Mức chiết khấu dùng để so')}</label>
       ${ds.length ? ds.slice(0, 60).map(g => { const gia = g.minh ? Math.round(Number(g.minh.price) * (1 - ck / 100)) : 0;
-        return `<section class="card dx-gia"><h2>${esc(g.ten)}</h2><p class="small muted">${g.minh ? `Giá mình: <b class="num">${money(gia)}</b> (${esc(g.minh.name)})` : 'Chưa khớp được mặt hàng của mình, so giữa các hãng với nhau'}</p>
-          <table><thead><tr><th>Đang mua của</th><th>Giá net</th><th>Họ so mình</th><th>Khách</th></tr></thead><tbody>${g.ncc.map(n => { const l = gia ? gia - n.gia : 0; return `<tr><td>${esc(n.ten)}<small>${n.moi ? 'ghi ' + fmtDate(n.moi) : ''}</small></td><td class="num">${money(n.gia)}</td><td>${!gia ? '-' : l > 0 ? `<em class="dx-do">rẻ hơn ${D.short(l)}</em>` : l < 0 ? `<em class="dx-xanh">đắt hơn ${D.short(-l)}</em>` : 'bằng'}</td><td class="num">${num(n.khach)}</td></tr>`; }).join('')}</tbody></table></section>`; }).join('')
+        return `<section class="card dx-gia"><header><h2>${esc(g.ten)}</h2><p>${g.minh ? `<span>Giá mình · ${esc(g.minh.name)}</span><b class="num">${money(gia)}</b>` : '<span>Chưa khớp mặt hàng của mình, so giữa các hãng</span>'}</p></header>
+          <ul>${g.ncc.map(n => { const l = gia ? gia - n.gia : 0; return `<li><span class="dx-g-ten">${esc(n.ten)}<small>${n.moi ? 'ghi ' + fmtDate(n.moi) + ' · ' : ''}${num(n.khach)} khách</small></span><span class="dx-g-so"><span class="num">${money(n.gia)}</span>${!gia ? '' : l > 0 ? `<em class="dx-do">họ rẻ hơn ${D.short(l)}</em>` : l < 0 ? `<em class="dx-xanh">họ đắt hơn ${D.short(-l)}</em>` : '<em>ngang giá</em>'}</span></li>`; }).join('')}</ul></section>`; }).join('')
         : D.empty('Chưa có giá đối thủ nào', 'Vào hồ sơ khách, bấm Ghi nhận thị trường, ghi sản phẩm và giá net khách đang mua.')}`;
     $('[data-ck]', v).onchange = e => { ghiCau('ck', Number(e.target.value)); ve(); };
   }

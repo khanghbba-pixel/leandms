@@ -80,27 +80,37 @@
     </article>`;
   }
 
-  // GY_1226_983: ghép việc làm tiếp từ đúng những gì Sales đã ghi, tối đa 4 việc, không bịa số
-  function goiYThiTruong(c, latest, supList, rows) {
-    const ds = Object.values(latest), gia = m => m.price != null && m.price !== '';
-    const chu = ds.filter(m => m.product_name).sort((a, b) => Number(b.qty || 0) * Number(b.price || 0) - Number(a.qty || 0) * Number(a.price || 0))[0];
-    const [ncc, pct] = supList[0] || [];
-    const no = D.calc.balanceOf('customer', c.id), pay = rows.map(r => r.pay_days).find(x => x != null && x !== '');
-    const dong = (ten) => rows.map(r => (r.note || '').match(new RegExp('(?:^|\\n)' + ten + ':\\s*([^\\n]+)'))?.[1]).find(Boolean);
+  // GY_1226_983, 1018: việc làm tiếp chỉ suy từ thông tin nhà cung cấp đã ghi và giá niêm yết của mình, không bịa số
+  function goiYThiTruong(latest, supList, rows) {
+    const gia = m => m.price != null && m.price !== '';
+    const luong = m => Number(m.qty || 0) * (PER_MONTH[m.period || 'thang'] || 1);
+    const sp = Object.values(latest).filter(m => m.product_name).sort((a, b) => luong(b) * Number(b.price || 0) - luong(a) * Number(a.price || 0));
+    const chu = sp[0], [ncc, pct] = supList[0] || [];
+    const pay = rows.map(r => r.pay_days).find(x => x != null && x !== '');
+    const dong = ten => rows.map(r => (r.note || '').match(new RegExp('(?:^|\\n)' + ten + ':\\s*([^\\n]+)'))?.[1]).find(Boolean);
     const kh = dong('Kế hoạch'), ct = dong('CT khác');
     const moiNhat = rows.map(r => String(r.seen_date || '')).sort().pop();
     const cu = moiNhat && (Date.parse(D.today()) - Date.parse(moiNhat)) / 864e5 > 30;
-    const thieu = !chu ? 'mã bán chạy nhất' : !gia(chu) ? `giá net của ${chu.product_name}` : !chu.qty ? `số lượng ${chu.product_name} mỗi tháng` : '';
-    return [
-      no > 0 ? `Thu hoặc hẹn ngày thu công nợ ${money(no)} trước khi chào thêm.` : '',
+    const soGia = sp.filter(gia).slice(0, 2).map(m => {
+      const p = D.maCuaMinh?.(m.product_name), khach = Number(m.price);
+      if (!p || !(Number(p.price) > 0)) return `${m.product_name}: khách đang mua ${money(khach)}. Tìm mã tương đương của mình rồi chào kèm bảng so sánh.`;
+      const l = khach - Number(p.price);
+      return l > 0 ? `Giá niêm yết ${p.name} thấp hơn giá khách đang mua ${money(l)}: chào mã này trước.`
+        : l < 0 ? `${p.name} của mình cao hơn ${money(-l)}: chuẩn bị lý do chọn mình (bảo hành, giao hàng) hoặc xin quản lý mức giá.`
+          : `${p.name} ngang giá khách đang mua: chào bằng giao hàng và bảo hành.`;
+    });
+    const viec = [
       kh ? `Làm theo kế hoạch đã ghi: ${kh}` : '',
-      chu && gia(chu) ? `Chào giá mã ${chu.product_name}, so với giá khách đang mua ${money(Number(chu.price))}.` : '',
-      pct >= 50 && ncc ? `${nccTxt(ncc)} đang chiếm ${num(pct)}%: xin khách thử 1 đơn nhỏ${chu ? ' mã ' + chu.product_name : ''}.` : '',
+      ...soGia,
+      ncc && pct >= 50 ? `${nccTxt(ncc)} đang chiếm ${num(pct)}%: xin khách thử 1 đơn nhỏ.` : '',
+      supList.filter(x => x[0]).length > 1 ? `Khách đang lấy hàng ${num(supList.filter(x => x[0]).length)} nơi: chào gom vài mã về một mối.` : '',
+      chu && chu.qty ? `Khách dùng khoảng ${qtyTxt(Math.round(luong(chu) * 10) / 10)}${chu.unit ? ' ' + chu.unit : ''} ${chu.product_name} mỗi tháng: báo giá theo lượng cả tháng.` : '',
       pay ? `Khách được NCC cho nợ ${num(pay)} ngày: hỏi quản lý mức nợ mình chào được.` : '',
-      ct ? `Khách đang hưởng chương trình "${ct}": mang theo chương trình của mình để so.` : '',
-      thieu ? `Lần ghé tới hỏi thêm ${thieu}.` : '',
-      cu ? `Ghi nhận đã quá 30 ngày: ghé lại cập nhật giá.` : ''
-    ].filter(Boolean).slice(0, 4).concat(chu || pct ? [] : ['Ghi thêm NCC, mã bán chạy và giá net để có gợi ý chào hàng.']).slice(0, 4);
+      ct ? `Khách đang hưởng chương trình "${ct}": mang chương trình của mình theo để so.` : '',
+      !chu ? 'Ghi thêm mã bán chạy và giá net để có gợi ý chào hàng.' : !gia(chu) ? `Lần ghé tới hỏi giá net của ${chu.product_name}.` : !chu.qty ? `Lần ghé tới hỏi số lượng ${chu.product_name} mỗi tháng.` : '',
+      cu ? 'Ghi nhận đã quá 30 ngày: ghé lại cập nhật giá.' : ''
+    ];
+    return viec.filter(Boolean).slice(0, 5);
   }
 
   function marketTab(el, c) {
@@ -116,7 +126,7 @@
     const supList = Object.entries(sup).sort((a, b) => b[1] - a[1]);
     if (rows.some(m => !m.supplier_name)) supList.push(['', 0]);
     const topProds = Object.values(latest).map(m => ({ name: m.product_name, v: (Number(m.qty || 0) * (PER_MONTH[m.period || 'thang'] || 1)) * Number(m.price || 0) })).filter(x => x.name).sort((a, b) => b.v - a.v).slice(0, 4);
-    const goiY = goiYThiTruong(c, latest, supList, rows);
+    const goiY = goiYThiTruong(latest, supList, rows);
     const groups = groupsOf(rows);
     el.innerHTML = `<div class="mk-head"><div><h2>Thị trường của khách</h2><p class="small">Khách đang lấy hàng của NCC nào, sản phẩm nào bán chạy, giá net bao nhiêu. Sales ghi khi đi thị trường.</p></div>
         <div class="acts">${rows.length ? '<button type="button" class="btn" data-mkxls>Xuất Excel</button>' : ''}<button type="button" class="btn primary" data-mknew>Ghi mới</button></div></div>

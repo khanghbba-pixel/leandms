@@ -285,7 +285,7 @@
           ${helps.length ? `<div class="list">${helps.map(o => `<a class="item" href="#/ban-hang/${o.id}"><span class="main"><b>${esc(o.code)} · ${esc(D.HELP[o.help_reason] || '')}</b><span>${esc(o.help_note || '')} · nhờ ${esc(D.nameOf(o.help_to))}</span></span><span class="side"><small>${D.fmtDT(o.help_at)}</small></span></a>`).join('')}</div>` : D.empty('Không ai đang cần hỗ trợ')}</div>
       </div>
       ${mgr ? `<div class="card mt16"><div class="card-head"><h2>Theo nhân viên bán hàng</h2><span class="small">số ngày trung bình mỗi giai đoạn</span></div>
-        <div class="sp-wrap"><table class="lines sp-tbl"><thead><tr><th>Nhân viên</th>${ks.map(k => `<th class="r">${tenCua(k)}</th>`).join('')}<th class="r">Đang quá hạn</th><th class="r">Cần hỗ trợ</th></tr></thead>
+        <div class="sp-wrap"><table class="lines sp-tbl kx-nv-tbl"><thead><tr><th>Nhân viên</th>${ks.map(k => `<th class="r">${tenCua(k)}</th>`).join('')}<th class="r">Đang quá hạn</th><th class="r">Cần hỗ trợ</th></tr></thead>
         <tbody>${Object.keys({ ...per, ...Object.fromEntries(open.map(o => [D.salesOf(o), 1])) }).map(id => `<tr><td><b>${esc(D.nameOf(id) || 'Không rõ')}</b></td>${ks.map(k => { const a = per[id]?.[k]; const x = avg(a), s = slaCua(k); return `<td class="r ${a && s && x > s ? 'owe' : ''}">${a ? d1(x) : '<span class="muted">-</span>'}</td>`; }).join('')}<td class="r">${num(late.filter(o => D.salesOf(o) === id).length)}</td><td class="r">${num(helps.filter(o => D.salesOf(o) === id).length)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}`;
     $('[data-kx-loc]', v).onclick = () => D.sheet({
       title: 'Bộ lọc điểm kẹt', submit: 'Xem',

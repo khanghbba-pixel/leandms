@@ -604,6 +604,7 @@
           </div>
         </div>
       </div>`;
+    D().doHangDau?.(v);
     v.querySelectorAll('[data-gtab]').forEach(b => {
       b.onclick = () => {
         const k = b.dataset.gtab;

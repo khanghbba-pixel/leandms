@@ -483,7 +483,7 @@ body,h1,h2,h3,.kpi .v,button,input,select,textarea{font-family:var(--font)}
 /* 977: QH là thông tin phụ, chữ nhỏ thanh */
 #view .lv span.owe{font-size:12px;font-weight:300}
 /* 1002: số tiền bên phải danh sách rõ màu */
-#view .lv .ml-side b.owe{font-size:15px;font-weight:600;color:var(--bad)}
+#view .lv .ml-side b.owe{font-size:14px;font-weight:400;color:var(--bad)}
 #view .lv .ml-side .muted{color:var(--ink);font-weight:500}
 /* 983 */
 .mk-goiy{margin:4px 0 12px;font-size:13px;font-weight:300;line-height:1.45}
@@ -494,3 +494,28 @@ body,h1,h2,h3,.kpi .v,button,input,select,textarea{font-family:var(--font)}
 #modal .mk-section .mk-l1 input{font-weight:400}
 /* 1003, 1004: thẻ trạng thái trong danh sách chữ thanh, nền nhạt, chữ đậm màu hơn cho dễ đọc */
 #view .lv .ml-row .pill{font-size:12px;font-weight:400;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--c) 9%,transparent);color:color-mix(in srgb,var(--c) 80%,var(--ink));box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--c) 35%,transparent)}
+
+/* 1.1.97 góp ý 29/12 (GY_1226_1009..1022) */
+#view .mt-form .rec-title>textarea.title-in{font-size:15px!important}
+.product-stock-scrim table.ton-kho :is(th,td,b,span){font-weight:400!important}
+#view .home-card .todo-row.ord b{font-weight:400}
+#view .db-the>header>b{font-size:16px;font-weight:700}
+#view .lv .kc-flag{font-weight:400;background:color-mix(in srgb,var(--orange) 7%,transparent)}
+#view .page-head.kx-head{flex-direction:row;align-items:center;flex-wrap:nowrap}
+#view .kx-head>div{flex:1;min-width:0}
+#view .kx-head>.kx-pheu{margin-left:auto}
+.m2o-bang{position:fixed;inset:0;z-index:72;display:flex;flex-direction:column;background:var(--bg);padding:calc(env(safe-area-inset-top) + 10px) 10px 0}
+.m2o-bang-dau{display:flex;gap:8px;padding-bottom:8px}
+.m2o-bang-dau input{flex:1;min-width:0;min-height:46px;font-size:16px}
+.m2o-bang>.m2o-menu{position:static;flex:1;min-height:0;width:100%;max-width:none;max-height:none;box-shadow:none;border-radius:12px 12px 0 0;overscroll-behavior:contain;padding-bottom:50vh}
+.m2o-bang>.m2o-menu .m2o-it{padding:12px 10px;font-size:15px}
+@media (max-width:899px){
+  #view table.kx-nv-tbl.tcard tr{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:14px 2px}
+  #view table.kx-nv-tbl.tcard td{font-size:15px;font-weight:500}
+  #view table.kx-nv-tbl.tcard td:first-child{grid-column:1/-1;font-weight:600}
+  #view table.kx-nv-tbl.tcard td[data-l]:not(:first-child)::before{font-size:11px}
+  /* GY_1226_1011, 1012, 1017: hàng tên, hàng nút và hàng tab cùng đứng yên, xếp chồng không đè nhau */
+  body.in-form:not(.pin-on):not(.kb-open) #view .bc:has(~.actbar){position:sticky;top:env(safe-area-inset-top);z-index:9;background:var(--bg);margin:0;padding:6px 0}
+  body.in-form:not(.pin-on):not(.kb-open) #view .bc~.actbar{position:sticky;top:calc(env(safe-area-inset-top) + var(--bch,48px));z-index:8}
+  body.in-form:not(.pin-on):not(.kb-open) #view .bc~.actbar~.split .ftabs{top:calc(env(safe-area-inset-top) + var(--bch,48px) + var(--abh,60px));z-index:7}
+}

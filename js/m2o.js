@@ -91,6 +91,7 @@
     let raf = 0;
     const placeSoon = () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; if (menu.isConnected) place(); }); };
     const place = () => {
+      if (menu.parentElement?.classList.contains('m2o-bang')) { menu.removeAttribute('style'); return; }
       const r = input.getBoundingClientRect();
       if (touchUI) {
         const vv = window.visualViewport, vh = vv ? vv.height + vv.offsetTop : window.innerHeight;
@@ -108,7 +109,34 @@
       if (below < 260 && r.top > below) { menu.style.top = ''; menu.style.bottom = (window.innerHeight - r.top + 4) + 'px'; }
       else { menu.style.bottom = ''; menu.style.top = (r.bottom + 4) + 'px'; }
     };
-    const close = () => { if (!menu.isConnected) return; menu.remove(); input.setAttribute('aria-expanded', 'false'); if (openMenu === api) openMenu = null; };
+    // GY_1226_1014: ô chọn khách, NCC trên điện thoại mở bảng riêng, danh sách đứng yên, không chạy theo bàn phím
+    const coDinh = !!o.coDinh && touchUI;
+    let bang = null;
+    if (coDinh) input.inputMode = 'none';
+    const close = () => {
+      if (!bang && !menu.isConnected) return;
+      menu.remove();
+      if (bang) { bang.remove(); bang = null; }
+      input.setAttribute('aria-expanded', 'false'); if (openMenu === api) openMenu = null;
+    };
+    const moBang = () => {
+      if (bang) return;
+      bang = document.createElement('div');
+      bang.className = 'm2o-bang';
+      bang.innerHTML = `<div class="m2o-bang-dau"><input type="text" autocomplete="off" aria-label="Tìm" placeholder="${esc(input.placeholder)}"><button type="button" class="btn">Đóng</button></div>`;
+      document.body.append(bang);
+      const q = $('input', bang);
+      q.value = cur ? '' : input.value;
+      bang.append(menu);
+      render(!q.value);
+      q.focus();
+      q.addEventListener('input', () => { input.value = q.value; input.dispatchEvent(new Event('input', { bubbles: true })); });
+      q.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); if (active >= 0) choose(active); }
+        else if (e.key === 'Escape') { e.stopPropagation(); close(); settle(); }
+      });
+      $('button', bang).onclick = () => { close(); settle(); };
+    };
     const pick = r => {
       cur = r; input.value = r ? label(r) : ''; syncLink(); close();
       o.onPick?.(r);
@@ -238,7 +266,7 @@
       if (!o.allowFree) { input.value = cur ? label(cur) : ''; silent = true; input.dispatchEvent(new Event('input', { bubbles: true })); silent = false; }
     };
 
-    input.addEventListener('click', () => { if (!menu.isConnected) render(true); });
+    input.addEventListener('click', () => { if (coDinh) return moBang(); if (!menu.isConnected) render(true); });
     input.addEventListener('input', e => {
       if (silent) return; // sự kiện do chính ô chọn phát ra
       if (cur && input.value.trim() !== label(cur)) { cur = null; syncLink(); o.onPick?.(null); }
@@ -252,11 +280,11 @@
       else if (e.key === 'Escape') { if (isOpen) { e.preventDefault(); e.stopPropagation(); close(); } }
       else if (e.key === 'Tab') { if (isOpen && input.value.trim() && opts[active]?.kind === 'rec') pick(opts[active].r); }
     });
-    input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input) { close(); settle(); } }, 120));
+    input.addEventListener('blur', () => setTimeout(() => { if (!bang && document.activeElement !== input) { close(); settle(); } }, 120));
     menu.addEventListener('mousedown', e => e.preventDefault()); // giữ focus ở ô nhập
     menu.addEventListener('click', e => { const li = e.target.closest('[data-k]'); if (li) choose(Number(li.dataset.k)); });
     caret.addEventListener('mousedown', e => e.preventDefault());
-    caret.addEventListener('click', () => { if (menu.isConnected) close(); else { input.focus(); render(true); } });
+    caret.addEventListener('click', () => { if (coDinh) return moBang(); if (menu.isConnected) close(); else { input.focus(); render(true); } });
     window.addEventListener('resize', () => { if (menu.isConnected) placeSoon(); });
     window.visualViewport?.addEventListener('resize', () => { if (menu.isConnected) placeSoon(); });
     window.visualViewport?.addEventListener('scroll', () => { if (menu.isConnected) placeSoon(); });
@@ -319,7 +347,7 @@
       label: p => p.name,
       sub: p => [p.phone, p.address].filter(Boolean).join(' · '),
       matchExact: (p, q) => p.phone && norm(q).replace(/\D/g, '') === String(p.phone).replace(/\D/g, ''),
-      href: p => `#/${route}/${p.id}`, list,
+      href: p => `#/${route}/${p.id}`, list, coDinh: true,
       searchTitle: kind === 'customer' ? 'Tìm khách hàng' : 'Tìm nhà cung cấp',
       create: name => save({ name }),
       createEdit: { title: kind === 'customer' ? 'Tạo khách hàng' : 'Tạo nhà cung cấp', fields, defaults: q => (/^[\d\s+.]{8,}$/.test(q) ? { phone: q.replace(/\s/g, '') } : { name: q }), save },
