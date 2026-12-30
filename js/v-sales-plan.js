@@ -598,14 +598,16 @@
     const MUC = [['khach', 'Khách', kg.length, sec2], ['sp', 'Sản phẩm', pg.length, sec3], ['tinh', 'Tỉnh', tgv.length, sec4]];
     const chonTxt = `${dv || 'Tất cả công ty'} · ${SEG[seg] || 'Tất cả nhóm'} · ${perTxt.replace(/^./, c => c.toUpperCase())}`;
     v.innerHTML = `<div class="page-head"><div><h1>Kế hoạch doanh thu thuần</h1></div>
-        <div class="acts"><a class="btn" href="#/giao-doanh-so">Giao doanh số</a><button type="button" class="btn" data-khhd>KH Hành động</button></div></div>
+        <div class="acts khd-gop" role="group" aria-label="Chọn kế hoạch"><a href="#/giao-doanh-so">Giao doanh số</a><button type="button" data-khhd>KH Hành động</button></div></div>
       <button type="button" class="db-loc" data-loc aria-label="Chọn công ty, nhóm khách, kỳ"><span><b>${esc(chonTxt)}</b><small>${esc(groups.length ? groups.join(', ') : 'Chưa có nhóm khách')} · ${num(segCust.length)} khách</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7.500V18l-4 2v-7.500z"/></svg></button>
       ${sec1}
       <div class="seg khd-muc" role="group" aria-label="Mục tiêu theo">${MUC.map(([k, t2, n]) => `<button type="button" data-muc="${k}" aria-pressed="${muc === k}">${t2}${n ? ` <b>${num(n)}</b>` : ''}</button>`).join('')}</div>
       <div class="khd-mot">${(MUC.find(x => x[0] === muc) || MUC[0])[3]}</div>
       <details class="card khd-card khd-ds" ${st.ds ? 'open' : ''}><summary>Danh sách đã lập (${num(gs.length)})</summary>
         ${gs.length ? '<div id="khd-lv"></div>' : empty('Chưa nhập chỉ tiêu nào cho kỳ này.')}</details>`;
-    $('[data-khhd]', v).onclick = () => D.campaignPick();
+    // GY_1226_1249: chạm bên nào bên đó sáng; đóng bảng chọn thì trở lại
+    const gop = $$('.khd-gop>*', v); gop.forEach(x => x.addEventListener('pointerdown', () => gop.forEach(z => z.classList.toggle('on', z === x))));
+    $('[data-khhd]', v).onclick = () => { D.campaignPick(); const m = $('#modal'), ob = new MutationObserver(() => { if (!m.innerHTML) { ob.disconnect(); gop.forEach(z => z.classList.remove('on')); } }); ob.observe(m, { childList: true }); };
     $('[data-lsk]', v)?.addEventListener('click', () => lichSu(tg));
     $('[data-dc]', v)?.addEventListener('click', () => {
       if (tg.length === 1) return goalSheet(tg[0]);

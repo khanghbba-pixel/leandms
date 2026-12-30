@@ -25,6 +25,16 @@
     if (!xep.length) return '<p class="small muted">Chưa mua</p>';
     return `<ol class="xh">${xep.slice(0, toi).map((x, i) => { const p = x.v / tong * 100, pt = p < 1 ? 'dưới 1%' : Math.round(p) + '%'; const than = `<i>${i + 1}</i><span class="xh-t">${esc(x.ten)}<small>${x.phu ? esc(x.phu) + ' · ' : ''}${pt}</small></span><b class="num">${D.money(x.v)}</b><span class="xh-v"><s style="width:${Math.max(2, Math.round(x.v / xep[0].v * 100))}%"></s></span>`; return `<li>${x.href ? `<a href="${x.href}">${than}</a>` : `<div>${than}</div>`}</li>`; }).join('')}</ol>${xep.length > toi ? `<p class="small muted xh-c">Còn ${D.num(xep.length - toi)} mục khác</p>` : ''}`;
   };
+  // GY_1226_1245: anh Hai tự chọn bộ màu cho bốn ô ở Trang chủ, nhớ trên từng máy
+  const BO = { keo: 'Kẹo ngọt', ngoc: 'Ngọc', bien: 'Biển', hoang: 'Hoàng hôn', kem: 'Kem dịu', tuoi: 'Tươi đậm' }, KHOA = 'leandms-mau-o', goc = document.documentElement;
+  const dangO = () => { try { const x = localStorage.getItem(KHOA); return BO[x] ? x : ''; } catch (_) { return ''; } };
+  const datO = () => { const x = dangO() || (goc.dataset.mau === 'diu' ? '' : 'keo'); if (x) goc.dataset.o = x; else delete goc.dataset.o; };
+  datO(); new MutationObserver(datO).observe(goc, { attributes: true, attributeFilter: ['data-mau'] });
+  D.chonMauO = () => D.sheet({
+    title: 'Màu bốn ô', sub: 'Chạm để xem thử ngay, chỉ đổi trên máy này.',
+    body: `<div class="mo-ds">${Object.entries(BO).map(([k, t]) => `<button type="button" data-mo="${k}" aria-pressed="${goc.dataset.o === k}"><span class="mo-o" data-o="${k}"><i></i><i></i><i></i><i></i></span>${t}</button>`).join('')}</div>`,
+    onOpen: f => { $$('[data-mo]', f).forEach(b => { b.onclick = () => { try { localStorage.setItem(KHOA, b.dataset.mo); } catch (_) { goc.dataset.o = b.dataset.mo; return; } datO(); $$('[data-mo]', f).forEach(x => x.setAttribute('aria-pressed', String(x === b))); }; }); }
+  });
   // Ô số tóm tắt: [[nhãn, số, dòng phụ, màu]]
   D.oSo = ds => `<div class="o-so" style="--n:${ds.length}">${ds.map(([t, n, p, m]) => `<div${m ? ` class="${m}"` : ''}><span>${esc(t)}</span><b class="num">${n}</b>${p ? `<small>${esc(p)}</small>` : ''}</div>`).join('')}</div>`;
 })();

@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const D = window.DMS;
-  const { $, esc, money, num, fmtDate, S } = D;
+  const { $, $$, esc, money, num, fmtDate, S } = D;
 
   // ---- Số tiền bằng chữ ----
   const DIGIT = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
@@ -226,11 +226,11 @@
   D.toaPreview = o => {
     let coMa = false; try { coMa = localStorage.getItem(MA) === '1'; } catch (_) { /* máy chặn lưu thì mặc định không in mã */ }
     const ten = o.ten || pdfName('Toa hang', o);
-    let g = null;
+    let g = null, cach = '';
     return D.sheet({ title: 'Xem trước toa hàng', sub: `${esc(o.partner?.name || '')} · ${esc(o.period)}`, wide: true, submit: 'Xuất toa',
       body: `<div class="toa-cong"><label class="check"><input type="checkbox" data-ma ${coMa ? 'checked' : ''}> Có mã hàng</label><button type="button" class="btn sm" data-to aria-pressed="false">Phóng to</button></div>
         <div class="toa-khung"></div>
-        <div class="toa-chon" hidden><p><b>Xuất toa này?</b> <span></span></p><div><button type="button" class="btn primary" data-x="hinh">Hình</button><button type="button" class="btn" data-x="pdf">PDF</button>${D.isMgr() ? '<button type="button" class="btn" data-x="excel">Excel</button>' : ''}</div></div>`,
+        <div class="toa-chon" hidden><p><b>Xuất toa này?</b> <span></span></p><div class="toa-cach" role="group" aria-label="Số trang" hidden><button type="button" class="btn" data-c="mot">Dồn 1 trang</button><button type="button" class="btn" data-c="nhieu"></button></div><div><button type="button" class="btn primary" data-x="hinh">Hình</button><button type="button" class="btn" data-x="pdf">PDF</button>${D.isMgr() ? '<button type="button" class="btn" data-x="excel">Excel</button>' : ''}</div></div>`,
       onOpen: f => {
         const kh = $('.toa-khung', f), nutTo = $('[data-to]', f), chon = $('.toa-chon', f);
         const in1 = document.createElement('button'); in1.type = 'button'; in1.className = 'btn'; in1.textContent = 'In'; in1.onclick = () => g.in();
@@ -238,15 +238,16 @@
         const co = () => { const t = $('.toa-to', kh); if (!t) return; const to = nutTo.getAttribute('aria-pressed') === 'true', z = to ? 1 : Math.min(1, (kh.clientWidth - 2) / t.offsetWidth);
           t.style.transform = `scale(${z})`; $('.toa-vua', kh).style.cssText = `width:${t.offsetWidth * z}px;height:${t.offsetHeight * z}px`; };
         const ve = () => {
-          const html = D.toaHtml(o, coMa), k = D.khoToa(html);
-          kh.innerHTML = `<div class="toa-vua"><div class="toa-to kho-in${k.gon ? ' gon' : ''}" style="width:${k.giay}px;min-height:${k.giayCao}px;padding:${k.lePx}px"><div class="pr">${html}</div></div></div>`;
-          $('.toa-chon span', f).textContent = `Khổ A5 ngang, ${k.trang} trang.`;
-          g = D.goiPdf(html, ten); gapPhieuKy(f); co(); setTimeout(g.san, 350);
+          const html = D.toaHtml(o, coMa), k = D.khoToa(html, cach), nhieu = k.chon ? D.khoToa(html, 'nhieu').trang : 1;
+          kh.innerHTML = `<div class="toa-vua"><div class="toa-to kho-in${k.gon ? ' gon' : ''}" style="width:${k.giay}px;min-height:${k.giayCao}px;padding:${k.lePx}px"><div class="pr">${html}</div>${k.cat.map((y, i) => `<div class="toa-ngat" style="top:${k.lePx + y}px"><span>Trang ${i + 2}</span></div>`).join('')}</div></div>`;
+          $('.toa-chon span', f).textContent = `Khổ A5 ngang, ${k.trang} trang.${k.chon ? k.trang === 1 ? ' Chữ sẽ nhỏ hơn bình thường.' : ' Chữ cỡ bình thường.' : ''}`;
+          const oc = $('.toa-cach', f); oc.hidden = !k.chon; $('[data-c="nhieu"]', oc).textContent = `Tách ${nhieu} trang`; $$('[data-c]', oc).forEach(b => b.setAttribute('aria-pressed', String((b.dataset.c === 'mot') === (k.trang === 1))));
+          g = D.goiPdf(html, ten, cach); gapPhieuKy(f); co(); setTimeout(g.san, 350);
         };
         $('[data-ma]', f).onchange = e => { coMa = e.target.checked; try { localStorage.setItem(MA, coMa ? '1' : '0'); } catch (_) { /* bỏ qua */ } ve(); };
         const doiTo = () => { const to = nutTo.getAttribute('aria-pressed') !== 'true'; nutTo.setAttribute('aria-pressed', to); nutTo.textContent = to ? 'Thu nhỏ' : 'Phóng to'; co(); };
         nutTo.onclick = doiTo;
-        chon.onclick = async e => { const x = e.target.closest('[data-x]')?.dataset.x; if (!x) return; if (x === 'excel') { try { await toaExcel(o, ten); } catch (er) { D.toast(er.message || 'Chưa xuất được Excel', 'bad'); } } else if (x === 'pdf') await g.xuat(); else await g.hinh(); };
+        chon.onclick = async e => { const c = e.target.closest('[data-c]')?.dataset.c; if (c) { cach = c; return ve(); } const x = e.target.closest('[data-x]')?.dataset.x; if (!x) return; if (x === 'excel') { try { await toaExcel(o, ten); } catch (er) { D.toast(er.message || 'Chưa xuất được Excel', 'bad'); } } else if (x === 'pdf') await g.xuat(); else await g.hinh(); };
         const doiCo = () => (kh.isConnected ? co() : window.removeEventListener('resize', doiCo)); window.addEventListener('resize', doiCo);
         ve();
       },
