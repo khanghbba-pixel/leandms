@@ -203,7 +203,7 @@
   };
   // GY_1226_1119: đúng câu chữ của Quản lý; số ngày là tuổi của đơn nợ cũ nhất
   const soanTin = x => { const n = D.debtState?.(x.c.id)?.oldestDays || 0;
-    return `Dạ, Em xin phép gửi số công nợ của ${x.c.name} đến ngày ${fmtDate(D.today())}: ${money(x.no)}${x.qh > 0 ? ` (trong đó có ${money(x.qh)} là ${n} ngày)` : ''}. Bên mình xem qua và cho em xin ngày thanh toán đã dự kiến cho bên em nhé. Em cảm ơn!`; };
+    return `Dạ, Em xin phép gửi số công nợ của ${x.c.name} đến ngày ${fmtDate(D.today())}: ${num(x.no)}₫${x.qh > 0 ? ` (trong đó: ${num(x.qh)}₫ là ${n} ngày nợ)` : ''}. Bên mình xem qua trước và cho em xin ngày thanh toán nhé. Em cảm ơn!`; };
   function tinSheet(x) {
     D.sheet({
       title: 'Tin nhắc nợ', sub: esc(x.c.name), submit: soZalo(x.c) ? 'Chép tin và mở Zalo' : 'Chép tin',
@@ -325,12 +325,29 @@
     });
     const giua = a => { const s = a.slice().sort((x, y) => x - y), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
     return [...nhom.entries()].map(([k, g]) => {
-      const minh = D.maCuaMinh(k);
+      const minh = S.products.find(p => p.id === Number(S.settings?.so_gia_khop?.[k])) || D.maCuaMinh(k);   // GY_1226_1193: ưu tiên mã anh Hai tự chọn
       const hang = new Map();
       g.dong.forEach(m => { const h = String(m.supplier_name || m.brand_name || 'Chưa ghi NCC').trim(); if (!hang.has(h)) hang.set(h, []); hang.get(h).push(m); });
-      return { ten: g.ten, minh, ncc: [...hang.entries()].map(([ten, l]) => ({ ten, gia: giua(l.map(m => Number(m.price))), khach: new Set(l.map(m => m.customer_id)).size, moi: l.map(m => m.seen_date || '').sort().pop() })).sort((a, b) => a.gia - b.gia), so: new Set(g.dong.map(m => m.customer_id)).size };
+      return { k, ten: g.ten, minh, ncc: [...hang.entries()].map(([ten, l]) => ({ ten, gia: giua(l.map(m => Number(m.price))), khach: new Set(l.map(m => m.customer_id)).size, moi: l.map(m => m.seen_date || '').sort().pop() })).sort((a, b) => a.gia - b.gia), so: new Set(g.dong.map(m => m.customer_id)).size };
     }).sort((a, b) => b.so - a.so || a.ten.localeCompare(b.ten, 'vi'));
   };
+  const le1 = x => (Math.round(x * 10) / 10).toLocaleString('vi-VN');
+  // GY_1226_1193, 1194: chọn sản phẩm của mình để so với mã của họ, giá hiện ngay bên phải; lựa chọn lưu chung cho cả đội
+  function chonMa(g, ck, xong) {
+    const gia = p => Math.round(Number(p.price) * (1 - ck / 100)), khop = S.settings?.so_gia_khop || {};
+    const sh = D.sheet({ title: 'Sản phẩm của mình', sub: `So với: ${esc(g.ten)}`, body: `<label class="field"><input type="search" data-tim placeholder="Tìm tên hoặc mã" autocomplete="off" aria-label="Tìm sản phẩm"></label><div class="dx-ds"></div>` });
+    const f = sh.form, ve = () => {
+      const q = D.norm($('[data-tim]', f).value).trim().split(/\s+/).filter(Boolean);
+      const ds = S.products.filter(p => p.active !== false && Number(p.price) > 0 && q.every(w => D.norm(`${p.name} ${p.sku || ''}`).includes(w))).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+      $('.dx-ds', f).innerHTML = (khop[g.k] ? '<button type="button" data-p="0"><span>Để app tự khớp theo tên</span></button>' : '') + (ds.slice(0, 80).map(p => `<button type="button" data-p="${p.id}" aria-pressed="${g.minh?.id === p.id}"><span>${esc(p.name)}<small>${esc(p.sku || '')}</small></span><b class="num">${money(gia(p))}</b></button>`).join('') || '<p class="small muted">Không có sản phẩm nào khớp.</p>') + (ds.length > 80 ? `<p class="small muted">Còn ${num(ds.length - 80)} sản phẩm, gõ thêm để lọc.</p>` : '');
+    };
+    ve(); $('[data-tim]', f).oninput = ve;
+    $('.dx-ds', f).onclick = async e => {
+      const b = e.target.closest('[data-p]'); if (!b) return;
+      const moi = { ...(S.settings?.so_gia_khop || {}) }; if (Number(b.dataset.p)) moi[g.k] = Number(b.dataset.p); else delete moi[g.k];
+      if (await D.attempt(() => D.Store.saveSetting('so_gia_khop', moi), 'Đã lưu')) { sh.close(); await D.refresh(true); xong(); }
+    };
+  }
   function soGiaTrang(v) {
     D.nav = 'so-gia';
     if (!D.isMgr()) return D.go('khach-hang');
@@ -346,9 +363,13 @@
     const dsMuc = [...MUC, ...(MUC.includes(ck) ? [] : [ck])].sort((a, b) => a - b).map(x => [x, x ? `Trừ CK ${String(x).replace('.', ',')}%` : 'Giá niêm yết']);
     v.innerHTML = `<div class="sg-dau">${dau('So giá với đối thủ', 'Giá net khách đang mua, lấy từ Ghi nhận thị trường. Giá của mình là giá niêm yết trừ mức chiết khấu đang chọn.')}${chon('ck', [...dsMuc, ['khac', 'Nhập mức khác…']], ck, 'Mức chiết khấu dùng để so')}</div>
       ${tatCa.length ? `<div class="dx-tong" role="group" aria-label="Lọc theo kết quả">${[['do', 'Họ rẻ hơn'], ['xanh', 'Mình giữ giá'], ['xam', 'Chưa khớp mã']].map(([k, t]) => `<button type="button" class="${k}" data-sg="${k}" aria-pressed="${loc === k}"><b>${num(dem(k))}</b><span>${t}</span></button>`).join('')}</div>` : ''}
-      ${ds.length ? ds.slice(0, 60).map(g => `<section class="card dx-gia ${g.loai}"><header><h2>${esc(g.ten)}</h2><p>${g.minh ? `<span>Mình · ${esc(g.minh.name)}</span><b class="num">${money(g.gia)}</b>` : '<span>Chưa khớp mặt hàng của mình</span>'}</p></header>
-          <ul>${g.ncc.map(n => { const l = g.gia ? g.gia - n.gia : 0; return `<li><span class="dx-g-ten">${esc(n.ten)}<small>${n.moi ? fmtDate(n.moi) + ' · ' : ''}${num(n.khach)} khách</small></span><span class="num dx-g-gia">${money(n.gia)}</span>${!g.gia ? '<em></em>' : l > 0 ? `<em class="do">rẻ hơn<b>${D.short(l)}</b></em>` : l < 0 ? `<em class="xanh">đắt hơn<b>${D.short(-l)}</b></em>` : '<em>ngang giá</em>'}</li>`; }).join('')}</ul></section>`).join('')
+      ${ds.length ? ds.slice(0, 60).map(g => { const nhat = g.ncc[0], kc = g.gia - nhat.gia;
+          return `<section class="card dx-gia ${g.loai}"><header><h2>${esc(g.ten)}</h2><small>${num(g.so)} khách báo giá</small></header>
+          <button type="button" class="dx-minh" data-chon="${esc(g.k)}"><span><small>Sản phẩm của mình</small>${g.minh ? esc(g.minh.name) : '<i>Chọn sản phẩm để so</i>'}</span>${g.minh ? `<b class="num">${money(g.gia)}</b>` : ''}${D.icon('down')}</button>
+          <ul>${g.ncc.map(n => { const l = g.gia ? g.gia - n.gia : 0; return `<li><span class="dx-g-ten">${esc(n.ten)}<small>${n.moi ? fmtDate(n.moi) + ' · ' : ''}${num(n.khach)} khách</small></span><span class="dx-g-gia"><b class="num">${money(n.gia)}</b>${!g.gia ? '' : l > 0 ? `<em class="do">rẻ hơn mình ${D.short(l)}</em>` : l < 0 ? `<em class="xanh">đắt hơn mình ${D.short(-l)}</em>` : '<em>ngang giá</em>'}</span></li>`; }).join('')}</ul>
+          ${g.gia ? `<p class="dx-ket ${kc > 0 ? 'do' : 'xanh'}">${kc > 0 ? `Muốn bằng giá rẻ nhất phải giảm thêm <b>${D.short(kc)}</b> (${le1(kc / g.gia * 100)}%)` : kc < 0 ? `Mình rẻ nhất, còn cách họ <b>${D.short(-kc)}</b>` : 'Mình đang bằng giá rẻ nhất'}</p>` : ''}</section>`; }).join('')
         : tatCa.length ? D.empty('Không có mã nào ở mục này') : D.empty('Chưa có giá đối thủ nào', 'Vào hồ sơ khách, bấm Ghi nhận thị trường, ghi sản phẩm và giá net khách đang mua.')}`;
+    $$('[data-chon]', v).forEach(x => { x.onclick = () => chonMa(tatCa.find(g => g.k === x.dataset.chon), ck, ve); });
     $$('[data-sg]', v).forEach(x => { x.onclick = () => { ghiCau('sgloc', loc === x.dataset.sg ? '' : x.dataset.sg); ve(); }; });
     // GY_1226_1116: cho nhập mức chiết khấu bất kỳ
     $('[data-ck]', v).onchange = e => {

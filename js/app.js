@@ -285,7 +285,13 @@
     const hit = as.find(a => a.dataset.sub === raw) || as.find(a => a.dataset.sub === path)
       || as.filter(a => path.startsWith(a.dataset.sub.split('?')[0] + '/')).sort((x, y) => y.dataset.sub.length - x.dataset.sub.length)[0];
     as.forEach(a => { a.classList.toggle('on', a === hit); if (a === hit) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-    if (hit) { const box = $('.msub-in', nav); box.scrollLeft = Math.max(0, hit.offsetLeft - (box.clientWidth - hit.offsetWidth) / 2); }
+    if (hit) {
+      // GY_1226_1221: dừng đúng đầu một mục, không để mục bên trái bị cắt nửa chữ
+      const box = $('.msub-in', nav), dau = as[0].offsetLeft; box.style.paddingRight = '';
+      const muon = Math.max(0, hit.offsetLeft - (box.clientWidth - hit.offsetWidth) / 2), moc = muon ? (as.find(a => a.offsetLeft - dau >= Math.min(muon, box.scrollWidth - box.clientWidth)) || hit).offsetLeft - dau : 0;
+      const thieu = moc + 6 - (box.scrollWidth - box.clientWidth); if (thieu > 0) box.style.paddingRight = `${parseFloat(getComputedStyle(box).paddingRight) + thieu}px`;
+      box.scrollLeft = moc && moc + 6;
+    }
   }
   // Thanh dưới (điện thoại): Trang chủ + 3 mục của phân hệ đang mở + Khác (bản 1.1.24, D.TABS trong modules.js).
   // Sáng mục có đường dẫn khớp dài nhất; không khớp mục nào thì sáng "Khác".

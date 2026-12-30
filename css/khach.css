@@ -68,7 +68,7 @@ form.rec.kh-form .frow>span:first-child{color:var(--ink);text-transform:none;fon
 
 /* GY_1226_865: 2 mẫu toa hàng theo công ty */
 .pr-toa-wrap[data-dv]{--dv:#111827;--dv-nen:#e5e7eb;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.pr-toa-wrap[data-dv="TPT"]{--dv:#166534;--dv-nen:#dcfce7}
+.pr-toa-wrap[data-dv="TPT"]{--dv:#1e4fa3;--dv-nen:#e1edff}
 .pr .pr-dv{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin:0 0 14px;padding:10px 0;border-top:6px solid var(--dv);border-bottom:2px solid var(--dv)}
 .pr .pr-dv-co{min-width:0}
 .pr .pr-dv-co b{display:block;font-size:20px;text-transform:uppercase;letter-spacing:.03em;color:var(--dv)}

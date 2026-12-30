@@ -32,31 +32,53 @@
     return new Blob(phan, { type: 'application/pdf' });
   };
 
-  D.taoPdf = async (html, kho) => {
+  const khungVe = (html, rong, gon) => { const o = document.createElement('div'); o.id = 'pdf-root'; o.className = 'kho-in' + (gon ? ' gon' : ''); o.style.width = rong + 'px'; o.innerHTML = `<div class="pr">${html}</div>`; document.body.append(o); return o; };
+  const caoTrang = k => Math.floor(k.rong * (k.h - 2 * k.le) / (k.w - 2 * k.le));
+  // GY_1226_1199: toa dài thì thu nhỏ dần cho vừa 1 trang A5 ngang; quá nhiều dòng (chữ sẽ nhỏ khó đọc) mới sang trang
+  const CO = [[760, 0], [760, 1], [840, 1], [920, 1], [1000, 1], [1080, 1], [1160, 1], [1240, 1]];
+  D.khoToa = html => {
+    const o = khungVe(html, 760); let k, vua = false;
+    const dat = ([r, gon]) => { k = { ...KHO.a5, rong: r, gon: !!gon }; o.style.width = r + 'px'; o.classList.toggle('gon', k.gon); return o.scrollHeight <= caoTrang(k); };
+    try {
+      for (const c of CO) if ((vua = dat(c))) break;
+      if (!vua) dat([920, 1]);
+      const mm = k.rong / (k.w - 2 * k.le);
+      return { ...k, trang: vua ? 1 : catTrang(o, k).length, giay: Math.round(k.w * mm), giayCao: Math.round(k.h * mm), lePx: Math.round(k.le * mm) };
+    } finally { o.remove(); }
+  };
+  // Chỉ cắt trang ở ranh giới dòng bảng hoặc khối, không cắt ngang chữ
+  const catTrang = (o, k) => {
+    const cao = Math.ceil(o.scrollHeight), trangCao = caoTrang(k), y0 = o.getBoundingClientRect().top;
+    const cat = [...o.querySelectorAll('tr,p,.pr-sign,.pr-tot>div,.pr-top,.pr-sides,header')].map(e => Math.ceil(e.getBoundingClientRect().bottom - y0)).sort((a, b) => a - b);
+    const doan = []; let tu = 0;
+    while (cao - tu > trangCao && doan.length < 60) { const den = cat.filter(y => y > tu + 40 && y <= tu + trangCao).pop() || tu + trangCao; doan.push([tu, den]); tu = den; }
+    doan.push([tu, cao]);
+    return doan;
+  };
+  // Mỗi lần chỉ vẽ một bản, bản sau chờ bản trước. coHinh: làm thêm ảnh nguyên trang giấy
+  let hang = Promise.resolve();
+  D.taoPdf = (html, coHinh) => { const viec = hang.then(() => veTrang(html, coHinh)); hang = viec.catch(() => {}); return viec; };
+  const nenAnh = c => new Promise((ok, fail) => c.toBlob(b => (b ? ok(b) : fail(new Error('Máy không tạo được trang'))), 'image/jpeg', 0.92));
+  const veTrang = async (html, coHinh) => {
     await nap();
-    const k = KHO[kho || (html.includes('pr-toa-wrap') ? 'a5' : 'a4')];
-    const o = document.createElement('div'); o.id = 'pdf-root'; o.style.width = k.rong + 'px';
-    o.innerHTML = `<div class="pr">${html}</div>`;
-    document.body.append(o);
+    const k = html.includes('pr-toa-wrap') ? D.khoToa(html) : KHO.a4;
+    const o = khungVe(html, k.rong, k.gon);
     try {
       await document.fonts?.ready;
-      const cao = Math.ceil(o.scrollHeight), trangCao = Math.floor(k.rong * (k.h - 2 * k.le) / (k.w - 2 * k.le));
-      const y0 = o.getBoundingClientRect().top;
-      // Chỉ cắt trang ở ranh giới dòng bảng hoặc khối, không cắt ngang chữ
-      const cat = [...o.querySelectorAll('tr,p,.pr-sign,.pr-tot>div,.pr-top,.pr-sides,header')].map(e => Math.ceil(e.getBoundingClientRect().bottom - y0)).sort((a, b) => a - b);
-      const doan = []; let tu = 0;
-      while (cao - tu > trangCao && doan.length < 60) { const den = cat.filter(y => y > tu + 40 && y <= tu + trangCao).pop() || tu + trangCao; doan.push([tu, den]); tu = den; }
-      doan.push([tu, cao]);
-      const trang = [];
-      for (const [a, b] of doan) {
+      const trang = [], hinh = [];
+      for (const [a, b] of catTrang(o, k)) {
         const c = await window.html2canvas(o, { scale: 2, backgroundColor: '#ffffff', logging: false, x: 0, y: a, width: k.rong, height: b - a, windowWidth: 1000,
           ignoreElements: e => e.parentElement === document.body && e !== o });
-        const bl = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.92));
-        if (!bl) throw new Error('Máy không tạo được trang PDF');
+        const bl = await nenAnh(c);
         trang.push({ w: c.width, h: c.height, b: new Uint8Array(await bl.arrayBuffer()) });
+        if (coHinh) {
+          const mm = c.width / (k.w - 2 * k.le), g = document.createElement('canvas'); g.width = Math.round(k.w * mm); g.height = Math.round(k.h * mm);
+          const x = g.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, g.width, g.height); x.drawImage(c, Math.round(k.le * mm), Math.round(k.le * mm));
+          hinh.push(await nenAnh(g)); g.width = g.height = 0;
+        }
         c.width = c.height = 0;
       }
-      return await dong(trang, k);
+      return { pdf: await dong(trang, k), hinh };
     } finally { o.remove(); }
   };
 
@@ -64,17 +86,20 @@
   const cham = matchMedia('(pointer:coarse)').matches;
   // Gói 1 bản in: tạo sẵn file khi vừa mở xem trước để lúc bấm là mở bảng chia sẻ được ngay (iPhone chỉ cho mở ngay sau cú chạm)
   D.goiPdf = (html, ten) => {
-    let cho = null, file = null;
-    const lam = () => (cho ||= D.taoPdf(html).then(b => (file = new File([b], ten.replace(/\.pdf$/i, '') + '.pdf', { type: 'application/pdf' }))).catch(e => { cho = null; throw e; }));
-    const gui = async muc => {
-      if (!file) { D.toast('Đang tạo file PDF…'); try { await lam(); } catch (e) { D.toast(e.message || 'Chưa tạo được PDF', 'bad'); return; } }
-      if ((cham || iOS) && navigator.canShare?.({ files: [file] })) {
-        try { await navigator.share({ files: [file] }); }
-        catch (e) { if (e.name === 'NotAllowedError') D.toast(`File đã xong, bấm "${muc}" lần nữa`); else if (e.name !== 'AbortError') D.download(file.name, file); }
+    const toa = html.includes('pr-toa-wrap'), goc = ten.replace(/\.pdf$/i, '');
+    let cho = null, f = null;
+    const lam = () => (cho ||= D.taoPdf(html, toa).then(r => (f = { pdf: [new File([r.pdf], goc + '.pdf', { type: 'application/pdf' })], hinh: r.hinh.map((b, i) => new File([b], goc + (r.hinh.length > 1 ? ` - trang ${i + 1}` : '') + '.jpg', { type: 'image/jpeg' })) })).catch(e => { cho = null; throw e; }));
+    const gui = async (muc, loai) => {
+      if (!f) { D.toast('Đang tạo file…'); try { await lam(); } catch (e) { D.toast(e.message || 'Chưa tạo được file', 'bad'); return; } }
+      const files = f[loai], tai = () => files.forEach(x => D.download(x.name, x));
+      if ((cham || iOS) && navigator.canShare?.({ files })) {
+        try { await navigator.share({ files }); }
+        catch (e) { if (e.name === 'NotAllowedError') D.toast(`File đã xong, bấm "${muc}" lần nữa`); else if (e.name !== 'AbortError') tai(); }
         return;
       }
-      D.download(file.name, file); D.toast('Đã tải file ' + file.name, 'good');
+      tai(); D.toast('Đã tải file ' + files[0].name, 'good');
     };
-    return { san: () => lam().catch(() => {}), xuat: () => gui('Xuất PDF'), in: () => { if (iOS) return gui('In'); D.printHtml(html, ten); } };
+    const inMay = () => D.printHtml(html, ten, toa ? D.khoToa(html) : null);
+    return { san: () => lam().catch(() => {}), xuat: () => gui('PDF', 'pdf'), hinh: () => gui('Hình', 'hinh'), in: () => (iOS ? gui('In', 'pdf') : inMay()) };
   };
 })();

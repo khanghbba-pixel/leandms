@@ -220,14 +220,14 @@
   };
   const le = x => (Math.round(x * 10) / 10).toLocaleString('vi-VN');
   const O = [
-    { k: 'tn', t: 'KH tiềm năng', f: num, bay: 1, gt: 'Khách có chạm trong kỳ: viếng thăm, báo giá, đơn, mới tạo' },
-    { k: 'tl', t: 'Tỷ lệ chuyển đổi', f: x => le(x) + '%', bay: 1, gt: 'KH giao dịch chia KH tiềm năng' },
-    { k: 'gd', t: 'KH giao dịch', f: num, gt: 'Khách có đơn đã chốt trong kỳ' },
-    { k: 'gt', t: 'Giá trị đơn trung bình', f: x => D.short(x), bay: 1, gt: 'Doanh thu chia số đơn đã chốt, không tính ship' },
-    { k: 'ts', t: 'Số lần mua trung bình', f: x => le(x) + ' lần', bay: 1, gt: 'Số đơn chia số khách giao dịch' },
-    { k: 'dt', t: 'Doanh thu', f: x => D.short(x), gt: 'Đơn đã chốt, không tính ship' },
-    { k: 'tln', t: 'Tỷ lệ lợi nhuận', f: x => le(x) + '%', bay: 1, lai: 1, gt: 'Lãi gộp chia doanh thu' },
-    { k: 'ln', t: 'Lợi nhuận', f: x => D.short(x), lai: 1, gt: 'Lợi nhuận trước chi phí trừ chi phí hoạt động' }
+    { k: 'tn', t: 'KH tiềm năng', n: 'KH TN', f: num, bay: 1, gt: 'khách được ghé, báo giá, lên đơn hoặc mới tạo' },
+    { k: 'tl', t: 'Tỷ lệ chuyển đổi', n: 'Chuyển đổi', f: x => le(x) + '%', bay: 1, gt: 'KH giao dịch : KH tiềm năng' },
+    { k: 'gd', t: 'KH giao dịch', n: 'KH GD', f: num, gt: 'khách có đơn đã chốt' },
+    { k: 'gt', t: 'Giá trị đơn trung bình', n: 'TB / đơn', f: x => D.short(x), bay: 1, gt: 'doanh thu : số đơn' },
+    { k: 'ts', t: 'Số lần mua trung bình', n: 'Lần mua', f: x => le(x) + ' lần', bay: 1, gt: 'số đơn : KH giao dịch' },
+    { k: 'dt', t: 'Doanh thu', n: 'DT', f: x => D.short(x), gt: 'đơn đã chốt, không tính ship' },
+    { k: 'tln', t: 'Tỷ lệ lợi nhuận', n: '% LN', f: x => le(x) + '%', bay: 1, lai: 1, gt: 'lợi nhuận : doanh thu' },
+    { k: 'ln', t: 'Lợi nhuận', n: 'LN', f: x => D.short(x), lai: 1, gt: 'doanh số trước VAT - giá vốn - chi phí' }
   ];
   const chiSo = m => Object.fromEntries(['tn', 'tl', 'gt', 'ts', 'tln'].map(k => [k, Number(m?.[k]) || 0]));
   const suyRa = m => { const gd = m.tn && m.tl ? m.tn * m.tl / 100 : 0, dt = gd * (m.gt || 0) * (m.ts || 0); return { ...m, gd: Math.round(gd), dt, ln: dt * (m.tln || 0) / 100 }; };
@@ -296,9 +296,9 @@
       ${theKh()}
       ${THE.map(the).join('')}
       <details class="card db-gt"><summary>Cách tính</summary>${O.filter(x => lai || !x.lai).map(x => `<p><b>${x.t}</b> ${x.gt}</p>`).join('')}
-        <p><b>Doanh số trước VAT 10%</b> Đơn có ghi tiền VAT thì trừ đúng số đó, đơn không ghi thì lấy doanh thu chia 1,1</p><p><b>Lợi nhuận trước chi phí</b> Doanh số trước VAT trừ giá vốn</p><p><b>Chi phí hoạt động</b> Các phiếu chi thuộc nhóm chi phí trong kỳ</p></details>
+        <p><b>Doanh số trước VAT</b> trừ đúng tiền VAT trên đơn; đơn không ghi VAT thì chia 1,1</p><p><b>Chi phí</b> phiếu chi thuộc nhóm chi phí trong kỳ</p></details>
       <details class="card db-bc"><summary>Các kỳ gần đây</summary><div class="db-cuon"><table class="db-ky6"><thead><tr><th>Chỉ số</th>${kyTruoc.map((r, i) => `<th${i ? '' : ' class="nay"'}>${esc(tenNgan(r.ten))}</th>`).join('')}<th class="tong">Cả 6 kỳ</th></tr></thead>
-        <tbody>${cot.map(x => `<tr class="${KQ.has(x.k) ? 'kq' : ''}"><th>${x.t}</th>${kyTruoc.map((r, i) => { const t = kyTruoc[i + 1], c = t && r[x.k] !== t[x.k] && Math.abs(t[x.k]) > 0 ? (r[x.k] > t[x.k] ? 'len' : 'xuong') : ''; return `<td class="num ${i ? '' : 'nay'} ${c}">${x.k === 'ts' ? le6(r[x.k]) : x.f(r[x.k])}</td>`; }).join('')}<td class="num tong">${x.k === 'ts' ? le6(tong6[x.k]) : x.f(tong6[x.k])}</td></tr>`).join('')}</tbody></table></div><p class="small muted db-ky6-g">Xanh là tăng, đỏ là giảm so với kỳ liền trước.</p></details>`;
+        <tbody>${cot.map(x => `<tr class="${KQ.has(x.k) ? 'kq' : ''}"><th>${x.n}</th>${kyTruoc.map((r, i) => { const t = kyTruoc[i + 1], c = t && r[x.k] !== t[x.k] && Math.abs(t[x.k]) > 0 ? (r[x.k] > t[x.k] ? 'len' : 'xuong') : ''; return `<td class="num ${i ? '' : 'nay'} ${c}">${x.k === 'ts' ? le6(r[x.k]) : x.f(r[x.k])}</td>`; }).join('')}<td class="num tong">${x.k === 'ts' ? le6(tong6[x.k]) : x.f(tong6[x.k])}</td></tr>`).join('')}</tbody></table></div><p class="small muted db-ky6-g">KH: khách. TN: tiềm năng. GD: giao dịch. TB: trung bình. DT: doanh thu. LN: lợi nhuận. Xanh là tăng, đỏ là giảm so với kỳ liền trước.</p></details>`;
     const chon = (n, l, o, cur) => `<label class="field"><span>${l}</span><select name="${n}">${o.map(([x, t]) => `<option value="${x}" ${String(x) === String(cur) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
     const cacKy = (ky, tu, den) => Array.from({ length: den - tu + 1 }, (_, i) => den - i).filter(l => khung(ky, l).a >= '2026-01-01').map(l => [l, khung(ky, l).ten]);   // GY_1226_979
     const dvXem = D.DV_XEM.map(([x, t]) => [x, x ? t : 'Cả hai công ty']);

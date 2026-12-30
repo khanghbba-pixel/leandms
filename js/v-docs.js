@@ -853,9 +853,9 @@
         debt.innerHTML = (isNew || o.status === 'moi') && D.debtBanner ? D.debtBanner(S.customers.find(x => x.id === partnerId), d.total, o.id) : '';
         const banner = debt.firstElementChild;
         const shortages = (isNew || ['moi', 'da_xac_nhan'].includes(o.status)) ? stockShortages(d.items) : [];
-        const no = banner?.querySelector('span')?.innerHTML;
+        const no = banner && D.debtGon(S.customers.find(x => x.id === partnerId), d.total, o.id);
         setWarning(dbx, [...(no ? [['Công nợ', no, banner.classList.contains('bad') ? 'bad' : 'warn']] : []),
-          ...(shortages.length ? [['Thiếu hàng', `${esc(shortages.join('; '))}. Bạn vẫn lưu được đơn để đặt hàng trước, tồn mặt hàng sẽ tiếp tục âm cho đến khi nhập thêm hàng về kho.`, 'warn']] : [])]);
+          ...(shortages.length ? [['Thiếu hàng', `${esc(shortages.join('; '))}. Vẫn lưu được, tồn kho sẽ âm tới khi nhập thêm.`, 'warn']] : [])]);
       }
       $('#dhint', v).innerHTML = or && !discTouched ? `Theo "${esc(or.name)}"` : f.dunit.value === 'pct' && d.discount ? `= ${money(d.discount)}` : '';
       const lineDisc = Math.round(list - d.subtotal);

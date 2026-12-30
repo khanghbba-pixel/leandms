@@ -77,7 +77,7 @@
   const nextCode = (pre = 'CT') => { const re = new RegExp('^' + pre + '(\\d+)$', 'i'); const n = Math.max(0, ...progs().map(p => Number((re.exec(p.code || '') || [])[1] || 0))) + 1; return pre + String(n).padStart(3, '0'); };
   // Nút Chiến dịch ở Trang chủ / nút +: chọn 1 trong 2 form
   D.campaignPick = () => {
-    const ds = [['ke-hoach-don-bay', 'chart', '5 đòn bẩy tạo 3 kết quả kinh doanh', ''],
+    const ds = [['ke-hoach-don-bay', 'chart', 'Dùng 5 đòn bẩy tạo 3 kết quả KD', ''],
       ...(D.isMgr() ? [['chuong-trinh/moi', 'target', FORM_T.ct, 'Khuyến mãi, tích luỹ, trưng bày cho mọi sản phẩm hoặc 1 sản phẩm']]
         : [['chuong-trinh', 'tag', 'CT bán hàng', 'Chương trình đang chạy']])];
     D.sheet({ title: 'KH Hành động', body: `<div class="qs-list">${ds.map(([h, i, t, s]) => `<button type="button" class="qs-item" data-cp="${h}">${D.tic(i)}<span>${esc(t)}${s ? `<small>${esc(s)}</small>` : ''}</span>${D.tic('chev', 'chev')}</button>`).join('')}</div>` });
@@ -91,7 +91,7 @@
     v.innerHTML = `<div class="page-head"><div><h1>Chương trình bán hàng</h1><p class="sub">Khuyến mãi, chiết khấu, tặng hàng, tích luỹ, trưng bày. Sales đưa khách vào chương trình đang chạy và gắn đơn áp dụng để tính doanh số, thưởng.</p></div></div><div id="lv"></div>`;
     D.listView($('#lv', v), {
       key: 'programs', title: 'Chương trình bán hàng',
-      actions: `${mgr ? '<a class="btn" href="#/chuong-trinh/moi-km">+ CTKM nhóm sản phẩm</a><a class="btn primary" href="#/chuong-trinh/moi">+ Tạo chương trình</a>' : ''}<a class="btn" href="#/chuong-trinh/bao-cao">Báo cáo</a>`,
+      actions: `${mgr ? '<a class="btn primary" href="#/chuong-trinh/moi-km">+ Chương trình bán hàng</a>' : ''}<a class="btn" href="#/chuong-trinh/bao-cao">Báo cáo</a>`,
       rows: progs, rowHref: p => '#/chuong-trinh/' + p.id, phoneAmt: 'rev',
       defaultOrder: (a, b) => Object.keys(D.PRG_STATE).indexOf(a.state) - Object.keys(D.PRG_STATE).indexOf(b.state) || String(b.from_date || '').localeCompare(String(a.from_date || '')) || b.id - a.id,
       defaultFilters: ['run'],

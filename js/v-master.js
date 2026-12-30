@@ -70,6 +70,12 @@
   };
 
   // Khung báo nợ dùng chung (form đơn, hồ sơ khách)
+  // GY_1226_1209: câu cảnh báo nợ ngắn trong đơn bán
+  D.debtGon = (c, add = 0, skipId = null) => {
+    const k = D.debtCheck(c, add, skipId); if (!k || !k.bad) return '';
+    const vi = [k.late ? `Nợ ${num(k.oldestDays)} ngày (hạn ${num(k.days)} ngày)` : '', k.over ? `${add ? 'Cộng đơn này n' : 'N'}ợ ${money(add ? k.after : k.balance)}, hạn mức ${money(k.limit)}` : ''].filter(Boolean).join('. ');
+    return `${vi}. ${k.mode !== 'chan' ? 'Xin ý kiến quản lý hoặc ghi bảo lãnh nợ trước khi chốt.' : D.isMgr() ? 'Nhân viên không chốt được, Quản lý chốt được.' : 'Thu bớt nợ hoặc nhờ Quản lý chốt.'}`;
+  };
   D.debtBanner = (c, add = 0, skipId = null) => {
     const k = D.debtCheck(c, add, skipId);
     if (!k || !k.bad) return '';

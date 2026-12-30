@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const D = window.DMS;
-  const { esc, money, num, fmtDate, S } = D;
+  const { $, esc, money, num, fmtDate, S } = D;
 
   // ---- Số tiền bằng chữ ----
   const DIGIT = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
@@ -61,9 +61,10 @@
     ['pointerdown', 'hashchange'].forEach(e => window.addEventListener(e, back, true));
     window.print();
   };
-  D.printHtml = (html, name) => {
+  D.printHtml = (html, name, k) => {
     document.getElementById('print-root')?.remove();
-    const root = document.createElement('div'); root.id = 'print-root'; root.innerHTML = `<div class="pr">${html}</div>`;
+    const root = document.createElement('div'); root.id = 'print-root'; root.innerHTML = `<div class="pr"${k?.rong > 760 ? ` style="zoom:${(741 / k.rong).toFixed(3)}"` : ''}>${html}</div>`;
+    if (k) root.className = 'kho-in' + (k.gon ? ' gon' : '');
     document.body.appendChild(root); fire(name);
   };
   // Bản 1.1.15 (GY-1226-028, anh Hai: "thiếu xuất pdf"): khung xem trước có 2 nút riêng In và Xuất PDF; Xuất PDF đặt sẵn tên file theo loại, khách, kỳ
@@ -178,9 +179,12 @@
       <div class="pr-dv-t"><h1>TOA HÀNG</h1><b>${esc(period)}</b></div></header>`;
   };
 
+  const giaToa = i => Math.round(D.lineAmt(i) / (Number(i.qty) || 1));
+  const phuThu = d => [Number(d.discount) ? ['Chiết khấu đơn', -Number(d.discount)] : null, Number(d.shipping_fee) ? ['Phí vận chuyển', Number(d.shipping_fee)] : null, Number(d.vat_amount) ? ['Thuế GTGT', Number(d.vat_amount)] : null].filter(Boolean);
   // Bản 1.1.12 (GY-1226-023): Toa hàng: mọi đơn bán trong kỳ (chọn 1 ngày là toa hàng ngày), mỗi đơn kê từng dòng hàng,
   // cuối toa: tiền hàng trong kỳ, nợ cũ trước kỳ, đã thu trong kỳ, còn phải thu. o: { partner, period, open, docs: [đơn], paid, close }
-  D.toaHtml = o => {
+  // 1.1.114 (GY_1226_1195..1207): ngày đơn đậm ở cột trái, bỏ số đơn, tên công ty trên cột STT; coMa: có in cột Mã hàng không
+  D.toaHtml = (o, coMa = false) => {
     const p = partnerOf(o.partner);
     // Bản 1.1.78 (GY_1226_734): hồ sơ khách thiếu ô nào thì lấy từ đơn gần nhất của khách
     const donGan = [...(o.docs || []), ...(S.orders || []).filter(d => p.id && d.partner_id === p.id && d.status !== 'huy')].sort((a, b) => String(b.order_date).localeCompare(String(a.order_date)));
@@ -195,22 +199,59 @@
     let n = 0;
     const body = o.docs.map(d => {
       const its = (d.items || []).slice().sort((a, b) => (a.line_no || 0) - (b.line_no || 0));
-      const extra = [Number(d.discount) ? ['Chiết khấu đơn', -Number(d.discount)] : null, Number(d.shipping_fee) ? ['Phí vận chuyển', Number(d.shipping_fee)] : null, Number(d.vat_amount) ? ['Thuế GTGT', Number(d.vat_amount)] : null].filter(Boolean);
-      return `<tr class="pr-sumrow"><td colspan="2" class="pr-cs"></td><td colspan="4"><span class="pr-ngay"><span>${fmtDate(d.order_date)}</span>${mau === 'TPT' ? '' : `<b>${esc(d.code)}</b>`}</span><span class="pr-ky" data-ky="${Number(d.id) || 0}"></span></td><td class="r"><b>${num(d.total)}</b></td></tr>`
-        + its.map(i => `<tr><td class="c">${++n}</td><td>${esc(skuOf(i.product_id))}</td><td><span class="pr-pname">${esc(i.product_name)}</span>${i.note ? `<small class="pr-dn">${esc(i.note)}</small>` : ''}</td><td class="c">${esc(i.unit || '')}</td><td class="r">${num(i.qty)}</td><td class="r">${num(Math.round(D.lineAmt(i) / (Number(i.qty) || 1)))}</td><td class="r">${num(D.lineAmt(i))}</td></tr>`).join('')
-        + extra.map(([k, v]) => `<tr class="pr-x"><td colspan="2" class="pr-cs"></td><td colspan="4">${esc(k)}</td><td class="r">${num(v)}</td></tr>`).join('');
+      const extra = phuThu(d);
+      const ngay = `<b class="pr-ngay">${fmtDate(d.order_date)}</b>`, ky = `<span class="pr-ky" data-ky="${Number(d.id) || 0}"></span>`;
+      return `<tr class="pr-sumrow">${coMa ? `<td></td><td>${ngay}</td><td colspan="4">${ky}</td>` : `<td colspan="5">${ngay}${ky}</td>`}<td class="r"><b>${num(d.total)}</b></td></tr>`
+        + its.map(i => `<tr><td class="c">${++n}</td>${coMa ? `<td>${esc(skuOf(i.product_id))}</td>` : ''}<td><span class="pr-pname">${esc(i.product_name)}</span>${i.note ? `<small class="pr-dn">${esc(i.note)}</small>` : ''}</td><td class="c">${esc(i.unit || '')}</td><td class="r">${num(i.qty)}</td><td class="r">${num(giaToa(i))}</td><td class="r">${num(D.lineAmt(i))}</td></tr>`).join('')
+        + extra.map(([k, v]) => `<tr class="pr-x"><td></td><td colspan="${coMa ? 5 : 4}">${esc(k)}</td><td class="r">${num(v)}</td></tr>`).join('');
     }).join('');
     return `<div class="pr-toa-wrap"${mau ? ` data-dv="${mau}"` : ''}>${mau ? toaHead(mau, o.period) : `<div class="pr-head-nologo"><b>${esc(D.company().name || '')}</b></div>
       <div class="pr-toa-h pr-toa-h-center"><h1>TOA HÀNG</h1><b>${esc(o.period)}</b></div>`}
       <div class="pr-top"><div class="pr-party"><span class="pr-khach">Khách hàng: <b>${esc(p.name || '')}</b></span><span>Địa chỉ: ${esc(pAddr || '............')}</span></div></div>
-      <table class="pr-tbl pr-toa"><thead>${mau ? `<tr class="pr-dvh"><th class="pr-cs" colspan="2"></th><th colspan="5">${mau}</th></tr>` : ''}<tr><th class="c">STT</th><th>Mã hàng</th><th>Tên hàng</th><th class="c">ĐVT</th><th class="r">SL</th><th class="r">${mau === 'TPT' ? 'Giá net' : 'Giá cuối'}</th><th class="r">Thành tiền</th></tr></thead>
+      <table class="pr-tbl pr-toa"><thead>${mau ? `<tr class="pr-dvh"><th colspan="${coMa ? 7 : 6}">${mau}</th></tr>` : ''}<tr class="pr-cot"><th class="c">STT</th>${coMa ? '<th>Mã hàng</th>' : ''}<th>Tên hàng</th><th class="c">ĐVT</th><th class="r">SL</th><th class="r">${mau === 'TPT' ? 'Giá net' : 'Giá cuối'}</th><th class="r">Thành tiền</th></tr></thead>
         <tbody>${body || '<tr><td colspan="7">Không có đơn bán trong kỳ.</td></tr>'}</tbody></table>
       <div class="pr-bot pr-toa-bot">
         <div class="pr-tot">${tot('Tiền hàng trong kỳ', goods)}${tot('Nợ cũ trước kỳ', o.open)}${tot('Cộng', goods + o.open)}${o.paid ? tot('Đã thu trong kỳ', -o.paid) : ''}${tot(o.close >= 0 ? 'Tổng nợ' : 'Dư', Math.abs(o.close), o.close >= 0 ? 'sum red' : 'sum')}</div></div>
       <p class="pr-words">Bằng chữ: <i>${esc(D.moneyWords(Math.abs(o.close)))}</i></p>
       ${signs(['Khách hàng', 'Người lập'])}<div class="pr-pg"></div></div>`;
   };
-  D.toaPreview = o => preview('Xem trước toa hàng', 'Toa hang', o, D.toaHtml(o));
+  // Xem trước đúng khổ A5 ngang như tờ sẽ xuất; bấm Xuất toa mới hỏi loại file (Hình, PDF, Excel cho Quản lý)
+  const MA = 'leandms-toa-ma';
+  const toaExcel = (o, ten) => {
+    const dong = o.docs.flatMap(d => [...(d.items || []).map(i => ({ 'Ngày': fmtDate(d.order_date), 'Số đơn': d.code, 'Mã hàng': skuOf(i.product_id), 'Tên hàng': i.product_name, 'ĐVT': i.unit || '', 'Số lượng': Number(i.qty), 'Giá': giaToa(i), 'Thành tiền': Math.round(D.lineAmt(i)), 'Ghi chú': i.note || '' })),
+      ...phuThu(d).map(([k, v]) => ({ 'Ngày': fmtDate(d.order_date), 'Số đơn': d.code, 'Tên hàng': k, 'Thành tiền': v }))]);
+    const hang = o.docs.reduce((s, d) => s + Number(d.total), 0);
+    return D.writeBook(ten, [['Toa hang', dong], ['Tong', [['Khách hàng', o.partner?.name || ''], ['Kỳ', o.period], ['Tiền hàng trong kỳ', hang], ['Nợ cũ trước kỳ', o.open], ['Đã thu trong kỳ', o.paid], [o.close >= 0 ? 'Tổng nợ' : 'Dư', Math.abs(o.close)]].map(([k, v]) => ({ 'Mục': k, 'Giá trị': v }))]]);
+  };
+  D.toaPreview = o => {
+    let coMa = false; try { coMa = localStorage.getItem(MA) === '1'; } catch (_) { /* máy chặn lưu thì mặc định không in mã */ }
+    const ten = o.ten || pdfName('Toa hang', o);
+    let g = null;
+    return D.sheet({ title: 'Xem trước toa hàng', sub: `${esc(o.partner?.name || '')} · ${esc(o.period)}`, wide: true, submit: 'Xuất toa',
+      body: `<div class="toa-cong"><label class="check"><input type="checkbox" data-ma ${coMa ? 'checked' : ''}> Có mã hàng</label><button type="button" class="btn sm" data-to aria-pressed="false">Phóng to</button></div>
+        <div class="toa-khung"></div>
+        <div class="toa-chon" hidden><p><b>Xuất toa này?</b> <span></span></p><div><button type="button" class="btn primary" data-x="hinh">Hình</button><button type="button" class="btn" data-x="pdf">PDF</button>${D.isMgr() ? '<button type="button" class="btn" data-x="excel">Excel</button>' : ''}</div></div>`,
+      onOpen: f => {
+        const kh = $('.toa-khung', f), nutTo = $('[data-to]', f), chon = $('.toa-chon', f);
+        const in1 = document.createElement('button'); in1.type = 'button'; in1.className = 'btn'; in1.textContent = 'In'; in1.onclick = () => g.in();
+        $('.foot button[type=submit]', f).before(in1);
+        const co = () => { const t = $('.toa-to', kh); if (!t) return; const to = nutTo.getAttribute('aria-pressed') === 'true', z = to ? 1 : Math.min(1, (kh.clientWidth - 2) / t.offsetWidth);
+          t.style.transform = `scale(${z})`; $('.toa-vua', kh).style.cssText = `width:${t.offsetWidth * z}px;height:${t.offsetHeight * z}px`; };
+        const ve = () => {
+          const html = D.toaHtml(o, coMa), k = D.khoToa(html);
+          kh.innerHTML = `<div class="toa-vua"><div class="toa-to kho-in${k.gon ? ' gon' : ''}" style="width:${k.giay}px;min-height:${k.giayCao}px;padding:${k.lePx}px"><div class="pr">${html}</div></div></div>`;
+          $('.toa-chon span', f).textContent = `Khổ A5 ngang, ${k.trang} trang.`;
+          g = D.goiPdf(html, ten); gapPhieuKy(f); co(); setTimeout(g.san, 350);
+        };
+        $('[data-ma]', f).onchange = e => { coMa = e.target.checked; try { localStorage.setItem(MA, coMa ? '1' : '0'); } catch (_) { /* bỏ qua */ } ve(); };
+        const doiTo = () => { const to = nutTo.getAttribute('aria-pressed') !== 'true'; nutTo.setAttribute('aria-pressed', to); nutTo.textContent = to ? 'Thu nhỏ' : 'Phóng to'; co(); };
+        nutTo.onclick = doiTo;
+        chon.onclick = async e => { const x = e.target.closest('[data-x]')?.dataset.x; if (!x) return; if (x === 'excel') { try { await toaExcel(o, ten); } catch (er) { D.toast(er.message || 'Chưa xuất được Excel', 'bad'); } } else if (x === 'pdf') await g.xuat(); else await g.hinh(); };
+        const doiCo = () => (kh.isConnected ? co() : window.removeEventListener('resize', doiCo)); window.addEventListener('resize', doiCo);
+        ve();
+      },
+      onSubmit: async f => { const c = $('.toa-chon', f); c.hidden = !c.hidden; if (!c.hidden) c.scrollIntoView({ block: 'nearest' }); return false; } });
+  };
   D.printOrderToa = (order, pdf = false) => {
     const customer = S.customers.find(x => x.id === order.partner_id) || {};
     const paid = D.calc.docPaid('order', order.id);
@@ -218,10 +259,9 @@
       partner: { ...customer, don_vi: order.don_vi || customer.don_vi, name: order.partner_name || customer.name, phone: order.phone || customer.phone || customer.contact_phone, address: order.address || fullAddr(customer), ship_address: order.address || customer.ship_address },
       period: `Ngày ${fmtDate(order.order_date)}`, open: 0, docs: [order], paid, close: Number(order.total) - paid, single: true
     };
-    const html = D.toaHtml(toa);
-    const name = cleanName('Toa hang', order.code, order.partner_name);
-    if (pdf) return D.goiPdf(html, name).xuat();
-    D.goiPdf(html, name).in();
+    toa.ten = cleanName('Toa hang', order.code, order.partner_name);
+    if (pdf) return D.toaPreview(toa);
+    D.goiPdf(D.toaHtml(toa), toa.ten).in();
   };
   D.ledgerPreview = o => preview('Xem trước bản đối chiếu công nợ', 'Doi chieu cong no', o, D.ledgerHtml(o));
 

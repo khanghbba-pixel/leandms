@@ -231,6 +231,8 @@
       },
       // ----- Nhật ký hệ thống: dòng thay đổi dữ liệu do trigger trong cơ sở dữ liệu ghi; ở đây chỉ đọc và ghi sự kiện giao diện -----
       async auditList({ limit = 500, before } = {}) { let q = sb.from('audit_log').select('*').order('id', { ascending: false }).limit(limit); if (before) q = q.lt('id', before); return chk(await q); },
+      // Lịch sử của vài dòng trong một bảng (vd chỉ tiêu bán hàng); chỉ Quản lý đọc được
+      async auditOf(model, ids) { return ids.length ? chk(await sb.from('audit_log').select('*').eq('model', model).in('res_id', ids.slice(0, 200)).order('id', { ascending: false }).limit(200)) : []; },
       async logEvent(action, detail) { try { await sb.rpc('log_event', { p_action: action, p_detail: detail || null }); } catch (_) { /* chưa tạo bảng nhật ký thì bỏ qua, không chặn thao tác */ } },
       async auditPurge(days) { return chk(await sb.rpc('audit_purge', { p_days: Math.floor(Number(days)) })); },
       async sendReset(email) { chk(await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: appUrl() })); },
@@ -1303,6 +1305,7 @@
         };
       });
       // Đọc nhật ký: chỉ Quản lý. Mới nhất trước; before = id của dòng cũ nhất đã có để tải tiếp
+      api.auditOf = async (model, ids) => { need(isMgr()); return delay((db.audit_log || []).filter(r => r.model === model && ids.includes(r.res_id)).sort((x, y) => y.id - x.id).slice(0, 200)); };
       api.auditList = async ({ limit = 500, before } = {}) => { need(isMgr()); return delay((db.audit_log || []).filter(r => !before || r.id < before).sort((x, y) => y.id - x.id).slice(0, limit)); };
       // Sự kiện phía giao diện (xuất Excel...): chỉ nhận các hành động trong danh sách
       api.logEvent = async (action, detail) => { if (!me() || !AUD_EVENTS.includes(action)) return; audPush(action, String(detail?.model || '').slice(0, 60), null, detail?.label || ''); };
