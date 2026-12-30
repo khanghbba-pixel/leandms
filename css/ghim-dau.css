@@ -149,3 +149,9 @@
 #view .lv.lv .ml-row:has(>.ml-tags):has(>.ml-line),#view .lv .ml-row.ml-row:has(>.ml-tags):has(>.ml-line){grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"ten ten side" "meta meta meta" "tags line line"}
 #view .lv .ml-row.ml-row:has(>.ml-tags):has(>.ml-line)>.ml-tags{justify-self:start}
 #view .lv .ml-row.ml-row:has(>.ml-tags):has(>.ml-line)>.ml-line{text-align:right}
+/* GY_1226_1233, 1234: cuối toa: Bằng chữ nằm ngay dưới Tổng nợ, phần ký canh giữa khoảng trống bên trái */
+.kho-in .pr .pr-toa-wrap .pr-words{text-align:right;margin-top:0}
+.kho-in.gon .pr .pr-toa-wrap{grid-auto-flow:row dense}
+.kho-in.gon .pr .pr-toa-wrap .pr-toa-bot{margin-bottom:0}
+.kho-in.gon .pr .pr-toa-wrap .pr-words{order:1;grid-column:2;margin:4px 0 0}
+.kho-in.gon .pr .pr-toa-wrap .pr-sign{grid-row:span 2;align-self:center;align-items:center;margin:0}
