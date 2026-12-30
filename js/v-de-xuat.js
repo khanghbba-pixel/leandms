@@ -201,12 +201,14 @@
       return { c, no: r.balance, qh: tre(r), h };
     }).filter(Boolean).sort((a, b) => Number(!!b.h && b.h.due_date <= D.today()) - Number(!!a.h && a.h.due_date <= D.today()) || b.qh - a.qh || b.no - a.no);
   };
-  const soanTin = x => `Dạ em chào anh/chị, em gửi số công nợ của ${x.c.name} đến ngày ${fmtDate(D.today())}: ${money(x.no)}${x.qh > 0 ? ` (trong đó quá hạn ${money(x.qh)})` : ''}. Anh/chị xem giúp em và cho em xin ngày thanh toán. Em cảm ơn ạ.`;
+  // GY_1226_1119: đúng câu chữ của Quản lý; số ngày là tuổi của đơn nợ cũ nhất
+  const soanTin = x => { const n = D.debtState?.(x.c.id)?.oldestDays || 0;
+    return `Dạ, Em xin phép gửi số công nợ của ${x.c.name} đến ngày ${fmtDate(D.today())}: ${money(x.no)}${x.qh > 0 ? ` (trong đó có ${money(x.qh)} là ${n} ngày)` : ''}. Bên mình xem qua và cho em xin ngày thanh toán đã dự kiến cho bên em nhé. Em cảm ơn!`; };
   function tinSheet(x) {
     D.sheet({
-      title: 'Tin nhắc nợ', sub: esc(x.c.name), submit: soZalo(x.c) ? 'Sao chép và mở Zalo' : 'Sao chép',
+      title: 'Tin nhắc nợ', sub: esc(x.c.name), submit: soZalo(x.c) ? 'Chép tin và mở Zalo' : 'Chép tin',
       body: `<label class="field"><span>Nội dung (sửa được trước khi gửi)</span><textarea name="tin" rows="6">${esc(soanTin(x))}</textarea></label>
-        <p class="small muted">App không tự gửi. Sao chép xong, dán vào khung chat Zalo rồi bấm gửi.</p>`,
+        <p class="small muted">${soZalo(x.c) ? `App chép sẵn tin và mở đúng Zalo ${esc(soZalo(x.c))} của khách. Anh chỉ cần dán vào khung chat rồi gửi.` : 'Khách chưa có số điện thoại nên chưa mở được Zalo. Thêm số trong hồ sơ khách.'}</p>`,
       onSubmit: async f => {
         const tin = f.tin.value;
         try { await navigator.clipboard.writeText(tin); D.toast('Đã sao chép tin', 'good'); } catch (_) { D.toast('Máy không cho sao chép, giữ tay vào ô để chép', 'bad'); return false; }

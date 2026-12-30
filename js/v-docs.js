@@ -416,9 +416,9 @@
           </div>
           ${thu ? `<div class="card fpanel" data-panel="ship" hidden>
             <div class="card-head"><h2>Điểm giao, nhận hàng</h2></div>
-            ${editable ? '<label class="frow"><span>Chọn điểm giao, nhận</span><span class="fval"><select name="ship_pick" aria-label="Chọn điểm giao đã dùng"></select></span></label>' : ''}
+            ${editable ? '<label class="frow"><span>Chọn điểm giao, nhận</span><span class="fval"><button type="button" class="chon-giao" data-ship></button></span></label>' : ''}
             <label class="frow"><span>Ghi chú</span><span class="fval"><textarea name="address" rows="3" ${dis} placeholder="Địa chỉ giao, người nhận, chành xe...">${esc(o.address)}</textarea></span></label>
-            ${editable ? '<p class="small" style="margin:8px 0 0">Lấy từ hồ sơ khách và các đơn trước của khách. Chọn "Điểm giao mới" để nhập chỗ khác.</p>' : ''}
+            ${editable ? '<p class="small" style="margin:8px 0 0">Danh sách lấy từ hồ sơ khách và các đơn trước. Địa chỉ mới thêm ở đây sẽ có sẵn cho đơn sau của khách.</p>' : ''}
           </div>
           <div class="card fpanel" data-panel="bill" hidden>
             <div class="card-head"><h2>Xuất hoá đơn</h2>${editable ? '<button type="button" class="btn sm tint" id="billfill">Lấy từ hồ sơ khách</button>' : ''}</div>
@@ -574,15 +574,26 @@
     const spOfCust = cid => { const sp = cid && S.customers.find(x => x.id === cid)?.salesperson_id; return sp && S.profiles.some(p => p.id === sp && p.active) ? sp : null; };
     // 1.1.19 (GY-1226-030, 037): Điểm giao chọn từ hồ sơ khách và các đơn trước, hoặc nhập mới
     function fillShip() {
-      const sel = f.ship_pick; if (!sel) return;
+      const nut = $('[data-ship]', v); if (!nut) return;
       const c = partnerId && S.customers.find(x => x.id === partnerId);
       const seen = new Set(), opts = [];
       const add = (a, from) => { a = String(a || '').trim(); if (a && !seen.has(a)) { seen.add(a); opts.push([a, from]); } };
       if (c) { add(D.custDeliver(c).address, 'hồ sơ khách'); add([c.address, c.ward, c.province].filter(Boolean).join(', '), 'địa chỉ khách'); }
       if (partnerId) S.orders.filter(d => d.partner_id === partnerId && d.id !== o.id).sort((a, b) => String(b.order_date).localeCompare(String(a.order_date))).forEach(d => add(d.address, 'đơn ' + d.code));
-      sel.innerHTML = `<option value="">${opts.length ? 'Chọn điểm giao đã dùng (' + opts.length + ')' : partnerId ? 'Khách chưa có điểm giao' : 'Chọn khách trước'}</option>`
-        + opts.map(([a, from], i) => `<option value="${i}">${esc(a.length > 60 ? a.slice(0, 60) + '…' : a)} · ${esc(from)}</option>`).join('') + '<option value="new">+ Điểm giao mới</option>';
-      sel.onchange = () => { const k = sel.value; if (k === 'new') { f.address.value = ''; f.address.focus(); } else if (k !== '') f.address.value = opts[+k][0]; sel.value = ''; markDirty(); };
+      const ten = () => { const x = f.address.value.trim(); nut.textContent = !partnerId ? 'Chọn khách trước' : opts.length ? `${x ? 'Đổi: ' : ''}${opts.length} địa chỉ có sẵn, thêm mới` : 'Thêm địa chỉ giao, nhận'; nut.classList.toggle('trong', !x); };
+      ten(); f.address.oninput = ten;
+      const ghi = x => { f.address.value = x; ten(); markDirty(); };
+      nut.onclick = () => {
+        if (!partnerId) return D.toast('Chọn khách trước', 'bad');
+        const cu = f.address.value.trim();
+        const sh = D.sheet({ title: 'Điểm giao, nhận hàng', sub: esc(c?.name || ''), submit: 'Dùng địa chỉ mới',
+          body: `<div class="ds-giao">${opts.map(([a, from], i) => `<button type="button" data-dg="${i}" aria-pressed="${a === cu}"><b>${esc(a)}</b><small>${esc(from)}</small></button>`).join('') || '<p class="small muted">Khách chưa có địa chỉ nào.</p>'}</div>
+            <div class="form-grid"><label class="field wide"><span>Thêm địa chỉ mới</span><textarea name="moi" rows="2" maxlength="400" placeholder="Số nhà, đường, phường xã, tỉnh"></textarea></label>
+            <label class="field"><span>Người nhận</span><input name="nguoi" maxlength="80"></label><label class="field"><span>Điện thoại</span><input name="dt" type="tel" maxlength="20"></label></div>`,
+          onSubmit: async g => { const d = g.moi.value.trim(); if (!d) { D.toast('Nhập địa chỉ mới, hoặc chạm một địa chỉ ở trên', 'bad'); return false; }
+            ghi([d, g.nguoi.value.trim() && 'người nhận ' + g.nguoi.value.trim(), g.dt.value.trim()].filter(Boolean).join(' · ')); return true; } });
+        $$('[data-dg]', sh.form).forEach(b => { b.onclick = () => { ghi(opts[+b.dataset.dg][0]); sh.close(); }; });
+      };
     }
     // Xuất hoá đơn: lấy từ hồ sơ khách (ô đang trống, hoặc tất cả khi bấm nút)
     function fillBill(c, force) {

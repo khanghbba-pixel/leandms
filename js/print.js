@@ -85,12 +85,14 @@
       }; });
     });
   };
-  const preview = (title, kind, o, html) => D.sheet({ title, sub: `${esc(o.partner?.name || '')} · ${esc(o.period)}`, wide: true, submit: 'Xuất PDF',
-    body: `<div class="pr-paper"><div class="pr">${html}</div></div><p class="small muted">Xuất PDF: trên máy tính chọn "Lưu dưới dạng PDF"; trên iPhone bấm nút Chia sẻ rồi chọn Lưu vào Tệp hoặc gửi Zalo. In: chọn máy in như thường.</p>`,
-    onOpen: f => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = 'In';
-      b.onclick = () => { f.closest('#modal').innerHTML = ''; D.printHtml(html, pdfName(kind, o)); };
-      f.querySelector('.foot button[type=submit]').before(b); gapPhieuKy(f); },
-    onSubmit: () => { D.toast('Chế độ Xuất PDF: chọn "Lưu dưới dạng PDF" hoặc Chia sẻ › Lưu vào Tệp'); D.printHtml(html, pdfName(kind, o)); return true; } });
+  const preview = (title, kind, o, html) => {
+    const g = D.goiPdf(html, pdfName(kind, o));
+    return D.sheet({ title, sub: `${esc(o.partner?.name || '')} · ${esc(o.period)}`, wide: true, submit: 'Xuất PDF',
+      body: `<div class="pr-paper"><div class="pr">${html}</div></div><p class="small muted">Điện thoại: bấm In hoặc Xuất PDF sẽ mở bảng Chia sẻ, chọn In (máy in đã nối với điện thoại), Lưu vào Tệp hoặc Zalo.</p>`,
+      onOpen: f => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = 'In'; b.onclick = () => g.in();
+        f.querySelector('.foot button[type=submit]').before(b); gapPhieuKy(f); setTimeout(g.san, 350); },
+      onSubmit: async () => { await g.xuat(); return false; } });
+  };
   // In nguyên trang báo cáo đang mở (ẩn menu, nút bấm; thêm đầu trang công ty)
   D.printPage = title => {
     document.getElementById('print-root')?.remove();
@@ -218,8 +220,8 @@
     };
     const html = D.toaHtml(toa);
     const name = cleanName('Toa hang', order.code, order.partner_name);
-    if (pdf) D.toast('Chọn “Lưu dưới dạng PDF” hoặc Chia sẻ › Lưu vào Tệp');
-    D.printHtml(html, name);
+    if (pdf) return D.goiPdf(html, name).xuat();
+    D.goiPdf(html, name).in();
   };
   D.ledgerPreview = o => preview('Xem trước bản đối chiếu công nợ', 'Doi chieu cong no', o, D.ledgerHtml(o));
 

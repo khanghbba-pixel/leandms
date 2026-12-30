@@ -796,4 +796,18 @@ body,h1,h2,h3,.kpi .v,button,input,select,textarea{font-family:var(--font)}
 }
 /* 1156, 1160: toa hàng */
 .pr .pr-toa-wrap[data-dv] .pr-toa thead .pr-dvh th{background:none;border:0;padding-top:18px;padding-bottom:4px}
-.pr .pr-toa-wrap[data-dv] .pr-dv,.pr .pr-toa-wrap[data-dv="TPT"] .pr-dv{background:var(--dv-nen);border:0;border-radius:12px;padding:12px}
+.pr .pr-toa-wrap[data-dv] header.pr-dv.pr-dv-center{background:var(--dv-nen);border:0;border-radius:12px;padding:12px}
+
+/* 1128: chọn điểm giao */
+.chon-giao{width:100%;min-height:42px;padding:9px 34px 9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%236b7280' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center;color:var(--ink);font:400 15px/1.35 var(--font);text-align:left;cursor:pointer}
+.chon-giao.trong{color:var(--muted)}
+.ds-giao{display:grid;gap:8px;margin-bottom:14px}
+.ds-giao button{display:grid;gap:2px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+.ds-giao button b{font-weight:500;font-size:15px;line-height:1.35}.ds-giao button small{color:var(--muted);font-size:12px}
+.ds-giao button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.lk-nhom[hidden]{display:none}
+/* 1144: khung vẽ PDF nằm ngoài màn hình */
+#pdf-root{position:fixed;left:-3000px;top:0;background:#fff;color:#111;padding:2px;box-sizing:border-box}
+#pdf-root .pr-toa-wrap .pr-party{grid-template-columns:minmax(0,1fr)}
+#pdf-root .pr-toa-wrap .pr-toa :is(th,td){padding:4px 5px;font-size:12px}
+#pdf-root .pr-ky{display:none}
