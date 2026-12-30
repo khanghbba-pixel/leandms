@@ -105,7 +105,7 @@
 
   // ================= 2. Việc hôm nay =================
   const daLienHe = () => new Set(demCau('lh-' + D.today()) || []);
-  const NGUONG = [['nhip', 'Theo nhịp mua riêng từng khách'], ['30', 'Quá 30 ngày chưa mua'], ['45', 'Quá 45 ngày chưa mua'], ['60', 'Quá 60 ngày chưa mua']];
+  const NGUONG = [['nhip', 'Theo nhịp mua từng khách'], ['30', 'Quá 30 ngày chưa mua'], ['45', 'Quá 45 ngày chưa mua'], ['60', 'Quá 60 ngày chưa mua']];
   D.viecHomNay = () => {
     const t = D.today(), nguong = demCau('nguong') || 'nhip', xong = daLienHe(), so = no(), hen = henTra();
     return khachXem().filter(c => !xong.has(c.id)).map(c => {

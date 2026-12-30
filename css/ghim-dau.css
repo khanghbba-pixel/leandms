@@ -90,3 +90,7 @@
 .frow.frow-dv{display:flex;align-items:center;justify-content:flex-start;gap:8px}
 .frow.frow-dv>span:first-child{margin:0;flex:none;white-space:nowrap}
 .frow.frow-dv>.fval{width:auto;text-align:left}
+/* GY_1226_1227: tên khách trên đầu đơn; GY_1226_1226: ô chọn ở Việc hôm nay */
+@media (max-width:899px){#view .bc>span.bc-kh:not(:empty){font-size:16px;font-weight:600;text-align:right}}
+.dx-loc .dx-chon-w{font-size:15px;font-weight:500;color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--surface))}
+.dx-loc .dx-chon-w>svg{color:var(--accent)}
