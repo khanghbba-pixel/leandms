@@ -888,6 +888,24 @@
     }
     calc();
 
+    // GY_1226_1062: đơn bán còn là nháp thì phải đủ liên hệ, địa chỉ giao, thông tin hoá đơn mới lưu được
+    function thieuThongTin() {
+      if (!thu || !(isNew || o.status === 'moi')) return false;
+      const thieu = [
+        !f.phone.value.trim() && ['Điện thoại liên hệ', f.phone, 'info'],
+        f.address && !f.address.value.trim() && ['Địa chỉ giao hàng (hoặc chành xe)', f.address, 'ship'],
+        capBill && f.b_name && !f.b_name.value.trim() && ['Tên xuất hoá đơn', f.b_name, 'bill'],
+        capBill && f.b_address && !f.b_address.value.trim() && ['Địa chỉ xuất hoá đơn', f.b_address, 'bill']
+      ].filter(Boolean);
+      $$('.thieu-tt', v).forEach(x => x.classList.remove('thieu-tt'));
+      if (!thieu.length) return false;
+      thieu.forEach(([, el]) => el.classList.add('thieu-tt'));
+      const [, dau, tab] = thieu[0];
+      $(tab === 'info' ? '.ftabs .ph-info-btn' : `.ftabs button[data-tab="${tab}"]`, v)?.click();
+      D.toast('Chưa lưu được, còn thiếu: ' + thieu.map(x => x[0]).join(', '), 'bad');
+      setTimeout(() => { dau.scrollIntoView({ block: 'center' }); dau.focus({ preventScroll: true }); }, 120);
+      return true;
+    }
     // ----- Lưu -----
     async function save() {
       const name = f.partner_name.value.trim();
@@ -907,6 +925,7 @@
           return false;
         }
       }
+      if (thieuThongTin()) return false;
       const d = draft();
       if (d.discount > d.subtotal) { D.toast('Chiết khấu đơn lớn hơn tiền hàng', 'bad'); return false; }
       const dep = f.deposit ? parseMoney(f.deposit.value) : 0;
@@ -982,6 +1001,7 @@
     D.chatter($('#chat', v), cfg.type, id, `${o.code} · ${o.partner_name}`);
     const saveFirst = async () => { if (!dirty) return true; return !!(await save()); };
     const setStatus = async to => {
+      if (to !== 'huy' && to !== cfg.flow[0] && thieuThongTin()) return;
       if (!(await saveFirst())) return;
       const L = S[cfg.listKey].find(x => x.id === id);
       const p2 = D.calc.payState(cfg, L);

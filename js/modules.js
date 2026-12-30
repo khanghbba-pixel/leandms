@@ -66,8 +66,8 @@
       // Bản 1.1.82 (GY_1226_777): Tài chính, Nhân sự, Điều phối đơn hàng gom từ các màn đang có
       { k: 'tc', t: 'Tài chính', g: 'finance', c: '#0d7a5f', home: 'so-quy', mgr: true, pages: [],
         menu: [{ t: 'Sổ quỹ theo ngày', h: 'so-quy' }, { t: 'Báo cáo dòng tiền', h: 'dong-tien' }, { t: 'Lời lỗ theo kỳ', h: 'lai-lo', gm: true }, { t: 'Chi phí', h: 'chi-phi' }, { t: 'Phân tích thu chi', h: 'ke-toan/phan-tich' }] },
-      { k: 'ns', t: 'Nhân sự', g: 'contacts', c: '#a8326e', home: D.canSettings() ? 'phan-quyen' : 'muc-tieu', pages: ['phan-quyen'],
-        menu: [{ t: 'Phân quyền', h: 'phan-quyen', set: true }, { t: 'Thành viên', h: 'thanh-vien', set: true }, { t: 'Hành chính: mục tiêu, công việc', h: 'muc-tieu' }, { t: 'Lương thưởng', h: 'luong-thuong/kpi' }, { t: 'Tuyển dụng Sales', h: 'tuyen-dung' }] },
+      { k: 'ns', t: 'Nhân sự', g: 'contacts', c: '#a8326e', home: 'muc-tieu', pages: [],
+        menu: [{ t: 'Thành viên', h: 'thanh-vien', set: true }, { t: 'Hành chính: mục tiêu, công việc', h: 'muc-tieu' }, { t: 'Lương thưởng', h: 'luong-thuong/kpi' }, { t: 'Tuyển dụng Sales', h: 'tuyen-dung' }] },
       { k: 'dp', t: 'Điều phối đơn', g: 'stock', c: '#b45309', home: 'dieu-phoi', pages: ['dieu-phoi'],
         menu: [{ t: 'Điều phối đơn hàng', h: 'dieu-phoi' }, { t: 'Phiếu xuất kho', h: 'kho/phieu-xuat' }] },
       // Bản 1.1.20: góp ý ghim trên màn hình (js/gop-y.js). Quản lý xem tất cả, nhân viên xem góp ý của mình
@@ -75,8 +75,8 @@
         menu: [{ t: 'Tất cả góp ý', h: 'gop-y', fb: true }, { t: 'Báo cáo', h: 'gop-y?tab=bao-cao', fb: true }] },
       { k: 'qr', t: 'Quét mã', g: 'qr', c: '#2563eb', home: 'quet-ma', pages: ['quet-ma'],
         menu: [{ t: 'Quét QR / Barcode', h: 'quet-ma' }] },
-      { k: 'cd', t: 'Cài đặt', g: 'settings', c: '#5f6368', home: 'tai-khoan', pages: ['tai-khoan', 'thanh-vien', 'nhap-du-lieu', 'nhat-ky'],
-        menu: [{ t: 'Tài khoản', h: 'tai-khoan' }, { t: 'Thành viên', h: 'thanh-vien', mgr: true, set: true }, { t: 'Nhật ký hệ thống', h: 'nhat-ky', mgr: true, set: true }, { t: 'Nhập dữ liệu từ Excel', h: 'nhap-du-lieu', mgr: true, set: true }] },
+      { k: 'cd', t: 'Cài đặt', g: 'settings', c: '#5f6368', home: 'tai-khoan', pages: ['tai-khoan', 'phan-quyen', 'thanh-vien', 'nhap-du-lieu', 'nhat-ky'],
+        menu: [{ t: 'Tài khoản', h: 'tai-khoan' }, { t: 'Phân quyền', h: 'phan-quyen', mgr: true, set: true }, { t: 'Thành viên', h: 'thanh-vien', mgr: true, set: true }, { t: 'Nhật ký hệ thống', h: 'nhat-ky', mgr: true, set: true }, { t: 'Nhập dữ liệu từ Excel', h: 'nhap-du-lieu', mgr: true, set: true }] },
       { k: 'ht', t: 'Hệ thống', g: 'system', c: '#0f766e', home: 'he-thong', pages: ['he-thong'], adm: true,
         menu: [{ t: 'Dung lượng & Tải', h: 'he-thong', adm: true }] }
     ];

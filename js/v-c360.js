@@ -93,20 +93,20 @@
     const cu = moiNhat && (Date.parse(D.today()) - Date.parse(moiNhat)) / 864e5 > 30;
     const soGia = sp.filter(gia).slice(0, 2).map(m => {
       const p = D.maCuaMinh?.(m.product_name), khach = Number(m.price);
-      if (!p || !(Number(p.price) > 0)) return `${m.product_name}: khách đang mua ${money(khach)}. Tìm mã tương đương của mình rồi chào kèm bảng so sánh.`;
+      if (!p || !(Number(p.price) > 0)) return `Chào mã tương đương ${m.product_name}, kèm bảng so sánh. Khách đang mua ${money(khach)}.`;
       const l = khach - Number(p.price);
-      return l > 0 ? `Giá niêm yết ${p.name} thấp hơn giá khách đang mua ${money(l)}: chào mã này trước.`
-        : l < 0 ? `${p.name} của mình cao hơn ${money(-l)}: chuẩn bị lý do chọn mình (bảo hành, giao hàng) hoặc xin quản lý mức giá.`
-          : `${p.name} ngang giá khách đang mua: chào bằng giao hàng và bảo hành.`;
+      return l > 0 ? `Chào ${p.name} trước: giá niêm yết thấp hơn giá khách đang mua ${money(l)}.`
+        : l < 0 ? `Nêu bảo hành, giao hàng khi chào ${p.name}, hoặc xin quản lý mức giá: mình cao hơn ${money(-l)}.`
+          : `Chào ${p.name} bằng giao hàng và bảo hành: giá ngang giá khách đang mua.`;
     });
     const viec = [
       kh ? `Làm theo kế hoạch đã ghi: ${kh}` : '',
       ...soGia,
-      ncc && pct >= 50 ? `${nccTxt(ncc)} đang chiếm ${num(pct)}%: xin khách thử 1 đơn nhỏ.` : '',
-      supList.filter(x => x[0]).length > 1 ? `Khách đang lấy hàng ${num(supList.filter(x => x[0]).length)} nơi: chào gom vài mã về một mối.` : '',
-      chu && chu.qty ? `Khách dùng khoảng ${qtyTxt(Math.round(luong(chu) * 10) / 10)}${chu.unit ? ' ' + chu.unit : ''} ${chu.product_name} mỗi tháng: báo giá theo lượng cả tháng.` : '',
-      pay ? `Khách được NCC cho nợ ${num(pay)} ngày: hỏi quản lý mức nợ mình chào được.` : '',
-      ct ? `Khách đang hưởng chương trình "${ct}": mang chương trình của mình theo để so.` : '',
+      ncc && pct >= 50 ? `Xin khách đặt thử 1 đơn nhỏ: ${nccTxt(ncc)} đang chiếm ${num(pct)}%.` : '',
+      supList.filter(x => x[0]).length > 1 ? `Chào gom vài mã về một mối: khách đang lấy hàng ${num(supList.filter(x => x[0]).length)} nơi.` : '',
+      chu && chu.qty ? `Báo giá theo lượng cả tháng: khách dùng khoảng ${qtyTxt(Math.round(luong(chu) * 10) / 10)}${chu.unit ? ' ' + chu.unit : ''} ${chu.product_name}.` : '',
+      pay ? `Hỏi quản lý mức nợ mình chào được: NCC đang cho khách nợ ${num(pay)} ngày.` : '',
+      ct ? `Mang chương trình của mình theo để so với "${ct}" khách đang hưởng.` : '',
       !chu ? 'Ghi thêm mã bán chạy và giá net để có gợi ý chào hàng.' : !gia(chu) ? `Lần ghé tới hỏi giá net của ${chu.product_name}.` : !chu.qty ? `Lần ghé tới hỏi số lượng ${chu.product_name} mỗi tháng.` : '',
       cu ? 'Ghi nhận đã quá 30 ngày: ghé lại cập nhật giá.' : ''
     ];

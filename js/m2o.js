@@ -145,11 +145,14 @@
     const render = (all = false) => {
       const q = all ? '' : input.value;
       const list = o.items().filter(r => hit(q, label(r) + ' ' + sub(r) + ' ' + (o.searchText ? o.searchText(r) : '')));
-      const shown = list.slice(0, LIMIT);
+      // GY_1226_1056, 1060: bảng riêng trên điện thoại hiện nhiều dòng; chưa gõ gì thì xếp dòng cần dùng nhất lên đầu
+      if (o.uuTien && !q) list.sort(o.uuTien);
+      const toiDa = bang ? 60 : LIMIT;
+      const shown = list.slice(0, toiDa);
       const qt = input.value.trim();
       const exact = qt && list.some(r => norm(label(r)) === norm(qt));
       opts = shown.map(r => ({ kind: 'rec', r }));
-      if (list.length > LIMIT || (o.list && list.length)) opts.push({ kind: 'more', q });
+      if (list.length > toiDa || (o.list && list.length)) opts.push({ kind: 'more', q });
       if (o.create && qt && !exact) opts.push({ kind: 'create', q: qt });
       if (o.createEdit) opts.push({ kind: 'edit', q: qt });
       if (!opts.length) opts.push({ kind: 'none' });
@@ -157,7 +160,7 @@
       if (cur && !all) { const k = opts.findIndex(x => x.r === cur); if (k >= 0 && !qt) active = k; }
       menu.innerHTML = opts.map((x, k) => {
         const on = k === active ? ' on' : '';
-        if (x.kind === 'rec') return `<li role="option" data-k="${k}" class="m2o-it${on}${x.r === cur ? ' cur' : ''}"><b>${esc(label(x.r))}</b>${sub(x.r) ? `<small>${esc(sub(x.r))}</small>` : ''}</li>`;
+        if (x.kind === 'rec') { const phai = o.right?.(x.r) || ''; return `<li role="option" data-k="${k}" class="m2o-it${phai ? ' co-phai' : ''}${on}${x.r === cur ? ' cur' : ''}"><b>${esc(label(x.r))}</b>${sub(x.r) ? `<small>${esc(sub(x.r))}</small>` : ''}${phai ? `<i class="m2o-r">${esc(phai)}</i>` : ''}</li>`; }
         if (x.kind === 'more') return `<li role="option" data-k="${k}" class="m2o-it m2o-act${on}">Tìm thêm... <small>${list.length} kết quả</small></li>`;
         if (x.kind === 'create') return `<li role="option" data-k="${k}" class="m2o-it m2o-act m2o-new${on}">Tạo "<b>${esc(x.q)}</b>"</li>`;
         if (x.kind === 'edit') return `<li role="option" data-k="${k}" class="m2o-it m2o-act${on}">Tạo và sửa...</li>`;
@@ -376,7 +379,8 @@
     return D.m2o(input, {
       items: () => S().products.filter(p => (p.active || String(p.id) === String(opts.value)) && (!opts.goodsOnly || D.isGoods(p))),
       label: p => p.name,
-      sub: p => `${p.sku} · ${D.isService(p) ? 'dịch vụ' : `tồn ${D.num(D.calc.qty(p.id))} ${p.unit}`}${opts.price ? ' · ' + D.money(opts.price(p)) : ''}`,
+      sub: p => `${p.sku} · ${D.isService(p) ? 'dịch vụ' : `tồn ${D.num(D.calc.qty(p.id))} ${p.unit}`}`,
+      right: p => D.money(opts.price ? opts.price(p) : p.price), coDinh: true,
       searchText: p => p.sku,
       matchExact: (p, q) => norm(p.sku) === norm(q),
       href: p => `#/san-pham/${p.id}`,

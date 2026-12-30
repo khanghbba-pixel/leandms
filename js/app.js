@@ -347,6 +347,7 @@
     if (!fn || (mod && mod.mgr && !D.isMgr())) return D.go('');
     if (route.last !== raw) window.scrollTo(0, 0);
     D.trailStep?.(route.last, raw);
+    if (route.last != null && route.last !== raw) route.truoc = route.last;
     route.last = raw;
     try {
       // Chưa có dữ liệu thì chờ tải; đã có thì vẽ ngay và làm mới dữ liệu cũ ở nền.
@@ -357,6 +358,7 @@
       if (D.nav) markNav(D.nav);
       markSub();
       D.trailApply?.(true);
+      nutQuayLai(v, (route.last || '').split(/[/?]/)[0]);
       D.recPager?.();
       D.systray?.();
       document.dispatchEvent(new Event('leandms:view'));
@@ -366,6 +368,19 @@
       v.innerHTML = `<div class="card"><h2>Có lỗi khi tải trang</h2><p class="muted">${esc(D.Store.viErr(e))}</p><button class="btn" id="reload">Tải lại</button></div>`;
       $('#reload', v).onclick = () => location.reload();
     }
+  }
+
+  // GY_1226_1052: trang mở từ chỗ khác (không phải tab ở thanh dưới, không có đường dẫn trên đầu) có nút về trang xem trước đó
+  const TRANG_PHU = ['viec-hom-nay', 'thu-no', 'ho-so-thieu', 'so-gia', 'goi-y-dat', 'ke-hoach-don-bay', 'ke-hoach-hanh-dong', 'giao-doanh-so', 'muc-tieu', 'tai-khoan', 'phan-quyen', 'thanh-vien', 'chuong-trinh', 'hoat-dong'];
+  function nutQuayLai(v, page) {
+    if (route.truoc == null || !TRANG_PHU.includes(page) || v.querySelector('.bc, .nut-quaylai')) return;
+    const dau = v.querySelector('.page-head h1, h1'); if (!dau) return;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'nut-quaylai'; b.setAttribute('aria-label', 'Đóng, quay lại trang trước'); b.title = 'Quay lại trang trước';
+    b.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    b.onclick = () => history.back();
+    const hang = document.createElement('div'); hang.className = 'hang-quaylai';
+    dau.before(hang); hang.append(b, dau);
   }
 
   // Có thể vẽ lại màn đang xem mà không làm mất việc người dùng đang làm dở không
@@ -388,6 +403,7 @@
       await fn(v, parts.slice(1), params);
       if (D.nav) markNav(D.nav);
       D.trailApply?.(true);
+      nutQuayLai(v, (route.last || '').split(/[/?]/)[0]);
       D.recPager?.();
       D.systray?.();
       document.dispatchEvent(new Event('leandms:view'));

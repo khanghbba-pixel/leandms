@@ -260,8 +260,8 @@
     const view = f.view === 'doc' ? 'doc' : 'time';
     const perNow = f.per === 'tu' ? `${fmtDate(from)} đến ${fmtDate(to)}` : (PER[f.per] || PER.all)[0];
     const ctl = `<div class="lg-ctl">
-        <div class="lg-loc"><button type="button" class="btn lg-pheu" data-lloc aria-label="Lọc: Kỳ và Cách xem" title="Lọc: Kỳ và Cách xem"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/></svg></button>
-          <button type="button" class="lg-chip" data-lloc><span data-lsel>Kỳ: <b>${esc(perNow)}</b> · <b>${VIEWS.find(x => x[0] === view)[1]}</b></span></button></div>
+        <div class="lg-ky" role="group" aria-label="Kỳ xem">${['all', 'm', 'pm', 'd90', 'y'].map(k => `<button type="button" data-lky="${k}" aria-pressed="${(f.per || 'all') === k}">${PER[k][0]}</button>`).join('')}<button type="button" data-lloc aria-pressed="${!['all', 'm', 'pm', 'd90', 'y'].includes(f.per || 'all')}">${['all', 'm', 'pm', 'd90', 'y'].includes(f.per || 'all') ? 'Kỳ khác' : esc(perNow)}</button></div>
+        <div class="seg lg-xem" role="group" aria-label="Cách xem">${VIEWS.map(([k, t]) => `<button type="button" data-lxem="${k}" aria-pressed="${view === k}">${t}</button>`).join('')}</div>
         ${cus ? `<div class="lg-print"><button type="button" class="btn sm" data-lpm="toa">Toa hàng: in, PDF</button><button type="button" class="btn sm" data-lpm="dc">Đối chiếu: in, PDF</button></div>` : '<button type="button" class="btn sm" data-lprint>Xem bản in, xuất PDF</button>'}
       </div>
       <div class="lg-kpi">
@@ -302,6 +302,8 @@
         </tbody></table></div>` : D.empty('Chưa phát sinh công nợ');
     }
     el.innerHTML = ctl + body + `<p class="small lg-note">Tăng nợ khi ${cus ? 'đơn bán được xác nhận' : 'đơn mua đã nhận hàng'}, không tính báo giá và đơn huỷ. Giảm nợ khi có ${L.pay.toLowerCase()}. Cột Còn nợ là số ${cus ? 'khách' : 'mình'} còn nợ ngay sau dòng đó.</p>`;
+    $$('[data-lky]', el).forEach(b => { b.onclick = () => { f.per = b.dataset.lky; ledgerTab(el, pc, cfg, entries); }; });
+    $$('[data-lxem]', el).forEach(b => { b.onclick = () => { f.view = b.dataset.lxem; ledgerTab(el, pc, cfg, entries); }; });
     $$('[data-lloc]', el).forEach(b => { b.onclick = () => D.sheet({
       title: 'Lọc sổ công nợ', submit: 'Áp dụng',
       body: `<div class="form-grid lg-sheet">

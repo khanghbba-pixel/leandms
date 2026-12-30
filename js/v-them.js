@@ -303,11 +303,16 @@
         body: `<div class="form-grid">${chon('ky', 'Kế hoạch theo', Object.entries(KY), st.ky)}${chon('lech', 'Thời gian', cacKy(st.ky, -3, 3), st.lech)}${chon('dv', 'Công ty', dvXem, st.dv)}${oNv()}</div>
           ${NHOM.map(([nv, ten, ks], i) => `<fieldset class="db-nhom" style="--m:${THE[i].mau}"><legend>${ten}</legend><div class="form-grid">${ks.map(oNhap).join('')}
             ${coViec ? `<label class="field wide"><span>Việc sẽ làm</span><textarea name="viec_${nv}" rows="3" maxlength="1000" placeholder="${esc(THE[i].cl.slice(0, 2).join('. '))}"></textarea></label>` : ''}</div></fieldset>`).join('')}
-          ${coViec ? '' : '<p class="small muted">Ô Việc sẽ làm mở sau khi máy chủ cập nhật.</p>'}<p class="small muted" id="db-xem" aria-live="polite"></p>`,
+          ${coViec ? '' : '<p class="small muted">Ô Việc sẽ làm mở sau khi máy chủ cập nhật.</p>'}<div class="db-xem" id="db-xem" aria-live="polite"></div>`,
         onOpen: f => {
           let cu = chiSo(null);
           const doc = () => Object.fromEntries(O.filter(x => x.bay).map(x => [x.k, f[x.k] ? (x.k === 'gt' ? D.parseMoney(f[x.k].value) : D.parseQty(f[x.k].value) || 0) : cu[x.k] || 0]));
-          const xem = () => { const r = suyRa(doc()); $('#db-xem', f).textContent = `Ra: ${num(r.gd)} khách giao dịch, doanh thu ${D.short(r.dt)}${lai ? ', lợi nhuận ' + D.short(r.ln) : ''}.`; };
+          // GY_1226_1046: 3 chỉ số tính ngay theo số đang gõ, kèm số đang đạt của kỳ để quyết sửa hay lưu
+          const xem = () => {
+            const r = suyRa(doc()), q = khung(f.ky.value, Number(f.lech.value)), dat = D.donBay(q.a, q.b, f.dv.value, mgr ? f.nv?.value || '' : S.me.id);
+            $('#db-xem', f).innerHTML = `<b>Kết quả theo kế hoạch đang nhập</b>${[['Khách giao dịch', r.gd, dat.gd, num], ['Doanh thu', r.dt, dat.dt, x => D.short(x)], ...(lai ? [['Lợi nhuận', r.ln, dat.ln, x => D.short(x)]] : [])]
+              .map(([t, kh, dang, fm]) => `<div><span>${t}<small>đang đạt ${fm(dang)}</small></span><b class="num">${fm(kh)}</b></div>`).join('')}`;
+          };
           const nap = () => {
             const dong = tim(f.ky.value, khung(f.ky.value, Number(f.lech.value)).a, f.dv.value);
             const nv = f.nv?.value || '';

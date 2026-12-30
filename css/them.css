@@ -519,3 +519,73 @@ body,h1,h2,h3,.kpi .v,button,input,select,textarea{font-family:var(--font)}
   body.in-form:not(.pin-on):not(.kb-open) #view .bc~.actbar{position:sticky;top:calc(env(safe-area-inset-top) + var(--bch,48px));z-index:8}
   body.in-form:not(.pin-on):not(.kb-open) #view .bc~.actbar~.split .ftabs{top:calc(env(safe-area-inset-top) + var(--bch,48px) + var(--abh,60px));z-index:7}
 }
+
+/* 1.1.99 góp ý 30/12 (GY_1226_1063..1077) */
+/* 1063: kỳ sổ công nợ là hàng nút một chạm, cách xem là cặp nút ngay dưới */
+.lg-ky{display:flex;gap:6px;overflow-x:auto;width:100%;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.lg-ky::-webkit-scrollbar{display:none}
+.lg-ky button{flex:none;min-height:40px;padding:0 13px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:400 14px/1.2 var(--font);white-space:nowrap;cursor:pointer}
+.lg-ky button[aria-pressed="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface));color:var(--accent);font-weight:600}
+#view .lg-ctl .lg-xem{flex:1 1 220px;display:flex}
+#view .lg-ctl .lg-xem button{flex:1;min-height:38px}
+/* 1064: việc nên làm tiếp: chữ xám, mỗi việc một dòng thẳng khung */
+#view .mk-goiy{background:var(--fill);border-radius:12px;padding:10px 12px}
+#view .mk-goiy ol{margin:6px 0 0;padding:0;list-style:none;counter-reset:vc}
+#view .mk-goiy li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:6px;padding:7px 0;border-top:.5px solid var(--line);color:var(--muted);counter-increment:vc}
+#view .mk-goiy li::before{content:counter(vc) "."}
+/* 1065, 1072: ô chọn công ty, loại hình có mũi tên như ô Nhóm khách */
+#view select[name="don_vi"],#view select[name="party_type"]{-webkit-appearance:none;appearance:none;padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%236b7280' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+/* 1066..1070: toa bỏ gạch trên dưới, tên khách cùng hàng, gọn để vừa A5 ngang */
+.pr .pr-toa-wrap .pr-dv,.pr .pr-toa-wrap[data-dv] .pr-dv{border:0;padding:4px 0;margin:0 0 8px}
+.pr .pr-toa-wrap .pr-top{display:block}
+.pr .pr-toa-wrap .pr-party{max-width:none;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);column-gap:18px}
+.pr .pr-toa-wrap .pr-party .pr-khach b{display:inline;font-size:13.5px;margin:0 0 0 2px}
+.pr .pr-toa-wrap .pr-party .pr-kho{font-size:11px;font-weight:400;color:#666}
+.pr-paper .pr:has(.pr-toa-wrap){max-width:760px;margin-inline:auto}
+@media (max-width:640px){.pr .pr-toa-wrap .pr-party{grid-template-columns:minmax(0,1fr)}}
+@media print{
+  .pr .pr-toa-wrap{font-size:11px;line-height:1.35}
+  .pr .pr-toa-wrap .pr-party{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+  .pr .pr-toa-wrap .pr-party span{font-size:11px}
+  .pr .pr-toa-wrap .pr-party .pr-khach b{font-size:12.5px}
+  .pr .pr-toa-wrap .pr-dv-t h1,.pr .pr-toa-wrap .pr-toa-h h1{font-size:17px}
+  .pr .pr-toa-wrap .pr-dv-co b{font-size:15px}
+  .pr .pr-toa-wrap .pr-toa th,.pr .pr-toa-wrap .pr-toa td{padding:2.5px 4px;font-size:10.5px}
+  .pr .pr-toa-wrap .pr-pt{margin:2px 0 6px}
+  .pr .pr-toa-wrap .pr-bot{margin:6px 0}
+  .pr .pr-toa-wrap .pr-sign{margin-top:10px}
+  .pr .pr-toa-wrap .pr-sign div{min-height:58px}
+}
+/* 1071: nút lên lịch hoạt động nền trắng, chỉ biểu tượng có màu */
+#view .customer-detail .act-quick [data-qt]{background:var(--surface);border-color:var(--line);color:var(--ink)}
+#view .customer-detail .act-quick [data-qt] svg{color:var(--qc)}
+/* 1073: 4 ô tổng quan nhạt hơn một chút */
+#view .mtiles-w .mtiles .mt-c0{background:#7a62e2}#view .mtiles-w .mtiles .mt-c1{background:#5273de}#view .mtiles-w .mtiles .mt-c2{background:#3f95cf}#view .mtiles-w .mtiles .mt-c3{background:#d37b3c}
+/* 1074..1076: dòng công thức dưới tên chỉ số màu xám; 1077: chữ và số trong khung lợi nhuận một cỡ */
+#view .db-the header .db-ct{color:var(--muted)}
+#view .db-than .db-boc :is(span,b){font-size:15px!important}
+/* 1056, 1060: bảng chọn khách, sản phẩm: số tiền nằm cột phải */
+.m2o-it.co-phai{grid-template-columns:minmax(0,1fr) auto;column-gap:10px}
+.m2o-it.co-phai>b,.m2o-it.co-phai>small{grid-column:1}
+.m2o-it .m2o-r{grid-column:2;grid-row:1/span 2;align-self:center;font-style:normal;font-size:13.5px;font-weight:600;white-space:nowrap}
+.m2o-bang>.m2o-menu .m2o-it{border-bottom:.5px solid var(--line);border-radius:0}
+/* 1062: ô còn thiếu khi lưu đơn */
+.thieu-tt{border-color:var(--bad)!important;background:color-mix(in srgb,var(--bad) 6%,var(--surface))!important}
+/* 1046: ô xem trước 3 chỉ số trong bảng Lập kế hoạch */
+.db-xem{margin-top:10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));font-size:14px}
+.db-xem>div{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-top:.5px solid var(--line)}
+.db-xem>b{display:block;font-size:13px;margin-bottom:4px}
+.db-xem span{display:flex;flex-direction:column}
+.db-xem small{font-size:11.5px;color:var(--muted)}
+.db-xem>div>b{font-size:17px;white-space:nowrap}
+/* 1052: nút quay lại cạnh tên trang */
+.hang-quaylai{display:flex;align-items:center;gap:8px;min-width:0}
+.hang-quaylai>h1{min-width:0}
+.nut-quaylai{flex:none;display:grid;place-items:center;width:38px;height:38px;border:0;border-radius:999px;background:var(--fill);color:var(--accent);cursor:pointer}
+/* 1026: hộp "Tìm thêm": ô tìm trên cùng, một hàng số lượng và Tạo mới, bỏ nút đổi kiểu xem, bánh răng */
+#modal .m2o-xl .m2o-lv .cp,.m2o-xl .m2o-lv .cp{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:transparent;padding:0 0 8px;position:static}
+.m2o-xl .m2o-lv .cp>.sbox{order:-1;flex:1 1 100%;width:100%;max-width:none;margin:0}
+.m2o-xl .m2o-lv .cp>.cp-r{order:1;flex:1;justify-content:flex-start;margin:0}
+.m2o-xl .m2o-lv .cp>.cp-l{order:2;flex:none;margin-left:auto}
+.m2o-xl .m2o-lv :is(.vsw,.cp-gear-w){display:none!important}
+.m2o-xl>h2{font-size:16px}

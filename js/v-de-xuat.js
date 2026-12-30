@@ -306,13 +306,21 @@
   function soGiaTrang(v) {
     D.nav = 'so-gia';
     if (!D.isMgr()) return D.go('khach-hang');
-    const ck = Number(demCau('ck')) || 0, ds = D.soGia(), ve = () => soGiaTrang(v);
+    const ck = Number(demCau('ck')) || 0, loc = demCau('sgloc') || '', ve = () => soGiaTrang(v);
+    // GY_1226_1053: mỗi mã một thẻ gọn; phần chênh giá là số to nhất; mã đang thua giá nhiều nhất xếp đầu
+    const tatCa = D.soGia().map(g => { const gia = g.minh ? Math.round(Number(g.minh.price) * (1 - ck / 100)) : 0;
+      const re = gia ? Math.max(0, ...g.ncc.map(n => gia - n.gia)) : 0;
+      return { ...g, gia, re, loai: !gia ? 'xam' : re > 0 ? 'do' : 'xanh' }; })
+      .sort((a, b) => ['do', 'xanh', 'xam'].indexOf(a.loai) - ['do', 'xanh', 'xam'].indexOf(b.loai) || b.re - a.re);
+    const ds = loc ? tatCa.filter(g => g.loai === loc) : tatCa;
+    const dem = k => tatCa.filter(g => g.loai === k).length;
     v.innerHTML = `${dau('So giá với đối thủ', 'Giá net khách đang mua, lấy từ Ghi nhận thị trường. Giá của mình là giá niêm yết trừ mức chiết khấu chọn dưới đây.')}
-      <label class="dx-muc"><span>Mức giá mình dùng để so</span>${chon('ck', [[0, 'Giá niêm yết'], [5, 'Trừ chiết khấu 5%'], [10, 'Trừ chiết khấu 10%'], [15, 'Trừ chiết khấu 15%'], [20, 'Trừ chiết khấu 20%'], [25, 'Trừ chiết khấu 25%']], ck, 'Mức chiết khấu dùng để so')}</label>
-      ${ds.length ? ds.slice(0, 60).map(g => { const gia = g.minh ? Math.round(Number(g.minh.price) * (1 - ck / 100)) : 0;
-        return `<section class="card dx-gia"><header><h2>${esc(g.ten)}</h2><p>${g.minh ? `<span>Giá mình · ${esc(g.minh.name)}</span><b class="num">${money(gia)}</b>` : '<span>Chưa khớp mặt hàng của mình, so giữa các hãng</span>'}</p></header>
-          <ul>${g.ncc.map(n => { const l = gia ? gia - n.gia : 0; return `<li><span class="dx-g-ten">${esc(n.ten)}<small>${n.moi ? 'ghi ' + fmtDate(n.moi) + ' · ' : ''}${num(n.khach)} khách</small></span><span class="dx-g-so"><span class="num">${money(n.gia)}</span>${!gia ? '' : l > 0 ? `<em class="dx-do">họ rẻ hơn ${D.short(l)}</em>` : l < 0 ? `<em class="dx-xanh">họ đắt hơn ${D.short(-l)}</em>` : '<em>ngang giá</em>'}</span></li>`; }).join('')}</ul></section>`; }).join('')
-        : D.empty('Chưa có giá đối thủ nào', 'Vào hồ sơ khách, bấm Ghi nhận thị trường, ghi sản phẩm và giá net khách đang mua.')}`;
+      <label class="dx-muc"><span>So bằng</span>${chon('ck', [[0, 'Giá niêm yết'], [5, 'Trừ chiết khấu 5%'], [10, 'Trừ chiết khấu 10%'], [15, 'Trừ chiết khấu 15%'], [20, 'Trừ chiết khấu 20%'], [25, 'Trừ chiết khấu 25%']], ck, 'Mức chiết khấu dùng để so')}</label>
+      ${tatCa.length ? `<div class="dx-tong" role="group" aria-label="Lọc theo kết quả">${[['do', 'Họ rẻ hơn'], ['xanh', 'Mình giữ giá'], ['xam', 'Chưa khớp mã']].map(([k, t]) => `<button type="button" class="${k}" data-sg="${k}" aria-pressed="${loc === k}"><b>${num(dem(k))}</b><span>${t}</span></button>`).join('')}</div>` : ''}
+      ${ds.length ? ds.slice(0, 60).map(g => `<section class="card dx-gia ${g.loai}"><header><h2>${esc(g.ten)}</h2><p>${g.minh ? `<span>Mình · ${esc(g.minh.name)}</span><b class="num">${money(g.gia)}</b>` : '<span>Chưa khớp mặt hàng của mình</span>'}</p></header>
+          <ul>${g.ncc.map(n => { const l = g.gia ? g.gia - n.gia : 0; return `<li><span class="dx-g-ten">${esc(n.ten)}<small>${n.moi ? fmtDate(n.moi) + ' · ' : ''}${num(n.khach)} khách</small></span><span class="num dx-g-gia">${money(n.gia)}</span>${!g.gia ? '<em></em>' : l > 0 ? `<em class="do">rẻ hơn<b>${D.short(l)}</b></em>` : l < 0 ? `<em class="xanh">đắt hơn<b>${D.short(-l)}</b></em>` : '<em>ngang giá</em>'}</li>`; }).join('')}</ul></section>`).join('')
+        : tatCa.length ? D.empty('Không có mã nào ở mục này') : D.empty('Chưa có giá đối thủ nào', 'Vào hồ sơ khách, bấm Ghi nhận thị trường, ghi sản phẩm và giá net khách đang mua.')}`;
+    $$('[data-sg]', v).forEach(x => { x.onclick = () => { ghiCau('sgloc', loc === x.dataset.sg ? '' : x.dataset.sg); ve(); }; });
     $('[data-ck]', v).onchange = e => { ghiCau('ck', Number(e.target.value)); ve(); };
   }
 

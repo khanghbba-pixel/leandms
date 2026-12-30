@@ -2170,7 +2170,7 @@ nav.dock a{position:relative}
 #print-root{display:none}
 @media print{
   @page{size:A4;margin:14mm 12mm}
-  @page toa{size:A4;margin:12mm;@bottom-right{content:"Trang " counter(page) " / " counter(pages);font-size:10px;color:#666}}
+  @page toa{size:A5 landscape;margin:7mm;@bottom-right{content:"Trang " counter(page) " / " counter(pages);font-size:10px;color:#666}}
   html,body{background:#fff!important}
   body.printing:not(.print-page)>*:not(#print-root){display:none!important}
   body.printing #print-root{display:block}

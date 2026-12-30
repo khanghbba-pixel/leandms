@@ -269,7 +269,10 @@
           form['p_' + kind].value = init || '';
           D.m2oPartner(form['p_' + kind + '_txt'], kind, {
             value: init,
-            sub: p => { const b = D.calc.balanceOf(kind, p.id); return [p.phone, b > 0 ? `nợ ${money(b)}` : b < 0 ? `${kind === 'customer' ? 'dư' : 'trả trước'} ${money(-b)}` : ''].filter(Boolean).join(' · '); },
+            // GY_1226_1056: người còn nợ xếp đầu danh sách, số nợ nằm bên phải cho dễ chọn
+            sub: p => [p.code, p.phone, D.tinhText?.(p)].filter(Boolean).join(' · '),
+            right: p => { const b = D.calc.balanceOf(kind, p.id); return b > 0 ? `nợ ${money(b)}` : b < 0 ? `${kind === 'customer' ? 'dư' : 'trả trước'} ${money(-b)}` : ''; },
+            uuTien: (a, b) => D.calc.balanceOf(kind, b.id) - D.calc.balanceOf(kind, a.id) || a.name.localeCompare(b.name, 'vi'),
             onPick: p => { form['p_' + kind].value = p ? p.id : ''; fillDocs(false); }
           });
         });
