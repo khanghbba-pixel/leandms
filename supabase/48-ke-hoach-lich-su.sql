@@ -9,6 +9,8 @@ begin
     new.lich_su := '[]'::jsonb;
     new.updated_by := coalesce(auth.uid(), new.updated_by);
     new.updated_at := now();
+  elsif (new.ky, new.tu_ngay, new.don_vi) is distinct from (old.ky, old.tu_ngay, old.don_vi) then
+    raise exception 'Không đổi được kỳ hoặc công ty của kế hoạch đã lập, hãy lập kế hoạch cho kỳ đó';
   elsif new.muc_tieu is distinct from old.muc_tieu or new.viec is distinct from old.viec then
     new.lich_su := (select coalesce(jsonb_agg(x.e order by x.n), '[]'::jsonb) from (
       select t.e, t.n from jsonb_array_elements(old.lich_su || jsonb_build_array(jsonb_build_object(
@@ -29,6 +31,10 @@ end $$;
 revoke all on function public.ke_hoach_ghi_lich_su() from public, anon, authenticated;
 drop trigger if exists ke_hoach_lich_su on public.ke_hoach_don_bay;
 create trigger ke_hoach_lich_su before insert or update on public.ke_hoach_don_bay for each row execute function public.ke_hoach_ghi_lich_su();
+
+-- Kế hoạch thật không xoá được (xoá rồi lập lại là mất lịch sử). Chỉ dọn được dòng dùng thử.
+drop policy if exists ke_hoach_don_bay_khong_xoa on public.ke_hoach_don_bay;
+create policy ke_hoach_don_bay_khong_xoa on public.ke_hoach_don_bay as restrictive for delete to authenticated using (is_trial);
 
 alter table public.ke_hoach_don_bay drop constraint if exists ke_hoach_don_bay_chi_so;
 alter table public.ke_hoach_don_bay add constraint ke_hoach_don_bay_chi_so check (

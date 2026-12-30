@@ -45,4 +45,10 @@ ok(String(r.updated_at) === String(truoc.updated_at) && r.lich_su.length === 20 
 await db.query(`update public.ke_hoach_don_bay set muc_tieu = '{"tn":1}', updated_at = '2000-01-01'`);
 [r] = await q('select updated_at from public.ke_hoach_don_bay');
 ok(new Date(r.updated_at).getFullYear() > 2000, 'đổi số thì giờ sửa do máy chủ đặt', r.updated_at);
+for (const [set, ten] of [["ky = 'quy'", 'kỳ'], ["tu_ngay = '2026-11-01'", 'ngày bắt đầu'], ["don_vi = 'TK'", 'công ty']]) {
+  let loi = false; try { await db.query('update public.ke_hoach_don_bay set ' + set); } catch (_) { loi = true; }
+  ok(loi, 'chặn đổi ' + ten + ' của kế hoạch đã lập');
+}
+const [pol] = await q("select permissive, cmd, qual from pg_policies where policyname = 'ke_hoach_don_bay_khong_xoa'");
+ok(pol && pol.permissive === 'RESTRICTIVE' && pol.cmd === 'DELETE' && /is_trial/.test(pol.qual), 'chỉ xoá được dòng dùng thử', pol);
 console.log(`\n${pass} đạt, ${fail} hỏng`); process.exit(fail ? 1 : 0);
