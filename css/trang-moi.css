@@ -208,5 +208,3 @@
 .cp>.lv-loc{flex:1 0 100%;order:0}.cp>.lv-loc .db-loc{margin:0}
 
 /* GY_1226_1177 */
-.gd-quy{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:left}
-.gd-quy span{display:grid;gap:1px;font-size:12px;color:var(--muted)}.gd-quy b{font-size:14px;font-weight:600;color:var(--ink)}

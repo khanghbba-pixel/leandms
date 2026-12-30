@@ -885,10 +885,6 @@ body,h1,h2,h3,.kpi .v,button,input,select,textarea{font-family:var(--font)}
 #view .db-ky6 tbody tr:nth-child(even) :is(th,td):not(.nay){background:color-mix(in srgb,var(--fill) 55%,var(--surface))}
 #view .db-ky6 thead th{background:var(--fill);color:var(--ink)}
 /* 1184, 1219: bốn quý */
-.gd-quy{gap:6px;text-align:center}
-.gd-quy span{padding:7px 2px;border-radius:10px;justify-items:center;background:color-mix(in srgb,var(--q) 12%,var(--surface));color:var(--q)}
-.gd-quy span:nth-child(1){--q:#1d5fc4}.gd-quy span:nth-child(2){--q:#0b7a55}.gd-quy span:nth-child(3){--q:#b2540a}.gd-quy span:nth-child(4){--q:#6b3fc0}
-.gd-quy b{color:var(--ink)}
 .gd-lech{margin:0;font-size:12.5px;color:var(--warn)}
 .gd-chia+.gd-chia{margin-top:8px}
 /* 1216..1218: chia xuống kỳ nhỏ */

@@ -112,7 +112,7 @@
     D.nav = 'giao-doanh-so';
     const st = D.filter('sp-goals', { y: D.today().slice(0, 4), sc: '', open: null });
     const all = (S.sales_goals || []).filter(canSee);
-    const years = [...new Set([...all.map(g => g.date_from.slice(0, 4)), String(Number(D.today().slice(0, 4)) - 1), D.today().slice(0, 4), String(Number(D.today().slice(0, 4)) + 1), String(Number(D.today().slice(0, 4)) + 2)])].sort();
+    const years = [...new Set([...all.map(g => g.date_from.slice(0, 4)), String(Number(D.today().slice(0, 4)) - 1), D.today().slice(0, 4), ...[1, 2, 3, 4, 5].map(i => String(Number(D.today().slice(0, 4)) + i))])].sort();
     if (st.sc === 'cong_ty') st.sc = '';
     const [sc0, scDv] = String(st.sc).split(':');
     const inY = all.filter(g => g.date_from.slice(0, 4) === st.y && (!st.sc || (g.scope === sc0 && (!scDv || D.dvOf(g) === scDv))));
@@ -128,7 +128,9 @@
       const a = actualOf(g), p = pctOf(a.rev, Number(g.revenue_target)), ch = kids(g.id), isOpen = open.has(g.id), cur = g.date_from <= t && t <= g.date_to, tn = tone(p, g);
       const extra = [g.qty_target ? `SL ${num(a.qty)} / ${num(g.qty_target)}` : '', g.orders_target ? `${num(a.orders)} / ${num(g.orders_target)} đơn` : '', g.new_customers ? `${num(a.newc)} / ${num(g.new_customers)} khách mới` : ''].filter(Boolean).join(' · ');
       // Năm chia theo tháng thì cộng lại từng quý; tháng thì gợi ý mức mỗi tuần
-      const quy = g.period_type === 'nam' && ch[0]?.period_type === 'thang' ? [1, 2, 3, 4].map(q => { const ms = ch.filter(x => Math.floor((Number(x.date_from.slice(5, 7)) - 1) / 3) + 1 === q); return ms.length ? `<span>Quý ${q}<b class="num">${D.short(sum(ms, x => Number(x.revenue_target)))}</b></span>` : ''; }).join('') : '';
+      const quy = !depth && g.period_type === 'nam' && ['thang', 'quy'].includes(ch[0]?.period_type) ? [1, 2, 3, 4].map(q => { const ms = ch.filter(x => Math.floor((Number(x.date_from.slice(5, 7)) - 1) / 3) + 1 === q); if (!ms.length) return '';
+        const ct = sum(ms, x => Number(x.revenue_target)), y = Number(g.date_from.slice(0, 4)), a1 = `${y}-${pad(q * 3 - 2)}-01`, b1 = monthEnd(y, q * 3), dat = actualOf(g, a1, b1).rev, pq = pctOf(dat, ct), nay = a1 <= t && t <= b1;
+        return `<div class="gd-q${nay ? ' nay' : ''}"><p><b>Quý ${q}</b><em class="${tone(pq, { date_from: a1, date_to: b1 })}">${pq == null ? '-' : pq + '%'}</em></p>${bar(pq, tone(pq, { date_from: a1, date_to: b1 }))}<p><span>Chỉ tiêu</span><b class="num">${D.short(ct)}</b></p><p><span>Thực đạt</span><b class="num">${D.short(dat)}</b></p></div>`; }).join('') : '';
       const tuan = g.period_type === 'thang' && cur && Number(g.revenue_target) > 0 ? `Khoảng ${D.short(Number(g.revenue_target) / Math.max(1, Math.round(days(g.date_from, g.date_to) / 7)))} mỗi tuần` : '';
       const nut = ch.length ? `<button type="button" class="gd-mo" data-tg="${g.id}" aria-expanded="${isOpen}">${isOpen ? 'Thu gọn' : `Xem ${num(ch.length)} ${PER[ch[0].period_type].toLowerCase()}`}</button>` : '';
       const con = isOpen ? `<div class="gd-con">${ch.map(c => row(c, depth + 1)).join('')}</div>` : '';
@@ -160,35 +162,45 @@
     }; });
     $$('[data-tg]', v).forEach(b => { b.onclick = () => { const id = Number(b.dataset.tg); st.open = open.has(id) ? st.open.filter(x => x !== id) : [...st.open, id]; goals(v); }; });
     const nb = $('[data-new]', v); if (nb) nb.onclick = () => goalSheet(null, { y: st.y });
-    $('[data-nhanh]', v)?.addEventListener('click', () => giaoNhanh('thang'));
+    $('[data-nhanh]', v)?.addEventListener('click', () => giaoNhanh({ y: Math.max(Number(st.y), Number(t.slice(0, 4))), ...(Number(st.y) > Number(t.slice(0, 4)) ? { pt: 'nam' } : {}) }));
     $$('[data-edit]', v).forEach(b => { b.onclick = () => goalSheet(S.sales_goals.find(g => g.id === Number(b.dataset.edit))); });
     $$('[data-ls]', v).forEach(b => { b.onclick = () => lichSu(S.sales_goals.find(g => g.id === Number(b.dataset.ls))); });
     $$('[data-split]', v).forEach(b => { b.onclick = () => splitSheet(S.sales_goals.find(g => g.id === Number(b.dataset.split))); });
   }
 
   // GY_1226_1040: giao nhanh cả đội: chọn kỳ, mỗi người một ô, có số kỳ trước và nút tăng 10%, lưu một lần
-  function giaoNhanh(ky) {
-    const t = D.today(), y = Number(t.slice(0, 4)), m = Number(t.slice(5, 7)), q = Math.floor((m - 1) / 3);
-    const moc = (yy, mm) => new Date(yy, mm - 1, 1, 12);
-    const khung = { thang: [moc(y, m), 1], sau: [moc(y, m + 1), 1], quy: [moc(y, q * 3 + 1), 3], nam: [moc(y, 1), 12] };
-    const dau = ([d0, n], lui = 0) => { const d = moc(d0.getFullYear(), d0.getMonth() + 1 - lui * n); return [D.ymd(d), monthEnd(d.getFullYear(), d.getMonth() + n)]; };
-    const [a, b] = dau(khung[ky]), [a0, b0] = dau(khung[ky], 1), pt = ky === 'nam' ? 'nam' : ky === 'quy' ? 'quy' : 'thang';
+  // GY_1226_1254: chọn đúng tháng, quý, năm muốn giao, tới 5 năm sau
+  function giaoNhanh(c) {
+    const t = D.today(), yNay = Number(t.slice(0, 4)), moc = (yy, mm) => new Date(yy, mm - 1, 1, 12);
+    c = { pt: 'thang', y: yNay, m: Number(t.slice(5, 7)), q: Math.floor((Number(t.slice(5, 7)) - 1) / 3) + 1, ...(c || {}) };
+    const pt = c.pt, n = pt === 'nam' ? 12 : pt === 'quy' ? 3 : 1, m0 = pt === 'nam' ? 1 : pt === 'quy' ? (c.q - 1) * 3 + 1 : c.m;
+    const dau = lui => { const d = moc(c.y, m0 - lui * n); return [D.ymd(d), monthEnd(d.getFullYear(), d.getMonth() + n)]; };
+    const [a, b] = dau(0), [a0, b0] = dau(1), chuaToi = a0 > t;
     const ds = [...['TK', 'TPT'].map(dv => ({ ten: 'CTY ' + dv, scope: 'cong_ty', don_vi: dv, profile_id: null })),
       ...S.profiles.filter(p => p.active && p.role !== 'admin').map(p => ({ ten: p.full_name, scope: 'nhan_vien', don_vi: '', profile_id: p.id }))]
       .map(x => {
         const g = (S.sales_goals || []).find(z => !z.cust_seg && z.dim === 'tong' && z.scope === x.scope && z.period_type === pt && z.date_from === a && (x.scope === 'cong_ty' ? D.dvOf(z) === x.don_vi : z.profile_id === x.profile_id));
-        return { ...x, g, cu: actualOf({ ...x, dim: 'tong' }, a0, b0).rev };
+        // Kỳ trước chưa tới thì lấy số đã giao cho kỳ đó làm mốc
+        const gt = chuaToi && (S.sales_goals || []).find(z => !z.cust_seg && z.dim === 'tong' && z.scope === x.scope && z.period_type === pt && z.date_from === a0 && (x.scope === 'cong_ty' ? D.dvOf(z) === x.don_vi : z.profile_id === x.profile_id));
+        return { ...x, g, cu: chuaToi ? Number(gt?.revenue_target || 0) : actualOf({ ...x, dim: 'tong' }, a0, b0).rev };
       });
     D.sheet({
       title: 'Giao nhanh cả đội', sub: `${perLabel({ date_from: a, date_to: b, period_type: pt })}. Ô để trống thì không giao.`, submit: 'Lưu chỉ tiêu',
-      body: `<div class="lk-nhom"><div>${[['thang', 'Tháng này'], ['sau', 'Tháng sau'], ['quy', 'Quý này'], ['nam', 'Cả năm']].map(([k, ten]) => `<button type="button" data-ky="${k}" aria-pressed="${k === ky}">${ten}</button>`).join('')}</div></div>
-        <div class="gn-ds">${ds.map((x, i) => `<div class="gn-hang"><span><b>${esc(x.ten)}</b><small>Kỳ trước đạt ${D.short(x.cu)}</small></span>
+      body: `<div class="gn-ky">${[['pt', 'Giao theo', [['thang', 'Tháng'], ['quy', 'Quý'], ['nam', 'Cả năm']]], ['y', 'Năm', Array.from({ length: 6 }, (_, i) => [yNay + i, yNay + i])],
+          ...(pt === 'thang' ? [['m', 'Tháng', Array.from({ length: 12 }, (_, i) => [i + 1, 'Tháng ' + (i + 1)])]] : pt === 'quy' ? [['q', 'Quý', [1, 2, 3, 4].map(x => [x, 'Quý ' + x])]] : [])]
+          .map(([k, ten, o]) => `<label class="field"><span>${ten}</span><select data-ky="${k}">${o.map(([x, l]) => `<option value="${x}" ${String(x) === String(c[k]) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}</div>
+        <div class="gn-ds">${ds.map((x, i) => `<div class="gn-hang"><span><b>${esc(x.ten)}</b><small>${chuaToi ? (x.cu ? 'Kỳ trước giao ' + D.short(x.cu) : 'Kỳ trước chưa giao') : 'Kỳ trước đạt ' + D.short(x.cu)}</small></span>
           <input name="g${i}" class="money" inputmode="numeric" value="${x.g ? D.fmtMoneyInput(x.g.revenue_target) : ''}" placeholder="Chỉ tiêu" aria-label="Chỉ tiêu ${esc(x.ten)}">
           <button type="button" class="btn sm" data-tang="${i}" ${x.cu > 0 ? '' : 'disabled'}>+10%</button></div>`).join('')}</div>
         <p class="gn-tong" aria-live="polite"></p>`,
       onOpen: f => {
         const tong = () => { $('.gn-tong', f).textContent = `Tổng giao cho nhân viên: ${money(ds.reduce((s2, x, i) => s2 + (x.scope === 'nhan_vien' ? D.parseMoney(f['g' + i].value) : 0), 0))}`; };
-        $$('[data-ky]', f).forEach(k => { k.onclick = () => { $('#modal').innerHTML = ''; giaoNhanh(k.dataset.ky); }; });
+        $$('[data-ky]', f).forEach(k => { k.onchange = async () => {
+          const moi = { ...c, [k.dataset.ky]: k.dataset.ky === 'pt' ? k.value : Number(k.value) };
+          const dangGo = ds.some((x, i) => D.parseMoney(f['g' + i].value) !== Number(x.g?.revenue_target || 0));
+          if (dangGo && !(await D.confirm('Đổi kỳ?', 'Số đang nhập cho kỳ này chưa lưu sẽ mất.', 'Đổi kỳ'))) return giaoNhanh(c);
+          giaoNhanh(moi);
+        }; });
         $$('[data-tang]', f).forEach(n => { n.onclick = () => { f['g' + n.dataset.tang].value = D.fmtMoneyInput(Math.ceil(ds[+n.dataset.tang].cu * 1.1 / 1e5) * 1e5); tong(); }; });
         f.addEventListener('input', tong); D.moneyBlur(f); tong();
       },
@@ -337,26 +349,31 @@
         <fieldset class="field sp-how"><legend>Cách chia</legend>
           <label class="check"><input type="radio" name="how" value="deu" checked> Chia đều theo ngày làm việc (không tính thứ 7, chủ nhật)</label>
           <label class="check"><input type="radio" name="how" value="ly"> <span>Theo cùng kỳ năm trước, tăng <input name="tang" class="sp-tang" inputmode="decimal" value="30" aria-label="Phần trăm tăng so với cùng kỳ năm trước"> %</span></label>
-          <label class="check"><input type="radio" name="how" value="tay"> Tự nhập % cho từng kỳ (đủ 100%)</label></fieldset>
+          <label class="check"><input type="radio" name="how" value="tay"> Tự nhập % hoặc số tiền cho từng kỳ</label></fieldset>
         <div class="sp-tay" data-tay hidden></div>
         <div class="sp-prev small" data-prev></div>
         ${exist.length ? `<p class="banner warn small">${D.icon('alert')}<span>Đã có ${num(exist.length)} kỳ con. Chia lại sẽ xoá các kỳ con cũ (kể cả kỳ nhỏ hơn bên dưới) rồi tạo mới.</span></p>` : ''}`,
       onOpen: f => {
         // Tỷ trọng tự nhập: điền sẵn theo năm trước (chưa có thì theo số ngày), làm tròn 0,1%, kỳ cuối nhận phần dư cho đủ 100%
-        const box = $('[data-tay]', f), tayW = () => $$('input', box).map(x => D.parseQty(x.value));
+        const box = $('[data-tay]', f), T = Number(g.revenue_target) || 0, hangT = () => $$('tr[data-w]', box), tayW = () => hangT().map(r => Number(r.dataset.w) || 0);
+        const gan = (r, w, tru) => { r.dataset.w = w; if (tru !== 'p') $('[data-p]', r).value = w ? D.pctTxt(Math.round(w * 100) / 100) : ''; if (tru !== 't') $('[data-t]', r).value = w && T ? D.fmtMoneyInput(Math.round(T * w / 100)) : ''; };
         const fill = () => {
           const { ps, w } = weights(g, f.lv.value, 'ly'), W = sum(w, x => x) || 1;
           const p = w.map(x => Math.round(x / W * 1000) / 10); p[p.length - 1] = Math.round((100 - sum(p.slice(0, -1), x => x)) * 10) / 10;
           const nhan = (a, b) => (f.lv.value === 'thang' ? 'Tháng ' + Number(a.slice(5, 7)) : f.lv.value === 'quy' ? 'Quý ' + (Math.floor((Number(a.slice(5, 7)) - 1) / 3) + 1) : `${a.slice(8, 10)}/${a.slice(5, 7)} - ${b.slice(8, 10)}/${b.slice(5, 7)}`);
-          box.innerHTML = `<div class="sp-tay-g">${ps.map(([a, b], i) => `<label><span>${nhan(a, b)}</span><span class="sfx"><input class="money qty" inputmode="decimal" value="${D.pctTxt(p[i])}" aria-label="Tỷ trọng ${esc(perLabel({ date_from: a, date_to: b, period_type: f.lv.value }))}"><i>%</i></span><small class="num" data-tien></small></label>`).join('')}</div><p class="small sp-tay-t" data-tot></p>`;
+          box.innerHTML = `<div class="tay-nut"><button type="button" class="btn sm" data-tn="deu">Chia đều</button><button type="button" class="btn sm" data-tn="con">Điền phần còn lại</button><button type="button" class="btn sm" data-tn="xoa">Xoá hết</button></div>
+            <div class="tay-khung"><table class="tay-b"><thead><tr><th>Kỳ</th><th>%</th><th>Số tiền (đ)</th></tr></thead><tbody>${ps.map(([a, b]) => `<tr data-w="0"><th>${nhan(a, b)}</th><td><input data-p class="money qty" inputmode="decimal" placeholder="0" aria-label="Phần trăm ${nhan(a, b)}"></td><td><input data-t class="money qty" inputmode="numeric" placeholder="0" ${T ? '' : 'disabled'} aria-label="Số tiền ${nhan(a, b)}"></td></tr>`).join('')}</tbody><tfoot><tr><th>Tổng</th><td data-tot></td><td data-tott class="num"></td></tr></tfoot></table></div>`;
+          hangT().forEach((r, i) => gan(r, p[i]));
+          $$('[data-tn]', box).forEach(n => { n.onclick = () => { const rs = hangT(); if (n.dataset.tn === 'xoa') rs.forEach(r => gan(r, 0)); else { const trongO = n.dataset.tn === 'deu' ? rs : rs.filter(r => !Number(r.dataset.w)), con = n.dataset.tn === 'deu' ? 100 : 100 - sum(tayW(), x => x); if (!trongO.length || con <= 0) { D.toast(con <= 0 ? 'Đã đủ hoặc vượt 100%' : 'Không còn ô trống để điền', 'bad'); return; } trongO.forEach(r => gan(r, con / trongO.length)); } prev(); }; });
+          box.oninput = e => { const r = e.target.closest('tr[data-w]'); if (!r) return; if ('p' in e.target.dataset) gan(r, D.parseQty(e.target.value) || 0, 'p'); else gan(r, T ? D.parseMoney(e.target.value) / T * 100 : 0, 't'); };
+          box.onfocusout = e => { const r = e.target.closest('tr[data-w]'); if (r) gan(r, Number(r.dataset.w)); };
           box.dataset.lv = f.lv.value;
         };
         const tot = () => Math.round(sum(tayW(), x => x) * 100) / 100;
         const prev = () => {
           const tay = f.how.value === 'tay'; box.hidden = !tay;
           if (tay && box.dataset.lv !== f.lv.value) fill();
-          if (tay) $$('[data-tien]', box).forEach((x, i) => { x.textContent = D.short(Number(g.revenue_target) * (tayW()[i] || 0) / 100); });
-          if (tay) { const t = tot(); $('[data-tot]', box).innerHTML = `Tổng: <b class="${Math.abs(t - 100) < 0.01 ? 'ok' : 'bad'}">${D.pctTxt(t)}%</b>${Math.abs(t - 100) < 0.01 ? '' : ' (cần đủ 100%)'}`; }
+          if (tay) { const x = tot(), du = Math.abs(x - 100) < 0.01, con = T * (100 - sum(tayW(), z => z)) / 100; $('[data-tot]', box).innerHTML = `<b class="${du ? 'ok' : 'bad'}">${D.pctTxt(x)}%</b>`; $('[data-tott]', box).innerHTML = du ? '<b class="ok">Đủ chỉ tiêu</b>' : `<b class="bad">${con > 0 ? 'Còn thiếu' : 'Dư'} ${D.short(Math.abs(con))}</b>`; }
           if (tay && Math.abs(tot() - 100) >= 0.01) { $('[data-prev]', f).textContent = 'Điền đủ 100% để xem số chia cho từng kỳ.'; return; }
           const p = plan(g, f.lv.value, f.how.value, tay ? tayW() : null, tang(f)), tg = sum(p, x => Number(x.revenue_target)), lc = tg - Number(g.revenue_target); $('[data-prev]', f).innerHTML = `${num(p.length)} ${PER[f.lv.value].toLowerCase()}: ${p.slice(0, 4).map(x => `${esc(perLabel({ ...x, period_type: f.lv.value }))} ${D.short(x.revenue_target)}`).join(', ')}${p.length > 4 ? '...' : ''}${f.how.value === 'ly' && p.fallback ? '<br>Năm trước chưa có doanh số, app chia đều theo ngày làm việc.' : f.how.value === 'ly' ? `${p.thieuNam ? `<br>${num(p.thieuNam)} kỳ năm trước chưa có doanh số, nhận phần còn lại.` : ''}<br>Cộng lại <b>${D.short(tg)}</b>${Math.abs(lc) > 1000 ? `, ${lc > 0 ? 'nhiều hơn' : 'ít hơn'} chỉ tiêu đang giao ${D.short(Math.abs(lc))}` : ', khớp chỉ tiêu đang giao'}.` : ''}`; };
         f.addEventListener('change', prev); f.addEventListener('input', e => { if (e.target === f.tang) f.how.value = 'ly'; if (box.contains(e.target) || e.target === f.tang) prev(); }); prev();
@@ -417,6 +434,8 @@
       thieuNam = w.filter(x => !(x > 0)).length;
       const con = Math.max(0, Number(g.revenue_target) - sum(co, x => x)), bu = thieuNam && sum(trong_, x => x) ? spread(con, trong_, buoc) : w.map(() => 0);
       rv = co.map((x, i) => x + (bu[i] || 0)); w = rv.some(x => x > 0) ? rv : w;
+    } else if (how === 'tay' && tayW) {   // số tiền tự nhập giữ đúng từng đồng, kỳ cuối có số nhận phần lẻ do làm tròn
+      rv = w.map(x => Math.round(Number(g.revenue_target) * x / 100)); let c = w.length - 1; while (c > 0 && !(w[c] > 0)) c -= 1; rv[c] += Number(g.revenue_target) - sum(rv, x => x);
     } else rv = spread(g.revenue_target, w, buoc);
     const q = spread(g.qty_target, w, 1), o = spread(g.orders_target, w, 1), n = spread(g.new_customers, w, 1);
     const out = ps.map(([a, b], i) => ({ date_from: a, date_to: b, revenue_target: rv[i] ?? 0, qty_target: q[i], orders_target: o[i], new_customers: n[i] }));
@@ -522,7 +541,7 @@
     // GY_1226_1124: dv rỗng là mọi công ty, seg rỗng là mọi nhóm; chọn được đúng tháng, quý
     const dv = st.dv ?? 'TK', DVS = dv ? [dv] : ['TK', 'TPT'], hopDv = x => DVS.includes(D.dvOf(x));
     const t = D.today(), yNow = Number(t.slice(0, 4)), y = Number(st.y) || yNow, m = Number(st.th) || Number(t.slice(5, 7)), q = Number(st.quy) || Math.floor((Number(t.slice(5, 7)) - 1) / 3) + 1;
-    const planYears = [yNow - 1, yNow, yNow + 1, yNow + 2];
+    const planYears = [yNow - 1, yNow, yNow + 1, yNow + 2, yNow + 3, yNow + 4, yNow + 5];
     const [a, b] = st.per === 'thang' ? [`${y}-${pad(m)}-01`, monthEnd(y, m)] : st.per === 'quy' ? [`${y}-${pad((q - 1) * 3 + 1)}-01`, monthEnd(y, q * 3)] : [`${y}-01-01`, `${y}-12-31`];
     const perTxt = st.per === 'thang' ? `tháng ${m}/${y}` : st.per === 'quy' ? `quý ${q}/${y}` : `năm ${y}`;
     const segOf = g => (g.dim === 'khach' ? custSeg(custOf(g.customer_id)) : g.cust_seg || '');
