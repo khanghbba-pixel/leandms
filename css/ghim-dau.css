@@ -145,3 +145,7 @@
 :root:not([data-mau="diu"]) #view .mtiles-w .mtiles .mt-c3.mt-c3{background:linear-gradient(135deg,#ffe0ab,#ffb258);color:#722b00}
 :root:not([data-mau="diu"]) #view .mtiles-w .mtiles [class*="mt-c"][class] :is(.mt-d){background:rgba(255,255,255,.85)}
 @media (max-width:899px){#view .home-ic.home-ic.ic-noti .st-n{top:-5px;right:-6px;min-width:17px;height:17px;font-size:10.5px;line-height:17px;padding:0 4px}}
+/* GY_1226_1232: nhãn vòng đời ở hàng dưới, sát trái; các chỉ số cùng hàng, sát phải */
+#view .lv.lv .ml-row:has(>.ml-tags):has(>.ml-line),#view .lv .ml-row.ml-row:has(>.ml-tags):has(>.ml-line){grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"ten ten side" "meta meta meta" "tags line line"}
+#view .lv .ml-row.ml-row:has(>.ml-tags):has(>.ml-line)>.ml-tags{justify-self:start}
+#view .lv .ml-row.ml-row:has(>.ml-tags):has(>.ml-line)>.ml-line{text-align:right}
