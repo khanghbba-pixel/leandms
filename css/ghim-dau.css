@@ -96,3 +96,35 @@
 .dx-loc .dx-chon-w>svg{color:var(--accent)}
 /* GY_1226_1228: ô tên sản phẩm cùng cỡ chữ với các ô trong form */
 @media (max-width:640px){#view #lines .li.ck.sale-line :is(textarea.nm,input:not([type=checkbox])){font-size:16px;font-weight:400;line-height:1.35}}
+#view .home-ic svg.hi,#view .home-ic.ic-bot svg.hi{color:#fff!important;stroke:none}
+/* GY_1226_1229: mỗi dòng hàng là một thẻ; tên và nút xoá trên cùng, số lượng liền khối, ghi chú cạnh thành tiền */
+@media (max-width:640px){
+  #view #lines{display:grid;gap:10px}
+  #view #lines .li.ck.sale-line,#view #lines .li.ck.sale-line.sel{grid-template-columns:42px minmax(40px,.7fr) 42px minmax(90px,1.5fr) minmax(24px,.4fr) 40px;grid-template-areas:"name name name name name del" "hint hint hint hint hint hint" "cq cq cq cp cc cc" "qm qty qp price ck ck" "note note note amt amt amt";gap:6px 0;margin:0;padding:10px 12px 12px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  #view #lines .li.ck.sale-line>.lsel{display:none}
+  #view #lines .li.ck.sale-line>.m2o,#view #lines .li.ck.sale-line>textarea.nm{grid-area:name;grid-column:1/6;grid-row:1;width:100%}
+  #view #lines .li.ck.sale-line textarea.nm{padding-left:0;border:0;background:none;box-shadow:none;font-weight:600}
+  #view #lines .li.ck.sale-line .m2o-open{background:none}
+  #view #lines .li.ck.sale-line>.line-delete{grid-area:del;justify-self:end;align-self:start;width:34px;height:34px;margin-top:5px;border-radius:50%;background:color-mix(in srgb,var(--bad) 10%,var(--surface));font-size:18px}
+  #view #lines .li.ck.sale-line>.hint{padding:0 0 8px;border-bottom:.5px solid var(--line);font-size:12.5px}
+  #view #lines .li.ck.sale-line>.hint:empty{display:none}
+  #view #lines .li.ck.sale-line>:is(.cap-p,.pr){margin-left:8px}
+  #view #lines .li.ck.sale-line>:is(.cap-c,.ck-entry){margin-left:8px}
+  #view #lines .li.ck.sale-line>.cap{text-align:center;font-size:12px}
+  #view #lines .li.ck.sale-line>.qbtn{width:42px;height:44px;min-height:44px;background:color-mix(in srgb,var(--accent) 13%,var(--surface))}
+  #view #lines .li.ck.sale-line>.qm{border-radius:12px 0 0 12px}#view #lines .li.ck.sale-line>.qp{border-radius:0 12px 12px 0}
+  #view #lines .li.ck.sale-line>input.qty{border-radius:0;height:44px;text-align:center;background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+  #view #lines .li.ck.sale-line :is(.pr,.ck){height:44px;border-radius:12px;text-align:center}
+  #view #lines .li.ck.sale-line>.line-note{margin-top:4px;height:40px;min-height:40px;border-radius:12px;padding-inline:12px}
+  #view #lines .li.ck.sale-line>.amt{grid-area:amt;justify-self:end;text-align:right;align-self:center;margin-top:4px;padding-left:10px;font-size:17px;font-weight:700;color:var(--accent)}
+  #view #lines .li.ck.sale-line>.amt::before{content:'Thành tiền';display:block;font-size:11.5px;font-weight:400;color:var(--muted)}
+}
+@media (max-width:640px){
+  #view #lines .li.ck.sale-line>.ck-entry{margin-left:8px;width:auto;min-width:0}
+  /* có ghi chú thì ghi chú chiếm cả hàng cho đọc đủ */
+  #view #lines .li.ck.sale-line:has(>.line-note:not(:placeholder-shown)){grid-template-areas:"name name name name name del" "hint hint hint hint hint hint" "cq cq cq cp cc cc" "qm qty qp price ck ck" "note note note note note note" "amt amt amt amt amt amt"}
+  #view #lines .li.ck.sale-line>.pr{width:calc(100% - 8px)}
+  .savebar:has(.undo-btn:not([hidden])) .btn:not(.undo-btn){padding-inline:9px;font-size:13.5px}
+  .savebar:has(.undo-btn:not([hidden])) .undo-btn{width:36px;min-width:36px;padding:0}
+  .savebar .sb-tot,.savebar .sb-tot :is(b,.small){white-space:nowrap}
+}
