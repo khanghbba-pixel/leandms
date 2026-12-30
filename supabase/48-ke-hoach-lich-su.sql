@@ -4,16 +4,25 @@ alter table public.ke_hoach_don_bay add column if not exists lich_su jsonb not n
 
 create or replace function public.ke_hoach_ghi_lich_su() returns trigger language plpgsql set search_path = public as $$
 begin
+  -- người sửa, giờ sửa, lịch sử do máy chủ ghi ở mọi nhánh, không nhận từ máy người dùng
   if tg_op = 'INSERT' then
     new.lich_su := '[]'::jsonb;
+    new.updated_by := coalesce(auth.uid(), new.updated_by);
+    new.updated_at := now();
   elsif new.muc_tieu is distinct from old.muc_tieu or new.viec is distinct from old.viec then
     new.lich_su := (select coalesce(jsonb_agg(x.e order by x.n), '[]'::jsonb) from (
       select t.e, t.n from jsonb_array_elements(old.lich_su || jsonb_build_array(jsonb_build_object(
         'luc', old.updated_at, 'boi', old.updated_by, 'muc_tieu', old.muc_tieu, 'viec', old.viec))) with ordinality as t(e, n)
       order by t.n desc limit 20) x);
     new.updated_by := coalesce(auth.uid(), new.updated_by);
+    new.updated_at := now();
   else
     new.lich_su := old.lich_su;
+    new.updated_at := old.updated_at;
+    -- chỉ để trống được khi người đó đã bị xoá (khoá ngoại tự đặt trống)
+    if new.updated_by is not null or exists (select 1 from public.profiles where id = old.updated_by) then
+      new.updated_by := old.updated_by;
+    end if;
   end if;
   return new;
 end $$;

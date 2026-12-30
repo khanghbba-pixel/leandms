@@ -35,4 +35,14 @@ for (const [mt, ten] of [['{"nv":{"u1":{"tn":"x"}}}', 'chữ trong mục tiêu n
 for (let i = 0; i < 25; i++) await them(`{"tn":${i + 100}}`);
 [r] = await q('select * from public.ke_hoach_don_bay');
 ok(r.lich_su.length === 20 && r.lich_su[19].muc_tieu.tn === 123, 'chỉ giữ 20 lần gần nhất, theo đúng thứ tự', [r.lich_su.length, r.lich_su.at(-1).muc_tieu]);
+// máy người dùng không tự khai được người sửa, giờ sửa, lịch sử
+const gia = '00000000-0000-0000-0000-000000000099';
+[r] = await q('select updated_by, updated_at, lich_su from public.ke_hoach_don_bay');
+const truoc = r;
+await db.query(`update public.ke_hoach_don_bay set updated_at = '2000-01-01', lich_su = '[]', updated_by = $1`, [gia]).catch(() => {});
+[r] = await q('select updated_by, updated_at, lich_su from public.ke_hoach_don_bay');
+ok(String(r.updated_at) === String(truoc.updated_at) && r.lich_su.length === 20 && r.updated_by === truoc.updated_by, 'không đổi số thì không sửa được người, giờ, lịch sử', [r.updated_by, r.updated_at]);
+await db.query(`update public.ke_hoach_don_bay set muc_tieu = '{"tn":1}', updated_at = '2000-01-01'`);
+[r] = await q('select updated_at from public.ke_hoach_don_bay');
+ok(new Date(r.updated_at).getFullYear() > 2000, 'đổi số thì giờ sửa do máy chủ đặt', r.updated_at);
 console.log(`\n${pass} đạt, ${fail} hỏng`); process.exit(fail ? 1 : 0);
