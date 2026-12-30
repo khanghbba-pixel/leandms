@@ -818,3 +818,7 @@ body,h1,h2,h3,.kpi .v,button,input,select,textarea{font-family:var(--font)}
 /* GY_1226_1174: số ở đầu thẻ kế hoạch chỉ lớn hơn chữ một chút */
 #view .db-the header>span{font-size:15px}
 #view .db-the header>b{font-size:16.5px}
+/* GY_1226_1175: bảng lợi nhuận canh thẳng hai mép với các dòng trên, hàng cao đều nhau */
+#view .db-the .db-boc{margin:0;padding:0;background:none;border-radius:0}
+#view .db-the .db-boc>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0;padding:8px 0;border-top:.5px solid var(--line);font-size:14.5px;line-height:1.35}
+#view .db-the .db-boc>div:last-of-type{font-weight:600}
