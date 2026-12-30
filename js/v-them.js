@@ -258,13 +258,15 @@
     const mau = p => (p >= 100 ? 'ok' : p < 70 ? 'bad' : 'vua');
     const an = i => O[i].lai && !lai;
     const so = i => (an(i) ? 'Tạm ẩn' : O[i].f(act[O[i].k]));
-    const dich = i => (mgr && mt && mt[O[i].k] && !an(i) ? `<small>Mục tiêu ${O[i].f(mt[O[i].k])} · <em class="${mau(pt(i))}">${pt(i)}%</em></small>` : '');
-    const dong = i => `<div class="db-r"><span>${O[i].t}</span><b class="num">${so(i)}</b>${dich(i)}</div>`;
+    // GY_1226_1078..1080: mục tiêu canh trái, không kèm %; % thực đạt đứng bên phải số thực
+    const dich = i => (mgr && mt && mt[O[i].k] && !an(i) ? `<small>Mục tiêu ${O[i].f(mt[O[i].k])}</small>` : '');
+    const dat = i => (mgr && mt && mt[O[i].k] && !an(i) ? `<em class="db-pt ${mau(pt(i))}">${pt(i)}%</em>` : '');
+    const dong = i => `<div class="db-r"><span>${O[i].t}</span><b class="num">${so(i)}${dat(i)}</b>${dich(i)}</div>`;
     const tien = x => D.money(Math.round(x));
     const boc = () => `<div class="db-boc">${[['Doanh thu', D.money(Math.round(act.dt))], ['Doanh số trước VAT 10%', D.money(Math.round(act.truocVat))], ['Trừ giá vốn', tien(act.von)],
       ...(st.dv || nguoi ? [] : [['Trừ chi phí hoạt động', tien(act.cp)]]), ['Lợi nhuận trước chi phí', tien(act.lnTruoc)], ['Lợi nhuận', tien(act.ln)]].map(([t, x]) => `<div><span>${t}</span><b class="num">${x}</b></div>`).join('')}${st.dv ? '<p class="small muted">Chi phí chưa tách theo công ty nên chưa trừ khi lọc TK hoặc TPT.</p>' : nguoi ? '<p class="small muted">Chi phí hoạt động tính chung cả đội, chưa trừ cho từng người.</p>' : ''}</div>`;
     const the = t => { const viec = String(cuaNv(row?.viec, st.nv)?.[t.v] || '').trim();
-      return `<section class="card db-the" style="--m:${t.mau}"><header><span>${O[t.kq].t}</span><b class="num">${so(t.kq)}</b><p class="db-ct">${t.ct(so)}</p></header><div class="db-than">${dich(t.kq)}
+      return `<section class="card db-the" style="--m:${t.mau}"><header><span>${O[t.kq].t}</span><b class="num">${so(t.kq)}${dat(t.kq)}</b><p class="db-ct">${t.ct(so)}</p></header><div class="db-than">${dich(t.kq)}
       ${mgr && mt && mt[O[t.kq].k] && !an(t.kq) ? `<div class="db-thanh"><i class="${mau(pt(t.kq))}" style="width:${Math.min(100, pt(t.kq))}%"></i></div>` : ''}
       ${t.tin.map(dong).join('')}${t.v === 'ln' ? boc() : ''}
       ${viec ? `<div class="db-viec"><b>Việc sẽ làm</b><p>${esc(viec)}</p></div>` : ''}
@@ -281,13 +283,12 @@
     const khoaSvg = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3m-11 0h12v9H6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
     const theKh = () => {
       if (!mgr || luu === null) return '';
-      if (daLap) return `<section class="card db-kh co"><p>${khoaSvg}<span><b>Đã lập kế hoạch ${esc(k.ten)}</b>${row.updated_at ? `<small>Cập nhật ${D.fmtDT(row.updated_at)}${row.updated_by ? ' · ' + esc(D.nameOf(row.updated_by)) : ''}</small>` : ''}</span></p>
-        <div><button type="button" class="btn sm tint" data-sua>Điều chỉnh</button>${Array.isArray(row.lich_su) ? `<button type="button" class="btn sm" data-ls>Lịch sử (${row.lich_su.length})</button>` : ''}</div></section>`;
+      if (daLap) return '';   // GY_1226_1081: kế hoạch đã lập không hiện thẻ riêng, nút Điều chỉnh và Lịch sử nằm ở đầu trang
       return `<section class="card db-kh chua"><p><span><b>Chưa lập kế hoạch ${esc(k.ten)}</b><small>${goi ? `Gợi ý từ ${esc(truoc.ten)}: ${num(goi.tn)} khách tiềm năng, chuyển đổi ${goi.tl}%, đơn ${D.short(goi.gt)}, mua ${le(goi.ts)} lần` : 'Kỳ trước chưa có số để gợi ý, anh nhập tay'}</small></span></p>
         <div>${goi ? '<button type="button" class="btn sm primary" data-goi>Lập theo gợi ý</button>' : ''}<button type="button" class="btn sm" data-sua>Tự nhập</button></div></section>`;
     };
     v.innerHTML = `<div class="dinh-dau"><div class="page-head db-dau"><div><h1>Kế hoạch hành động</h1>${mgr ? '' : '<p class="sub">Tính trên khách và đơn của bạn.</p>'}</div>
-        <div class="acts">${mgr ? `<button type="button" class="btn primary" data-mt>${daLap ? 'Điều chỉnh' : 'Lập kế hoạch'}</button>` : ''}<button type="button" class="btn" data-xuat>Xuất Excel</button></div></div>
+        <div class="acts">${mgr ? `<button type="button" class="btn primary" data-mt>${daLap ? khoaSvg + ' Điều chỉnh' : 'Lập kế hoạch'}</button>` : ''}${daLap && row.lich_su?.length ? '<button type="button" class="btn" data-ls>Lịch sử</button>' : ''}<button type="button" class="btn" data-xuat>Xuất Excel</button></div></div>
       <button type="button" class="db-loc" data-loc aria-label="Chọn kỳ và công ty"><span><b>${k.ten}</b><small>${esc(st.dv ? 'Công ty ' + tenDv : 'Cả hai công ty')}${mgr ? esc(' · ' + (st.nv ? D.nameOf(st.nv) : 'Cả đội')) : ''}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7.500V18l-4 2v-7.500z"/></svg></button></div>
       ${theKh()}
       ${THE.map(the).join('')}

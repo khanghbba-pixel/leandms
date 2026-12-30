@@ -323,7 +323,7 @@ select.chon-an.trong{color:var(--muted);text-overflow:ellipsis}
 .db-the header{background:var(--m);color:#fff;padding:12px 14px;align-items:center}
 .db-the header>span{font-size:15px}
 .db-than{padding:8px 14px 12px}
-.db-than>small{display:block;text-align:right;color:var(--muted);font-size:12px}
+.db-than>small{display:block;text-align:left;color:var(--muted);font-size:12px}
 .db-boc{margin-top:8px;border-radius:12px;background:var(--fill);padding:8px 12px}
 .db-boc>div{display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:13.5px}
 .db-boc>div:last-of-type{border-top:.5px solid var(--line);font-weight:700}
@@ -522,12 +522,13 @@ body,h1,h2,h3,.kpi .v,button,input,select,textarea{font-family:var(--font)}
 
 /* 1.1.99 góp ý 30/12 (GY_1226_1063..1077) */
 /* 1063: kỳ sổ công nợ là hàng nút một chạm, cách xem là cặp nút ngay dưới */
-.lg-ky{display:flex;gap:6px;overflow-x:auto;width:100%;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.lg-ky::-webkit-scrollbar{display:none}
-.lg-ky button{flex:none;min-height:40px;padding:0 13px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:400 14px/1.2 var(--font);white-space:nowrap;cursor:pointer}
-.lg-ky button[aria-pressed="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface));color:var(--accent);font-weight:600}
-#view .lg-ctl .lg-xem{flex:1 1 220px;display:flex}
-#view .lg-ctl .lg-xem button{flex:1;min-height:38px}
+/* GY_1226_1088: kỳ và cách xem nằm gọn 1 hàng */
+.lg-hang{display:flex;gap:8px;width:100%;align-items:center}
+#view .lg-chon{display:flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0;margin:0}
+.lg-chon>span{font-size:13px;color:var(--muted)}
+#view .lg-ctl .lg-chon select{width:auto;min-width:0;max-width:170px;min-height:38px;flex:0 1 auto;font-size:16px;padding-block:6px}
+#view .lg-ctl .lg-hang .lg-xem{flex:1 1 0;display:flex;min-width:0}
+#view .lg-ctl .lg-hang .lg-xem button{flex:1;min-height:36px;white-space:nowrap;padding-inline:6px}
 /* 1064: việc nên làm tiếp: chữ xám, mỗi việc một dòng thẳng khung */
 #view .mk-goiy{background:var(--fill);border-radius:12px;padding:10px 12px}
 #view .mk-goiy ol{margin:6px 0 0;padding:0;list-style:none;counter-reset:vc}
@@ -662,3 +663,22 @@ body,h1,h2,h3,.kpi .v,button,input,select,textarea{font-family:var(--font)}
 :root[data-mau="diu"] :is(.btn,.qa,.app):active{transform:scale(.97)}
 @media (prefers-reduced-motion:reduce){:root[data-mau="diu"] #view>*{animation:none}:root[data-mau="diu"] :is(.btn,.qa,.app):active{transform:none}}
 .chon-mau{display:flex}.chon-mau button{flex:1;min-height:40px}
+
+/* GY_1226_1078..1080: % thực đạt đứng cạnh số thực, mục tiêu canh trái */
+.db-pt{font-style:normal;font-size:12.5px;font-weight:600;margin-left:8px;color:var(--s-moi)}
+.db-pt.ok{color:var(--good)}.db-pt.bad{color:var(--bad)}
+/* GY_1226_1089, 1090: khung Việc nên làm tiếp nền nhạt, tiêu đề đỏ */
+#view .mk-goiy{background:color-mix(in srgb,var(--fill) 40%,var(--surface))}
+#view .mk-goiy>span{color:var(--bad);font-weight:600;font-size:13px}
+/* GY_1226_1084: trạng thái bấm được để xem quá hạn */
+#view .xem-han{cursor:pointer}
+/* GY_1226_1082: mã đơn nhỏ lại, 4 ô đầu đơn chữ tự co cho đủ */
+@media (max-width:640px){
+  #view .split-l .doc-title .order-code h1{font-size:19px}
+  #view .smart.col>*{padding:7px 9px}
+  #view .smart.col .k{font-size:11.5px}
+  #view .smart.col b{font-size:clamp(12.5px,3.5vw,14px);line-height:1.3;overflow-wrap:anywhere}
+  #view .smart.col small{font-size:11.5px}
+}
+.order-warning-text p{margin:0}.order-warning-text p+p{margin-top:8px}
+.order-warning-text b{display:block}

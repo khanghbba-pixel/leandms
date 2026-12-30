@@ -308,10 +308,10 @@
     // Bản 1.1.86 (GY_1226_866, 867): Kỳ và Cách xem gom vào 1 nút phễu, bên cạnh ghi đang chọn gì
     const VIEWS = [['time', 'Theo thời gian'], ['doc', 'Theo từng đơn']];
     const view = f.view === 'doc' ? 'doc' : 'time';
-    const perNow = f.per === 'tu' ? `${fmtDate(from)} đến ${fmtDate(to)}` : (PER[f.per] || PER.all)[0];
+    const ngan = d => fmtDate(d).slice(0, 5) + (String(from).slice(0, 4) === String(to).slice(0, 4) ? '' : '/' + String(d).slice(2, 4));
     const ctl = `<div class="lg-ctl">
-        <div class="lg-ky" role="group" aria-label="Kỳ xem">${['all', 'm', 'pm', 'd90', 'y'].map(k => `<button type="button" data-lky="${k}" aria-pressed="${(f.per || 'all') === k}">${PER[k][0]}</button>`).join('')}<button type="button" data-lloc aria-pressed="${!['all', 'm', 'pm', 'd90', 'y'].includes(f.per || 'all')}">${['all', 'm', 'pm', 'd90', 'y'].includes(f.per || 'all') ? 'Kỳ khác' : esc(perNow)}</button></div>
-        <div class="seg lg-xem" role="group" aria-label="Cách xem">${VIEWS.map(([k, t]) => `<button type="button" data-lxem="${k}" aria-pressed="${view === k}">${t}</button>`).join('')}</div>
+        <div class="lg-hang"><label class="lg-chon"><span>Kỳ</span><select data-lky>${Object.entries(PER).filter(([k]) => k !== 'tu').map(([k, [t]]) => `<option value="${k}" ${(f.per || 'all') === k ? 'selected' : ''}>${k === 'all' ? 'Tất cả' : t}</option>`).join('')}${f.per === 'tu' ? `<option value="tu" selected>${ngan(from)} đến ${ngan(to)}</option>` : ''}<option value="chon">Chọn ngày…</option></select></label>
+          <div class="seg lg-xem" role="group" aria-label="Cách xem">${VIEWS.map(([k, t]) => `<button type="button" data-lxem="${k}" aria-pressed="${view === k}">${k === 'time' ? 'Thời gian' : 'Từng đơn'}</button>`).join('')}</div></div>
         ${cus ? `<div class="lg-print"><button type="button" class="btn sm" data-lpm="toa">Toa hàng: in, PDF</button><button type="button" class="btn sm" data-lpm="dc">Đối chiếu: in, PDF</button></div>` : '<button type="button" class="btn sm" data-lprint>Xem bản in, xuất PDF</button>'}
       </div>
       <div class="lg-kpi">
@@ -352,12 +352,13 @@
         </tbody></table></div>` : D.empty('Chưa phát sinh công nợ');
     }
     el.innerHTML = ctl + body + `<p class="small lg-note">Tăng nợ khi ${cus ? 'đơn bán được xác nhận' : 'đơn mua đã nhận hàng'}, không tính báo giá và đơn huỷ. Giảm nợ khi có ${L.pay.toLowerCase()}. Cột Còn nợ là số ${cus ? 'khách' : 'mình'} còn nợ ngay sau dòng đó.</p>`;
-    $$('[data-lky]', el).forEach(b => { b.onclick = () => { f.per = b.dataset.lky; ledgerTab(el, pc, cfg, entries); }; });
     $$('[data-lxem]', el).forEach(b => { b.onclick = () => { f.view = b.dataset.lxem; ledgerTab(el, pc, cfg, entries); }; });
-    $$('[data-lloc]', el).forEach(b => { b.onclick = () => D.sheet({
+    const chonKy = $('[data-lky]', el);
+    if (chonKy) chonKy.onchange = () => { if (chonKy.value !== 'chon') { f.per = chonKy.value; return ledgerTab(el, pc, cfg, entries); } chonKy.value = f.per || 'all'; moKy(); };
+    const moKy = () => D.sheet({
       title: 'Lọc sổ công nợ', submit: 'Áp dụng',
       body: `<div class="form-grid lg-sheet">
-        <label class="field wide"><span>Kỳ</span><select name="ky">${Object.entries(PER).map(([k, [t]]) => `<option value="${k}" ${f.per === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label class="field wide"><span>Kỳ</span><select name="ky">${Object.entries(PER).map(([k, [t]]) => `<option value="${k}" ${k === 'tu' ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <label class="field" data-khoang><span>Từ ngày</span><input type="date" name="tu" value="${esc(PER.tu[1])}"></label>
         <label class="field" data-khoang><span>Đến ngày</span><input type="date" name="den" value="${esc(PER.tu[2])}"></label>
         <div class="field wide"><span>Cách xem</span><div class="seg" role="group" aria-label="Cách xem">${VIEWS.map(([k, t]) => `<button type="button" data-lv="${k}" aria-pressed="${view === k}">${t}</button>`).join('')}</div></div>
@@ -374,7 +375,7 @@
         ledgerTab(el, pc, cfg, entries);
         return true;
       }
-    }); });
+    });
     // Bản 1.1.12 (GY-1226-023): khách có 2 chế độ in: Toa hàng (đơn bán trong kỳ, chọn 1 ngày là toa hàng ngày) và Biên bản đối chiếu công nợ định kỳ
     const perTxt = () => (from && from === to ? `Ngày ${fmtDate(from)}` : from || to ? `${from ? fmtDate(from) : 'đầu'} - ${fmtDate(to || today)}` : `Đến ngày ${fmtDate(today)}`);
     const toa = () => {

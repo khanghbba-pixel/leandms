@@ -310,8 +310,9 @@
     const maxDisc = D.maxStaffDiscount();
     const stockShortages = items => items.filter(i => i.product_id && D.calc.qty(i.product_id) < i.qty)
       .map(i => `${i.product_name} (tồn ${num(D.calc.qty(i.product_id))}, cần ${num(i.qty)})`);
-    const warning = (label, body, tone = 'warn') => body ? `<details class="order-warning ${tone}">
-      <summary>${D.icon('alert')}<span>${label}</span>${D.icon('down', 'chev')}</summary><div class="order-warning-text">${body}</div></details>` : '';
+    // GY_1226_1085: mọi cảnh báo của đơn gộp vào 1 nút "Cảnh báo", bấm mới hiện chi tiết
+    const warning = ds => ds.length ? `<details class="order-warning ${ds.some(x => x[2] === 'bad') ? 'bad' : 'warn'}">
+      <summary>${D.icon('alert')}<span>Cảnh báo${ds.length > 1 ? ` (${ds.length})` : ''}</span>${D.icon('down', 'chev')}</summary><div class="order-warning-text">${ds.map(([t, b]) => `<p><b>${t}</b>${b}</p>`).join('')}</div></details>` : '';
     const actionGroup = (label, contents, primary = false) => contents.trim() ? `<details class="doc-action-group">
       <summary class="btn${primary ? ' primary' : ''}">${label}${D.icon('down', 'chev')}</summary><div class="act-menu doc-action-menu">${contents}</div></details>` : '';
     const canCollect = ps && ps.left > 0 && o.status !== 'huy' && (mgr || (thu && (o.created_by === S.me.id || o.salesperson_id === S.me.id)));
@@ -352,8 +353,8 @@
       ${thu && !isNew && live.approval_state === 'tu_choi' && live.status === 'moi' ? `<div class="banner warn">${D.icon('alert')}<span><b>Đơn cần xem lại.</b> ${esc(live.approval_note || '')} ${recordingDeclined ? 'Sau khi xử lý, gửi lại đề nghị ghi số.' : 'Sửa giá theo chính sách rồi lưu lại.'}</span></div>` : ''}
       ${thu && !isNew && live.approval_state === 'duyet' && live.status === 'moi' ? `<div class="banner ok">${D.icon('check')}<span>Giá đã được ${esc(D.nameOf(live.approval_by))} duyệt. Đổi giá sẽ phải duyệt lại.</span></div>` : ''}
       ${thu && !isNew && live.help_reason ? `<div class="banner bad">${D.icon('alert')}<span><b>Đề xuất: ${esc(D.HELP[live.help_reason] || '')}.</b> ${esc(live.help_note || '')} · nhờ ${esc(D.nameOf(live.help_to))} lúc ${D.fmtDT(live.help_at)}</span></div>` : ''}
-      ${thu && !isNew && D.isOverdue(live) ? `<div class="banner warn">${D.icon('clock')}<span>Đơn đã ở giai đoạn "${D.STAGES[D.stageOf(live)].label}" ${num(D.stageDays(live))} ngày, quá hạn ${num(D.slaDays(D.stageOf(live)))} ngày.</span></div>` : ''}
-      ${thu ? '<div class="order-warnings"><div id="debtb"></div><div id="stockb"></div></div>' : ''}
+      ${thu && !isNew && D.isOverdue(live) ? `<div class="banner warn qua-han" hidden>${D.icon('clock')}<span>Đơn đã ở giai đoạn "${D.STAGES[D.stageOf(live)].label}" ${num(D.stageDays(live))} ngày, quá hạn ${num(D.slaDays(D.stageOf(live)))} ngày.</span></div>` : ''}
+      ${thu ? '<div class="order-warnings"><div id="canhbao"></div></div>' : ''}
       ${lockedDoc ? `<div class="banner warn">${D.icon('lock')}<span>Đơn thuộc kỳ đã chốt sổ (đến ${fmtDate(D.lockDate())}): chỉ xem, không sửa, huỷ hay mở lại được; vẫn xuất kho và giao hàng bình thường.</span></div>` : ''}
       ${!isNew && !canEdit ? `<p class="small" style="margin:0 0 12px">${isFinal ? 'Chứng từ đã đóng, chỉ Quản lý sửa được.' : 'Chứng từ của người khác, bạn chỉ xem.'}</p>` : ''}
       <form id="of" class="split ${editable ? '' : 'ro'}" novalidate>
@@ -601,6 +602,14 @@
       if (isNew && partnerId) { const c = S.customers.find(x => x.id === partnerId); if (c) fillBill(c, false); }
     }
     // Bản 1.1.74 (GY_1226_725): đơn vị lấy từ hồ sơ khách, đơn trừ hàng ở kho của đơn vị đó. Đơn đã chốt giữ đơn vị lúc chốt.
+    // GY_1226_1084: dòng "quá hạn" chỉ hiện khi bấm vào trạng thái của đơn
+    const quaHan = $('.qua-han', v);
+    if (quaHan) $$('.statusbar .cur, .doc-title .pill', v).forEach((e, i) => {
+      if (i > 1) return;
+      e.classList.add('xem-han'); e.setAttribute('role', 'button'); e.tabIndex = 0;
+      const lat = () => { quaHan.hidden = !quaHan.hidden; if (!quaHan.hidden) quaHan.scrollIntoView({ block: 'nearest' }); };
+      e.onclick = lat; e.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); lat(); } };
+    });
     function showDonVi(pick) {
       const el = $('#don-vi', v); if (!el) return;
       const c = partnerId && S.customers.find(x => x.id === partnerId);
@@ -786,8 +795,8 @@
     const lastPrice = pid => S[cfg.listKey].filter(x => x.id !== o.id && x.partner_id === partnerId && cfg.counted.includes(x.status))
       .flatMap(x => x.items.filter(i => i.product_id === pid && Number(i.qty) > 0).map(i => ({ o: x, i })))
       .sort((a, b) => b.o.order_date.localeCompare(a.o.order_date) || b.o.id - a.o.id)[0] || null;
-    function setWarning(box, label, body, tone) {
-      const html = warning(label, body, tone);
+    function setWarning(box, ds) {
+      const html = warning(ds);
       if ((box._warningHtml || '') === html) return;
       const wasOpen = $('details', box)?.open;
       box.innerHTML = html;
@@ -822,14 +831,15 @@
       if (thu && editable && !discTouched) { if (or) f.dunit.value = 'pct'; f.discount.value = or ? String(or.percent).replace('.', ',') : ''; }
       const d = draft();
       // Bản 9.1: khách vượt hạn mức hoặc có nợ quá hạn thì báo ngay khi lập báo giá
-      const dbx = thu && $('#debtb', v);
+      const dbx = thu && $('#canhbao', v);
       if (dbx) {
         const debt = document.createElement('div');
         debt.innerHTML = (isNew || o.status === 'moi') && D.debtBanner ? D.debtBanner(S.customers.find(x => x.id === partnerId), d.total, o.id) : '';
         const banner = debt.firstElementChild;
-        setWarning(dbx, 'Cảnh báo công nợ', banner?.querySelector('span')?.innerHTML, banner?.classList.contains('bad') ? 'bad' : 'warn');
         const shortages = (isNew || ['moi', 'da_xac_nhan'].includes(o.status)) ? stockShortages(d.items) : [];
-        setWarning($('#stockb', v), 'Thiếu hàng', shortages.length && `Không đủ hàng để xuất: ${esc(shortages.join('; '))}.`);
+        const no = banner?.querySelector('span')?.innerHTML;
+        setWarning(dbx, [...(no ? [['Công nợ', no, banner.classList.contains('bad') ? 'bad' : 'warn']] : []),
+          ...(shortages.length ? [['Thiếu hàng', `Không đủ hàng để xuất: ${esc(shortages.join('; '))}.`, 'warn']] : [])]);
       }
       $('#dhint', v).innerHTML = or && !discTouched ? `Theo "${esc(or.name)}"` : f.dunit.value === 'pct' && d.discount ? `= ${money(d.discount)}` : '';
       const lineDisc = Math.round(list - d.subtotal);

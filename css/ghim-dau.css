@@ -69,7 +69,7 @@
 .db-the .db-r{font-size:15.5px}
 .db-than .db-r b,.db-than .db-boc b,.db-than .db-boc>div:last-of-type,.db-than .db-boc>div:last-of-type b{font-size:15.5px}
 .db-than .db-boc span{font-size:14.5px}
-.db-than>small,.db-r small{font-size:13px;text-align:right}
+.db-than>small,.db-r small{font-size:13px;text-align:left}
 .db-the .db-cl summary,.db-viec{font-size:15px}
 .db-the .db-cl ul,.db-gt p{font-size:14.5px}
 .db-the header .db-ct{flex-basis:100%;margin:0;text-align:left;font-size:13.5px;font-weight:400;color:inherit}
@@ -87,6 +87,6 @@
 .dx-viec>a span.kh-chu,.kh-chu{font-size:12.5px;color:var(--muted)}
 .pay-chu{margin:6px 0 0}
 /* 1055 */
-.frow.frow-dv{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.frow.frow-dv{display:flex;align-items:center;justify-content:flex-start;gap:8px}
 .frow.frow-dv>span:first-child{margin:0;flex:none;white-space:nowrap}
-.frow.frow-dv>.fval{width:auto;text-align:right}
+.frow.frow-dv>.fval{width:auto;text-align:left}
