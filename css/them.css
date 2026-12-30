@@ -682,3 +682,10 @@ body,h1,h2,h3,.kpi .v,button,input,select,textarea{font-family:var(--font)}
 }
 .order-warning-text p{margin:0}.order-warning-text p+p{margin-top:8px}
 .order-warning-text b{display:block}
+
+/* GY_1226_1091: dòng sản lượng ước chữ xám, không nền, canh đều theo khung */
+#view .mk-tong{color:var(--muted);background:none;padding:0;text-align:justify;font-weight:400}
+/* GY_1226_1092: hồ sơ khách bỏ thanh màu, nhường chỗ cho tên sản phẩm */
+#view .c360-grid .hbars li{grid-template-columns:minmax(0,1fr) auto}
+#view .c360-grid .hbars .tr{display:none}
+#view .c360-grid .hbars .nm{display:block;-webkit-line-clamp:none;line-clamp:none;overflow:visible}
