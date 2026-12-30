@@ -128,3 +128,20 @@
   .savebar:has(.undo-btn:not([hidden])) .undo-btn{width:36px;min-width:36px;padding:0}
   .savebar .sb-tot,.savebar .sb-tot :is(b,.small){white-space:nowrap}
 }
+/* GY_1226_1230: ba biểu tượng góc phải cùng cỡ, cùng kiểu phẳng với hình tròn góc trái */
+@media (max-width:899px){
+  #view .home-ic.home-ic.home-ic{width:34px;height:34px;box-shadow:none}
+  #view .home-ic.home-ic.home-ic+.home-ic{margin-left:12px}
+  #view .home-ic.home-ic::after{content:'';position:absolute;inset:-6px}
+  #view .home-ic.home-ic svg.hi{width:19px;height:19px}
+  #view .home-ic.ic-bot.ic-bot{--hm:#0f9d8a;background:#0f9d8a!important}
+  #view .home-ic.ic-rep.ic-rep{--hm:#7c4dff;background:#7c4dff}
+  #view .home-ic.ic-noti.ic-noti{--hm:#ff5a36;background:#ff5a36}
+}
+/* GY_1226_1231: bốn ô số màu tươi */
+:root:not([data-mau="diu"]) #view .mtiles-w .mtiles .mt-c0.mt-c0{background:linear-gradient(135deg,#dccbff,#b795ff);color:#3b1290}
+:root:not([data-mau="diu"]) #view .mtiles-w .mtiles .mt-c1.mt-c1{background:linear-gradient(135deg,#b9deff,#7bbcff);color:#083a85}
+:root:not([data-mau="diu"]) #view .mtiles-w .mtiles .mt-c2.mt-c2{background:linear-gradient(135deg,#b6f6d8,#68e0ab);color:#034a32}
+:root:not([data-mau="diu"]) #view .mtiles-w .mtiles .mt-c3.mt-c3{background:linear-gradient(135deg,#ffe0ab,#ffb258);color:#722b00}
+:root:not([data-mau="diu"]) #view .mtiles-w .mtiles [class*="mt-c"][class] :is(.mt-d){background:rgba(255,255,255,.85)}
+@media (max-width:899px){#view .home-ic.home-ic.ic-noti .st-n{top:-5px;right:-6px;min-width:17px;height:17px;font-size:10.5px;line-height:17px;padding:0 4px}}
