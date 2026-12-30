@@ -273,6 +273,8 @@
       ${viec ? `<div class="db-viec"><b>Việc sẽ làm</b><p>${esc(viec)}</p></div>` : ''}
       <details class="db-cl"><summary>Chiến lược cho đòn bẩy</summary><ul>${t.cl.map(x => `<li>${x}</li>`).join('')}</ul></details></div></section>`; };
     const kyTruoc = [0, -1, -2, -3, -4, -5].map(i => { const q = khung(st.ky, st.lech + i); return { ten: q.ten, ...D.donBay(q.a, q.b, st.dv, nguoi) }; });
+    // GY_1226_1176: mỗi chỉ số một dòng, mỗi kỳ một cột cho dễ so
+    const le6 = x => O[4].f(x).replace(' lần', ''), KQ = new Set(['gd', 'dt', 'ln']), tenNgan = t => String(t).replace(/^Tháng /, 'T').replace(/^Quý /, 'Q').replace(new RegExp('/' + D.today().slice(0, 4) + '$'), '');
     const cot = O.filter(x => lai || !x.lai);
     // GY_1226_1047: tổng tính lại trên cả 6 kỳ, không cộng dồn, để một khách mua nhiều kỳ chỉ đếm một lần
     const tong6 = D.donBay(khung(st.ky, st.lech - 5).a, k.b, st.dv, nguoi);
@@ -295,8 +297,8 @@
       ${THE.map(the).join('')}
       <details class="card db-gt"><summary>Cách tính</summary>${O.filter(x => lai || !x.lai).map(x => `<p><b>${x.t}</b> ${x.gt}</p>`).join('')}
         <p><b>Doanh số trước VAT 10%</b> Đơn có ghi tiền VAT thì trừ đúng số đó, đơn không ghi thì lấy doanh thu chia 1,1</p><p><b>Lợi nhuận trước chi phí</b> Doanh số trước VAT trừ giá vốn</p><p><b>Chi phí hoạt động</b> Các phiếu chi thuộc nhóm chi phí trong kỳ</p></details>
-      <details class="card db-bc"><summary>Các kỳ gần đây</summary><div class="db-cuon"><table class="lines"><thead><tr><th>Kỳ</th>${cot.map(x => `<th class="r">${x.t}</th>`).join('')}</tr></thead>
-        <tbody>${kyTruoc.map(r => `<tr><td>${r.ten}</td>${cot.map(x => `<td class="r num">${x.f(r[x.k])}</td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><th>Tổng 6 kỳ</th>${cot.map(x => `<td class="r num">${x.f(tong6[x.k])}</td>`).join('')}</tr></tfoot></table></div></details>`;
+      <details class="card db-bc"><summary>Các kỳ gần đây</summary><div class="db-cuon"><table class="db-ky6"><thead><tr><th>Chỉ số</th>${kyTruoc.map((r, i) => `<th${i ? '' : ' class="nay"'}>${esc(tenNgan(r.ten))}</th>`).join('')}<th class="tong">Cả 6 kỳ</th></tr></thead>
+        <tbody>${cot.map(x => `<tr class="${KQ.has(x.k) ? 'kq' : ''}"><th>${x.t}</th>${kyTruoc.map((r, i) => { const t = kyTruoc[i + 1], c = t && r[x.k] !== t[x.k] && Math.abs(t[x.k]) > 0 ? (r[x.k] > t[x.k] ? 'len' : 'xuong') : ''; return `<td class="num ${i ? '' : 'nay'} ${c}">${x.k === 'ts' ? le6(r[x.k]) : x.f(r[x.k])}</td>`; }).join('')}<td class="num tong">${x.k === 'ts' ? le6(tong6[x.k]) : x.f(tong6[x.k])}</td></tr>`).join('')}</tbody></table></div><p class="small muted db-ky6-g">Xanh là tăng, đỏ là giảm so với kỳ liền trước.</p></details>`;
     const chon = (n, l, o, cur) => `<label class="field"><span>${l}</span><select name="${n}">${o.map(([x, t]) => `<option value="${x}" ${String(x) === String(cur) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
     const cacKy = (ky, tu, den) => Array.from({ length: den - tu + 1 }, (_, i) => den - i).filter(l => khung(ky, l).a >= '2026-01-01').map(l => [l, khung(ky, l).ten]);   // GY_1226_979
     const dvXem = D.DV_XEM.map(([x, t]) => [x, x ? t : 'Cả hai công ty']);
