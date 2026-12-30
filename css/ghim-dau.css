@@ -1,0 +1,92 @@
+/* Bản 1.1.98: ghim hàng đầu trang trên điện thoại, đi cùng js/ghim-dau.js. Nạp sau cùng. */
+.gd-nen{display:none}
+@media (max-width:899px){
+  html{overscroll-behavior-y:none}
+  /* vùng tai thỏ chỉ chừa một lần, ở khung nội dung */
+  .app-main{padding-top:0}
+  .demo-band{margin-top:calc(8px + env(safe-area-inset-top))}
+  #view{padding-top:calc(6px + env(safe-area-inset-top))}
+  .msub:not([hidden])+#view{padding-top:calc(52px + env(safe-area-inset-top))}
+  body.in-form #view,body.in-form .msub:not([hidden])+#view{padding-top:calc(6px + env(safe-area-inset-top))}
+  body.at-home #view,body.at-home .msub:not([hidden])+#view{padding-top:0}
+  .gd-nen:not([hidden]){display:block;position:fixed;top:0;left:0;right:0;z-index:8;background:var(--bg);pointer-events:none}
+  #view .gd.gd.gd{position:sticky!important;top:var(--gd-t)!important;z-index:var(--gd-z,10)!important}
+  #view.gd-do :is(.gd,.bc,.page-head,.actbar,.ftabs,.cp,.dinh-dau,.tk-dau,.kh-me).gd,#view.gd-do .gd.gd.gd{position:relative!important;top:auto!important}
+  #view .ftabs:not(.gd):not(.gd *),#view .lv>.cp:not(.gd){top:var(--gd-day,0px)!important}
+  /* bàn phím đang mở trong form: thả các hàng ra cho đủ chỗ gõ */
+  body.kb-open.in-form #view .gd.gd.gd{position:relative!important;top:auto!important}
+  body.kb-open.in-form .gd-nen{height:env(safe-area-inset-top)!important}
+  body.kb-open.in-form #view .ftabs{top:env(safe-area-inset-top)!important}
+  /* tên khách nay nằm ngay trên hàng tên đơn, không cần thanh nổi */
+  body.in-form .cust-pin{display:none}
+}
+@media print{.gd-nen{display:none!important}}
+
+/* GY_1226_1054: đầu trang đơn gọn lại, một hàng tên và một hàng trạng thái + nút */
+.bc .bc-kh{display:none}
+@media (max-width:899px){
+  .bc>span.bc-kh:not(:empty){display:block;flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-size:14px;font-weight:400;margin-left:6px}
+  .bc:has(.bc-kh:not(:empty))>b{flex:none}
+  .bc:has(.bc-kh:not(:empty))>a{flex:0 1 auto;max-width:34vw}
+  .bc:has(.bc-kh:not(:empty)) .rec-pg{margin-left:0}
+  #view .doc-top{flex-direction:row-reverse;justify-content:space-between;align-items:center;flex-wrap:nowrap;gap:6px;margin:0 0 4px}
+  #view .doc-top .statusbar{flex:0 1 auto;min-width:0;padding:0;background:none;overflow:visible}
+  #view .doc-top .actbar{flex:none;margin-left:auto}
+  #view .doc-top .statusbar span:not(.cur){display:none}
+  #view .doc-top .statusbar span.cur{display:flex;align-items:center;min-height:36px;padding:3px 10px;border-radius:12px;font-size:12.5px;line-height:1.2;font-weight:500;white-space:normal}
+  #view .doc-top .actbar{gap:6px;flex-wrap:nowrap}
+  #view .doc-top :is(.actbar .btn,.order-actions .doc-action-group>summary){min-height:36px;padding:0 10px;font-size:13px}
+}
+/* 1030, 1031: hai dấu chuyển hồ sơ gọn, không khung tròn */
+@media (max-width:899px){
+  .bc .rec-pg{gap:0}
+  .bc .rec-pg .icon-btn{width:32px;height:40px;background:none;box-shadow:none;border:0;border-radius:8px;color:var(--accent);font-size:24px;font-weight:300}
+}
+/* 1032 */
+.doc-row .side{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.doc-row .side .pill{font-size:12px;font-weight:400}
+/* 1023, 1027, 1028 */
+#view .lv .ml-side b,#view .lv .ml-side b span{font-weight:400}
+#view .home-card .todo-row.ord .t>b{font-weight:600}
+#view .home-card .todo-row.ord .pill{font-size:12px;font-weight:400;padding:2px 9px;background:color-mix(in srgb,var(--c) 9%,transparent);color:color-mix(in srgb,var(--c) 80%,var(--ink));box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--c) 35%,transparent)}
+/* 1035 */
+.product-stock-scrim table.ton-kho tfoot :is(th,td,b,span){font-weight:700!important}
+/* 1036: chữ lọc co lại cho vừa một hàng */
+@media (max-width:899px){
+  .cp .sfield.mot-hang{flex-wrap:nowrap;overflow:hidden}
+  .cp .sfield .facet{font-size:var(--co,13.5px)}
+  .cp .sfield.mot-hang .facet{flex:none;max-width:none;white-space:nowrap;gap:4px;padding-left:8px}
+  .cp .sfield.mot-hang .facet :is(b,em){font-size:inherit}
+  .cp .sfield.mot-hang .facet button{min-width:26px}
+  .cp .sfield.mot-hang .sq{min-width:36px}
+  .cp .sfield.mot-hang .sq::placeholder{color:transparent!important}
+}
+/* 1042 */
+.sheet h2{font-weight:500}
+/* 1025, 1044, 1045, 1047: Kế hoạch hành động */
+.dinh-dau .db-loc b{font-size:15.5px}
+.db-loc small{font-size:13.5px}
+.db-the .db-r{font-size:15.5px}
+.db-than .db-r b,.db-than .db-boc b,.db-than .db-boc>div:last-of-type,.db-than .db-boc>div:last-of-type b{font-size:15.5px}
+.db-than .db-boc span{font-size:14.5px}
+.db-than>small,.db-r small{font-size:13px;text-align:right}
+.db-the .db-cl summary,.db-viec{font-size:15px}
+.db-the .db-cl ul,.db-gt p{font-size:14.5px}
+.db-the header .db-ct{flex-basis:100%;margin:0;text-align:left;font-size:13.5px;font-weight:400;color:inherit}
+.db-bc tfoot :is(th,td){border-top:1px solid var(--line);font-weight:600;background:var(--surface)}
+#view .db-bc tfoot :is(th,td){font-size:14px;color:var(--ink);vertical-align:middle;padding-block:10px}
+#view .db-bc tfoot th{text-align:left;white-space:nowrap}
+/* 1048: ô chọn chữ nhỏ mà iPhone không tự phóng to */
+.dx-chon-w{position:relative;flex:1;min-width:0;display:flex;align-items:center;gap:6px;min-height:40px;padding:0 10px;border-radius:10px;background:var(--surface);color:var(--ink);font:400 13.5px/1.25 var(--font)}
+.dx-chon-w>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dx-chon-w>svg{width:14px;height:14px;flex:none;color:var(--muted)}
+.dx-chon-w>.dx-chon{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0}
+.dx-chon-w:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.dx-muc>.dx-chon-w{min-height:44px;flex:none}
+/* 1050, 1051, 1057 */
+.dx-viec>a span.kh-chu,.kh-chu{font-size:12.5px;color:var(--muted)}
+.pay-chu{margin:6px 0 0}
+/* 1055 */
+.frow.frow-dv{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.frow.frow-dv>span:first-child{margin:0;flex:none;white-space:nowrap}
+.frow.frow-dv>.fval{width:auto;text-align:right}

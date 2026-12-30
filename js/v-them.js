@@ -263,13 +263,15 @@
     const boc = () => `<div class="db-boc">${[['Doanh thu', D.money(Math.round(act.dt))], ['Doanh số trước VAT 10%', D.money(Math.round(act.truocVat))], ['Trừ giá vốn', tien(act.von)],
       ...(st.dv || nguoi ? [] : [['Trừ chi phí hoạt động', tien(act.cp)]]), ['Lợi nhuận trước chi phí', tien(act.lnTruoc)], ['Lợi nhuận', tien(act.ln)]].map(([t, x]) => `<div><span>${t}</span><b class="num">${x}</b></div>`).join('')}${st.dv ? '<p class="small muted">Chi phí chưa tách theo công ty nên chưa trừ khi lọc TK hoặc TPT.</p>' : nguoi ? '<p class="small muted">Chi phí hoạt động tính chung cả đội, chưa trừ cho từng người.</p>' : ''}</div>`;
     const the = t => { const viec = String(cuaNv(row?.viec, st.nv)?.[t.v] || '').trim();
-      return `<section class="card db-the" style="--m:${t.mau}"><header><span>${O[t.kq].t}</span><b class="num">${so(t.kq)}</b></header><div class="db-than">${dich(t.kq)}
+      return `<section class="card db-the" style="--m:${t.mau}"><header><span>${O[t.kq].t}</span><b class="num">${so(t.kq)}</b><p class="db-ct">${t.ct(so)}</p></header><div class="db-than">${dich(t.kq)}
       ${mgr && mt && mt[O[t.kq].k] && !an(t.kq) ? `<div class="db-thanh"><i class="${mau(pt(t.kq))}" style="width:${Math.min(100, pt(t.kq))}%"></i></div>` : ''}
-      <p class="db-ct">${t.ct(so)}</p>${t.tin.map(dong).join('')}${t.v === 'ln' ? boc() : ''}
+      ${t.tin.map(dong).join('')}${t.v === 'ln' ? boc() : ''}
       ${viec ? `<div class="db-viec"><b>Việc sẽ làm</b><p>${esc(viec)}</p></div>` : ''}
       <details class="db-cl"><summary>Chiến lược cho đòn bẩy</summary><ul>${t.cl.map(x => `<li>${x}</li>`).join('')}</ul></details></div></section>`; };
     const kyTruoc = [0, -1, -2, -3, -4, -5].map(i => { const q = khung(st.ky, st.lech + i); return { ten: q.ten, ...D.donBay(q.a, q.b, st.dv, nguoi) }; });
     const cot = O.filter(x => lai || !x.lai);
+    // GY_1226_1047: tổng tính lại trên cả 6 kỳ, không cộng dồn, để một khách mua nhiều kỳ chỉ đếm một lần
+    const tong6 = D.donBay(khung(st.ky, st.lech - 5).a, k.b, st.dv, nguoi);
     const tenDv = (D.DV_XEM.find(([x]) => x === st.dv) || [])[1] || 'Tất cả';
     v.innerHTML = `<div class="dinh-dau"><div class="page-head db-dau"><div><h1>Kế hoạch hành động</h1>${mgr ? '' : '<p class="sub">Tính trên khách và đơn của bạn.</p>'}</div>
         <div class="acts">${mgr ? '<button type="button" class="btn primary" data-mt>Lập kế hoạch</button>' : ''}<button type="button" class="btn" data-xuat>Xuất Excel</button></div></div>
@@ -278,7 +280,7 @@
       <details class="card db-gt"><summary>Cách tính</summary>${O.filter(x => lai || !x.lai).map(x => `<p><b>${x.t}</b> ${x.gt}</p>`).join('')}
         <p><b>Doanh số trước VAT 10%</b> Đơn có ghi tiền VAT thì trừ đúng số đó, đơn không ghi thì lấy doanh thu chia 1,1</p><p><b>Lợi nhuận trước chi phí</b> Doanh số trước VAT trừ giá vốn</p><p><b>Chi phí hoạt động</b> Các phiếu chi thuộc nhóm chi phí trong kỳ</p></details>
       <details class="card db-bc"><summary>Các kỳ gần đây</summary><div class="db-cuon"><table class="lines"><thead><tr><th>Kỳ</th>${cot.map(x => `<th class="r">${x.t}</th>`).join('')}</tr></thead>
-        <tbody>${kyTruoc.map(r => `<tr><td>${r.ten}</td>${cot.map(x => `<td class="r num">${x.f(r[x.k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+        <tbody>${kyTruoc.map(r => `<tr><td>${r.ten}</td>${cot.map(x => `<td class="r num">${x.f(r[x.k])}</td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><th>Tổng 6 kỳ</th>${cot.map(x => `<td class="r num">${x.f(tong6[x.k])}</td>`).join('')}</tr></tfoot></table></div></details>`;
     const chon = (n, l, o, cur) => `<label class="field"><span>${l}</span><select name="${n}">${o.map(([x, t]) => `<option value="${x}" ${String(x) === String(cur) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
     const cacKy = (ky, tu, den) => Array.from({ length: den - tu + 1 }, (_, i) => den - i).filter(l => khung(ky, l).a >= '2026-01-01').map(l => [l, khung(ky, l).ten]);   // GY_1226_979
     const dvXem = D.DV_XEM.map(([x, t]) => [x, x ? t : 'Cả hai công ty']);

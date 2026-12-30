@@ -216,7 +216,7 @@
         : 'Trả NCC giảm công nợ phải trả. Hoàn tiền khách: trả lại tiền khách đã trả thừa hoặc của đơn huỷ. Chi phí hoạt động (mặt bằng, lương...) tính vào lời lỗ.',
       body: `<div class="form-grid">
         <label class="field wide" ${quick ? 'hidden' : ''}><span>Loại</span><select name="category">${cats.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
-        <label class="field wide pf pf-customer"><span>Khách hàng</span><input type="hidden" name="p_customer" value=""><input name="p_customer_txt" placeholder="Gõ tên hoặc số điện thoại"></label>
+        <label class="field wide pf pf-customer"><span>Khách hàng</span><input type="hidden" name="p_customer" value=""><input name="p_customer_txt" placeholder="Gõ tên hoặc số điện thoại"><span class="kh-chu pay-chu" id="kh-chu" aria-live="polite"></span></label>
         <label class="field wide pf pf-supplier"><span>Nhà cung cấp</span><input type="hidden" name="p_supplier" value=""><input name="p_supplier_txt" placeholder="Gõ tên hoặc số điện thoại"></label>
         <label class="field wide pf"><span>Gắn vào chứng từ</span><select name="doc"></select></label>
         <label class="field wide nf"><span>${thu ? 'Người nộp / nguồn thu' : 'Người nhận / đơn vị'} (không bắt buộc)</span><input name="pname" value="${esc(e && !kindOf(catInit) ? e.partner_name : '')}"></label>
@@ -246,6 +246,7 @@
         const fillDocs = keepAmount => {
           const c = form.category.value, kind = kindOf(c), pid = +pidEl().value;
           const docs = pid ? docsOf(c, pid) : [];
+          $('#kh-chu', form).textContent = kind === 'customer' && pid ? D.chuKhach(S.customers.find(x => x.id === pid)) : '';
           form.doc.innerHTML = `<option value="">${refund(c) ? 'Không gắn (hoàn từ số dư)' : 'Không gắn (tự trừ vào đơn cũ nhất còn nợ)'}</option>` + docs.map(x => `<option value="${x.d.id}">${esc(x.d.code)} · ${fmtDate(x.d.order_date)} · ${refund(c) ? 'có thể hoàn' : 'còn'} ${money(x.left)}${cfgOf(c).counted.includes(x.d.status) ? '' : ' · ' + cfgOf(c).STATUS[x.d.status].label}</option>`).join('');
           if (docInit && docs.some(x => x.d.id === docInit)) form.doc.value = docInit;
           const bal = pid ? D.calc.balanceOf(kind, pid) : 0;

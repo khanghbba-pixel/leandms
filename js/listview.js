@@ -281,6 +281,9 @@
       nav.prepend(info); sp.insertBefore(nav, l);
       $$('button:not(.ph-info-btn)', nav).forEach(b => b.setAttribute('aria-selected', 'false'));
       info.onclick = () => { sp.classList.add('ph-info'); $$('button', nav).forEach(b => b.setAttribute('aria-selected', String(b === info))); D.tabIntoView?.(info); window.scrollTo({ top: 0 }); };
+      // GY_1226_1054: cảnh báo của đơn nằm dưới hàng tab, để tên đơn, nút và tab liền nhau thành một khối đứng yên
+      const canh = []; for (let e = sp.previousElementSibling; e && e.matches('.banner,.order-warnings,p.small'); e = e.previousElementSibling) canh.push(e);
+      canh.forEach(e => nav.after(e));
       nav.addEventListener('click', e => { const b = e.target.closest('button:not(.ph-info-btn)'); if (!b) return; sp.classList.remove('ph-info'); info.setAttribute('aria-selected', 'false'); b.setAttribute('aria-selected', 'true'); }, true);
     });
   };
@@ -404,6 +407,14 @@
       if (st.groups.length) chips.push(`<span class="facet f-group" data-rm="g"><i>≡</i>${st.groups.map(k => esc(groupByKey(k)?.label || k)).join(' › ')}<button type="button" aria-label="Bỏ">×</button></span>`);
       st.facets.forEach((fc, i) => chips.push(`<span class="facet" data-rm="s:${i}"><b>${esc(cfg.searchFields.find(x => x.key === fc.field)?.label || fc.field)}</b>${fc.values.map(esc).join(' <em>hoặc</em> ')}<button type="button" aria-label="Bỏ">×</button></span>`));
       $('.facets', host).innerHTML = chips.join('');
+      // GY_1226_1036: thẻ lọc co chữ cho vừa một hàng, nhỏ nhất 11px; vẫn không vừa thì mới xuống hàng
+      const oTim = $('.sfield', host);
+      if (oTim && window.matchMedia('(max-width:899px)').matches) requestAnimationFrame(() => {
+        oTim.classList.toggle('mot-hang', !!chips.length); oTim.style.removeProperty('--co');
+        if (!chips.length) return;
+        for (let c = 13; c >= 11 && oTim.scrollWidth > oTim.clientWidth + 1; c--) oTim.style.setProperty('--co', c + 'px');
+        if (oTim.scrollWidth > oTim.clientWidth + 1) oTim.classList.remove('mot-hang');
+      });
       $$('.facet button', host).forEach(b => { b.onclick = e => {
         e.stopPropagation();
         const k = b.parentElement.dataset.rm;

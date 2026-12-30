@@ -432,6 +432,8 @@
   D.coDonVi = () => D.Store?.mode === 'demo' || (D.S.locations || []).some(l => 'don_vi' in l);
   // Bản 1.1.82 (GY_1226_742, 743): xem theo công ty. Chưa chọn đơn vị thì tính vào Thành Khang (đơn, khách cũ đều của Thành Khang)
   D.dvOf = x => x?.don_vi || 'TK';
+  // GY_1226_1050, 1051, 1057: một dòng cho biết ai phụ trách khách và khách thuộc công ty nào
+  D.chuKhach = c => (c ? `Phụ trách: ${c.salesperson_id ? D.nameOf(c.salesperson_id) : 'chưa giao'}${D.coDonVi() ? ` · ${D.DON_VI[c.don_vi] ? 'CTY ' + c.don_vi : 'chưa chọn công ty'}` : ''}` : '');
   // Tệp phiếu giao đã ký: chỉ nhận đường dẫn trong kho tệp riêng (bản chạy thử dùng data:), bỏ mọi link ngoài
   D.tepKy = msgs => (msgs || []).flatMap(m => (Array.isArray(m.values?.files) ? m.values.files : []))
     .filter(f => f && typeof f.path === 'string' && (D.Store.mode === 'demo' ? /^data:(image\/(png|jpe?g|webp|gif)|application\/pdf)[;,]/ : /^[0-9a-f-]{36}\/[A-Za-z0-9._-]+$/).test(f.path))

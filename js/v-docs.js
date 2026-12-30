@@ -334,7 +334,7 @@
     const printAction = '<button type="button" class="btn" id="print">In</button>';
 
     v.innerHTML = `${D.subnav(subOf(cfg), cfg.route)}
-      <div class="bc">${thu && (isNew || o.status === 'moi') ? `<a href="#/${cfg.route}?status=moi">Báo giá</a>` : `<a href="#/${cfg.route}">${cfg.name}</a>`}<span>/</span><b>${isNew ? 'Mới' : esc(o.code)}</b>
+      <div class="bc">${thu && (isNew || o.status === 'moi') ? `<a href="#/${cfg.route}?status=moi">Báo giá</a>` : `<a href="#/${cfg.route}">${cfg.name}</a>`}<span>/</span><b>${isNew ? 'Mới' : esc(o.code)}</b><span class="bc-kh"></span>
         <span class="savebar" ${isNew ? '' : 'hidden'}><span class="sb-tot"><span class="small">Tổng tiền</span><b class="num"></b></span><button type="button" class="btn sm primary" id="save">${thu && (isNew || o.status === 'moi') ? 'Lưu nháp' : 'Lưu'}</button><button type="button" class="btn sm" id="discard">${isNew ? 'Huỷ bỏ' : 'Bỏ thay đổi'}</button><span class="small muted">${isNew ? 'Chưa lưu' : 'Có thay đổi chưa lưu'}</span></span></div>
       ${D.trialRealNote?.(isNew ? null : o, thu ? 'đơn bán' : 'đơn mua') || ''}
       ${!isNew ? `<div class="doc-top">
@@ -461,6 +461,7 @@
         const nm = f.partner_name.value.trim(), ph = f.phone?.value.trim() || '';
         pin.innerHTML = `<span class="small">${esc(cfg.partnerLabel)}</span><b>${esc(nm || 'Chưa chọn')}</b>${ph ? `<span class="small">${esc(ph)}</span>` : ''}`;
         pin.classList.toggle('empty', !nm);
+        const kh = $('.bc-kh', v); if (kh) kh.textContent = nm;
         const on = out && !(document.activeElement && row.contains(document.activeElement));
         pin.hidden = !on; document.body.classList.toggle('pin-on', on);
       };
@@ -608,7 +609,7 @@
       const chon = f.location_id ? Number(f.location_id.value) || null : pick || isNew ? kho?.id : o.location_id || kho?.id;
       el.innerHTML = !partnerId ? '<span class="muted">Chọn khách trước</span>'
         : !dv ? `<span class="muted">Khách chưa có đơn vị.</span>${c ? ` <a href="#/khach-hang/${c.id}">Mở hồ sơ khách</a>` : ''}`
-          : `<b>${esc(dv)}</b> <span class="${chon ? 'small' : 'dv-thieu'}">${chon ? `trừ ${esc(D.locFull(chon))}` : `chưa khai báo kho ${esc(dv)}, đang trừ kho mặc định`}</span>`;
+          : `<b>${esc(dv)}</b>${chon ? '' : ` <span class="dv-thieu">chưa khai báo kho</span>`}`;
     }
     if (f.location_id) f.location_id.addEventListener('change', () => showDonVi());
     showDonVi();
