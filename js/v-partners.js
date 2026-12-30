@@ -85,6 +85,7 @@
     const debtState = p => { const b = R(p).balance; return b > 0 ? (D.agingLate(R(p)) > 0 ? 'Nợ ' + D.agingLateTxt() : 'Còn nợ trong hạn') : b < 0 ? (pc.kind === 'customer' ? 'Dư' : 'Trả trước') : 'Hết nợ'; };
     const area = p => (p.address || '').split(',').map(x => x.trim()).filter(Boolean).slice(-2, -1)[0] || 'Chưa rõ';
     v.innerHTML = `<div class="page-head"><div><h1>${pc.title}</h1><p class="sub">${pc.kind === 'customer' ? 'Khách mới cũng tự được thêm khi tạo báo giá.' : 'NCC mới cũng tự được thêm khi tạo đơn mua.'}</p></div></div><div id="lv"${pc.kind === 'customer' ? ' class="sales-list"' : ''}></div>`;
+    let locKH = [];
     D.listView($('#lv', v), {
       key: pc.kind, title: pc.title,
       ...(pc.kind === 'customer' ? { quick: q => D.khGoiY(q) } : {}),
@@ -160,7 +161,7 @@
         { key: 'address', label: 'Địa chỉ', get: p => [p.address, p.ward, p.ship_address, p.bill_address].filter(Boolean) }, { key: 'tax', label: 'Mã số thuế', get: p => p.tax_code }, { key: 'note', label: 'Ghi chú', get: p => p.note }],
       // Bản 1.1.80 (GY_1226_779): bấm số khách ở Tổng quan thì mở đúng danh sách theo vòng đời
       init: st => { const m = location.hash.match(/[?&]vd=([a-z_]+)/); if (m && pc.kind === 'customer') { st.filters = ['vd:' + m[1]]; st.facets = []; } },
-      filters: [
+      filters: (locKH = [
         ...(pc.kind === 'customer' ? Object.entries(D.LIFE).map(([k, x]) => ({ key: 'vd:' + k, group: 'Vòng đời', label: x.label, fn: p => D.lifecycleOf(p) === k })) : []),
         { key: 'debt', group: 'Công nợ', label: pc.kind === 'customer' ? 'Còn nợ' : 'Mình còn nợ', fn: p => R(p).balance > 0 },
         { key: 'over', group: 'Công nợ', get label() { return 'Nợ ' + D.agingLateTxt(); }, fn: p => D.agingLate(R(p)) > 0 },
@@ -194,8 +195,10 @@
           ...D.dateFilters(p => String(p.created_at || '').slice(0, 10), 'Ngày tạo').map(f => ({ ...f, key: 'tao:' + f.key })),
           ...D.dateFilters(lastOf, 'Mua gần nhất').map(f => ({ ...f, key: 'mua:' + f.key }))] : []),
         ...(pc.kind === 'customer' ? Object.entries(D.LIFE).map(([k, x]) => ({ key: 'lf:' + k, group: 'Vòng đời', label: x.label, fn: p => D.lifecycleOf(p) === k }))
-          : Object.entries(D.SUP_LIFE).map(([k, x]) => ({ key: 'lf:' + k, group: 'Vòng đời', label: x.label, fn: p => D.supLifeOf(p) === k })))
-      ],
+          : Object.entries(D.SUP_LIFE).map(([k, x]) => ({ key: 'lf:' + k, group: 'Vòng đời', label: x.label, fn: p => D.supLifeOf(p) === k }))),
+        ...(pc.kind === 'customer' ? [{ key: 'mua60', group: 'Gần đây', label: 'Hơn 60 ngày chưa mua', fn: p => !!lastOf(p) && D.daysSince(lastOf(p)) > 60 },
+          ...(D.coDonVi() ? Object.keys(D.DON_VI).map(k => ({ key: 'dv:' + k, group: 'Công ty', label: k, fn: p => p.don_vi === k })) : [])] : [])
+      ]),
       ...(pc.kind === 'customer' ? {
         card: p => { const lf = D.LIFE[D.lifecycleOf(p)], s = D.custStats(p), meta = [tinhGon(p), p.cust_group, D.ownerName(p)].filter(Boolean).map(esc).join(' <b>·</b> '); return `<div class="ct-card"><span class="avatar ct-av" style="background:${lf.c}">${esc(D.initials(p.name))}</span><div class="ct-b"><b class="ct-n">${esc(p.name)}</b>${meta ? `<span class="small ct-meta">${meta}</span>` : ''}<span class="ct-tags">${D.pill(lf.label, lf.c)}${R(p).balance > 0 ? D.pill('Còn nợ ' + D.short(R(p).balance), 'var(--bad)') : ''}</span><span class="small ct-foot">${s.n ? `${num(s.n)} đơn · ${D.short(s.revenue)} · mua ${num(s.since)} ngày trước` : 'Chưa mua'}</span></div></div>`; },
         massEdit: [
@@ -226,7 +229,54 @@
         { key: 'debt', label: 'Tình trạng công nợ', get: debtState }, { key: 'area', label: 'Khu vực', get: area }, { key: 'by', label: 'Người tạo', get: p => D.nameOf(p.created_by) }],
       pivotRow: 'area', pivotMeasure: 'debit'
     });
-    if (pc.kind === 'customer') D.khDau?.(v);
+    if (pc.kind === 'customer') D.khDau?.(v, { loc: () => locKhach(locKH, p => ({ no: R(p).balance, mua: R(p).debit, don: docsOf(p).length })) });
+  }
+
+  // GY_1226_1037: bộ lọc khách một chạm; chọn tới đâu thấy số khách, công nợ, doanh số tới đó
+  function locKhach(ds, so) {
+    const st = D.filter('lv-customer', {}), chon = new Set(st.filters || []);
+    let sap = st.sort ? `${st.sort.key}:${st.sort.dir}` : '';
+    const co = k => ds.find(f => f.key === k);
+    const tinh = S.customers.reduce((m, c) => (c.province ? m.set(c.province, (m.get(c.province) || 0) + 1) : m), new Map());
+    const NHOM = [
+      ['Công ty', ds.filter(f => f.key.startsWith('dv:')).map(f => f.key)],
+      ['Công nợ', ['debt', 'over', 'cn:limit']],
+      ['Lần mua', ['recent', 'mua60', 'none']],
+      ['Tình trạng khách', ds.filter(f => f.key.startsWith('vd:')).map(f => f.key)],
+      ['Người phụ trách', D.isMgr() ? ds.filter(f => f.key.startsWith('own:')).map(f => f.key) : []],
+      ['Nhóm khách', ds.filter(f => f.key.startsWith('nk:')).map(f => f.key)],
+      ['Tỉnh', [...tinh].sort((a, b) => b[1] - a[1]).map(([t]) => 'tm:' + t).filter(co)]
+    ].map(([t, ks]) => [t, ks.filter(co)]).filter(x => x[1].length);
+    const SAP = [['', 'Tên A đến Z'], ['balance:desc', 'Nợ nhiều trước'], ['debit:desc', 'Mua nhiều trước'], ['last:desc', 'Mới mua trước'], ['last:asc', 'Lâu chưa mua trước']];
+    const nut = (k, t, on, loai) => `<button type="button" data-${loai}="${esc(k)}" aria-pressed="${on}">${esc(t)}</button>`;
+    const loc = () => {
+      const g = {};
+      chon.forEach(k => { const f = co(k); if (f) (g[f.group || k] ||= []).push(f); });
+      return Object.values(g).reduce((rows, fs) => rows.filter(r => fs.some(f => f.fn(r))), S.customers);
+    };
+    D.sheet({
+      title: 'Lọc khách', submit: 'Xem danh sách',
+      body: `<div class="lk-tong" aria-live="polite"></div>
+        ${NHOM.map(([t, ks]) => `<div class="lk-nhom"><span>${t}</span><div>${ks.map(k => nut(k, co(k).label, chon.has(k), 'lk')).join('')}</div></div>`).join('')}
+        <div class="lk-nhom"><span>Sắp xếp</span><div>${SAP.map(([k, t]) => nut(k, t, sap === k, 'ls')).join('')}</div></div>
+        <button type="button" class="linkbtn lk-xoa">Bỏ hết lựa chọn</button>`,
+      onOpen: f => {
+        const tong = () => {
+          const rs = loc(), c = rs.reduce((a, p) => { const x = so(p); a.no += Math.max(0, x.no); a.mua += x.mua; a.don += x.don; return a; }, { no: 0, mua: 0, don: 0 });
+          $('.lk-tong', f).innerHTML = [['Khách', num(rs.length)], ['Công nợ', D.short(c.no)], ['Doanh số', D.short(c.mua)], ['Đơn', num(c.don)]].map(([t, x]) => `<div><b class="num">${x}</b><span>${t}</span></div>`).join('');
+        };
+        $$('[data-lk]', f).forEach(b => { b.onclick = () => { const k = b.dataset.lk; chon.has(k) ? chon.delete(k) : chon.add(k); b.setAttribute('aria-pressed', String(chon.has(k))); tong(); }; });
+        $$('[data-ls]', f).forEach(b => { b.onclick = () => { sap = b.dataset.ls; $$('[data-ls]', f).forEach(x => x.setAttribute('aria-pressed', String(x === b))); }; });
+        $('.lk-xoa', f).onclick = () => { chon.clear(); sap = ''; $$('[data-lk]', f).forEach(x => x.setAttribute('aria-pressed', 'false')); $$('[data-ls]', f).forEach(x => x.setAttribute('aria-pressed', String(x.dataset.ls === ''))); tong(); };
+        tong();
+      },
+      onSubmit: async () => {
+        const [key, dir] = sap.split(':');
+        st.filters = [...chon]; st.sort = key ? { key, dir } : null; st.off = 0;
+        $('#modal').innerHTML = ''; D.route();
+        return true;
+      }
+    });
   }
 
   // Sổ công nợ 1 đối tác (như Sổ chi tiết công nợ của Odoo): chọn kỳ, đầu kỳ, tăng nợ, giảm nợ, cuối kỳ;

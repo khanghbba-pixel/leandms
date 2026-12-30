@@ -358,7 +358,7 @@
       if (D.nav) markNav(D.nav);
       markSub();
       D.trailApply?.(true);
-      nutQuayLai(v, (route.last || '').split(/[/?]/)[0]);
+      nutQuayLai(v);
       D.recPager?.();
       D.systray?.();
       document.dispatchEvent(new Event('leandms:view'));
@@ -372,7 +372,10 @@
 
   // GY_1226_1052: trang mở từ chỗ khác (không phải tab ở thanh dưới, không có đường dẫn trên đầu) có nút về trang xem trước đó
   const TRANG_PHU = ['viec-hom-nay', 'thu-no', 'ho-so-thieu', 'so-gia', 'goi-y-dat', 'ke-hoach-don-bay', 'ke-hoach-hanh-dong', 'giao-doanh-so', 'muc-tieu', 'tai-khoan', 'phan-quyen', 'thanh-vien', 'chuong-trinh', 'hoat-dong'];
-  function nutQuayLai(v, page) {
+  function nutQuayLai(v) {
+    const page = (route.last || '').split(/[/?]/)[0];
+    // trang tự vẽ lại (đổi bộ lọc, lưu xong) thì gắn nút lại
+    if (!v._quayLai) { v._quayLai = new MutationObserver(() => nutQuayLai(v)); v._quayLai.observe(v, { childList: true }); }
     if (route.truoc == null || !TRANG_PHU.includes(page) || v.querySelector('.bc, .nut-quaylai')) return;
     const dau = v.querySelector('.page-head h1, h1'); if (!dau) return;
     const b = document.createElement('button');
@@ -403,7 +406,7 @@
       await fn(v, parts.slice(1), params);
       if (D.nav) markNav(D.nav);
       D.trailApply?.(true);
-      nutQuayLai(v, (route.last || '').split(/[/?]/)[0]);
+      nutQuayLai(v);
       D.recPager?.();
       D.systray?.();
       document.dispatchEvent(new Event('leandms:view'));

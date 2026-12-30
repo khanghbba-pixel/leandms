@@ -110,7 +110,20 @@
     const mgr = D.isMgr(), loc = params?.get?.('loc');
     const cua = M.viec.filter(x => !mgr || cuaToi(x)), mo = cua.filter(conMo);
     const oSo = [['Đang mở', mo.length, 'mo', 'xanh'], ['Quá hạn', mo.filter(x => M.canhBao(x)[0] === 'qua').length, 'cb:qua', 'do'], ['Đến hạn gần', mo.filter(x => ['nay', 'gan'].includes(M.canhBao(x)[0])).length, 'cb:nay,cb:gan', 'cam'], ['Đã xong', cua.filter(x => x.trang_thai === 'xong').length, 'tt:xong', 'luc']];
-    v.innerHTML = `${muc('muc-tieu')}<div class="mt-o">${oSo.map(([t, n, k, c]) => `<button type="button" class="${c}" data-o="${k}"><b class="num">${num(n)}</b><span>${t}</span></button>`).join('')}</div><div id="lv" class="mt-lv"></div>`;
+    v.innerHTML = `${muc('muc-tieu')}<div class="mt-o">${oSo.map(([t, n, k, c]) => `<button type="button" class="${c}" data-o="${k}"><b class="num">${num(n)}</b><span>${t}</span></button>`).join('')}</div><form class="mt-nhanh" novalidate><div><input name="ten" maxlength="300" placeholder="Thêm việc nhanh, vd: Gọi chị Lan chốt đơn" autocomplete="off" aria-label="Tên việc mới"><button type="submit" class="btn primary">Thêm</button></div>
+      <div class="mt-khi" role="group" aria-label="Hạn">${[[0, 'Hôm nay'], [1, 'Mai'], [7, 'Tuần này'], ['', 'Không hạn']].map(([n, t]) => `<button type="button" data-khi="${n}" aria-pressed="${n === 0}">${t}</button>`).join('')}</div></form><div id="lv" class="mt-lv"></div>`;
+    // GY_1226_1038: gõ tên, chọn hạn, bấm Thêm là xong; chi tiết mở việc ra điền sau
+    const nhanh = $('.mt-nhanh', v); let khi = '0';
+    $$('[data-khi]', nhanh).forEach(b => { b.onclick = () => { khi = b.dataset.khi; $$('[data-khi]', nhanh).forEach(x => x.setAttribute('aria-pressed', String(x === b))); }; });
+    nhanh.onsubmit = async e => {
+      e.preventDefault();
+      const ten = nhanh.ten.value.trim(); if (!ten) return nhanh.ten.focus();
+      const han = khi === '' ? null : khi === '7' ? ngay((7 - new Date().getDay()) % 7) : ngay(Number(khi));
+      const nut = $('button[type=submit]', nhanh); nut.disabled = true;
+      const ok = await D.attempt(() => luu(null, { noi_dung: ten, deadline: han, trang_thai: 'chua' }), 'Đã thêm việc');
+      nut.disabled = false;
+      if (ok) danhSach(v, params);
+    };
     // Mở từ Tổng quan (?loc=) thì đổi bộ lọc phải bỏ tham số đó đi, không thì màn vẽ lại lọc như cũ
     const locTheo = filters => { const st = D.filter('lv-muc-tieu', {}); st.filters = filters; st.facets = []; st.off = 0; if (params?.get?.('loc')) D.go('muc-tieu'); else D.route(); };
     $$('[data-o]', v).forEach(b => { b.onclick = () => locTheo([...b.dataset.o.split(','), ...(mgr ? ['toi'] : [])]); });
@@ -124,9 +137,13 @@
         const td = M.tienDo(x), c = M.canhBao(x), b = buocCo(x);
         const dvTag = x.don_vi ? `<span class="mt-ic" title="Thuộc đơn vị: ${esc(x.don_vi)}">🏢 ${esc(x.don_vi)}</span>` : '';
         const dmTag = x.phoi_hop || x.dau_moi ? `<span class="mt-ic" title="Phối hợp: ${esc([x.phoi_hop, x.dau_moi].filter(Boolean).join(' · '))}">🤝 ${esc(x.phoi_hop || x.dau_moi)}</span>` : '';
-        return `<div class="mt-the" style="--c:${UT[x.uu_tien]?.[2] || 'var(--gray)'}"><div class="mt-the-d"><span>${esc(x.ma)} · ${esc(D.nameOf(x.user_id))} ${dvTag} ${dmTag}</span>${utP(x)}</div>
-          <b>${esc(x.noi_dung)}</b><div class="mt-the-t">${thanh(td)}<em class="num">${td == null ? 'Chưa có bước' : `${b.filter(i => i.tt === 'xong').length}/${b.length} bước`}</em></div>
-          <div class="mt-the-c"><span class="han" style="--h:${c[2]}">${x.deadline ? `Hạn ${x.deadline.slice(0, 4) === D.today().slice(0, 4) ? fmtDate(x.deadline).slice(0, 5) : fmtDate(x.deadline)} · ${esc(c[1])}` : c[0] === 'thieu' ? 'Chưa có hạn' : 'Chưa có hạn · ' + esc(c[1])}</span><span class="tt">${esc(TT[x.trang_thai][0])}</span>${cuaToi(x) ? `<button type="button" class="mt-upd-btn" data-mt-upd="${x.id}">Update</button>` : ''}</div></div>`;
+        const xong = x.trang_thai === 'xong';
+        return `<div class="mt-the mt-the2${xong ? ' xong' : ''}" style="--c:${UT[x.uu_tien]?.[2] || 'var(--gray)'}">
+          ${cuaToi(x) ? `<button type="button" class="mt-xong" data-mt-xong="${x.id}" aria-pressed="${xong}" aria-label="${xong ? 'Mở lại việc' : 'Đánh dấu xong'}">✓</button>` : '<span class="mt-xong mt-khac"></span>'}
+          <div class="mt-than"><b>${esc(x.noi_dung)}</b>
+          ${b.length ? `<div class="mt-the-t">${thanh(td)}<em class="num">${b.filter(i => i.tt === 'xong').length}/${b.length} bước</em></div>` : ''}
+          <div class="mt-the-c"><span class="han" style="--h:${c[2]}">${x.deadline ? `Hạn ${x.deadline.slice(0, 4) === D.today().slice(0, 4) ? fmtDate(x.deadline).slice(0, 5) : fmtDate(x.deadline)} · ${esc(c[1])}` : 'Chưa có hạn'}</span>${utP(x)}<span class="tt">${esc(TT[x.trang_thai][0])}</span></div>
+          <div class="mt-the-d"><span>${esc(x.ma)} · ${esc(D.nameOf(x.user_id))} ${dvTag} ${dmTag}</span>${cuaToi(x) ? `<button type="button" class="mt-upd-btn" data-mt-upd="${x.id}">Update</button>` : ''}</div></div></div>`;
       },
       phoneAmount: x => `<small class="ml-al">Tiến độ</small><b class="num">${M.tienDo(x) == null ? '-' : pt(M.tienDo(x))}</b>`,
       phoneMeta: x => [x.ma, x.deadline ? 'Hạn ' + fmtDate(x.deadline) : 'Chưa có hạn', ...(cuaToi(x) ? [] : [D.nameOf(x.user_id)])].map(esc),
@@ -154,7 +171,17 @@
     });
     dauDs(v, mgr, locTheo);
     // GY_1226_887, 928: bấm nút Update trên thẻ việc để cập nhật nhanh tiến độ / kết quả lần 2, 3...
-    v.addEventListener('click', e => {
+    // danh sách vẽ lại nhiều lần trên cùng một khung: chỉ gắn một lần nghe bấm
+    if (v._mtBam) v.removeEventListener('click', v._mtBam);
+    v.addEventListener('click', v._mtBam = async e => {
+      const tick = e.target.closest('[data-mt-xong]');
+      if (tick) {
+        e.preventDefault(); e.stopPropagation();
+        const viec = M.viec.find(i => i.id === Number(tick.dataset.mtXong)); if (!viec) return;
+        const xong = viec.trang_thai !== 'xong';
+        if (await D.attempt(() => luu(viec.id, { trang_thai: xong ? 'xong' : 'dang' }), xong ? 'Đã xong ' + viec.ma : 'Đã mở lại ' + viec.ma)) danhSach(v, params);
+        return;
+      }
       const btn = e.target.closest('[data-mt-upd]'); if (!btn) return;
       e.preventDefault(); e.stopPropagation();
       const x = M.viec.find(i => i.id === Number(btn.dataset.mtUpd)); if (!x) return;

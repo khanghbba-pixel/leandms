@@ -1329,7 +1329,12 @@
       async donBaySave(r) {
         need(isMgr()); const list = (db.ke_hoach_don_bay ||= []);
         const cur = list.find(x => x.ky === r.ky && x.tu_ngay === r.tu_ngay && x.don_vi === (r.don_vi || ''));
-        if (cur) Object.assign(cur, { muc_tieu: r.muc_tieu }, r.viec ? { viec: r.viec } : {}); else list.push({ ky: r.ky, tu_ngay: r.tu_ngay, don_vi: r.don_vi || '', muc_tieu: r.muc_tieu, viec: r.viec || {} });
+        const gio = new Date().toISOString(), ai = me()?.id;
+        // Như SQL 48: mỗi lần đổi số hoặc việc thì giữ lại bản trước, tối đa 20 lần
+        if (cur) {
+          if (JSON.stringify([cur.muc_tieu, cur.viec]) !== JSON.stringify([r.muc_tieu, r.viec || cur.viec])) cur.lich_su = [...(cur.lich_su || []), { luc: cur.updated_at, boi: cur.updated_by, muc_tieu: cur.muc_tieu, viec: cur.viec }].slice(-20);
+          Object.assign(cur, { muc_tieu: r.muc_tieu, updated_at: gio, updated_by: ai }, r.viec ? { viec: r.viec } : {});
+        } else list.push({ ky: r.ky, tu_ngay: r.tu_ngay, don_vi: r.don_vi || '', muc_tieu: r.muc_tieu, viec: r.viec || {}, lich_su: [], updated_at: gio, updated_by: ai });
         save(); return delay(true);
       },
       async phieuKy(ids) { return clone((db.messages || []).filter(m => m.model === 'order' && ids.includes(m.res_id) && m.values?.phieu_ky)); },

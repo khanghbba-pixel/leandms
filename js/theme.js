@@ -3,6 +3,8 @@
   // Bản 8.0: luôn dùng giao diện sáng (Khang chốt 05/12/2026), bỏ chế độ tối và lựa chọn cũ đã lưu
   document.documentElement.dataset.theme = 'light';
   try { localStorage.removeItem('dolthai-theme'); } catch (e) {}
+  // GY_1226_1029: phối màu "Dịu mắt" chọn ở Tài khoản, nhớ riêng từng máy; mặc định giữ màu hiện tại
+  try { if (localStorage.getItem('leandms-mau') === 'diu') document.documentElement.dataset.mau = 'diu'; } catch (e) {}
   if (window.top !== window.self) {
     var same = false;
     try { same = window.top.location.origin === window.location.origin; } catch (e) { same = false; }

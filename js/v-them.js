@@ -75,7 +75,7 @@
     const sbox = $('.sbox', top);
     if (sbox) {
       const loc = document.createElement('button'); loc.type = 'button'; loc.className = 'kh-only kh-nut'; loc.setAttribute('aria-label', 'Lọc'); loc.innerHTML = ic('loc');
-      loc.onclick = e => { e.stopPropagation(); $('.sdrop', top)?.click(); };
+      loc.onclick = e => { e.stopPropagation(); if (o.loc) o.loc(); else $('.sdrop', top)?.click(); };
       const sap = document.createElement('button'); sap.type = 'button'; sap.className = 'kh-only kh-nut'; sap.setAttribute('aria-label', 'Sắp xếp'); sap.innerHTML = ic('sap');
       sap.onclick = () => {
         const cur = st.sort ? `${st.sort.key}:${st.sort.dir}` : '';
@@ -114,7 +114,8 @@
     r.onerror = () => D.toast('Máy chưa cho nghe giọng nói. Gõ giúp em nhé.', 'bad');
     try { r.start(); D.toast('Đang nghe, anh nói đi ạ'); } catch (e) { D.toast('Máy không nghe được giọng nói', 'bad'); }
   };
-  D.khDau = v => D.lvDau(v, {
+  D.khDau = (v, them) => D.lvDau(v, {
+    ...them,
     key: 'customer', ten: 'khách', tieuDe: 'Khách hàng', xem: XEM, sap: SAP, map: true,
     muc: [['#/khach-hang/moi', 'Thêm khách mới'], ['#/khach-hang/giai-doan', 'Khách theo giai đoạn'], ['#/khach-hang/vong-doi', 'Vòng đời mua hàng']]
   });
@@ -273,9 +274,22 @@
     // GY_1226_1047: tổng tính lại trên cả 6 kỳ, không cộng dồn, để một khách mua nhiều kỳ chỉ đếm một lần
     const tong6 = D.donBay(khung(st.ky, st.lech - 5).a, k.b, st.dv, nguoi);
     const tenDv = (D.DV_XEM.find(([x]) => x === st.dv) || [])[1] || 'Tất cả';
+    // GY_1226_1043: kỳ đã lập thì hiện thẻ khoá, sửa phải bấm Điều chỉnh và có lịch sử; kỳ chưa lập thì gợi ý theo kỳ trước
+    const daLap = !!(mgr && row && cuaNv(row.muc_tieu, st.nv) && Object.values(chiSo(cuaNv(row.muc_tieu, st.nv))).some(Boolean));
+    const truoc = (() => { const q = khung(st.ky, st.lech - 1); return { ten: q.ten, ...D.donBay(q.a, q.b, st.dv, nguoi) }; })();
+    const goi = truoc.tn ? { tn: Math.ceil(truoc.tn * 1.1), tl: Math.round(truoc.tl), gt: Math.round(truoc.gt / 1000) * 1000, ts: Math.round(truoc.ts * 10) / 10, tln: truoc.tln > 0 ? Math.round(truoc.tln) : 0 } : null;
+    const khoaSvg = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3m-11 0h12v9H6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+    const theKh = () => {
+      if (!mgr || luu === null) return '';
+      if (daLap) return `<section class="card db-kh co"><p>${khoaSvg}<span><b>Đã lập kế hoạch ${esc(k.ten)}</b>${row.updated_at ? `<small>Cập nhật ${D.fmtDT(row.updated_at)}${row.updated_by ? ' · ' + esc(D.nameOf(row.updated_by)) : ''}</small>` : ''}</span></p>
+        <div><button type="button" class="btn sm tint" data-sua>Điều chỉnh</button>${Array.isArray(row.lich_su) ? `<button type="button" class="btn sm" data-ls>Lịch sử (${row.lich_su.length})</button>` : ''}</div></section>`;
+      return `<section class="card db-kh chua"><p><span><b>Chưa lập kế hoạch ${esc(k.ten)}</b><small>${goi ? `Gợi ý từ ${esc(truoc.ten)}: ${num(goi.tn)} khách tiềm năng, chuyển đổi ${goi.tl}%, đơn ${D.short(goi.gt)}, mua ${le(goi.ts)} lần` : 'Kỳ trước chưa có số để gợi ý, anh nhập tay'}</small></span></p>
+        <div>${goi ? '<button type="button" class="btn sm primary" data-goi>Lập theo gợi ý</button>' : ''}<button type="button" class="btn sm" data-sua>Tự nhập</button></div></section>`;
+    };
     v.innerHTML = `<div class="dinh-dau"><div class="page-head db-dau"><div><h1>Kế hoạch hành động</h1>${mgr ? '' : '<p class="sub">Tính trên khách và đơn của bạn.</p>'}</div>
-        <div class="acts">${mgr ? '<button type="button" class="btn primary" data-mt>Lập kế hoạch</button>' : ''}<button type="button" class="btn" data-xuat>Xuất Excel</button></div></div>
+        <div class="acts">${mgr ? `<button type="button" class="btn primary" data-mt>${daLap ? 'Điều chỉnh' : 'Lập kế hoạch'}</button>` : ''}<button type="button" class="btn" data-xuat>Xuất Excel</button></div></div>
       <button type="button" class="db-loc" data-loc aria-label="Chọn kỳ và công ty"><span><b>${k.ten}</b><small>${esc(st.dv ? 'Công ty ' + tenDv : 'Cả hai công ty')}${mgr ? esc(' · ' + (st.nv ? D.nameOf(st.nv) : 'Cả đội')) : ''}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7.500V18l-4 2v-7.500z"/></svg></button></div>
+      ${theKh()}
       ${THE.map(the).join('')}
       <details class="card db-gt"><summary>Cách tính</summary>${O.filter(x => lai || !x.lai).map(x => `<p><b>${x.t}</b> ${x.gt}</p>`).join('')}
         <p><b>Doanh số trước VAT 10%</b> Đơn có ghi tiền VAT thì trừ đúng số đó, đơn không ghi thì lấy doanh thu chia 1,1</p><p><b>Lợi nhuận trước chi phí</b> Doanh số trước VAT trừ giá vốn</p><p><b>Chi phí hoạt động</b> Các phiếu chi thuộc nhóm chi phí trong kỳ</p></details>
@@ -293,13 +307,13 @@
     });
     $('[data-xuat]', v).onclick = () => D.writeBook(`ke-hoach-hanh-dong-${st.ky}-${D.today()}${st.nv ? '-' + D.nameOf(st.nv) : ''}`, [['Ke hoach', kyTruoc.map(r => Object.fromEntries([['Kỳ', r.ten], ...cot.map(x => [x.t, Math.round(r[x.k] * 10) / 10])]))]]);
     const nut = $('[data-mt]', v);
-    if (nut) nut.onclick = () => {
+    const moKh = dungGoi => {
       if (luu === null) return D.toast('Máy chủ chưa cập nhật (SQL 42), chưa lưu được mục tiêu', 'bad');
       const NHOM = [['kh', 'Khách giao dịch', ['tn', 'tl']], ['dt', 'Doanh thu', ['gt', 'ts']], ['ln', 'Lợi nhuận', ['tln']]];
       const o = key => O.find(x => x.k === key);
       const oNhap = key => (o(key).lai && !lai ? '' : `<label class="field"><span>${o(key).t}${key === 'tl' || key === 'tln' ? ' (%)' : key === 'gt' ? ' (đ)' : ''}</span><input name="${key}" ${key === 'gt' ? 'class="money"' : ''} inputmode="decimal"></label>`);
       D.sheet({
-        title: 'Lập kế hoạch', sub: 'Chọn kỳ, nhập đòn bẩy, app tự nhân ra 3 chỉ số.', submit: 'Lưu kế hoạch',
+        title: daLap ? 'Điều chỉnh kế hoạch' : 'Lập kế hoạch', sub: daLap ? 'Sửa xong bấm Lưu, bản cũ được giữ trong Lịch sử.' : 'Chọn kỳ, nhập đòn bẩy, app tự nhân ra 3 chỉ số.', submit: 'Lưu kế hoạch',
         body: `<div class="form-grid">${chon('ky', 'Kế hoạch theo', Object.entries(KY), st.ky)}${chon('lech', 'Thời gian', cacKy(st.ky, -3, 3), st.lech)}${chon('dv', 'Công ty', dvXem, st.dv)}${oNv()}</div>
           ${NHOM.map(([nv, ten, ks], i) => `<fieldset class="db-nhom" style="--m:${THE[i].mau}"><legend>${ten}</legend><div class="form-grid">${ks.map(oNhap).join('')}
             ${coViec ? `<label class="field wide"><span>Việc sẽ làm</span><textarea name="viec_${nv}" rows="3" maxlength="1000" placeholder="${esc(THE[i].cl.slice(0, 2).join('. '))}"></textarea></label>` : ''}</div></fieldset>`).join('')}
@@ -324,6 +338,9 @@
           f.ky.addEventListener('change', () => { f.lech.innerHTML = cacKy(f.ky.value, -3, 3).map(([x, t]) => `<option value="${x}" ${x === 0 ? 'selected' : ''}>${t}</option>`).join(''); nap(); });
           f.lech.addEventListener('change', nap); f.dv.addEventListener('change', nap); f.nv?.addEventListener('change', nap);
           f.addEventListener('input', xem); D.moneyBlur(f); nap();
+          // ô chưa có số thì gợi ý mờ theo kỳ trước; bấm "Lập theo gợi ý" thì điền sẵn
+          if (goi) O.filter(x => x.bay && f[x.k]).forEach(x => { if (!f[x.k].value) { const t = x.k === 'gt' ? D.fmtMoneyInput(goi.gt) : String(goi[x.k] || '').replace('.', ','); if (dungGoi) f[x.k].value = t; else if (t) f[x.k].placeholder = 'gợi ý ' + t; } });
+          xem();
           f._doc = doc;
         },
         onSubmit: async f => {
@@ -341,6 +358,20 @@
         }
       });
     };
+    if (nut) nut.onclick = () => moKh(false);
+    $('[data-sua]', v)?.addEventListener('click', () => moKh(false));
+    $('[data-goi]', v)?.addEventListener('click', () => moKh(true));
+    $('[data-ls]', v)?.addEventListener('click', () => {
+      const so = m => O.filter(x => x.bay).map(x => [x, chiSo(cuaNv(m, st.nv))[x.k]]);
+      const ban = [...(row.lich_su || []), { luc: row.updated_at, boi: row.updated_by, muc_tieu: row.muc_tieu, viec: row.viec }];
+      const dong = ban.map((b, i) => {
+        const cu = i ? so(ban[i - 1].muc_tieu) : null;
+        const doi = so(b.muc_tieu).map(([x, gt], j) => (!cu ? `${x.t}: ${x.f(gt)}` : cu[j][1] !== gt ? `${x.t}: ${x.f(cu[j][1])} thành ${x.f(gt)}` : '')).filter(Boolean);
+        const viecDoi = i && JSON.stringify(cuaNv(ban[i - 1].viec, st.nv)) !== JSON.stringify(cuaNv(b.viec, st.nv));
+        return `<div class="db-ls"><b>${b.luc ? D.fmtDT(b.luc) : 'Bản đầu'}${b.boi ? ' · ' + esc(D.nameOf(b.boi)) : ''}</b><span>${i ? '' : 'Lập lần đầu. '}${esc([...doi, ...(viecDoi ? ['Sửa việc sẽ làm'] : [])].join('; ') || 'Không đổi số của phần đang xem')}</span></div>`;
+      }).reverse().join('');
+      D.sheet({ title: 'Lịch sử kế hoạch', sub: esc(k.ten), body: dong });
+    });
   }
 
   D.routes['dieu-phoi'] = v => dieuPhoi(v);

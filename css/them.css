@@ -589,3 +589,76 @@ body,h1,h2,h3,.kpi .v,button,input,select,textarea{font-family:var(--font)}
 .m2o-xl .m2o-lv .cp>.cp-l{order:2;flex:none;margin-left:auto}
 .m2o-xl .m2o-lv :is(.vsw,.cp-gear-w){display:none!important}
 .m2o-xl>h2{font-size:16px}
+
+/* 1.1.100 (GY_1226_1029..1049) */
+/* 1037: bộ lọc khách một chạm */
+.lk-tong{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:4px 0 8px;background:var(--surface)}
+.lk-tong>div{display:flex;flex-direction:column;align-items:center;padding:7px 2px;border-radius:12px;background:color-mix(in srgb,var(--accent) 9%,var(--surface))}
+.lk-tong b{font-size:16px;white-space:nowrap}.lk-tong span{font-size:11.5px;color:var(--muted)}
+.lk-nhom{margin:10px 0 0}
+.lk-nhom>span{display:block;margin-bottom:5px;font-size:12.5px;color:var(--muted)}
+.lk-nhom>div{display:flex;flex-wrap:wrap;gap:6px}
+.lk-nhom button{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:400 13.5px/1.2 var(--font);cursor:pointer}
+.lk-nhom button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:var(--accent);font-weight:600}
+.lk-xoa{margin-top:12px}
+/* 1049 */
+.dx-xong{margin-top:12px}.dx-xong h2{margin:0;padding:12px 0 4px;font-size:14px;color:var(--muted)}
+/* 1043: thẻ kế hoạch đã lập / chưa lập */
+.db-kh{margin-bottom:10px;padding:12px 14px}
+.db-kh p{display:flex;gap:8px;margin:0 0 8px;align-items:flex-start}
+.db-kh p>svg{flex:none;color:var(--good);margin-top:1px}
+.db-kh p>span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.db-kh small{font-size:12.5px;color:var(--muted)}
+.db-kh>div{display:flex;gap:8px;flex-wrap:wrap}
+.db-kh.co{border-left:4px solid var(--good)}.db-kh.chua{border-left:4px solid var(--orange)}
+.db-ls{display:flex;flex-direction:column;gap:2px;padding:10px 0;border-top:.5px solid var(--line);font-size:14px}
+.db-ls b{font-size:12.5px;color:var(--muted);font-weight:500}
+/* 1034, 1041: kế hoạch doanh thu thuần */
+.khd-tong{margin-bottom:10px;padding:14px}
+.khd-so{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.khd-so>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.khd-so>div+div{text-align:right}
+.khd-so span{font-size:12.5px;color:var(--muted)}
+.khd-so b{font-size:19px;overflow-wrap:anywhere}
+.khd-thanh{position:relative;height:10px;margin:10px 0 6px;border-radius:5px;background:var(--fill)}
+.khd-thanh i{display:block;height:100%;border-radius:5px;background:var(--accent)}
+.khd-thanh i.ok{background:var(--good)}.khd-thanh i.bad{background:var(--bad)}
+.khd-thanh em{position:absolute;top:-3px;width:2px;height:16px;background:var(--ink);opacity:.55}
+.khd-nhip{margin:6px 0 0;font-size:13.5px}
+.khd-nhip.ok{color:var(--good)}.khd-nhip.bad{color:var(--bad)}
+.khd-nut{display:flex;gap:8px;margin-top:8px}
+.khd-nhom{margin-top:10px}
+.khd-nhom>div{display:grid;grid-template-columns:44px minmax(0,1fr) auto 70px;align-items:center;gap:8px;padding:5px 0;border-top:.5px solid var(--line);font-size:13.5px}
+.khd-nhom small{font-size:11.5px;color:var(--muted);text-align:right}
+.khd-vach{height:6px;border-radius:3px;background:var(--fill);overflow:hidden}
+.khd-vach i{display:block;height:100%;background:var(--accent)}
+#view .khd-muc{display:flex;margin:0 0 8px}
+#view .khd-muc button{flex:1;min-height:40px}
+.khd-mot>.khd-card{margin-bottom:10px}
+.khd-ds>summary{cursor:pointer;font-weight:600;font-size:14.5px;padding:2px 0}
+/* 1040: giao nhanh cả đội */
+.gn-ds{margin-top:8px}
+.gn-hang{display:grid;grid-template-columns:minmax(0,1fr) 124px auto;gap:8px;align-items:center;padding:9px 0;border-top:.5px solid var(--line)}
+.gn-hang>span{display:flex;flex-direction:column;min-width:0}
+.gn-hang b{font-size:14.5px;font-weight:500;overflow-wrap:anywhere}
+.gn-hang small{font-size:12px;color:var(--muted)}
+.gn-hang input{width:100%;min-height:42px;font-size:16px;text-align:right}
+.gn-tong{margin:10px 0 0;font-weight:600;text-align:right}
+/* 1029: phối màu Dịu mắt (chọn ở Tài khoản) */
+:root[data-mau="diu"]{
+  --bg:#f3f4f0;--surface:#fefefd;--surface-2:#f3f4f0;--ink:#1f2b2d;--muted:rgba(31,43,45,.64);--tertiary:rgba(31,43,45,.34);
+  --line:rgba(31,60,60,.12);--fill:rgba(60,100,95,.09);--fill-2:rgba(60,100,95,.16);
+  --accent:#0f766e;--accent-soft:rgba(15,118,110,.11);
+  --good:#2f7d4a;--warn:#b45309;--bad:#be3d37;--indigo:#5a63a8;--orange:#d9822b;--s-ht:#3f9e63;
+  --series-1:#0f766e;--series-2:#d9822b;--series-3:#5a63a8;--series-4:#c9a227;
+}
+:root[data-mau="diu"] .mtiles-w .mtiles .mt-c0{background:#4f7d8c}
+:root[data-mau="diu"] .mtiles-w .mtiles .mt-c1{background:#0f766e}
+:root[data-mau="diu"] .mtiles-w .mtiles .mt-c2{background:#6a8f5f}
+:root[data-mau="diu"] .mtiles-w .mtiles .mt-c3{background:#b9794a}
+:root[data-mau="diu"] #view>*{animation:mau-hien .22s ease-out}
+@keyframes mau-hien{from{opacity:.35}to{opacity:1}}
+:root[data-mau="diu"] :is(.btn,.qa,.qs-item,.app,.ml-row){transition:background-color .18s ease,opacity .12s ease,transform .12s ease}
+:root[data-mau="diu"] :is(.btn,.qa,.app):active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){:root[data-mau="diu"] #view>*{animation:none}:root[data-mau="diu"] :is(.btn,.qa,.app):active{transform:none}}
+.chon-mau{display:flex}.chon-mau button{flex:1;min-height:40px}

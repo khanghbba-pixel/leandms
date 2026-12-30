@@ -203,6 +203,8 @@
             <dt>Tự đăng xuất</dt><dd>${Number(S.settings?.idle_logout_minutes ?? 30) ? `Sau ${D.num(Number(S.settings?.idle_logout_minutes ?? 30))} phút không dùng` : 'Không'}</dd></dl>
           <div class="actbar" style="margin-top:14px"><button class="btn" id="pw">Đổi mật khẩu</button><button class="btn" id="others">Đăng xuất khỏi máy khác</button>${window.DMS_CONFIG?.telegramBot ? '<a class="btn" href="telegram.html">Liên kết Telegram</a>' : ''}</div>
           <p class="small" style="margin:10px 0 0">Nghi lộ mật khẩu: đổi mật khẩu rồi bấm "Đăng xuất khỏi máy khác".</p></div>
+        <div class="card"><h2>Màu sắc</h2><p class="small muted">Chọn kiểu dễ nhìn hơn cho riêng máy này. Muốn đổi lại lúc nào cũng được.</p>
+          <div class="seg chon-mau" role="group" aria-label="Phối màu">${[['', 'Hiện tại'], ['diu', 'Dịu mắt']].map(([k, t]) => `<button type="button" data-mau-k="${k}" aria-pressed="${(document.documentElement.dataset.mau || '') === k}">${t}</button>`).join('')}</div></div>
         <div class="card"><h2>Cài app lên máy</h2>
           <p class="muted" style="margin-top:0">${D.installState().standalone ? 'Bạn đang dùng LeanDMS dạng app đã cài.' : 'Cài LeanDMS như một ứng dụng: có biểu tượng trên màn hình chính, mở toàn màn hình, mở nhanh hơn. Dữ liệu vẫn lấy trực tiếp từ máy chủ, không lưu dữ liệu khách trên máy.'}</p>
           ${D.installState().standalone ? '' : '<div class="actbar"><button class="btn tint" id="install">Cài ứng dụng</button></div>'}</div>
@@ -213,6 +215,12 @@
           ${demo ? `<div class="actbar" style="margin-top:14px"><button class="btn" id="switch">Đổi vai trò chạy thử</button><button class="btn danger" id="reset">Tạo lại dữ liệu mẫu</button></div>` : ''}</div>
         <div class="card" id="acc-sess"><h2>Thiết bị đang đăng nhập</h2><p class="small muted">Đang tải danh sách thiết bị...</p></div>
       </div>`;
+    $$('[data-mau-k]', v).forEach(b => { b.onclick = () => {
+      const m = b.dataset.mauK;
+      if (m) document.documentElement.dataset.mau = m; else delete document.documentElement.dataset.mau;
+      try { m ? localStorage.setItem('leandms-mau', m) : localStorage.removeItem('leandms-mau'); } catch (_) { /* máy chặn lưu thì chỉ đổi lần này */ }
+      $$('[data-mau-k]', v).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    }; });
     const curDid = D.deviceInfo?.().device_id;
     D.Store.listSessions?.(S.me.id).then(ls => {
       const box = $('#acc-sess', v); if (!box || !box.isConnected) return;

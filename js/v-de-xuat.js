@@ -128,18 +128,38 @@
   };
   let viTri = null;
   const km = (a, b) => { const r = Math.PI / 180, x = (b.lng - a.lng) * r * Math.cos((a.lat + b.lat) * r / 2), y = (b.lat - a.lat) * r; return Math.sqrt(x * x + y * y) * 6371; };
+  // GY_1226_1049: chọn kết quả, ghi chú, hẹn việc tiếp theo; tất cả nằm trong hồ sơ khách (Trao đổi, Hoạt động)
+  const KQ_LH = ['Sẽ đặt hàng', 'Cần báo giá', 'Hẹn lại', 'Chưa cần', 'Không nghe máy'];
+  const VIEC_TIEP = [['', 'Không hẹn'], ['call', 'Gọi lại'], ['zalo', 'Gửi Zalo'], ['visit', 'Đi thăm'], ['todo', 'Gửi báo giá']];
   function ghiLienHe(c, sau) {
+    let kqChon = '', viec = '';
+    const nut = (ds, loai) => ds.map(([k, t]) => `<button type="button" data-${loai}="${esc(k)}" aria-pressed="${k === ''}">${esc(t)}</button>`).join('');
     D.sheet({
       title: 'Đã liên hệ', sub: esc(c.name), submit: 'Lưu',
-      body: `<div class="form-grid"><label class="field wide"><span>Khách nói gì (một câu)</span><textarea name="kq" rows="3" maxlength="500" placeholder="Vd: hẹn lấy thêm 5 máy khoan tuần sau"></textarea></label>
-        <label class="field wide"><span>Gọi lại ngày (không bắt buộc)</span><input name="ngay" type="date" min="${D.today()}"></label></div>`,
+      body: `<div class="lk-nhom"><span>Kết quả</span><div>${KQ_LH.map(t => `<button type="button" data-kq="${t}" aria-pressed="false">${t}</button>`).join('')}</div></div>
+        <label class="field" style="margin-top:10px"><span>Khách nói gì</span><textarea name="kq" rows="3" maxlength="500" placeholder="Vd: hẹn lấy thêm 5 máy khoan tuần sau"></textarea></label>
+        <div class="lk-nhom"><span>Việc làm tiếp</span><div>${nut(VIEC_TIEP, 'vt')}</div></div>
+        <div class="lk-hen" hidden><div class="lk-nhom"><span>Khi nào</span><div>${[[1, 'Mai'], [3, '3 ngày'], [7, '1 tuần'], [30, '1 tháng']].map(([n, t]) => `<button type="button" data-ng="${n}" aria-pressed="false">${t}</button>`).join('')}</div></div>
+        <label class="field" style="margin-top:8px"><span>Ngày hẹn</span><input name="ngay" type="date" min="${D.today()}"></label></div>`,
+      onOpen: f => {
+        const bat = (ds, b) => ds.forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+        const hen = () => { $('.lk-hen', f).hidden = !viec; if (viec && !f.ngay.value) $('[data-ng="3"]', f).click(); };
+        $$('[data-kq]', f).forEach(b => { b.onclick = () => { kqChon = kqChon === b.dataset.kq ? '' : b.dataset.kq; bat($$('[data-kq]', f), kqChon ? b : null); if (!viec && kqChon === 'Cần báo giá') $('[data-vt="todo"]', f).click(); if (!viec && (kqChon === 'Hẹn lại' || kqChon === 'Không nghe máy')) $('[data-vt="call"]', f).click(); }; });
+        $$('[data-vt]', f).forEach(b => { b.onclick = () => { viec = b.dataset.vt; bat($$('[data-vt]', f), b); hen(); }; });
+        $$('[data-ng]', f).forEach(b => { b.onclick = () => { f.ngay.value = congNgay(D.today(), Number(b.dataset.ng)); bat($$('[data-ng]', f), b); }; });
+        f.ngay.addEventListener('input', () => bat($$('[data-ng]', f), null));
+      },
       onSubmit: async f => {
-        const kq = f.kq.value.trim();
+        const ghi = f.kq.value.trim();
+        if (!kqChon && !ghi) { D.toast('Chọn kết quả hoặc ghi khách nói gì', 'bad'); return false; }
+        const ten = VIEC_TIEP.find(x => x[0] === viec)?.[1] || '';
+        const ngay = viec ? f.ngay.value : '';
+        const chu = 'Đã liên hệ' + (kqChon ? ' · ' + kqChon : '') + (ghi ? ': ' + ghi : '') + (ngay ? `. ${ten} ngày ${fmtDate(ngay)}` : '');
         const ok = await D.attempt(async () => {
-          await D.Store.postMessage({ model: 'customer', res_id: c.id, kind: 'note', body: 'Đã liên hệ' + (kq ? ': ' + kq : ''), values: {} });
-          if (f.ngay.value) await D.Store.saveActivity({ model: 'customer', res_id: c.id, type: 'todo', summary: 'Gọi lại ' + c.name, note: kq, due_date: f.ngay.value, user_id: S.me.id });
+          await D.Store.postMessage({ model: 'customer', res_id: c.id, kind: 'note', body: chu, values: {} });
+          if (ngay) await D.Store.saveActivity({ model: 'customer', res_id: c.id, type: viec, summary: `${ten} ${c.name}`, note: ghi, due_date: ngay, user_id: S.me.id });
           return true;
-        }, 'Đã ghi');
+        }, 'Đã lưu vào hồ sơ khách');
         if (!ok) return false;
         ghiCau('lh-' + D.today(), [...daLienHe(), c.id]);
         await D.refresh(true); sau();
@@ -147,6 +167,10 @@
       }
     });
   }
+  // Những khách đã liên hệ hôm nay: kết quả đọc lại từ hồ sơ, bấm vào là mở hồ sơ
+  const daGhiHomNay = () => (S.messages || []).filter(m => m.model === 'customer' && /^Đã liên hệ/.test(m.body || '') && D.ymd(new Date(m.created_at)) === D.today() && (D.isMgr() || m.author_id === S.me.id))
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+    .map(m => ({ m, c: S.customers.find(x => x.id === m.res_id) })).filter(x => x.c);
   function homNay(v) {
     D.nav = 'viec-hom-nay';
     const st = D.filter('dx-homnay', { gan: false });
@@ -156,6 +180,8 @@
     v.innerHTML = `${dau('Việc hôm nay', `${num(ds.length)} khách cần liên hệ${daLienHe().size ? ` · đã xong ${num(daLienHe().size)}` : ''}`)}
       <div class="dx-loc">${chon('nguong', NGUONG, nguong, 'Khi nào coi là lâu chưa mua')}<button type="button" class="btn sm${st.gan ? ' tint' : ''}" data-gan>Gần tôi trước</button></div>
       ${ds.length ? `<section class="card dx-ds">${ds.slice(0, 60).map(({ c, ly, xa }) => `<div class="dx-viec"><a href="#/khach-hang/${c.id}"><b>${esc(c.name)}</b><span class="kh-chu">${esc(D.chuKhach(c))}</span>${ly.map(([m, t]) => `<span class="dx-${m}">${esc(t)}</span>`).join('')}${xa != null ? `<span class="dx-xam">Cách ${(Math.round(xa * 10) / 10).toLocaleString('vi-VN')} km</span>` : ''}</a>${nutLienHe(c, `<button type="button" class="btn sm tint" data-xong="${c.id}">Đã liên hệ</button>`)}</div>`).join('')}</section>` : D.empty('Hôm nay không còn khách nào cần liên hệ', 'Không có nợ quá hạn, lời hẹn hay khách lâu chưa mua.')}`;
+    const xong = daGhiHomNay();
+    if (xong.length) v.insertAdjacentHTML('beforeend', `<section class="card dx-ds dx-xong"><h2>Đã liên hệ hôm nay (${num(xong.length)})</h2>${xong.slice(0, 30).map(({ m, c }) => `<div class="dx-viec"><a href="#/khach-hang/${c.id}"><b>${esc(c.name)}</b><span>${esc(String(m.body).replace(/^Đã liên hệ( · |: )?/, '') || 'Đã liên hệ')}</span></a></div>`).join('')}</section>`);
     $('[data-nguong]', v).onchange = e => { ghiCau('nguong', e.target.value); ve(); };
     $('[data-gan]', v).onclick = () => {
       if (st.gan) { st.gan = false; return ve(); }

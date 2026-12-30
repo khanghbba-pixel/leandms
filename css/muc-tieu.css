@@ -150,3 +150,18 @@ form.mt-form:not(.split-l){max-width:680px;overflow:visible}
 .mt-form .mt-card.mt-c1 .frow:has(input[type=date])>span:first-child{text-align:center}
 .mt-form .mt-card .frow .fval input[type=date]{text-align:center}
 .mt-form .mt-card .frow .fval input[type=date]::-webkit-date-and-time-value{text-align:center}
+/* 1.1.100 (GY_1226_1038): thêm việc nhanh, thẻ việc có ô tròn bấm là xong */
+.mt-nhanh{margin:0 0 10px;padding:10px;border-radius:14px;background:var(--surface);box-shadow:0 0 0 .5px var(--line)}
+.mt-nhanh>div:first-child{display:flex;gap:8px}
+.mt-nhanh input{flex:1;min-width:0;min-height:44px;font-size:16px}
+.mt-khi{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.mt-khi button{min-height:32px;padding:0 11px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:400 13px/1.2 var(--font);cursor:pointer}
+.mt-khi button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:var(--accent);font-weight:600}
+.mt-the.mt-the2{flex-direction:row;align-items:flex-start;gap:10px;border-left-width:4px;padding-left:10px}
+.mt-xong{flex:none;width:28px;height:28px;margin-top:1px;display:grid;place-items:center;border:2px solid var(--c);border-radius:50%;background:transparent;color:transparent;font-size:15px;font-weight:700;cursor:pointer;position:relative}
+.mt-xong::after{content:"";position:absolute;inset:-8px}
+.mt-xong[aria-pressed=true]{background:var(--good);border-color:var(--good);color:#fff}
+.mt-xong.mt-khac{border-style:dashed;cursor:default}
+.mt-than{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.mt-than>b{font-size:15.5px;line-height:1.4;font-weight:500;overflow-wrap:anywhere}
+.mt-the2.xong .mt-than>b{text-decoration:line-through;color:var(--muted)}
