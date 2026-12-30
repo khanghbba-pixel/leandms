@@ -99,7 +99,8 @@
         { key: 'email', label: 'Email', type: 'text', apply: (r, x) => D.Store.saveRow(pc.table, { id: r.id, email: x }) },
         { key: 'note', label: 'Ghi chú', type: 'textarea', apply: (r, x) => D.Store.saveRow(pc.table, { id: r.id, note: x }) }
       ],
-      bulk: [{ label: 'Xoá', danger: true, mgr: true, confirm: rs => [`Xoá ${rs.length} ${pc.one}?`, 'Chứng từ và phiếu thu chi cũ vẫn giữ tên đã ghi nhưng không còn gắn vào hồ sơ; sổ công nợ của hồ sơ mất theo.', 'Xoá'], run: rs => D.bulkRun(rs, p => D.Store.deleteRow(pc.table, p.id), 'Đã xoá') }],
+      // GY_1226_1235: khách hàng không được xoá (xoá là mất sổ công nợ); nhà cung cấp vẫn như cũ
+      bulk: pc.kind === 'customer' ? [] : [{ label: 'Xoá', danger: true, mgr: true, confirm: rs => [`Xoá ${rs.length} ${pc.one}?`, 'Chứng từ và phiếu thu chi cũ vẫn giữ tên đã ghi nhưng không còn gắn vào hồ sơ; sổ công nợ của hồ sơ mất theo.', 'Xoá'], run: rs => D.bulkRun(rs, p => D.Store.deleteRow(pc.table, p.id), 'Đã xoá') }],
       columns: [
         { key: 'name', label: 'Tên', get: p => p.name, render: p => `<b>${esc(p.name)}</b>`, required: true },
         { key: 'phone', label: 'Điện thoại', get: p => p.phone },
@@ -439,12 +440,11 @@
     const lfk = pc.kind === 'customer' ? D.lifecycleOf(p) : null;
     // GY_1226_1103, 1147: điện thoại bỏ menu Thao tác trên hồ sơ khách (Báo giá đã có ở hàng nút nhanh), Xoá nằm cuối phần thông tin
     const gonDt = pc.kind === 'customer' && matchMedia('(max-width:640px)').matches;
-    partnerForm($('#rf', v), pc, p, `${lfk ? `<button type="button" class="btn life-btn" id="life" style="--c:${D.LIFE[lfk].c}" title="Vòng đời tự tính: ${esc(D.LIFE[lfk].d)}">${D.LIFE[lfk].label}</button>` : ''}${canPay && r.balance > 0 ? `<button class="btn tint" id="pay">${cfg.payVerb}</button>` : ''}${D.isMgr() && r.balance < 0 ? `<button class="btn" id="refund">${pc.kind === 'customer' ? 'Hoàn tiền khách' : 'NCC hoàn tiền'}</button>` : ''}${gonDt ? '' : `<a class="btn" href="#/${cfg.route}/moi?doi_tac=${p.id}">+ ${pc.kind === 'customer' ? 'Báo giá' : 'Đơn mua'}</a>`}${D.contactRoleBar && pc.kind !== 'customer' ? D.contactRoleBar(pc.kind, p) : ''}${D.isMgr() && !gonDt ? '<button class="btn" id="delp">Xoá</button>' : ''}`,
+    partnerForm($('#rf', v), pc, p, `${lfk ? `<button type="button" class="btn life-btn" id="life" style="--c:${D.LIFE[lfk].c}" title="Vòng đời tự tính: ${esc(D.LIFE[lfk].d)}">${D.LIFE[lfk].label}</button>` : ''}${canPay && r.balance > 0 ? `<button class="btn tint" id="pay">${cfg.payVerb}</button>` : ''}${D.isMgr() && r.balance < 0 ? `<button class="btn" id="refund">${pc.kind === 'customer' ? 'Hoàn tiền khách' : 'NCC hoàn tiền'}</button>` : ''}${gonDt ? '' : `<a class="btn" href="#/${cfg.route}/moi?doi_tac=${p.id}">+ ${pc.kind === 'customer' ? 'Báo giá' : 'Đơn mua'}</a>`}${D.contactRoleBar && pc.kind !== 'customer' ? D.contactRoleBar(pc.kind, p) : ''}${D.isMgr() && pc.kind !== 'customer' ? '<button class="btn" id="delp">Xoá</button>' : ''}`,
       { summary, tabKey: pc.kind, tabs: [['c360', 'Tổng quan 360'], ['docs', `${cfg.name} <span class="c">${docs.length}</span>`], ['ledger', `Sổ công nợ <span class="c">${entries.length}</span>`], ['aging', 'Tuổi nợ'], ...(pc.kind === 'customer' && D.c360Tabs ? D.c360Tabs(p) : []), ['chat', 'Trao đổi']], renderTab });
     const lb = $('#life', v); if (lb) lb.onclick = () => D.lifeSheet(p);
     $('[data-cq-chk]', v)?.addEventListener('click', () => D.checkInAt(p));
     D.bindContactRoleBar?.(v, p);
-    if (gonDt && D.isMgr()) $('#rf form', v)?.insertAdjacentHTML('beforeend', '<div class="kh-xoa"><button type="button" class="btn" id="delp">Xoá khách hàng</button></div>');
     const dp = $('#delp', v);
     if (dp) dp.onclick = async () => {
       if (!(await D.confirm(`Xoá ${p.name}?`, 'Chứng từ và phiếu thu chi cũ vẫn giữ tên đã ghi, nhưng không còn gắn vào hồ sơ này nên sổ công nợ của hồ sơ mất theo.', 'Xoá'))) return;
@@ -680,7 +680,7 @@
         <label class="field wide"><span>Địa chỉ</span><input name="address" value="${esc(p.address)}"></label>
         <label class="field wide"><span>Mã số thuế</span><input name="tax_code" inputmode="numeric" value="${esc(p.tax_code || '')}"></label>
         <label class="field wide"><span>Ghi chú</span><textarea name="note">${esc(p.note)}</textarea></label></div>`,
-      danger: !isNew && D.isMgr() ? { label: 'Xoá', run: async () => {
+      danger: !isNew && D.isMgr() && pc.kind !== 'customer' ? { label: 'Xoá', run: async () => {
         if (!(await D.confirm(`Xoá ${p.name}?`, 'Chứng từ và phiếu thu chi cũ vẫn giữ tên đã ghi, nhưng không còn gắn vào hồ sơ này nên sổ công nợ của hồ sơ mất theo.', 'Xoá'))) return false;
         const ok = await D.attempt(() => D.Store.deleteRow(pc.table, p.id), 'Đã xoá');
         if (ok) { await D.refresh(true); afterDelete?.(); }
