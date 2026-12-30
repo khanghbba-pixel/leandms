@@ -13,7 +13,7 @@
     const val = m => Math.round(Math.abs(Number(m.qty) * Number(m.unit_cost || 0)));
     v.innerHTML = '<div class="page-head"><div><h1>Phân tích nhập xuất</h1><p class="sub">Mọi biến động kho theo sản phẩm, vị trí, lý do và thời gian. Giá trị theo giá vốn lúc ghi sổ. Chọn báo cáo có sẵn trong ô tìm → Yêu thích.</p></div></div><div id="lv"></div>';
     D.listView($('#lv', v), {
-      key: 'an-stock', title: 'Phân tích nhập xuất',
+      key: 'an-stock', thanhLoc: true, title: 'Phân tích nhập xuất',
       rows: () => S.moves,
       defaultView: 'graph', graphX: 'date:thang', graphS: 'dir', graphMeasure: mgrS ? 'val' : 'qin', graphType: 'bar',
       defaultOrder: (a, b) => b.move_date.localeCompare(a.move_date),
@@ -62,7 +62,7 @@
     const cat = p => D.CAT[p.direction]?.[p.category] || '';
     v.innerHTML = '<div class="page-head"><div><h1>Phân tích thu chi</h1><p class="sub">Tiền thực thu, thực chi theo nhóm, quỹ, đối tác và thời gian (khác lời lỗ: lời lỗ tính theo ngày bán hàng, đây là tiền đã vào ra).</p></div></div><div id="lv"></div>';
     D.listView($('#lv', v), {
-      key: 'an-pay', title: 'Phân tích thu chi',
+      key: 'an-pay', thanhLoc: true, title: 'Phân tích thu chi',
       rows: () => S.payments,
       defaultView: 'graph', graphX: 'date:thang', graphS: 'dir', graphMeasure: 'amt', graphType: 'bar',
       defaultOrder: (a, b) => b.pay_date.localeCompare(a.pay_date),
@@ -112,7 +112,7 @@
     ];
     v.innerHTML = '<div class="page-head"><div><h1>Phân tích hoạt động</h1><p class="sub">Việc đang mở, quá hạn và đã xong theo người làm, loại, chứng từ và thời gian (việc đã xong tính theo ngày đánh dấu xong).</p></div></div><div id="lv"></div>';
     D.listView($('#lv', v), {
-      key: 'an-act', title: 'Phân tích hoạt động',
+      key: 'an-act', thanhLoc: true, title: 'Phân tích hoạt động',
       rows,
       defaultView: 'graph', graphX: 'who', graphS: 'st', graphMeasure: '__count', graphType: 'stack',
       defaultOrder: (a, b) => b.date.localeCompare(a.date),

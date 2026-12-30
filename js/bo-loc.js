@@ -4,7 +4,7 @@
   const D = window.DMS, { esc, $, $$ } = D;
   D.boLoc = (host, { tieuDe = 'Bộ lọc', nhom, chon, phu = '', xong }) => {
     const ten = g => (g.ds.find(([x]) => String(x) === String(chon[g.k] ?? '')) || g.ds[0] || ['', ''])[1];
-    host.innerHTML = `<button type="button" class="db-loc" aria-label="${esc(tieuDe)}"><span><b>${nhom.filter(g => !g.an).map(g => esc(ten(g))).join(' · ')}</b>${phu ? `<small>${esc(phu)}</small>` : ''}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7.500V18l-4 2v-7.500z"/></svg></button>`;
+    host.innerHTML = `<button type="button" class="db-loc" aria-label="${esc(tieuDe)}"><span><b>${nhom.filter(g => !g.an).map(g => esc(String(ten(g)).replace(/ \(.*\)$/, ''))).join(' · ')}</b>${phu ? `<small>${esc(phu)}</small>` : ''}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7.500V18l-4 2v-7.500z"/></svg></button>`;
     $('button', host).onclick = () => {
       const c = { ...chon };
       D.sheet({

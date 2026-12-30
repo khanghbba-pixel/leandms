@@ -198,3 +198,11 @@
 @media (max-width:899px){body:has(.luu-dinh) .gy-fab{bottom:calc(144px + env(safe-area-inset-bottom))}}
 
 @media (min-width:900px){.luu-dinh{margin-right:136px}.luu-dinh .primary{flex:0 1 320px}}
+
+@media (max-width:640px){
+  #view .lv-phone .cp-tot:has(>*+*){flex-wrap:wrap;gap:2px 10px}
+  .co-loc .facet.f-filter{display:none}
+}
+.lv-loc .db-loc b{font-weight:600}
+
+.cp>.lv-loc{flex:1 0 100%;order:0}.cp>.lv-loc .db-loc{margin:0}

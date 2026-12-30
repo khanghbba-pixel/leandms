@@ -551,7 +551,7 @@
         ${o('Lương cơ bản', 'bs', t.base_salary != null && t.base_salary !== '' ? D.fmtMoneyInput(t.base_salary) : '', esc(D.fmtMoneyInput(P.base_salary)))}
         ${o('Ngày công', 'wd qty', t.work_days != null && t.work_days !== '' ? esc(String(t.work_days)) : '', 'Tự tính')}
         ${o('Cập nhật tiến độ (%)', 'us qty', t.update_score != null && t.update_score !== '' ? esc(String(t.update_score)) : '', '0 - 100')}
-        ${o('Điều chỉnh (+/-)', 'ad', Number(t.adjust) ? esc(String(t.adjust)) : '', 'vd -200000', 'text')}
+        ${o('Điều chỉnh (+/-)', 'ad qty', Number(t.adjust) ? esc(String(t.adjust)) : '', 'vd -200000', 'text')}
         <label class="tg-rong"><span>Lý do điều chỉnh</span><input class="nt" value="${esc(t.note || '')}" ${k}></label>
         <label class="check tg-rong"><input type="checkbox" class="al" ${t.allowance === false ? '' : 'checked'} ${k}> Hưởng phụ cấp cơm, xăng</label></div></details></section>`; };
     const notIn = salesList().filter(p => !rows.some(t => t.profile_id === p.id));
@@ -565,6 +565,7 @@
         ${!locked ? `${notIn.length ? `<select id="addp" aria-label="Thêm Sales"><option value="">+ Thêm Sales vào tháng</option>${notIn.map(p => `<option value="${esc(p.id)}">${esc(p.full_name)}</option>`).join('')}</select>` : ''}<div class="luu-dinh"><button type="submit" class="btn primary">Lưu chỉ tiêu</button></div>` : ''}
       </form>
       <p class="small muted">Chỉ Sales có trong trang này mới được tính KPI và lương. Ngày công để trống thì tính theo số ngày có viếng thăm.</p>`;
+    // moneyBlur bỏ dấu trừ: ô Điều chỉnh (.ad) mang lớp qty để không bị định dạng, số âm là khoản trừ lương
     ganThang(v, st); D.moneyBlur?.($('#tgf', v));
     const tb = $('#tgr', v);
     const bindRow = tr => { const x = $('.icon-btn', tr); if (x) x.onclick = () => tr.remove(); };

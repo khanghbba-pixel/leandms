@@ -1166,6 +1166,7 @@
     D.listView($('#lv', v), {
       key: (opt.price ? 'price-' : opt.analysis ? 'an-' : 'lines-') + cfg.type, title: opt.price ? 'Phân tích giá ' + (thu ? 'bán' : 'mua') : opt.analysis ? 'Phân tích ' + (thu ? 'bán hàng' : 'mua hàng') : 'Chi tiết ' + (thu ? 'đơn bán' : 'đơn mua'),
       ...analysis, ...pricing,
+      thanhLoc: true,
       ...(opt.price ? { init: st => { if (!st._pg) { st.groups = ['product']; st._pg = 1; } } } : {}),
       rows,
       defaultFilters: ['counted'],

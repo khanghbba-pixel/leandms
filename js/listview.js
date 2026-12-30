@@ -361,8 +361,8 @@
       star: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.2l2.4 5 5.4.6-4 3.7 1.1 5.4L10 14.2 5.1 16.9l1.1-5.4-4-3.7 5.4-.6z" fill="currentColor"/></svg>',
       info: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 9v5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="10" cy="6.3" r="1.1" fill="currentColor"/></svg>'
     };
-    host.innerHTML = `<div class="lv">
-      <div class="cp">
+    host.innerHTML = `<div class="lv${cfg.thanhLoc ? ' co-loc' : ''}">
+      ${cfg.thanhLoc ? '<div class="lv-loc"></div>' : ''}<div class="cp">
         <div class="cp-l">${cfg.actions ? `<span class="cp-acts">${cfg.actions}</span>` : ''}
           ${title && !cfg.hideTitle ? `<span class="cp-title">${esc(title)}</span>` : ''}
           ${hint ? `<button type="button" class="cp-ic cp-info" aria-label="Giải thích" title="Giải thích" aria-expanded="false">${IC.info}</button>` : ''}
@@ -399,6 +399,16 @@
     mq.addEventListener?.('change', onMq);
     const sq = $('.sq', host), sugg = $('.sugg', host), panel = $('.spanel', host);
 
+    // GY_1226_1123: báo cáo có một dòng nói đang xem kỳ nào, lọc gì; mỗi nhóm lọc chọn một mục
+    const veThanhLoc = () => {
+      const box = $('.lv-loc', host); if (!box) return;
+      if (phoneQ.matches && box.nextElementSibling?.matches('.cp')) $('.cp-l', host).after(box);
+      const ten = [...new Set((cfg.filters || []).map(f => f.group || 'Khác'))].sort((a, b) => (b === 'Thời gian') - (a === 'Thời gian'));
+      const chon = Object.fromEntries(ten.map((g, i) => ['g' + i, st.filters.find(k => (filterByKey(k)?.group || 'Khác') === g) || '']));
+      D.boLoc(box, { tieuDe: 'Lọc báo cáo', phu: `${num(lastRows.length)} dòng`, chon,
+        nhom: ten.map((g, i) => { const l = cfg.filters.filter(f => (f.group || 'Khác') === g); return { k: 'g' + i, ten: g, dai: l.length > 14, an: g !== 'Thời gian' && !chon['g' + i], ds: [['', g === 'Thời gian' ? 'Mọi thời gian' : 'Tất cả'], ...l.map(f => [f.key, f.label])] }; }),
+        xong: c => { st.filters = Object.values(c).filter(Boolean); st.off = 0; render(); } });
+    };
     const renderFacets = () => {
       const chips = [];
       const byGroup = {};
@@ -1017,7 +1027,7 @@
     function render() {
       renderFacets();
       const rows = apply();
-      lastRows = rows;
+      lastRows = rows; if (cfg.thanhLoc) veThanhLoc();
       const sumCols = cols.filter(c => c.sum && c.metaSum);
       // Mỗi số là 1 cụm không ngắt giữa chừng, chỉ xuống dòng ở dấu "·". Điện thoại: dòng tổng nằm cùng hàng cụm nút đổi cách xem (.cp-tot), không rớt xuống dưới
       const metaHtml = [`Tổng số: ${num(rows.length)}`, ...sumCols.map(c => `${c.label} ${(c.fmt || D.money)(D.sum(rows, r => Number(c.get(r)) || 0))}`)].map(t => `<span class="cp-mi">${esc(t)}</span>`).join('<i class="cp-dot"> · </i>');
