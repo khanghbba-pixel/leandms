@@ -68,3 +68,20 @@
 .dx-so.dx-tn b{font-size:19px;font-weight:600;line-height:1.2;letter-spacing:-.01em}
 .dx-so.dx-tn b.do{color:var(--bad)}
 @media (max-width:640px){.dx-so.dx-tn{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* GY_1226_1106: 4 ô Thu nợ cùng một hàng */
+@media (max-width:640px){.dx-so.dx-tn{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.dx-so.dx-tn button{padding:8px 7px;justify-content:space-between}
+.dx-so.dx-tn span{font-size:11px}
+.dx-so.dx-tn b{font-size:16px;white-space:nowrap}}
+
+/* GY_1226_1117, 1118: ô chọn mức so nằm cùng hàng tiêu đề; giá sát lề phải */
+.sg-dau{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.sg-dau>.page-head{flex:1;min-width:0;margin:0}
+.sg-dau>.dx-chon-w{flex:none}
+@media (max-width:640px){.sg-dau h1{font-size:18px;line-height:1.2}.sg-dau .sub{display:none}}
+.dx-gia li{grid-template-columns:minmax(0,1fr) auto auto}
+.dx-gia li em:empty{display:none}
+.dx-gia li .dx-g-gia{grid-column:-2/-1;justify-self:end;text-align:right}
+.dx-gia li:has(em:not(:empty)) .dx-g-gia{grid-column:2}
+.dx-gia li em:not(:empty){min-width:70px}

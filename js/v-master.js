@@ -78,7 +78,7 @@
       k.late ? `có đơn nợ ${num(k.oldestDays)} ngày, quá ${num(k.days)} ngày được nợ` : ''
     ].filter(Boolean).join('; ');
     const block = k.mode === 'chan' && !D.isMgr();
-    return `<div class="banner ${block ? 'bad' : 'warn'}">${D.icon ? D.icon('alert') : ''}<span><b>Khách ${esc(why)}.</b> ${block ? 'Bạn không chốt được đơn này. Thu bớt nợ trước hoặc nhờ Quản lý chốt.' : k.mode === 'chan' ? 'Nhân viên sẽ không chốt được đơn, Quản lý vẫn chốt được.' : 'App chỉ nhắc, vẫn chốt đơn được.'}</span></div>`;
+    return `<div class="banner ${block ? 'bad' : 'warn'}">${D.icon ? D.icon('alert') : ''}<span><b>Khách ${esc(why)}.</b> ${block ? 'Bạn không chốt được đơn này. Thu bớt nợ trước hoặc nhờ Quản lý chốt.' : k.mode === 'chan' ? 'Nhân viên sẽ không chốt được đơn, Quản lý vẫn chốt được.' : 'Xử lý trước khi lưu đơn xuất bán mới: đề xuất với quản lý trực tiếp để xin ý kiến, hoặc ghi bảo lãnh nợ cho khách kèm lịch thanh toán bạn chấp nhận được.'}</span></div>`;
   };
 
   const usedBy = (kind, name) => S.customers.filter(c => c[D.MASTER_KIND[kind].field] === name).length;

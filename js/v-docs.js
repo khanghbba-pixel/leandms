@@ -385,7 +385,7 @@
             ${!isNew ? `<div class="frow"><span>Sửa lần cuối</span><span class="fval ro-val">${fmtDT(o.updated_at)}</span></div>` : ''}
             </details>
             <label class="frow"><span>Ghi chú</span><span class="fval"><textarea name="note" rows="2" ${dis} placeholder="${thu ? 'Giờ giao, yêu cầu riêng...' : 'Điều kiện giao, quy cách...'}">${esc(o.note)}</textarea></span></label>
-            ${isNew && thu ? `<label class="frow"><span>Đặt cọc (tạo phiếu thu)</span><span class="fval"><input name="deposit" class="money" inputmode="numeric" placeholder="0"></span></label><label class="frow"><span>Hình thức cọc</span><span class="fval"><select name="dep_method">${Object.entries(D.METHOD).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></span></label>` : ''}
+            ${isNew && thu ? `<label class="frow"><span>Đặt cọc (tạo phiếu thu)</span><span class="fval"><input name="deposit" class="money" inputmode="numeric" placeholder="0"></span></label><label class="frow"><span>Hình thức cọc</span><span class="fval"><select name="dep_method"><option value="">Chọn hình thức (bỏ trống là Tiền mặt)</option>${Object.entries(D.METHOD).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></span></label>` : ''}
             ${editable ? '<button type="button" class="btn tint ph-next" id="phnext">Tiếp: thêm hàng ›</button>' : ''}
           </fieldset>
         </div>
@@ -416,8 +416,8 @@
           </div>
           ${thu ? `<div class="card fpanel" data-panel="ship" hidden>
             <div class="card-head"><h2>Điểm giao, nhận hàng</h2></div>
-            ${editable ? '<label class="frow"><span>Chọn điểm giao</span><span class="fval"><select name="ship_pick" aria-label="Chọn điểm giao đã dùng"></select></span></label>' : ''}
-            <label class="frow"><span>Giao đến</span><span class="fval"><textarea name="address" rows="3" ${dis} placeholder="Địa chỉ giao, người nhận, chành xe...">${esc(o.address)}</textarea></span></label>
+            ${editable ? '<label class="frow"><span>Chọn điểm giao, nhận</span><span class="fval"><select name="ship_pick" aria-label="Chọn điểm giao đã dùng"></select></span></label>' : ''}
+            <label class="frow"><span>Ghi chú</span><span class="fval"><textarea name="address" rows="3" ${dis} placeholder="Địa chỉ giao, người nhận, chành xe...">${esc(o.address)}</textarea></span></label>
             ${editable ? '<p class="small" style="margin:8px 0 0">Lấy từ hồ sơ khách và các đơn trước của khách. Chọn "Điểm giao mới" để nhập chỗ khác.</p>' : ''}
           </div>
           <div class="card fpanel" data-panel="bill" hidden>
@@ -668,7 +668,7 @@
       if (it.gift || (pr0.startsWith(GIFT) && !Number(it.price))) row.dataset.gift = it.gift || pr0.slice(GIFT.length);
       else if (pr0) row.dataset.rule = pr0;
       if (it.discount && !savedDealer) row.dataset.ckx = String(it.discount);
-      row.innerHTML = `<input class="nm" placeholder="Tên sản phẩm" aria-label="Sản phẩm" value="${esc(it.product_name || '')}" ${dis}>
+      row.innerHTML = `<textarea class="nm" rows="1" placeholder="Tên sản phẩm" aria-label="Sản phẩm" ${dis}>${esc(it.product_name || '')}</textarea>
         <input class="qty money" inputmode="decimal" aria-label="Số lượng" value="${esc(it.qty != null ? String(it.qty).replace('.', ',') : '1')}" ${dis}>
         ${editable ? '<button type="button" class="qbtn qm" aria-label="Bớt 1">−</button><button type="button" class="qbtn qp" aria-label="Thêm 1">+</button>' : ''}
         <span class="cap cap-q">Số lượng</span><span class="cap cap-p">${thu ? 'Đơn giá' : 'Giá nhập'}</span><span class="cap cap-c">% CK</span>
@@ -680,6 +680,11 @@
         ${editable ? '<button type="button" class="icon-btn line-delete" aria-label="Xoá dòng">×</button>' : '<span></span>'}
         <div class="hint"></div>`;
       const nm = $('.nm', row), pr = $('.pr', row);
+      // GY_1226_1126: cao theo chữ; Enter không xuống dòng
+      const caoNm = () => { nm.style.height = 'auto'; if (nm.scrollHeight) nm.style.height = nm.scrollHeight + 2 + 'px'; };
+      nm.addEventListener('input', caoNm); nm.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+      requestAnimationFrame(caoNm); setTimeout(caoNm, 300);
+      let rongNm = 0; new ResizeObserver(es => { const w = Math.round(es[0].contentRect.width); if (w !== rongNm) { rongNm = w; requestAnimationFrame(caoNm); } }).observe(row);
       if (savedDealer) {
         const [, group, ck1, , off, mode, list] = savedDealer;
         setDealer(row, group, Number(list), Number(ck1));
@@ -839,7 +844,7 @@
         const shortages = (isNew || ['moi', 'da_xac_nhan'].includes(o.status)) ? stockShortages(d.items) : [];
         const no = banner?.querySelector('span')?.innerHTML;
         setWarning(dbx, [...(no ? [['Công nợ', no, banner.classList.contains('bad') ? 'bad' : 'warn']] : []),
-          ...(shortages.length ? [['Thiếu hàng', `Không đủ hàng để xuất: ${esc(shortages.join('; '))}.`, 'warn']] : [])]);
+          ...(shortages.length ? [['Thiếu hàng', `${esc(shortages.join('; '))}. Bạn vẫn lưu được đơn để đặt hàng trước, tồn mặt hàng sẽ tiếp tục âm cho đến khi nhập thêm hàng về kho.`, 'warn']] : [])]);
       }
       $('#dhint', v).innerHTML = or && !discTouched ? `Theo "${esc(or.name)}"` : f.dunit.value === 'pct' && d.discount ? `= ${money(d.discount)}` : '';
       const lineDisc = Math.round(list - d.subtotal);

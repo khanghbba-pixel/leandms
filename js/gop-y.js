@@ -248,7 +248,7 @@
   function build() {
     root = doc.createElement('div'); root.className = 'gy-root';
     root.innerHTML = `<button type="button" class="gy-fab" aria-label="Góp ý: ghim nhận xét lên màn hình" title="Góp ý">${ICON}<b class="gy-n" hidden></b></button>
-      <div class="gy-bar" role="toolbar" aria-label="Chế độ góp ý" hidden><span class="gy-hint">Chạm đúng chỗ muốn góp ý, hoặc bấm ghim để xem</span>
+      <div class="gy-bar" role="toolbar" aria-label="Chế độ góp ý" hidden><span class="gy-nam" aria-hidden="true" title="Giữ và kéo để dời thanh này"></span><span class="gy-hint">Chạm đúng chỗ muốn góp ý, hoặc bấm ghim để xem</span>
         <button type="button" class="gy-hid" hidden></button><a class="gy-bbtn" href="#/gop-y" data-list>Danh sách</a><button type="button" class="gy-bbtn gy-ok" data-done>Xong</button></div>
       <div class="gy-layer"></div><div class="gy-box" hidden></div>
       <div class="gy-card" role="dialog" aria-modal="false" hidden></div>
@@ -260,7 +260,32 @@
     bar.querySelector('[data-list]').onclick = () => stop();
     bar.querySelector('.gy-hid').onclick = () => { stop(); location.hash = '#/gop-y?man=' + encodeURIComponent(node()); };
     lb.onclick = () => { lb.hidden = true; };
+    keo(bar); keo(fab);
   }
+  // 30/12: thanh góp ý, nút góp ý và ghim che mất chỗ cần chạm thì giữ và kéo sang chỗ khác. Tắt góp ý là về chỗ cũ
+  const doi = new Map();   // mã ghim -> đã kéo lệch bao nhiêu
+  function keo(el, id) {
+    let b = null, vuaKeo = 0;
+    el.addEventListener('pointerdown', e => {
+      if (!on || e.button) return;
+      const r = el.getBoundingClientRect(), d = doi.get(id) || { x: 0, y: 0 };
+      b = { p: e.pointerId, x: e.clientX, y: e.clientY, r, d, di: false };
+      ['pointermove', 'pointerup', 'pointercancel'].forEach((k, i) => window.addEventListener(k, i ? tha : di, true));
+    });
+    const di = e => {
+      if (!b || e.pointerId !== b.p) return;
+      let dx = e.clientX - b.x, dy = e.clientY - b.y;
+      if (!b.di) { if (Math.hypot(dx, dy) < 7) return; b.di = true; el.classList.add('dang-keo'); }
+      dx = Math.max(4 - b.r.left, Math.min(dx, innerWidth - 4 - b.r.right)); dy = Math.max(4 - b.r.top, Math.min(dy, innerHeight - 4 - b.r.bottom));
+      if (id != null) { doi.set(id, { x: b.d.x + dx, y: b.d.y + dy }); return; }
+      Object.assign(el.style, { left: b.r.left + dx + 'px', top: b.r.top + dy + 'px', right: 'auto', bottom: 'auto', transform: 'none', translate: 'none', width: b.r.width + 'px' });
+    };
+    const tha = () => { if (b?.di) vuaKeo = Date.now(); b = null; el.classList.remove('dang-keo'); ['pointermove', 'pointerup', 'pointercancel'].forEach((k, i) => window.removeEventListener(k, i ? tha : di, true)); };
+    // Vừa kéo xong thì không tính là bấm
+    el.addEventListener('click', e => { if (Date.now() - vuaKeo < 350) { vuaKeo = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+    el.addEventListener('mousedown', e => { if (on) e.preventDefault(); });   // máy tính: không để trình duyệt tự kéo liên kết nằm dưới
+  }
+  const veCho = () => { doi.clear(); [bar, fab].forEach(el => ['left', 'top', 'right', 'bottom', 'transform', 'translate', 'width'].forEach(k => { el.style[k] = ''; })); };
   function badge() {
     if (!root) return;
     const n = items.filter(f => f.node === node() && isOpen(f.status) && f.anchor?.sel).length;
@@ -275,7 +300,7 @@
   function stop() {
     on = false; root.classList.remove('on'); bar.hidden = true; card.hidden = true; box.hidden = true; layer.innerHTML = '';
     draft = null; openId = null; fab.removeAttribute('aria-pressed'); doc.body.classList.remove('gy-on');
-    cancelAnimationFrame(raf);
+    cancelAnimationFrame(raf); veCho();
   }
   // Ghim đi theo phần tử khi cuộn, đổi cỡ màn: tính lại mỗi khung hình trong lúc bật chế độ góp ý
   function loop() { cancelAnimationFrame(raf); const tick = () => { if (!on) return; drawPins(); raf = requestAnimationFrame(tick); }; raf = requestAnimationFrame(tick); }
@@ -289,11 +314,12 @@
       let pin = layer.querySelector(`[data-pin="${f.id}"]`);
       if (!p) hidden++;
       if (!p || p.y < -20 || p.y > innerHeight + 20 || p.x < -20 || p.x > innerWidth + 20) { if (pin) pin.hidden = true; seen.add(String(f.id)); continue; }
-      if (!pin) { pin = doc.createElement('button'); pin.type = 'button'; pin.dataset.pin = f.id; pin.onclick = e => { e.stopPropagation(); openThread(f.id); }; layer.appendChild(pin); }
+      if (!pin) { pin = doc.createElement('button'); pin.type = 'button'; pin.dataset.pin = f.id; keo(pin, f.id); pin.onclick = e => { e.stopPropagation(); openThread(f.id); }; layer.appendChild(pin); }
       pin.hidden = false; seen.add(String(f.id));
       pin.textContent = pinNo(f); pin.className = `gy-pin${openId === f.id ? ' cur' : ''}`;
       pin.setAttribute('aria-label', `Góp ý ${codeOf(f)}: bấm để xem`);
-      pin.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px)`;
+      const lech = doi.get(f.id);
+      pin.style.transform = `translate(${Math.round(p.x + (lech?.x || 0))}px, ${Math.round(p.y + (lech?.y || 0))}px)`;
     }
     if (draft) {
       // Phần tử đang bị ẩn (vd thanh dưới ẩn khi bàn phím mở): giữ ghim ở đúng chỗ đã chạm, không nhảy về góc màn hình
@@ -305,7 +331,7 @@
     }
     layer.querySelectorAll('[data-pin]').forEach(x => { if (!seen.has(x.dataset.pin)) x.remove(); });
     const hb = bar.querySelector('.gy-hid');
-    hb.hidden = !hidden; hb.textContent = hidden ? `${hidden} góp ý ở khung đang đóng` : '';
+    hb.hidden = !hidden; const chu = hidden ? (innerWidth < 900 ? `${hidden} góp ý ẩn` : `${hidden} góp ý ở khung đang đóng`) : ''; if (hb.textContent !== chu) hb.textContent = chu;
   }
   function outline(el) {
     if (!visible(el)) { box.hidden = true; return; }

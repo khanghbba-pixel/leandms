@@ -183,27 +183,25 @@
     // Bản 1.1.78 (GY_1226_734): hồ sơ khách thiếu ô nào thì lấy từ đơn gần nhất của khách
     const donGan = [...(o.docs || []), ...(S.orders || []).filter(d => p.id && d.partner_id === p.id && d.status !== 'huy')].sort((a, b) => String(b.order_date).localeCompare(String(a.order_date)));
     const lay = k => donGan.find(d => String(d[k] || '').trim())?.[k] || '';
-    const pAddr = fullAddr(p) && (p.address || p.bill_address) ? fullAddr(p) : lay('address') || fullAddr(p), pPhone = p.phone || p.contact_phone || p.ship_phone || lay('phone');
+    const pAddr = fullAddr(p) && (p.address || p.bill_address) ? fullAddr(p) : lay('address') || fullAddr(p);
     const tot = (k, v, cls = '') => `<div class="${cls}"><span>${esc(k)}</span><b>${money(v)}</b></div>`;
     const goods = o.docs.reduce((s, d) => s + Number(d.total), 0);
     // 1.1.18 (GY-1226-034): NVBH không ghi trong từng đơn của toa, gom 1 dòng. 1.1.22 (GY-1226-039): đổi thành "Phụ trách", chữ nhỏ mờ; tiêu đề TOA HÀNG canh giữa
-    const shipTo = p.chanh_name ? `Qua chành ${p.chanh_name}${p.chanh_address ? ' · ' + p.chanh_address : ''}` : (p.ship_address || p.address || '');
+    // Bản 1.1.86 (GY_1226_865): 2 mẫu toa theo công ty của khách (TK, TPT). Máy chủ chưa có cột đơn vị thì giữ mẫu cũ
+    const dv = D.coDonVi?.() ? D.dvOf({ don_vi: p.don_vi || o.docs?.[0]?.don_vi }) : '';
+    const mau = D.DON_VI?.[dv] ? dv : '';
     let n = 0;
     const body = o.docs.map(d => {
       const its = (d.items || []).slice().sort((a, b) => (a.line_no || 0) - (b.line_no || 0));
       const extra = [Number(d.discount) ? ['Chiết khấu đơn', -Number(d.discount)] : null, Number(d.shipping_fee) ? ['Phí vận chuyển', Number(d.shipping_fee)] : null, Number(d.vat_amount) ? ['Thuế GTGT', Number(d.vat_amount)] : null].filter(Boolean);
-      return `<tr class="pr-sumrow"><td colspan="2" class="pr-cs"></td><td colspan="4"><b>${esc(d.code)}</b> · ${fmtDate(d.order_date)}<span class="pr-ky" data-ky="${Number(d.id) || 0}"></span></td><td class="r"><b>${num(d.total)}</b></td></tr>`
+      return `<tr class="pr-sumrow"><td colspan="2" class="pr-cs"></td><td colspan="4"><span class="pr-ngay"><span>${fmtDate(d.order_date)}</span>${mau === 'TPT' ? '' : `<b>${esc(d.code)}</b>`}</span><span class="pr-ky" data-ky="${Number(d.id) || 0}"></span></td><td class="r"><b>${num(d.total)}</b></td></tr>`
         + its.map(i => `<tr><td class="c">${++n}</td><td>${esc(skuOf(i.product_id))}</td><td><span class="pr-pname">${esc(i.product_name)}</span>${i.note ? `<small class="pr-dn">${esc(i.note)}</small>` : ''}</td><td class="c">${esc(i.unit || '')}</td><td class="r">${num(i.qty)}</td><td class="r">${num(Math.round(D.lineAmt(i) / (Number(i.qty) || 1)))}</td><td class="r">${num(D.lineAmt(i))}</td></tr>`).join('')
         + extra.map(([k, v]) => `<tr class="pr-x"><td colspan="2" class="pr-cs"></td><td colspan="4">${esc(k)}</td><td class="r">${num(v)}</td></tr>`).join('');
     }).join('');
-    // Bản 1.1.86 (GY_1226_865): 2 mẫu toa theo công ty của khách (TK, TPT). Máy chủ chưa có cột đơn vị thì giữ mẫu cũ
-    const dv = D.coDonVi?.() ? D.dvOf({ don_vi: p.don_vi || o.docs?.[0]?.don_vi }) : '';
-    const mau = D.DON_VI?.[dv] ? dv : '';
     return `<div class="pr-toa-wrap"${mau ? ` data-dv="${mau}"` : ''}>${mau ? toaHead(mau, o.period) : `<div class="pr-head-nologo"><b>${esc(D.company().name || '')}</b></div>
       <div class="pr-toa-h pr-toa-h-center"><h1>TOA HÀNG</h1><b>${esc(o.period)}</b></div>`}
-      <div class="pr-top"><div class="pr-party"><span class="pr-khach">Khách hàng: <b>${esc(p.name || '')}</b></span><span>Địa chỉ: ${esc(pAddr || '............')}</span><span>SĐT liên hệ: ${esc(pPhone || '............')}</span><span>Đại diện: ${esc(p.contact_name || p.ship_contact || p.bill_name || '............')}</span>${mau ? `<span class="pr-kho">${mau}</span>` : ''}</div></div>
-      ${shipTo ? `<p class="pr-pt">Điểm giao, nhận hàng: ${esc(shipTo)}</p>` : ''}
-      <table class="pr-tbl pr-toa"><thead><tr><th class="c">STT</th><th>Mã hàng</th><th>Tên hàng</th><th class="c">ĐVT</th><th class="r">SL</th><th class="r">Giá cuối</th><th class="r">Thành tiền</th></tr></thead>
+      <div class="pr-top"><div class="pr-party"><span class="pr-khach">Khách hàng: <b>${esc(p.name || '')}</b></span><span>Địa chỉ: ${esc(pAddr || '............')}</span></div></div>
+      <table class="pr-tbl pr-toa"><thead>${mau ? `<tr class="pr-dvh"><th class="pr-cs" colspan="2"></th><th colspan="5">${mau}</th></tr>` : ''}<tr><th class="c">STT</th><th>Mã hàng</th><th>Tên hàng</th><th class="c">ĐVT</th><th class="r">SL</th><th class="r">${mau === 'TPT' ? 'Giá net' : 'Giá cuối'}</th><th class="r">Thành tiền</th></tr></thead>
         <tbody>${body || '<tr><td colspan="7">Không có đơn bán trong kỳ.</td></tr>'}</tbody></table>
       <div class="pr-bot pr-toa-bot">
         <div class="pr-tot">${tot('Tiền hàng trong kỳ', goods)}${tot('Nợ cũ trước kỳ', o.open)}${tot('Cộng', goods + o.open)}${o.paid ? tot('Đã thu trong kỳ', -o.paid) : ''}${tot(o.close >= 0 ? 'Tổng nợ' : 'Dư', Math.abs(o.close), o.close >= 0 ? 'sum red' : 'sum')}</div></div>

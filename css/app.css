@@ -2906,3 +2906,10 @@ tr.dr.is-trial>td:nth-child(2)::before,.ml-row.is-trial .ml-t::before,.kb-card.i
 .kh-nhom{margin:8px 0 6px;font-size:13px;color:var(--muted);font-weight:600}
 .khd-grid h2,.khd-grid h3{color:var(--accent)}
 .khd-grid thead th{color:var(--accent)}
+
+/* GY_1226_1138, 1141, 1142: toa hàng: dòng ngày trái, số đơn phải; công ty nằm trên cột Tên hàng; tổng tiền sát hai lề */
+.pr-toa .pr-ngay{display:flex;justify-content:space-between;gap:12px}
+.pr-toa thead .pr-dvh th{border:0;background:none;text-align:left;padding-bottom:0;font-weight:700}
+.pr-toa-bot .pr-tot{min-width:0;width:100%}
+.pr-toa tr.pr-dvh th:nth-child(1){border:0}
+@media screen{.pr-paper .pr-toa tr.pr-dvh th:nth-child(2){display:table-cell}}

@@ -185,7 +185,8 @@
     { t: 'Thêm khách', i: 'userplus', h: 'khach-hang/moi' },
     // Bản 9.5: tạo nhanh chiến dịch (chương trình bán hàng), form chia nhóm như Thêm khách; chỉ Quản lý tạo được
     // Bản 1.1.11 (GY-1226-018): bấm Chiến dịch chọn Chương trình chiến dịch hoặc CTKM nhóm sản phẩm
-    ...(D.isMgr() ? [{ t: 'KH Hành động', i: 'bolt', run: () => (D.campaignPick ? D.campaignPick() : (location.hash = '#/chuong-trinh/moi')) }] : []),
+    // GY_1226_1152: KH Hành động nằm trong trang Kế hoạch; ô này để Sales xem nhanh chương trình báo khách
+    { t: 'CT bán hàng', i: 'tag', h: 'chuong-trinh' },
     // Bản 1.1.7 (GY-1226-007): kế hoạch tách nhóm Đại lý / Dự án, nằm cạnh Chiến dịch
     // Bản 1.1.26 (GY-1226-503): tên ngắn để nút trên điện thoại không xuống 2 dòng
     { t: 'Kế hoạch', i: 'chart', h: 'ke-hoach-hanh-dong' }
@@ -279,6 +280,7 @@
         <span class="app-ic">${D.appIcon(m.g, m.c, 52)}${n[m.k] ? `<span class="badge-n">${n[m.k]}</span>` : ''}</span><span class="app-t">${esc(m.t)}</span></a>`).join('')}</div>
     </div>`;
     const hf = $('#home-find', v), hfr = $('#home-find-res', v);
+    $$('.home-ic', v).forEach(b => b.addEventListener('pointerdown', () => { b.classList.add('cham'); setTimeout(() => b.classList.remove('cham'), 450); }));
     $$('.tim-bot,.ic-bot', v).forEach(b => { b.onclick = () => D.moTroLy?.(); });
     const mic = $('.tim-mic', v); if (mic) mic.onclick = () => D.noi?.(hf);
     const loc = $('.tim-loc', v); if (loc) loc.onclick = () => D.sheet({

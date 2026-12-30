@@ -131,8 +131,8 @@
     el.innerHTML = `<div class="mk-head"><div><h2>Thị trường của khách</h2><p class="small">Khách đang lấy hàng của NCC nào, sản phẩm nào bán chạy, giá net bao nhiêu. Sales ghi khi đi thị trường.</p></div>
         <div class="acts">${rows.length ? '<button type="button" class="btn" data-mkxls>Xuất Excel</button>' : ''}<button type="button" class="btn primary" data-mknew>Ghi mới</button></div></div>
       ${rows.length ? `<section class="mk-ds" aria-label="Nhà cung cấp và sản phẩm chủ lực"><h3>Nhà cung cấp và sản phẩm chủ lực</h3>
-      ${totalQty ? `<p class="mk-tong">Sản lượng ước ${qtyTxt(Math.round(totalQty * 10) / 10)} mỗi tháng${val ? `, khoảng ${money(Math.round(val))}` : ''}.</p>` : ''}
-      <div class="mk-goiy"><span>Việc nên làm tiếp</span><ol>${goiY.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>
+      ${totalQty ? `<div class="mk-uoc"><div><span>Sản lượng ước mỗi tháng</span><b class="num">${qtyTxt(Math.round(totalQty * 10) / 10)}</b></div>${val ? `<div><span>Giá trị ước mỗi tháng</span><b class="num">${money(Math.round(val))}</b></div>` : ''}</div>` : ''}
+      <div class="mk-goiy"><span>Việc cần làm tiếp (gợi ý)</span><ol>${goiY.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>
       <div class="mk-cards">${supList.map(([name], i) => supCard(name, groups.filter(g => (g[0].supplier_name || '') === name), est.filter(m => (m.supplier_name || '') === name), i)).join('')}</div></section>`
         : `<div class="mk-empty">${D.empty('Chưa có ghi nhận thị trường')}<p class="small muted">Ví dụ: khách lấy hàng của NCC Minh Phát, bán chạy máy khoan pin 20V khoảng 20 cái mỗi tháng, giá net 1.200.000 ₫.</p></div>`}`;
     $('[data-mknew]', el).onclick = () => marketSheet(c, null, () => marketTab(el, c));

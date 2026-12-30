@@ -542,13 +542,14 @@
     const MUC = [['khach', 'Khách', kg.length, sec2], ['sp', 'Sản phẩm', pg.length, sec3], ['tinh', 'Tỉnh', tgv.length, sec4]];
     const chonTxt = `${dv} · ${segName} · ${perTxt.replace(/^./, c => c.toUpperCase())}`;
     v.innerHTML = `<div class="page-head"><div><h1>Kế hoạch doanh thu thuần</h1></div>
-        <div class="acts"><a class="btn" href="#/chuong-trinh">KH Hành động</a><a class="btn" href="#/giao-doanh-so">Giao doanh số</a></div></div>
+        <div class="acts"><button type="button" class="btn" data-khhd>KH Hành động</button><a class="btn" href="#/giao-doanh-so">Giao doanh số</a></div></div>
       <button type="button" class="db-loc" data-loc aria-label="Chọn công ty, nhóm khách, kỳ"><span><b>${esc(chonTxt)}</b><small>${esc(groups.length ? groups.join(', ') : 'Chưa có nhóm khách ' + (seg === 'dai_ly' ? 'DL...' : 'DA...'))} · ${num(segCust.length)} khách</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7.500V18l-4 2v-7.500z"/></svg></button>
       ${sec1}
       <div class="seg khd-muc" role="group" aria-label="Mục tiêu theo">${MUC.map(([k, t2, n]) => `<button type="button" data-muc="${k}" aria-pressed="${muc === k}">${t2}${n ? ` <b>${num(n)}</b>` : ''}</button>`).join('')}</div>
       <div class="khd-mot">${(MUC.find(x => x[0] === muc) || MUC[0])[3]}</div>
       <details class="card khd-card khd-ds" ${st.ds ? 'open' : ''}><summary>Danh sách đã lập (${num(gs.length)})</summary>
         ${gs.length ? '<div id="khd-lv"></div>' : empty('Chưa nhập chỉ tiêu nào cho kỳ này.')}</details>`;
+    $('[data-khhd]', v).onclick = () => D.campaignPick();
     $('[data-loc]', v).onclick = () => {
       const chon = { dv, seg, per: st.per, y };
       const hang = (t2, k, ds) => `<div class="lk-nhom"><span>${t2}</span><div>${ds.map(([x, ten]) => `<button type="button" data-k="${k}" data-x="${x}" aria-pressed="${String(chon[k]) === String(x)}">${ten}</button>`).join('')}</div></div>`;

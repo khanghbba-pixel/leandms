@@ -340,14 +340,21 @@
       .sort((a, b) => ['do', 'xanh', 'xam'].indexOf(a.loai) - ['do', 'xanh', 'xam'].indexOf(b.loai) || b.re - a.re);
     const ds = loc ? tatCa.filter(g => g.loai === loc) : tatCa;
     const dem = k => tatCa.filter(g => g.loai === k).length;
-    v.innerHTML = `${dau('So giá với đối thủ', 'Giá net khách đang mua, lấy từ Ghi nhận thị trường. Giá của mình là giá niêm yết trừ mức chiết khấu chọn dưới đây.')}
-      <label class="dx-muc"><span>So bằng</span>${chon('ck', [[0, 'Giá niêm yết'], [5, 'Trừ chiết khấu 5%'], [10, 'Trừ chiết khấu 10%'], [15, 'Trừ chiết khấu 15%'], [20, 'Trừ chiết khấu 20%'], [25, 'Trừ chiết khấu 25%']], ck, 'Mức chiết khấu dùng để so')}</label>
+    const MUC = [0, 5, 10, 15, 20, 25];
+    const dsMuc = [...MUC, ...(MUC.includes(ck) ? [] : [ck])].sort((a, b) => a - b).map(x => [x, x ? `Trừ CK ${String(x).replace('.', ',')}%` : 'Giá niêm yết']);
+    v.innerHTML = `<div class="sg-dau">${dau('So giá với đối thủ', 'Giá net khách đang mua, lấy từ Ghi nhận thị trường. Giá của mình là giá niêm yết trừ mức chiết khấu đang chọn.')}${chon('ck', [...dsMuc, ['khac', 'Nhập mức khác…']], ck, 'Mức chiết khấu dùng để so')}</div>
       ${tatCa.length ? `<div class="dx-tong" role="group" aria-label="Lọc theo kết quả">${[['do', 'Họ rẻ hơn'], ['xanh', 'Mình giữ giá'], ['xam', 'Chưa khớp mã']].map(([k, t]) => `<button type="button" class="${k}" data-sg="${k}" aria-pressed="${loc === k}"><b>${num(dem(k))}</b><span>${t}</span></button>`).join('')}</div>` : ''}
       ${ds.length ? ds.slice(0, 60).map(g => `<section class="card dx-gia ${g.loai}"><header><h2>${esc(g.ten)}</h2><p>${g.minh ? `<span>Mình · ${esc(g.minh.name)}</span><b class="num">${money(g.gia)}</b>` : '<span>Chưa khớp mặt hàng của mình</span>'}</p></header>
           <ul>${g.ncc.map(n => { const l = g.gia ? g.gia - n.gia : 0; return `<li><span class="dx-g-ten">${esc(n.ten)}<small>${n.moi ? fmtDate(n.moi) + ' · ' : ''}${num(n.khach)} khách</small></span><span class="num dx-g-gia">${money(n.gia)}</span>${!g.gia ? '<em></em>' : l > 0 ? `<em class="do">rẻ hơn<b>${D.short(l)}</b></em>` : l < 0 ? `<em class="xanh">đắt hơn<b>${D.short(-l)}</b></em>` : '<em>ngang giá</em>'}</li>`; }).join('')}</ul></section>`).join('')
         : tatCa.length ? D.empty('Không có mã nào ở mục này') : D.empty('Chưa có giá đối thủ nào', 'Vào hồ sơ khách, bấm Ghi nhận thị trường, ghi sản phẩm và giá net khách đang mua.')}`;
     $$('[data-sg]', v).forEach(x => { x.onclick = () => { ghiCau('sgloc', loc === x.dataset.sg ? '' : x.dataset.sg); ve(); }; });
-    $('[data-ck]', v).onchange = e => { ghiCau('ck', Number(e.target.value)); ve(); };
+    // GY_1226_1116: cho nhập mức chiết khấu bất kỳ
+    $('[data-ck]', v).onchange = e => {
+      if (e.target.value !== 'khac') { ghiCau('ck', Number(e.target.value)); return ve(); }
+      e.target.value = String(ck);
+      D.sheet({ title: 'Mức chiết khấu dùng để so', submit: 'Áp dụng', body: `<div class="form-grid"><label class="field wide"><span>Chiết khấu (%)</span><input name="muc" inputmode="decimal" placeholder="vd 12,5" value="${ck || ''}"></label></div>`,
+        onSubmit: async f => { const x = Number(String(f.muc.value).trim().replace(',', '.')); if (!(x >= 0 && x < 100)) { D.toast('Nhập số từ 0 đến dưới 100', 'bad'); return false; } ghiCau('ck', x); ve(); return true; } });
+    };
   }
 
   // ---------- Trang chủ: hai lối vào ----------

@@ -229,3 +229,12 @@ body.gy-on .gy-root *{-webkit-user-select:text;user-select:text}
   .gy-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .gy-rep-grid{grid-template-columns:minmax(0,1fr);gap:12px}
 }
+
+/* 30/12: kéo được thanh góp ý, nút góp ý, ghim */
+.gy-bar,.gy-root.on .gy-fab,.gy-pin{touch-action:none;-webkit-touch-callout:none}
+.gy-bar{padding-left:10px;cursor:grab;width:max-content;box-sizing:border-box}
+.dang-keo{cursor:grabbing;opacity:.85}
+.gy-nam{flex:none;width:12px;height:20px;opacity:.65;background:radial-gradient(circle,currentColor 1.6px,transparent 1.9px) 0 0/6px 7px}
+a.gy-bbtn{display:inline-flex;align-items:center;text-decoration:none}
+body.gy-on .gy-bar,body.gy-on .gy-bar *{-webkit-user-select:none!important;user-select:none!important}
+@media (max-width:899px){.gy-bar:has(.gy-hid:not([hidden])) .gy-hint{display:none}.gy-hint{white-space:normal;line-height:1.25}}

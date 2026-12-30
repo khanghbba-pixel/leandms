@@ -260,13 +260,14 @@
     const so = i => (an(i) ? 'Tạm ẩn' : O[i].f(act[O[i].k]));
     // GY_1226_1078..1080: mục tiêu canh trái, không kèm %; % thực đạt đứng bên phải số thực
     const dich = i => (mgr && mt && mt[O[i].k] && !an(i) ? `<small>Mục tiêu ${O[i].f(mt[O[i].k])}</small>` : '');
-    const dat = i => (mgr && mt && mt[O[i].k] && !an(i) ? `<em class="db-pt ${mau(pt(i))}">${pt(i)}%</em>` : '');
-    const dong = i => `<div class="db-r"><span>${O[i].t}</span><b class="num">${so(i)}${dat(i)}</b>${dich(i)}</div>`;
+    // GY_1226_1108, 1109: bỏ % cạnh số; số đạt mục tiêu màu xanh, chưa đạt màu đỏ
+    const tt = i => (mgr && mt && mt[O[i].k] && !an(i) ? (pt(i) >= 100 ? 'len' : 'xuong') : '');
+    const dong = i => `<div class="db-r"><span>${O[i].t}</span><b class="num ${tt(i)}">${so(i)}</b>${dich(i)}</div>`;
     const tien = x => D.money(Math.round(x));
     const boc = () => `<div class="db-boc">${[['Doanh thu', D.money(Math.round(act.dt))], ['Doanh số trước VAT 10%', D.money(Math.round(act.truocVat))], ['Trừ giá vốn', tien(act.von)],
       ...(st.dv || nguoi ? [] : [['Trừ chi phí hoạt động', tien(act.cp)]]), ['Lợi nhuận trước chi phí', tien(act.lnTruoc)], ['Lợi nhuận', tien(act.ln)]].map(([t, x]) => `<div><span>${t}</span><b class="num">${x}</b></div>`).join('')}${st.dv ? '<p class="small muted">Chi phí chưa tách theo công ty nên chưa trừ khi lọc TK hoặc TPT.</p>' : nguoi ? '<p class="small muted">Chi phí hoạt động tính chung cả đội, chưa trừ cho từng người.</p>' : ''}</div>`;
     const the = t => { const viec = String(cuaNv(row?.viec, st.nv)?.[t.v] || '').trim();
-      return `<section class="card db-the" style="--m:${t.mau}"><header><span>${O[t.kq].t}</span><b class="num">${so(t.kq)}${dat(t.kq)}</b><p class="db-ct">${t.ct(so)}</p></header><div class="db-than">${dich(t.kq)}
+      return `<section class="card db-the" style="--m:${t.mau}"><header><span>${O[t.kq].t}</span><b class="num ${tt(t.kq)}">${so(t.kq)}</b><p class="db-ct">${t.ct(so)}</p></header><div class="db-than">${dich(t.kq)}
       ${mgr && mt && mt[O[t.kq].k] && !an(t.kq) ? `<div class="db-thanh"><i class="${mau(pt(t.kq))}" style="width:${Math.min(100, pt(t.kq))}%"></i></div>` : ''}
       ${t.tin.map(dong).join('')}${t.v === 'ln' ? boc() : ''}
       ${viec ? `<div class="db-viec"><b>Việc sẽ làm</b><p>${esc(viec)}</p></div>` : ''}

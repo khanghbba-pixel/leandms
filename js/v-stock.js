@@ -887,7 +887,7 @@
         { key: 'k:hh', group: 'Loại', label: 'Hàng hoá', fn: D.isGoods }, { key: 'k:dv', group: 'Loại', label: 'Dịch vụ', fn: D.isService },
         { key: 'act:1', group: 'Đang bán', label: 'Đang bán', fn: p => p.active }, { key: 'act:0', group: 'Đang bán', label: 'Ngừng bán', fn: p => !p.active },
         { key: 'st:sap', group: 'Tồn kho', label: 'Sắp hết', fn: p => stockState(p).k === 'sap' }, { key: 'st:het', group: 'Tồn kho', label: 'Hết hàng', fn: p => stockState(p).k === 'het' }, { key: 'st:con', group: 'Tồn kho', label: 'Còn hàng', fn: p => stockState(p).k === 'con' },
-        { key: 'st:dat', group: 'Tồn kho', label: 'Đặt trước', fn: p => pendOutOf(p.id) > 0 }, { key: 'st:tra', group: 'Tồn kho', label: 'Hàng trả', fn: p => retOf(p.id) > 0 },
+        { key: 'st:ton', group: 'Tồn kho', label: 'Còn tồn', fn: p => D.isGoods(p) && D.calc.qty(p.id) > 0 }, { key: 'st:dat', group: 'Tồn kho', label: 'Đặt trước', fn: p => pendOutOf(p.id) > 0 }, { key: 'st:tra', group: 'Tồn kho', label: 'Hàng trả', fn: p => retOf(p.id) > 0 },
         { key: 'slow', group: 'Bán', label: 'Không bán 30 ngày', fn: p => !sold30[p.id] },
         ...(S.product_categories || []).filter(c => !c.parent_id).sort((a, b) => a.name.localeCompare(b.name, 'vi')).map(c => ({ key: 'cg:' + c.id, group: 'Danh mục', label: c.name, fn: p => D.inCateg(p, c.id) })),
         ...S.brands.map(b => ({ key: 'br:' + b.id, group: 'Brand', label: b.name, fn: p => p.brand_id === b.id })),
@@ -898,7 +898,7 @@
     });
     D.lvDau?.(v, {
       key: 'products_all', ten: 'hàng hóa', tieuDe: 'Hàng hóa', tim: 'Tìm kiếm', quet: true,
-      xem: [['act:1', 'Tất cả hàng hóa'], ['st:sap', 'Hàng sắp hết'], ['st:het', 'Hàng hết'], ['st:dat', 'Hàng khách đặt trước'], ['act:0', 'Hàng ngừng bán'], ['', 'Cả hàng ngừng bán']],
+      xem: [['act:1', 'Tất cả hàng hóa'], ['st:sap', 'Hàng sắp hết'], ['st:het', 'Hàng hết'], ['st:ton', 'Hàng còn tồn'], ['st:dat', 'Hàng khách đặt trước'], ['act:0', 'Hàng ngừng bán']],
       sap: [['', 'Tên A đến Z'], ['qty:desc', 'Tồn nhiều trước'], ['qty:asc', 'Tồn ít trước'], ['price:desc', 'Giá bán cao trước'], ['sold:desc', 'Bán nhiều 30 ngày']],
       muc: [...(mgr ? [['#/san-pham/moi', 'Thêm sản phẩm']] : []), ['#/san-pham/danh-muc', 'Danh mục'], ['#/san-pham/brand', 'Brand']]
     });

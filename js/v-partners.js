@@ -310,9 +310,8 @@
     const view = f.view === 'doc' ? 'doc' : 'time';
     const ngan = d => fmtDate(d).slice(0, 5) + (String(from).slice(0, 4) === String(to).slice(0, 4) ? '' : '/' + String(d).slice(2, 4));
     const ctl = `<div class="lg-ctl">
-        <div class="lg-hang"><label class="lg-chon"><span>Kỳ</span><select data-lky>${Object.entries(PER).filter(([k]) => k !== 'tu').map(([k, [t]]) => `<option value="${k}" ${(f.per || 'all') === k ? 'selected' : ''}>${k === 'all' ? 'Tất cả' : t}</option>`).join('')}${f.per === 'tu' ? `<option value="tu" selected>${ngan(from)} đến ${ngan(to)}</option>` : ''}<option value="chon">Chọn ngày…</option></select></label>
-          <div class="seg lg-xem" role="group" aria-label="Cách xem">${VIEWS.map(([k, t]) => `<button type="button" data-lxem="${k}" aria-pressed="${view === k}">${k === 'time' ? 'Thời gian' : 'Từng đơn'}</button>`).join('')}</div></div>
-        ${cus ? `<div class="lg-print"><button type="button" class="btn sm" data-lpm="toa">Toa hàng: in, PDF</button><button type="button" class="btn sm" data-lpm="dc">Đối chiếu: in, PDF</button></div>` : '<button type="button" class="btn sm" data-lprint>Xem bản in, xuất PDF</button>'}
+        <div class="lg-hang"><div class="seg lg-xem" role="group" aria-label="Cách xem">${VIEWS.map(([k, t]) => `<button type="button" data-lxem="${k}" aria-pressed="${view === k}">${k === 'time' ? 'Thời gian' : 'Từng đơn'}</button>`).join('')}</div><button type="button" class="btn sm lg-pheu" data-lpheu aria-label="Lọc kỳ"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h14l-5.5 6.5V16l-3 1.5v-7z" fill="currentColor"/></svg><span>${f.per === 'tu' ? `${ngan(from)} đến ${ngan(to)}` : (f.per || 'all') === 'all' ? 'Tất cả' : PER[f.per]?.[0] || 'Tất cả'}</span></button></div>
+        ${cus ? `<div class="lg-print"><button type="button" class="btn sm" data-lpm="toa">Xem toa</button><button type="button" class="btn sm" data-lpm="dc">Đối chiếu công nợ</button></div>` : '<button type="button" class="btn sm" data-lprint>Xem bản in, xuất PDF</button>'}
       </div>
       <div class="lg-kpi">
         <div><span class="k">Đầu kỳ</span><b>${from ? balTxt(open) : '<span class="muted">-</span>'}</b></div>
@@ -353,12 +352,12 @@
     }
     el.innerHTML = ctl + body + `<p class="small lg-note">Tăng nợ khi ${cus ? 'đơn bán được xác nhận' : 'đơn mua đã nhận hàng'}, không tính báo giá và đơn huỷ. Giảm nợ khi có ${L.pay.toLowerCase()}. Cột Còn nợ là số ${cus ? 'khách' : 'mình'} còn nợ ngay sau dòng đó.</p>`;
     $$('[data-lxem]', el).forEach(b => { b.onclick = () => { f.view = b.dataset.lxem; ledgerTab(el, pc, cfg, entries); }; });
-    const chonKy = $('[data-lky]', el);
-    if (chonKy) chonKy.onchange = () => { if (chonKy.value !== 'chon') { f.per = chonKy.value; return ledgerTab(el, pc, cfg, entries); } chonKy.value = f.per || 'all'; moKy(); };
+    const np = $('[data-lpheu]', el);
+    if (np) np.onclick = () => moKy();
     const moKy = () => D.sheet({
       title: 'Lọc sổ công nợ', submit: 'Áp dụng',
       body: `<div class="form-grid lg-sheet">
-        <label class="field wide"><span>Kỳ</span><select name="ky">${Object.entries(PER).map(([k, [t]]) => `<option value="${k}" ${k === 'tu' ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label class="field wide"><span>Kỳ</span><select name="ky">${Object.entries(PER).map(([k, [t]]) => `<option value="${k}" ${k === (f.per || 'all') ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <label class="field" data-khoang><span>Từ ngày</span><input type="date" name="tu" value="${esc(PER.tu[1])}"></label>
         <label class="field" data-khoang><span>Đến ngày</span><input type="date" name="den" value="${esc(PER.tu[2])}"></label>
         <div class="field wide"><span>Cách xem</span><div class="seg" role="group" aria-label="Cách xem">${VIEWS.map(([k, t]) => `<button type="button" data-lv="${k}" aria-pressed="${view === k}">${t}</button>`).join('')}</div></div>
@@ -429,7 +428,7 @@
       if (k === 'docs') {
         const dueDays = Number(p.debt_days) > 0 ? Number(p.debt_days) : D.agingBands()[1];
         const nqh = (d, ps) => { if (pc.kind !== 'customer' || !ps || ps.left <= 0 || !cfg.counted.includes(d.status)) return 0; const n = D.daysSince(d.order_date) - dueDays; return n > 0 ? n : 0; };
-        el.innerHTML = docs.length ? `<div class="list">${docs.map(d => { const ps = D.calc.payState(cfg, d), q = nqh(d, ps); return `<a class="item doc-row" href="#/${cfg.route}/${d.id}"><span class="main"><b>${esc(d.code)} <span class="dt">· ${fmtDate(d.order_date)}</span></b><span class="clamp2">${d.items.length > 1 ? `<i class="n">${d.items.length} mặt hàng:</i> ` : ''}${esc(d.items.map(i => i.product_name).join(', '))}</span><span class="pills-row">${D.statusPill(cfg, d.status)}${ps ? D.pill(ps.label, ps.c) : ''}</span></span><span class="side"><b>${money(d.total)}</b>${q ? D.pill('QH ' + num(q) + ' ngày', 'var(--bad)') : ''}</span></a>`; }).join('')}</div>${pc.kind === 'customer' ? `<p class="small muted">Nợ quá hạn được tính dựa trên Hạn mức tiền nợ và Hạn nợ đã được khai báo trong hồ sơ khách.</p>` : ''}` : D.empty('Chưa có chứng từ');
+        el.innerHTML = docs.length ? `<div class="list kh-don">${docs.map(d => { const ps = D.calc.payState(cfg, d), q = nqh(d, ps); return `<a class="item doc-row" href="#/${cfg.route}/${d.id}"><span class="main"><b>${esc(d.code)} <span class="dt">· ${fmtDate(d.order_date)}</span></b><span class="clamp2">${d.items.length > 1 ? `<i class="n">${d.items.length} mặt hàng:</i> ` : ''}${esc(d.items.map(i => i.product_name).join(', '))}</span><span class="pills-row">${D.statusPill(cfg, d.status)}${ps ? D.pill(ps.label, ps.c) : ''}</span></span><span class="side"><b>${money(d.total)}</b>${q ? D.pill('QH ' + num(q) + ' ngày', 'var(--bad)') : ''}</span></a>`; }).join('')}</div>${pc.kind === 'customer' ? `<p class="small muted">Nợ quá hạn được tính dựa trên Hạn mức tiền nợ và Hạn nợ đã được khai báo trong hồ sơ khách.</p>` : ''}` : D.empty('Chưa có chứng từ');
       } else if (k === 'ledger') {
         el._partner = p; ledgerTab(el, pc, cfg, entries);
       } else {
@@ -438,11 +437,14 @@
       }
     };
     const lfk = pc.kind === 'customer' ? D.lifecycleOf(p) : null;
-    partnerForm($('#rf', v), pc, p, `${lfk ? `<button type="button" class="btn life-btn" id="life" style="--c:${D.LIFE[lfk].c}" title="Vòng đời tự tính: ${esc(D.LIFE[lfk].d)}">${D.LIFE[lfk].label}</button>` : ''}${canPay && r.balance > 0 ? `<button class="btn tint" id="pay">${cfg.payVerb}</button>` : ''}${D.isMgr() && r.balance < 0 ? `<button class="btn" id="refund">${pc.kind === 'customer' ? 'Hoàn tiền khách' : 'NCC hoàn tiền'}</button>` : ''}<a class="btn" href="#/${cfg.route}/moi?doi_tac=${p.id}">+ ${pc.kind === 'customer' ? 'Báo giá' : 'Đơn mua'}</a>${D.contactRoleBar ? D.contactRoleBar(pc.kind, p) : ''}${D.isMgr() ? '<button class="btn" id="delp">Xoá</button>' : ''}`,
+    // GY_1226_1103, 1147: điện thoại bỏ menu Thao tác trên hồ sơ khách (Báo giá đã có ở hàng nút nhanh), Xoá nằm cuối phần thông tin
+    const gonDt = pc.kind === 'customer' && matchMedia('(max-width:640px)').matches;
+    partnerForm($('#rf', v), pc, p, `${lfk ? `<button type="button" class="btn life-btn" id="life" style="--c:${D.LIFE[lfk].c}" title="Vòng đời tự tính: ${esc(D.LIFE[lfk].d)}">${D.LIFE[lfk].label}</button>` : ''}${canPay && r.balance > 0 ? `<button class="btn tint" id="pay">${cfg.payVerb}</button>` : ''}${D.isMgr() && r.balance < 0 ? `<button class="btn" id="refund">${pc.kind === 'customer' ? 'Hoàn tiền khách' : 'NCC hoàn tiền'}</button>` : ''}${gonDt ? '' : `<a class="btn" href="#/${cfg.route}/moi?doi_tac=${p.id}">+ ${pc.kind === 'customer' ? 'Báo giá' : 'Đơn mua'}</a>`}${D.contactRoleBar && pc.kind !== 'customer' ? D.contactRoleBar(pc.kind, p) : ''}${D.isMgr() && !gonDt ? '<button class="btn" id="delp">Xoá</button>' : ''}`,
       { summary, tabKey: pc.kind, tabs: [['c360', 'Tổng quan 360'], ['docs', `${cfg.name} <span class="c">${docs.length}</span>`], ['ledger', `Sổ công nợ <span class="c">${entries.length}</span>`], ['aging', 'Tuổi nợ'], ...(pc.kind === 'customer' && D.c360Tabs ? D.c360Tabs(p) : []), ['chat', 'Trao đổi']], renderTab });
     const lb = $('#life', v); if (lb) lb.onclick = () => D.lifeSheet(p);
     $('[data-cq-chk]', v)?.addEventListener('click', () => D.checkInAt(p));
     D.bindContactRoleBar?.(v, p);
+    if (gonDt && D.isMgr()) $('#rf form', v)?.insertAdjacentHTML('beforeend', '<div class="kh-xoa"><button type="button" class="btn" id="delp">Xoá khách hàng</button></div>');
     const dp = $('#delp', v);
     if (dp) dp.onclick = async () => {
       if (!(await D.confirm(`Xoá ${p.name}?`, 'Chứng từ và phiếu thu chi cũ vẫn giữ tên đã ghi, nhưng không còn gắn vào hồ sơ này nên sổ công nợ của hồ sơ mất theo.', 'Xoá'))) return;
@@ -485,7 +487,7 @@
         <div><span class="k">Công nợ</span><b class="${r.balance > 0 ? 'owe' : ''}">${money(Math.max(r.balance, 0))}</b><small>${D.agingLate(r) > 0 ? 'có nợ ' + D.agingLateTxt() : 'trong hạn'}</small></div>
         ${D.c360PayKpi ? D.c360PayKpi(c) : ''}
         <div><span class="k">Bảng giá</span><b>${pl ? `<a href="#/ban-hang/bang-gia/${pl.id}">${esc(pl.name)}</a>` : 'Giá niêm yết'}</b><small>${esc(tinhGon(c))}</small></div>
-        <div><span class="k">Nhân viên phụ trách</span><b>${c.salesperson_id ? esc(D.ownerName(c)) : '<span class="muted">Chưa giao</span>'}</b><small>${mgr ? 'đổi ở ô "Nhân viên phụ trách" bên trái' : 'Quản lý giao'}</small></div>
+        <div><span class="k">Nhân viên phụ trách</span><b>${c.salesperson_id ? esc(D.ownerName(c)) : '<span class="muted">Chưa giao</span>'}</b><small>${mgr ? 'đổi ở tab Thông tin' : 'Quản lý giao'}</small></div>
         <div><span class="k">Vị trí cửa hàng</span><b>${c.lat != null ? `<a href="https://www.google.com/maps?q=${c.lat},${c.lng}" target="_blank" rel="noopener">Đã ghim</a>` : '<span class="muted">Chưa ghim</span>'}</b><small>${c.lat != null ? esc(`${D.nameOf(c.loc_by) || ''} ${c.loc_at ? D.fmtDT(c.loc_at) : ''}`.trim() || 'check-in phải ở gần vị trí này') : 'check-in đầu tiên sẽ tự ghim'}</small>
           ${c.lat == null || mgr ? `<button type="button" class="btn sm" id="pinloc" style="margin-top:6px">${c.lat == null ? 'Ghim vị trí hiện tại' : 'Ghim lại'}</button>` : ''}</div>
         <div><span class="k">Giao hàng</span><b>${c.chanh_name ? 'Qua chành ' + esc(c.chanh_name) : c.ship_address ? 'Địa chỉ riêng' : 'Tới địa chỉ chính'}</b><small>${esc(c.chanh_name ? [c.chanh_phone, c.chanh_address].filter(Boolean).join(' · ') : D.custShipText(c) || tinhGon(c))}</small></div>
@@ -603,7 +605,7 @@
       { key: 'bill_address', label: 'Địa chỉ xuất hoá đơn', wide: true },
       { key: 'bill_email', label: 'Email nhận hoá đơn', type: 'email' },
       { type: 'sec', key: '_mxh', label: 'Nguồn khách, sinh nhật, mạng xã hội', fold: true },
-      { key: 'source', label: 'Nguồn khách', type: 'm2o', rel: 'nguon_khach', placeholder: 'Ai giới thiệu, tìm ở đâu' },
+      { key: 'source', label: 'Nguồn khách', type: 'm2o', rel: 'nguon_khach', placeholder: 'Ai giới thiệu, tìm ở đâu', m2oOpts: { coDinh: true, xemDs: true } },
       { key: 'birth_date', label: 'Sinh nhật', type: 'date' },
       { key: 'website', label: 'Website', type: 'url', placeholder: 'https://...' },
       { key: 'tiktok', label: 'TikTok', type: 'url', placeholder: 'tiktok.com/@...' },
@@ -614,7 +616,7 @@
 
   function partnerForm(host, pc, p, actions, extra = {}) {
     const isNew = !p;
-    host.classList.toggle('customer-detail', pc.kind === 'customer' && !isNew);
+    host.classList.toggle('customer-detail', pc.kind === 'customer');
     D.recordForm(host, {
       crumbs: [[`#/${pc.route}`, pc.title]], titleKey: 'name', titleLabel: pc.kind === 'customer' ? 'Tên khách hàng' : 'Tên nhà cung cấp',
       record: pc.kind === 'customer' ? { ...(p || { salesperson_id: S.me.id }), _goal: p ? D.custYearGoal(p.id) ?? '' : '', _lastyr: p ? lastYearRev(p.id) : 0 } : p || {}, isNew, editable: true, actions, ...extra,
