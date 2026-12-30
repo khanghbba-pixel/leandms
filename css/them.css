@@ -811,3 +811,7 @@ body,h1,h2,h3,.kpi .v,button,input,select,textarea{font-family:var(--font)}
 #pdf-root .pr-toa-wrap .pr-party{grid-template-columns:minmax(0,1fr)}
 #pdf-root .pr-toa-wrap .pr-toa :is(th,td){padding:4px 5px;font-size:12px}
 #pdf-root .pr-ky{display:none}
+
+/* GY_1226_1173: tăng xanh, giảm đỏ ở mọi ô */
+:root:not([data-mau="diu"]) #view .mtiles-w .mtiles [class*="mt-c"] .mt-d.up{color:#12762f}
+:root:not([data-mau="diu"]) #view .mtiles-w .mtiles [class*="mt-c"] .mt-d.down{color:#c0261c}
