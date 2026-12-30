@@ -27,6 +27,9 @@
     if (mq.matches && !cl.contains('at-home') && !cl.contains('print-page')) tim(v, ds);
     v.classList.add('gd-do');
     dangGhim.filter(e => !ds.includes(e)).forEach(e => { e.classList.remove('gd'); e.style.removeProperty('--gd-t'); e.style.removeProperty('--gd-z'); });
+    // GY_1226_1238: tên trên đầu hồ sơ dài thì giảm cỡ chữ, còn dài nữa mới xuống hai dòng
+    const ten = v.querySelector(':scope .bc:not(:has(.bc-kh:not(:empty)))>b');
+    if (ten && mq.matches) { ten.classList.remove('hai'); ten.style.fontSize = ''; let co = parseFloat(getComputedStyle(ten).fontSize) || 17; while (ten.scrollWidth > ten.clientWidth + 1 && co > 14) { co -= .5; ten.style.fontSize = co + 'px'; } if (ten.scrollWidth > ten.clientWidth + 1) ten.classList.add('hai'); }
     const goc = v.getBoundingClientRect().top, tran = window.innerHeight * .5;
     let day = parseFloat(getComputedStyle(v).paddingTop) || 0;
     const do_ = ds.map(e => { const r = e.getBoundingClientRect(); return [e, r.top - goc, r.bottom - goc]; });

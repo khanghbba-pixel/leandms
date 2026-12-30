@@ -155,3 +155,27 @@
 .kho-in.gon .pr .pr-toa-wrap .pr-toa-bot{margin-bottom:0}
 .kho-in.gon .pr .pr-toa-wrap .pr-words{order:1;grid-column:2;margin:4px 0 0}
 .kho-in.gon .pr .pr-toa-wrap .pr-sign{grid-row:span 2;align-self:center;align-items:center;margin:0}
+
+/* GY_1226_1236, 1237: ba bảng xếp hạng trong Tổng quan 360 */
+.xh-o{border:1px solid color-mix(in srgb,var(--c) 28%,var(--line));border-radius:14px;overflow:hidden;background:var(--surface)}
+#view .xh-o>h3{margin:0;padding:10px 12px;font-size:14.5px;color:var(--c);background:color-mix(in srgb,var(--c) 11%,var(--surface))}
+.xh{list-style:none;margin:0;padding:0 12px}
+.xh li+li{border-top:.5px solid var(--line)}
+.xh li>*{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:9px 0;color:var(--ink);text-decoration:none}
+.xh i{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:color-mix(in srgb,var(--c) 13%,var(--surface));color:var(--c);font:600 12.5px/1 var(--font)}
+.xh li:first-child i{background:var(--c);color:#fff}
+.xh-t{font-size:14.5px;font-weight:500;line-height:1.3;overflow-wrap:anywhere}.xh-t small{display:block;font-size:12.5px;font-weight:400;color:var(--muted)}
+.xh b{font-size:14.5px;font-weight:600;white-space:nowrap}
+.xh-v{grid-column:2/-1;height:4px;border-radius:9px;background:var(--fill);overflow:hidden}.xh-v s{display:block;height:100%;border-radius:9px;background:var(--c)}
+.xh-c{margin:0;padding:8px 12px}
+.xh-o>p{padding:10px 12px;margin:0}
+/* GY_1226_1238, 1239: tên khách vừa ô, hai nút chuyển hồ sơ xếp dọc cho gọn */
+@media (max-width:899px){
+  .bc:not(:has(.bc-kh:not(:empty)))>b{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden}
+  #view .bc.bc>b.hai{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.2}
+  .bc .rec-pg.rec-pg{flex-direction:column;gap:0;margin-left:6px;border-radius:10px;background:var(--fill)}
+  .bc .rec-pg.rec-pg .icon-btn{width:30px;height:20px;min-height:0;padding:0;font-size:0;border-radius:10px;position:relative}
+  .bc .rec-pg.rec-pg .icon-btn::before{content:'';width:7px;height:7px;border:solid currentColor;border-width:1.8px 0 0 1.8px;transform:translateY(2px) rotate(45deg)}
+  .bc .rec-pg.rec-pg .icon-btn+.icon-btn::before{transform:translateY(-2px) rotate(225deg)}
+}
+.xh-o+.xh-o{margin-top:10px}@media (min-width:700px){.xh-o+.xh-o{margin-top:0}.xh-o{align-self:start}}

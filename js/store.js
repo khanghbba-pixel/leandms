@@ -315,7 +315,7 @@
         const r = fillNN(t, pickFields(t, row));
         return row.id ? chk(await sb.from(t).update(r).eq('id', row.id).select().single()) : chk(await sb.from(t).insert(r).select().single());
       },
-      async deleteRow(t, id) { chk(await sb.from(t).delete().eq('id', id).select().single()); },
+      async deleteRow(t, id) { if (t === 'customers') throw new Error('Khách hàng không được xoá, để giữ sổ công nợ'); chk(await sb.from(t).delete().eq('id', id).select().single()); },
       async saveProfileFields(id, doi) {
         const upd = Object.fromEntries(Object.entries(doi).filter(([k]) => ['role', 'active', 'see_margin', 'no_settings'].includes(k)));
         return chk(await sb.from('profiles').update(upd).eq('id', id).select().single());
@@ -1433,6 +1433,7 @@
         save(); return delay(r);
       },
       async deleteRow(t, id) {
+        if (t === 'customers') throw new Error('Khách hàng không được xoá, để giữ sổ công nợ');
         // Bản 9.0: thị trường, ảnh, khách tham gia chương trình: người ghi tự xoá được
         if (['customer_markets', 'customer_photos', 'program_joins'].includes(t)) need(isMgr() || db[t].find(x => x.id === id)?.created_by === uid); else need(isMgr());
         if (t === 'sales_programs') db.program_joins = db.program_joins.filter(j => j.program_id !== id);
