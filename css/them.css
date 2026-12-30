@@ -689,3 +689,5 @@ body,h1,h2,h3,.kpi .v,button,input,select,textarea{font-family:var(--font)}
 #view .c360-grid .hbars li{grid-template-columns:minmax(0,1fr) auto}
 #view .c360-grid .hbars .tr{display:none}
 #view .c360-grid .hbars .nm{display:block;-webkit-line-clamp:none;line-clamp:none;overflow:visible}
+/* GY_1226_1096: các danh sách trong Tổng quan 360 canh sát hai mép, thẳng với tiêu đề */
+#view .c360-grid .list>.item{padding-left:0;padding-right:0}

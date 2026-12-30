@@ -129,7 +129,7 @@
       q.value = cur ? '' : input.value;
       bang.append(menu);
       render(!q.value);
-      q.focus();
+      if (!o.xemDs) q.focus();   // GY_1226_1094, 1095: danh sách ngắn thì mở ra là chọn, chạm ô tìm mới bật bàn phím
       q.addEventListener('input', () => { input.value = q.value; input.dispatchEvent(new Event('input', { bubbles: true })); });
       q.addEventListener('keydown', e => {
         if (e.key === 'Enter') { e.preventDefault(); if (active >= 0) choose(active); }
@@ -147,7 +147,7 @@
       const list = o.items().filter(r => hit(q, label(r) + ' ' + sub(r) + ' ' + (o.searchText ? o.searchText(r) : '')));
       // GY_1226_1056, 1060: bảng riêng trên điện thoại hiện nhiều dòng; chưa gõ gì thì xếp dòng cần dùng nhất lên đầu
       if (o.uuTien && !q) list.sort(o.uuTien);
-      const toiDa = bang ? 60 : LIMIT;
+      const toiDa = bang ? o.toiDa || 60 : LIMIT;
       const shown = list.slice(0, toiDa);
       const qt = input.value.trim();
       const exact = qt && list.some(r => norm(label(r)) === norm(qt));
