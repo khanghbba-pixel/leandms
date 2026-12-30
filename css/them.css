@@ -560,8 +560,11 @@ body,h1,h2,h3,.kpi .v,button,input,select,textarea{font-family:var(--font)}
 /* 1071: nút lên lịch hoạt động nền trắng, chỉ biểu tượng có màu */
 #view .customer-detail .act-quick [data-qt]{background:var(--surface);border-color:var(--line);color:var(--ink)}
 #view .customer-detail .act-quick [data-qt] svg{color:var(--qc)}
-/* 1073: 4 ô tổng quan nhạt hơn một chút */
-#view .mtiles-w .mtiles .mt-c0{background:#7a62e2}#view .mtiles-w .mtiles .mt-c1{background:#5273de}#view .mtiles-w .mtiles .mt-c2{background:#3f95cf}#view .mtiles-w .mtiles .mt-c3{background:#d37b3c}
+/* GY_1226_1098: 4 ô tổng quan màu tươi hơn. Chọn "Dịu mắt" thì giữ bảng màu dịu */
+:root:not([data-mau="diu"]) #view .mtiles-w .mtiles .mt-c0{background:linear-gradient(135deg,#7c3aed,#9a6bfa)}
+:root:not([data-mau="diu"]) #view .mtiles-w .mtiles .mt-c1{background:linear-gradient(135deg,#1d6bf3,#3b94ff)}
+:root:not([data-mau="diu"]) #view .mtiles-w .mtiles .mt-c2{background:linear-gradient(135deg,#059a6c,#14bd87)}
+:root:not([data-mau="diu"]) #view .mtiles-w .mtiles .mt-c3{background:linear-gradient(135deg,#f2660d,#fd9230)}
 /* 1074..1076: dòng công thức dưới tên chỉ số màu xám; 1077: chữ và số trong khung lợi nhuận một cỡ */
 #view .db-the header .db-ct{color:var(--muted)}
 #view .db-than .db-boc :is(span,b){font-size:15px!important}
@@ -691,3 +694,12 @@ body,h1,h2,h3,.kpi .v,button,input,select,textarea{font-family:var(--font)}
 #view .c360-grid .hbars .nm{display:block;-webkit-line-clamp:none;line-clamp:none;overflow:visible}
 /* GY_1226_1096: các danh sách trong Tổng quan 360 canh sát hai mép, thẳng với tiêu đề */
 #view .c360-grid .list>.item{padding-left:0;padding-right:0}
+/* GY_1226_1097: đầu đơn bán trên điện thoại: giai đoạn và các nút chia đều một hàng */
+@media (max-width:899px){
+  #view .doc-top:has(>.order-actions){flex-direction:row;align-items:stretch;gap:6px}
+  #view .doc-top:has(>.order-actions)>.statusbar{order:-1;flex:1 1 0;min-width:0;margin:0}
+  #view .doc-top:has(>.order-actions)>.order-actions{display:contents}
+  #view .doc-top .order-actions>*{flex:1 1 0;min-width:0;margin:0}
+  #view .doc-top:has(>.order-actions) :is(.order-actions>.btn,.order-actions .doc-action-group>summary){width:100%;height:100%;min-height:42px;justify-content:center;text-align:center;border-radius:12px;padding:0 6px;font-size:13px}
+  #view .doc-top:has(>.order-actions)>.statusbar span.cur{width:100%;min-height:42px;justify-content:center;text-align:center;border-radius:12px;padding:3px 6px}
+}
