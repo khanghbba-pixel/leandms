@@ -78,7 +78,7 @@
   // Nút Chiến dịch ở Trang chủ / nút +: chọn 1 trong 2 form
   D.campaignPick = () => {
     const ds = [['ke-hoach-don-bay', 'chart', '5 đòn bẩy tạo 3 kết quả kinh doanh', ''],
-      ...(D.isMgr() ? [['chuong-trinh/moi', 'target', FORM_T.ct, 'Khuyến mãi, tích luỹ, trưng bày cho mọi sản phẩm hoặc 1 sản phẩm'], ['chuong-trinh/moi-km', 'tag', FORM_T.km, 'Chương trình bán hàng']]
+      ...(D.isMgr() ? [['chuong-trinh/moi', 'target', FORM_T.ct, 'Khuyến mãi, tích luỹ, trưng bày cho mọi sản phẩm hoặc 1 sản phẩm']]
         : [['chuong-trinh', 'tag', 'CT bán hàng', 'Chương trình đang chạy']])];
     D.sheet({ title: 'KH Hành động', body: `<div class="qs-list">${ds.map(([h, i, t, s]) => `<button type="button" class="qs-item" data-cp="${h}">${D.tic(i)}<span>${esc(t)}${s ? `<small>${esc(s)}</small>` : ''}</span>${D.tic('chev', 'chev')}</button>`).join('')}</div>` });
     $$('#modal [data-cp]').forEach(b => { b.onclick = () => { $('#modal').innerHTML = ''; location.hash = '#/' + b.dataset.cp; }; });

@@ -127,6 +127,10 @@
     // Mở từ Tổng quan (?loc=) thì đổi bộ lọc phải bỏ tham số đó đi, không thì màn vẽ lại lọc như cũ
     const locTheo = filters => { const st = D.filter('lv-muc-tieu', {}); st.filters = filters; st.facets = []; st.off = 0; if (params?.get?.('loc')) D.go('muc-tieu'); else D.route(); };
     $$('[data-o]', v).forEach(b => { b.onclick = () => locTheo([...b.dataset.o.split(','), ...(mgr ? ['toi'] : [])]); });
+    // GY_1226_1148: việc xếp theo lúc phải làm: Quá hạn, Hôm nay, 7 ngày tới, Sau đó, Chưa có hạn, Đã xong
+    let nhomCu = '', dangVe = false;
+    const nhomCua = x => { if (!conMo(x)) return 'Đã xong'; if (!x.deadline) return 'Chưa có hạn'; const h = D.today(); return x.deadline < h ? 'Quá hạn' : x.deadline === h ? 'Hôm nay' : x.deadline <= ngay(7) ? '7 ngày tới' : 'Sau đó'; };
+    const dauNhom = x => { const n = nhomCua(x), st = D.filter('lv-muc-tieu', {}); if (st.sort?.length || st.sort?.key) return ''; if (!dangVe) { dangVe = true; nhomCu = ''; queueMicrotask(() => { dangVe = false; }); } const moi = n !== nhomCu; nhomCu = n; return moi ? `<h3 class="mt-nh ${n === 'Quá hạn' ? 'do' : ''}">${n}</h3>` : ''; };
     D.listView($('#lv', v), {
       key: 'muc-tieu', title: 'Quản lý công việc', rows: () => M.viec, rowHref: x => '#/muc-tieu/' + x.id,
       actions: '<a class="btn sm primary mt-add-btn" href="#/muc-tieu/moi" aria-label="Thêm việc">+ Thêm</a>',
@@ -135,15 +139,13 @@
       defaultOrder: (a, b) => conMo(b) - conMo(a) || String(a.deadline || '9999').localeCompare(String(b.deadline || '9999')) || b.id - a.id,
       phoneRow: x => {
         const td = M.tienDo(x), c = M.canhBao(x), b = buocCo(x);
-        const dvTag = x.don_vi ? `<span class="mt-ic" title="Thuộc đơn vị: ${esc(x.don_vi)}">🏢 ${esc(x.don_vi)}</span>` : '';
-        const dmTag = x.phoi_hop || x.dau_moi ? `<span class="mt-ic" title="Phối hợp: ${esc([x.phoi_hop, x.dau_moi].filter(Boolean).join(' · '))}">🤝 ${esc(x.phoi_hop || x.dau_moi)}</span>` : '';
         const xong = x.trang_thai === 'xong';
-        return `<div class="mt-the mt-the2${xong ? ' xong' : ''}" style="--c:${UT[x.uu_tien]?.[2] || 'var(--gray)'}">
+        const phu = [b.length ? `${b.filter(i => i.tt === 'xong').length}/${b.length} bước` : '', x.don_vi, x.phoi_hop || x.dau_moi, cuaToi(x) ? '' : D.nameOf(x.user_id)].filter(Boolean).map(esc).join(' · ');
+        return `${dauNhom(x)}<div class="mt-v3${xong ? ' xong' : ''}" style="--c:${UT[x.uu_tien]?.[2] || 'var(--gray)'}">
           ${cuaToi(x) ? `<button type="button" class="mt-xong" data-mt-xong="${x.id}" aria-pressed="${xong}" aria-label="${xong ? 'Mở lại việc' : 'Đánh dấu xong'}">✓</button>` : '<span class="mt-xong mt-khac"></span>'}
-          <div class="mt-than"><b>${esc(x.noi_dung)}</b>
-          ${b.length ? `<div class="mt-the-t">${thanh(td)}<em class="num">${b.filter(i => i.tt === 'xong').length}/${b.length} bước</em></div>` : ''}
-          <div class="mt-the-c"><span class="han" style="--h:${c[2]}">${x.deadline ? `Hạn ${x.deadline.slice(0, 4) === D.today().slice(0, 4) ? fmtDate(x.deadline).slice(0, 5) : fmtDate(x.deadline)} · ${esc(c[1])}` : 'Chưa có hạn'}</span>${utP(x)}<span class="tt">${esc(TT[x.trang_thai][0])}</span></div>
-          <div class="mt-the-d"><span>${esc(x.ma)} · ${esc(D.nameOf(x.user_id))} ${dvTag} ${dmTag}</span>${cuaToi(x) ? `<button type="button" class="mt-upd-btn" data-mt-upd="${x.id}">Update</button>` : ''}</div></div></div>`;
+          <div class="mt-than"><b>${esc(x.noi_dung)}</b><small><em style="color:${c[2]}">${x.deadline ? `${esc(c[1])} · ${fmtDate(x.deadline).slice(0, 5)}` : 'Chưa có hạn'}</em>${UT[x.uu_tien] ? `<i>${esc(UT[x.uu_tien][1])}</i>` : ''}${phu ? `<span>${phu}</span>` : ''}</small>
+          ${b.length ? thanh(td) : ''}</div>
+          ${cuaToi(x) ? `<button type="button" class="mt-ghi" data-mt-upd="${x.id}" aria-label="Cập nhật ${esc(x.ma)}">Ghi</button>` : ''}</div>`;
       },
       phoneAmount: x => `<small class="ml-al">Tiến độ</small><b class="num">${M.tienDo(x) == null ? '-' : pt(M.tienDo(x))}</b>`,
       phoneMeta: x => [x.ma, x.deadline ? 'Hạn ' + fmtDate(x.deadline) : 'Chưa có hạn', ...(cuaToi(x) ? [] : [D.nameOf(x.user_id)])].map(esc),

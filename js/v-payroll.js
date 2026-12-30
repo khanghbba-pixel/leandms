@@ -219,19 +219,35 @@
     });
   }
 
+  // GY_1226_1131, 1132, 1134: thẻ hôm nay, dòng lượt ghé và hàng chọn kỳ dùng chung cho ba trang Viếng thăm
+  const homNayThe = (n, can) => `<section class="card vt-nay"><div class="vt-nay-t"><span>Hôm nay</span><b class="num">${num(n)}<small> / ${num(can)} đại lý</small></b></div>
+      <span class="vt-thanh"><i style="width:${Math.min(100, can ? n / can * 100 : 0)}%"></i></span>${openVisit() ? openBar() : '<button type="button" class="btn primary" id="vin">Check-in đại lý</button>'}</section>`;
+  const dongVt = x => { const s = visitState(x), kq = resultLabel(x);
+    return `<div class="vt-dong">${x.photo ? `<img src="${esc(x.photo)}" alt="" width="46" height="46" loading="lazy">` : `<span class="vt-chu" aria-hidden="true">${esc(D.initials(x.partner_name || '?'))}</span>`}
+      <div><b>${esc(x.partner_name)}</b><small>${esc(fmtDate(x.visit_date))} · ${esc(hm(x.check_in_at))}${x.check_out_at ? `, ở ${esc(durTxt(x.check_in_at, x.check_out_at))}` : ''}${D.isMgr() ? ' · ' + esc(nameOf(x.profile_id)) : ''}</small>
+      <span class="vt-nhan">${D.pill(s.label, s.c)}${x.result ? D.pill(kq, x.result === 'co_don' || x.result === 'thu_tien' ? 'var(--good)' : 'var(--gray)') : ''}</span></div></div>`; };
+  const KY_VT = [['today', 'Hôm nay'], ['w:cur', 'Tuần này'], ['m:cur', 'Tháng này'], ['m:prev', 'Tháng trước'], ['', 'Tất cả']];
+  const TUAN = { key: 'w:cur', group: 'Thời gian', label: 'Tuần này', fn: x => { const d = new Date(today() + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return x.visit_date >= D.ymd(d) && x.visit_date <= today(); } };
+  function kyVt(v, kho, phu) {
+    const loc = D.filter(kho, {}), ky = KY_VT.find(([k]) => k && loc.filters?.includes(k))?.[0] || '', tt = ['ok', 'bad'].find(k => loc.filters?.includes(k)) || '', kq = (loc.filters || []).find(k => k.startsWith('r:')) || '';
+    D.boLoc($('.vt-loc', v), { tieuDe: 'Xem lượt nào', phu, chon: { ky, tt, kq },
+      nhom: [{ k: 'ky', ten: 'Kỳ', ds: KY_VT }, { k: 'tt', ten: 'Tình trạng', ds: [['', 'Mọi lượt'], ['ok', 'Hợp lệ'], ['bad', 'Thiếu GPS hoặc ảnh']] }, ...(kho === 'lv-visit-report' ? [{ k: 'kq', ten: 'Kết quả', an: !kq, ds: [['', 'Mọi kết quả'], ...Object.entries(RESULT).map(([k, t]) => ['r:' + k, t])] }] : [])],
+      xong: c => { loc.filters = [...(loc.filters || []).filter(x => !KY_VT.some(y => y[0] === x) && !['ok', 'bad'].includes(x) && !x.startsWith('r:')), ...[c.ky, c.tt, c.kq].filter(Boolean)]; loc.off = 0; D.route(); } });
+  }
   function visitsPage(v) {
     D.nav = 'vieng-tham';
     const mgr = D.isMgr(), me = S.me.id, P = policy();
     const todayMine = visits().filter(x => x.profile_id === me && x.visit_date === today());
     const okToday = new Set(todayMine.filter(visitValid).map(x => x.customer_id || x.partner_name)).size;
-    v.innerHTML = `<div class="page-head"><div><h1>Viếng thăm đại lý</h1><p class="sub">Check-in khi tới đại lý: chụp ảnh, lấy GPS, chọn kết quả làm việc. Rời đi thì bấm Check-out. Lượt có đủ GPS và ảnh mới tính KPI "Đại lý tiếp cận"; ngày có viếng thăm là ngày công tính phụ cấp.</p></div></div>
-      <div class="card vs-today">
-        <div><span class="small">Hôm nay</span><b>${num(okToday)} / ${num(P.visit_per_day)} đại lý</b></div>${openBar()}<button type="button" class="btn primary lg" id="vin" ${openVisit() ? 'hidden' : ''}>Check-in đại lý</button>
-      </div><div id="lv"></div>`;
+    const thang = visits().filter(x => (mgr || x.profile_id === me) && String(x.visit_date).slice(0, 7) === curMonth());
+    v.innerHTML = `<div class="page-head"><div><h1>Viếng thăm đại lý</h1></div></div>
+      ${homNayThe(okToday, P.visit_per_day)}
+      ${D.oSo([['Lượt tháng này', num(thang.length)], ['Hợp lệ', num(thang.filter(visitValid).length), thang.length ? D.pct(thang.filter(visitValid).length, thang.length) : '', 'tot'], ['Đại lý đã ghé', num(new Set(thang.map(x => x.customer_id || x.partner_name)).size)], ['Có đơn', num(thang.filter(x => x.result === 'co_don').length)]])}
+      <div class="vt-loc"></div><div id="lv" class="vt-ds"></div>`;
     const bi = $('#vin', v); if (bi) bi.onclick = () => D.go('vieng-tham/chon');
     bindOpenBar(v);
     D.listView($('#lv', v), {
-      key: 'visits', title: 'Viếng thăm',
+      key: 'visits', title: 'Viếng thăm', hideTitle: true, phoneRow: dongVt,
       rows: () => (mgr ? visits() : visits().filter(x => x.profile_id === me)),
       defaultFilters: ['m:cur'],
       defaultOrder: (a, b) => String(b.check_in_at).localeCompare(String(a.check_in_at)),
@@ -253,7 +269,7 @@
       ],
       searchFields: [{ key: 'cust', label: 'Đại lý', get: x => x.partner_name }, { key: 'note', label: 'Ghi chú', get: x => x.note || '' }, ...(mgr ? [{ key: 'who', label: 'Sales', get: x => nameOf(x.profile_id) }] : [])],
       filters: [
-        { key: 'today', group: 'Thời gian', label: 'Hôm nay', fn: x => x.visit_date === today() },
+        { key: 'today', group: 'Thời gian', label: 'Hôm nay', fn: x => x.visit_date === today() }, TUAN,
         { key: 'm:cur', group: 'Thời gian', label: 'Tháng này', fn: x => String(x.visit_date).slice(0, 7) === curMonth() },
         { key: 'm:prev', group: 'Thời gian', label: 'Tháng trước', fn: x => String(x.visit_date).slice(0, 7) === prevMonth(curMonth()) },
         { key: 'ok', group: 'Tình trạng', label: 'Hợp lệ', fn: visitValid }, { key: 'bad', group: 'Tình trạng', label: 'Chưa hợp lệ', fn: x => !visitValid(x) },
@@ -261,9 +277,12 @@
       ],
       groupBys: [...(mgr ? [{ key: 'who', label: 'Sales', get: x => nameOf(x.profile_id) }] : []), { key: 'cust', label: 'Đại lý', get: x => x.partner_name }, { key: 'result', label: 'Kết quả', get: resultLabel }, { key: 'state', label: 'Tình trạng', get: x => visitState(x).label }, ...D.dateGroups('date', 'Ngày', x => x.visit_date)]
     });
+    kyVt(v, 'lv-visits');
   }
 
   // ================= Chọn nhanh khách để check-in (như màn kiosk của Odoo Attendances) =================
+  const net = d => `<svg class="tic" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const IC_DUONG = net('M20.500 3.500 3.500 10.500l7 3 3 7z'), IC_GOI = net('M6 3.500h3l1.500 4.500-2 1.500a12 12 0 0 0 6 6l1.500-2 4.500 1.500v3a2 2 0 0 1-2 2A15.500 15.500 0 0 1 4 5.500a2 2 0 0 1 2-2z');
   function pickPage(v) {
     D.nav = 'vieng-tham/chon';
     const st = D.filter('vt-pick', { q: '', tab: 'cua_toi' });
@@ -274,12 +293,12 @@
     // Video anh Hai 06/12: Quản lý không phụ trách khách nào thì tab Khách của tôi luôn trống, mở sẵn Tất cả
     if (!mine.size && st.tab === 'cua_toi' && !st.tabSet) st.tab = 'tat_ca';
     const lastV = {}; visits().forEach(x => { if (x.customer_id && (!lastV[x.customer_id] || x.check_in_at > lastV[x.customer_id].check_in_at)) lastV[x.customer_id] = x; });
-    v.innerHTML = `<div class="page-head"><div><h1>Check-in khách hàng</h1><p class="sub">Chọn khách để check-in. Check-in phải đứng tại cửa hàng (cách vị trí đã ghim tối đa ${num(policy().visit_radius_m ?? 10)} m cộng sai số GPS). Bấm Bản đồ để mở Google Maps.</p></div>
-        <div class="acts"><a class="btn" href="#/vieng-tham/bao-cao">Báo cáo viếng thăm</a></div></div>
-      ${openVisit() ? `<div class="card vs-open">${openBar()}</div>` : ''}
+    const okNay = new Set(visits().filter(x => x.profile_id === me && x.visit_date === today() && visitValid(x)).map(x => x.customer_id || x.partner_name));
+    v.innerHTML = `<div class="page-head"><div><h1>Check-in khách hàng</h1></div></div>
+      ${openVisit() ? `<div class="card vs-open">${openBar()}</div>` : `<div class="vt-dem"><span>Hôm nay <b class="num">${num(okNay.size)}/${num(policy().visit_per_day)}</b> đại lý</span><span class="vt-thanh"><i style="width:${Math.min(100, okNay.size / (policy().visit_per_day || 1) * 100)}%"></i></span></div>`}
       <div class="pk-bar">${D.searchBox('pq', 'Tìm tên, số điện thoại, địa chỉ', st.q)}
-        <div class="seg" role="group" aria-label="Lọc khách">${[['cua_toi', 'Khách của tôi'], ['gan', 'Gần tôi'], ['tat_ca', 'Tất cả']].map(([k, t]) => `<button type="button" data-t="${k}" aria-pressed="${st.tab === k}">${t}</button>`).join('')}</div></div>
-      <div id="pkl" class="pk-list"></div>`;
+        <div class="seg pk-tab" role="group" aria-label="Lọc khách">${[['cua_toi', 'Khách của tôi'], ['gan', 'Gần tôi'], ['tat_ca', 'Tất cả']].map(([k, t]) => `<button type="button" data-t="${k}" aria-pressed="${st.tab === k}">${t}</button>`).join('')}</div></div>
+      <div id="pkl" class="pk-list pk2"></div><p class="small muted pk-ghi">Đứng tại cửa hàng để check-in: cách vị trí đã ghim tối đa ${num(policy().visit_radius_m ?? 10)} m, cộng sai số GPS.</p>`;
     let here = null;
     const draw = () => {
       let cs = S.customers.filter(c => D.match(st.q, c.name, c.phone || '', c.address || '', c.province || ''));
@@ -289,10 +308,10 @@
       else cs.sort((a, b) => String(lastV[b.id]?.check_in_at || '').localeCompare(String(lastV[a.id]?.check_in_at || '')) || a.name.localeCompare(b.name, 'vi'));
       const list = cs.slice(0, 60);
       $('#pkl', v).innerHTML = list.length ? list.map(c => { const lv = lastV[c.id], d = dist(c); return `<div class="pk-card">
-          <div class="pk-main"><b>${esc(c.name)}</b><span class="small">${esc(custAddr(c) || 'Chưa có địa chỉ')}${c.phone ? ' · ' + esc(c.phone) : ''}</span>
-            <span class="small muted">${lv ? `Ghé gần nhất ${esc(fmtDate(lv.visit_date))} · ${esc(nameOf(lv.profile_id))}${lv.result ? ' · ' + esc(RESULT[lv.result] || '') : ''}` : 'Chưa ghé lần nào'}${d != null ? ` · cách ${kmTxt(d)}` : ''}</span></div>
-          <div class="pk-acts">${openVisit()?.customer_id === c.id ? '<button type="button" class="btn primary" data-co="1">Check-out</button>' : `<button type="button" class="btn primary" data-ci="${c.id}">Check-in</button>`}
-            <a class="btn" href="${esc(mapOf(c))}" target="_blank" rel="noopener">Bản đồ</a><a class="btn" href="${esc(dirOf(c))}" target="_blank" rel="noopener">Chỉ đường</a>${c.phone ? `<a class="btn" href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ''))}">Gọi</a>` : ''}</div></div>`; }).join('')
+          <div class="pk-main"><b>${esc(c.name)}</b><span>${esc(custAddr(c) || 'Chưa có địa chỉ')}</span>
+            <small>${okNay.has(c.id) ? '<em>Đã ghé hôm nay</em>' : lv ? `Ghé ${esc(fmtDate(lv.visit_date))} · ${esc(nameOf(lv.profile_id))}${lv.result ? ' · ' + esc(RESULT[lv.result] || '') : ''}` : 'Chưa ghé lần nào'}${d != null ? ` · cách ${kmTxt(d)}` : ''}</small></div>
+          ${openVisit()?.customer_id === c.id ? '<button type="button" class="btn primary pk-ci" data-co="1">Check-out</button>' : `<button type="button" class="btn primary pk-ci" data-ci="${c.id}">Check-in</button>`}
+          <div class="pk-phu"><a href="${esc(mapOf(c))}" target="_blank" rel="noopener">${D.tic('pin')}Bản đồ</a><a href="${esc(dirOf(c))}" target="_blank" rel="noopener">${IC_DUONG}Chỉ đường</a>${c.phone ? `<a href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ''))}">${IC_GOI}Gọi</a>` : ''}</div></div>`; }).join('')
         + (cs.length > 60 ? `<p class="small muted" style="margin:8px 4px">Đang hiện 60 / ${num(cs.length)} khách, gõ tên để tìm.</p>` : '')
         : `<div class="card">${D.empty(st.tab === 'cua_toi' && !st.q ? 'Chưa có khách của bạn' : 'Không tìm thấy khách', st.tab === 'cua_toi' && !st.q ? 'Khách bạn phụ trách, đã bán hoặc đã ghé sẽ hiện ở đây. Chọn "Tất cả" để tìm mọi khách.' : '')}</div>`;
       $$('[data-ci]', v).forEach(b => { b.onclick = () => checkInSheet(S.customers.find(c => c.id === Number(b.dataset.ci))); });
@@ -315,10 +334,9 @@
     const custOf = x => S.customers.find(c => c.id === x.customer_id);
     // Đơn chốt của khách trong 7 ngày sau lần ghé (đo hiệu quả viếng thăm)
     const sold7 = x => (x.customer_id ? sum(S.orders.filter(o => o.partner_id === x.customer_id && D.DOCS.order.counted.includes(o.status) && o.order_date >= x.visit_date && dayDiff(x.visit_date, o.order_date) <= 7), 'total') : 0);
-    v.innerHTML = `<div class="page-head"><div><h1>Báo cáo viếng thăm</h1><p class="sub">Mỗi dòng là 1 lượt check-in. Xem theo ngày, Sales, đại lý, kết quả; đổi sang Pivot hoặc biểu đồ ở góc phải. "Doanh số 7 ngày" là đơn chốt của đại lý trong 7 ngày kể từ lần ghé.</p></div>
-        <div class="acts"><a class="btn primary" href="#/vieng-tham/chon">Check-in</a></div></div><div id="lv"></div>`;
+    v.innerHTML = `<div class="page-head"><div><h1>Báo cáo viếng thăm</h1></div></div><div class="vt-loc"></div><div class="vt-tong"></div><div id="lv" class="vt-ds"></div>`;
     D.listView($('#lv', v), {
-      key: 'visit-report', title: 'Báo cáo viếng thăm',
+      key: 'visit-report', title: 'Báo cáo viếng thăm', hideTitle: true, phoneRow: dongVt,
       rows: () => (mgr ? visits() : visits().filter(x => x.profile_id === me)),
       // Bản 1.1.82 (GY_1226_757): mở ra là danh sách, lọc kỳ bằng một chạm; biểu đồ vẫn ở góc phải
       defaultView: 'list', graphX: 'date:ngay', graphMeasure: 'ok', graphType: 'bar',
@@ -343,7 +361,7 @@
       searchFields: [{ key: 'cust', label: 'Đại lý', get: x => x.partner_name }, { key: 'note', label: 'Ghi chú', get: x => x.note || '' }, ...(mgr ? [{ key: 'who', label: 'Sales', get: x => nameOf(x.profile_id) }] : [])],
       filters: [
         { key: 'today', group: 'Thời gian', label: 'Hôm nay', fn: x => x.visit_date === today() },
-        { key: 'w:cur', group: 'Thời gian', label: 'Tuần này', fn: x => { const d = new Date(today() + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return x.visit_date >= D.ymd(d) && x.visit_date <= today(); } },
+        TUAN,
         { key: 'm:cur', group: 'Thời gian', label: 'Tháng này', fn: x => String(x.visit_date).slice(0, 7) === curMonth() },
         { key: 'm:prev', group: 'Thời gian', label: 'Tháng trước', fn: x => String(x.visit_date).slice(0, 7) === prevMonth(curMonth()) },
         { key: 'ok', group: 'Tình trạng', label: 'Hợp lệ', fn: visitValid }, { key: 'bad', group: 'Tình trạng', label: 'Chưa hợp lệ (thiếu GPS hoặc ảnh)', fn: x => !visitValid(x) },
@@ -362,10 +380,14 @@
       ],
       pivotRow: mgr ? 'who' : 'cust', pivotCol: 'date:ngay', pivotMeasure: 'ok'
     });
-    const loc = D.filter('lv-visit-report', {}), KY_VT = [['today', 'Hôm nay'], ['w:cur', 'Tuần này'], ['m:cur', 'Tháng này'], ['', 'Tất cả']];
-    const chon = KY_VT.find(([k]) => k && loc.filters?.includes(k))?.[0] || '';
-    $('#lv', v).insertAdjacentHTML('beforebegin', `<div class="vt-loc"><div class="seg" role="group" aria-label="Kỳ xem">${KY_VT.map(([k, t]) => `<button type="button" data-vt="${k}" aria-pressed="${k === chon}">${t}</button>`).join('')}</div></div>`);
-    $$('[data-vt]', v).forEach(b => { b.onclick = () => { loc.filters = [...(loc.filters || []).filter(x => !KY_VT.some(y => y[0] === x)), ...(b.dataset.vt ? [b.dataset.vt] : [])]; loc.off = 0; D.route(); }; });
+    const loc = D.filter('lv-visit-report', {}), LOC = { today: x => x.visit_date === today(), 'w:cur': TUAN.fn, 'm:cur': x => String(x.visit_date).slice(0, 7) === curMonth(), 'm:prev': x => String(x.visit_date).slice(0, 7) === prevMonth(curMonth()), ok: visitValid, bad: x => !visitValid(x) };
+    const ds = visits().filter(x => (mgr || x.profile_id === me) && (loc.filters || []).every(k => (k.startsWith('r:') ? x.result === k.slice(2) : LOC[k] ? LOC[k](x) : true)));
+    const hl = ds.filter(visitValid).length, ds7 = sum([...new Map(ds.filter(x => x.customer_id).sort((a, b) => a.visit_date.localeCompare(b.visit_date)).map(x => [x.customer_id, x])).values()], sold7);
+    const xep = (ten, f, mau) => { const m = {}; ds.forEach(x => { const k = f(x); m[k] = (m[k] || 0) + 1; }); const l = Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 6), max = l[0]?.[1] || 1;
+      return `<section class="card vt-xep"><h2>${ten}</h2>${l.map(([k, n]) => `<div><span>${esc(k)}</span><b class="num">${num(n)}</b><i><u style="width:${n / max * 100}%;background:${mau}"></u></i></div>`).join('')}</section>`; };
+    $('.vt-tong', v).innerHTML = D.oSo([['Lượt ghé', num(ds.length)], ['Hợp lệ', ds.length ? D.pct(hl, ds.length) : '-', `${num(hl)} lượt`, 'tot'], ['Đại lý đã ghé', num(new Set(ds.map(x => x.customer_id || x.partner_name)).size)], ['Doanh số 7 ngày', D.short(ds7), 'sau lần ghé cuối']])
+      + (ds.length ? `<div class="vt-hai">${xep('Kết quả làm việc', x => resultLabel(x) || 'Chưa ghi', '#14b08f')}${mgr ? xep('Theo Sales', x => nameOf(x.profile_id), '#4f6bed') : ''}</div>` : '');
+    kyVt(v, 'lv-visit-report', `${num(ds.length)} lượt ghé`);
   }
 
   // Bản 8.0: nút Check-in và Tuyển Sales không còn trên thanh trên cùng; Check-in nằm ở thao tác nhanh (trang Hôm nay, nút + trên điện thoại), Tuyển Sales là link trên trang Hôm nay và trong "Thêm"
@@ -486,6 +508,9 @@
   // ================= Trang KPI tháng =================
   const monthPicker = (st, onChange) => `<span class="dates"><input type="month" id="mon" value="${esc(st.m)}" aria-label="Tháng"></span>`;
   const bindMonth = (v, st) => { const i = $('#mon', v); if (i) i.onchange = () => { if (i.value) { st.m = i.value; D.route(); } }; };
+  // Chọn tháng bằng hai mũi tên
+  const thangNut = m => `<div class="th-nut"><button type="button" data-th="-1" aria-label="Tháng trước">‹</button><label><b>Tháng ${esc(monthLabel(m))}</b><input type="month" id="mon" value="${esc(m)}" aria-label="Chọn tháng"></label><button type="button" data-th="1" aria-label="Tháng sau">›</button></div>`;
+  const ganThang = (v, st) => { bindMonth(v, st); $$('[data-th]', v).forEach(b => { b.onclick = () => { const [y, m] = st.m.split('-').map(Number), d = new Date(y, m - 1 + Number(b.dataset.th), 1, 12); st.m = D.ymd(d).slice(0, 7); D.route(); }; }); };
   const bar = a => `<span class="kp-bar"><i style="width:${Math.round(a * 100)}%"></i></span>`;
 
   function kpiPage(v) {
@@ -514,29 +539,37 @@
     const st = D.filter('lt-kpi', { m: curMonth() }), P = policy();
     const run = runOf(st.m), locked = !!run;
     const rows = targets().filter(t => t.month === st.m && !noPay().has(String(t.profile_id)));
-    const rowHtml = t => `<tr data-pid="${esc(t.profile_id)}" data-id="${t.id || ''}">
-      <td><b>${esc(nameOf(t.profile_id))}</b></td>
-      <td><input class="rt money" inputmode="numeric" value="${D.fmtMoneyInput(t.revenue_target)}" placeholder="0" ${locked ? 'disabled' : ''}></td>
-      <td><input class="bs money" inputmode="numeric" value="${t.base_salary != null && t.base_salary !== '' ? D.fmtMoneyInput(t.base_salary) : ''}" placeholder="${esc(D.fmtMoneyInput(P.base_salary))}" ${locked ? 'disabled' : ''}></td>
-      <td class="c"><input type="checkbox" class="al" ${t.allowance === false ? '' : 'checked'} ${locked ? 'disabled' : ''} aria-label="Hưởng phụ cấp"></td>
-      <td><input class="wd money qty" inputmode="numeric" value="${t.work_days != null && t.work_days !== '' ? esc(String(t.work_days)) : ''}" placeholder="Tự tính" ${locked ? 'disabled' : ''}></td>
-      <td><input class="us money qty" inputmode="numeric" value="${t.update_score != null && t.update_score !== '' ? esc(String(t.update_score)) : ''}" placeholder="0 - 100" ${locked ? 'disabled' : ''}></td>
-      <td><input class="ad money" inputmode="text" value="${Number(t.adjust) ? esc(String(t.adjust)) : ''}" placeholder="+/- tiền" ${locked ? 'disabled' : ''}></td>
-      <td><input class="nt" value="${esc(t.note || '')}" placeholder="Lý do điều chỉnh" ${locked ? 'disabled' : ''}></td>
-      <td>${locked ? '' : '<button type="button" class="icon-btn" aria-label="Bỏ khỏi tháng">×</button>'}</td></tr>`;
+    const ctx = makeCtx(), k = locked ? 'disabled' : '', dat = pid => calc(pid, st.m, ctx).revenue;
+    const o = (ten, cls, val, ph, mode = 'numeric') => `<label><span>${ten}</span><input class="${cls} money" inputmode="${mode}" value="${val}" placeholder="${ph}" ${k}></label>`;
+    const rowHtml = t => { const d = dat(t.profile_id), g = Number(t.revenue_target) || 0, p = g ? Math.round(d / g * 100) : null;
+      const doi = [t.base_salary != null && t.base_salary !== '' ? 'lương riêng' : '', t.allowance === false ? 'không phụ cấp' : '', t.work_days != null && t.work_days !== '' ? `${t.work_days} ngày công` : '', t.update_score != null && t.update_score !== '' ? `tiến độ ${t.update_score}%` : '', Number(t.adjust) ? 'có điều chỉnh' : ''].filter(Boolean).join(', ');
+      return `<section class="card tg-the" data-pid="${esc(t.profile_id)}" data-id="${t.id || ''}">
+      <header><span class="avatar">${esc(D.initials(nameOf(t.profile_id)))}</span><div><b>${esc(nameOf(t.profile_id))}</b><small>Đã bán ${money(d)}${p == null ? '' : ` · đạt ${p}%`}</small></div>${locked ? '' : '<button type="button" class="icon-btn" aria-label="Bỏ khỏi tháng">×</button>'}</header>
+      <label class="tg-ds"><span>Doanh số giao</span><input class="rt money" inputmode="numeric" value="${D.fmtMoneyInput(t.revenue_target)}" placeholder="0" ${k}></label>
+      <span class="vt-thanh"><i style="width:${Math.min(100, p || 0)}%"></i></span>
+      <details ${doi ? '' : ''}><summary>Lương, ngày công, điều chỉnh<small>${esc(doi || 'theo chính sách chung')}</small></summary><div class="tg-luoi">
+        ${o('Lương cơ bản', 'bs', t.base_salary != null && t.base_salary !== '' ? D.fmtMoneyInput(t.base_salary) : '', esc(D.fmtMoneyInput(P.base_salary)))}
+        ${o('Ngày công', 'wd qty', t.work_days != null && t.work_days !== '' ? esc(String(t.work_days)) : '', 'Tự tính')}
+        ${o('Cập nhật tiến độ (%)', 'us qty', t.update_score != null && t.update_score !== '' ? esc(String(t.update_score)) : '', '0 - 100')}
+        ${o('Điều chỉnh (+/-)', 'ad', Number(t.adjust) ? esc(String(t.adjust)) : '', 'vd -200000', 'text')}
+        <label class="tg-rong"><span>Lý do điều chỉnh</span><input class="nt" value="${esc(t.note || '')}" ${k}></label>
+        <label class="check tg-rong"><input type="checkbox" class="al" ${t.allowance === false ? '' : 'checked'} ${k}> Hưởng phụ cấp cơm, xăng</label></div></details></section>`; };
     const notIn = salesList().filter(p => !rows.some(t => t.profile_id === p.id));
-    v.innerHTML = `<div class="page-head"><div><h1>Chỉ tiêu tháng ${esc(monthLabel(st.m))}</h1><p class="sub">Sales có trong bảng này mới được tính KPI và lương tháng. Ngày công để trống thì tự tính theo số ngày có viếng thăm. Điểm cập nhật tiến độ (0 - 100%) là KPI "Quản lý update tiến độ mục tiêu". Điều chỉnh: thưởng, phạt khác (số âm để trừ).</p></div>
-        <div class="acts">${monthPicker(st)}${!locked && !rows.length && targets().some(t => t.month === prevMonth(st.m)) ? '<button type="button" class="btn" id="cpy">Chép từ tháng trước</button>' : ''}</div></div>
-      ${locked ? `<div class="card warnbox" style="margin-bottom:12px">Bảng lương tháng này đã chốt nên chỉ tiêu không sửa được. Mở lại bảng lương nếu cần sửa.</div>` : ''}
-      <form id="tgf" class="card" novalidate><div class="sp-wrap"><table class="lines tg-tbl"><thead><tr><th>Sales</th><th>Doanh số giao</th><th>Lương cơ bản</th><th class="c">Phụ cấp</th><th>Ngày công</th><th>Cập nhật tiến độ %</th><th>Điều chỉnh</th><th>Ghi chú</th><th></th></tr></thead>
-        <tbody id="tgr">${rows.map(rowHtml).join('')}</tbody></table></div>
-        ${!locked ? `<div class="actbar" style="margin-top:12px">${notIn.length ? `<select id="addp" aria-label="Thêm Sales"><option value="">+ Thêm Sales vào tháng</option>${notIn.map(p => `<option value="${esc(p.id)}">${esc(p.full_name)}</option>`).join('')}</select>` : ''}<button type="submit" class="btn primary">Lưu chỉ tiêu</button></div>` : ''}
-      </form>`;
-    bindMonth(v, st);
+    const giao = sum(rows, t => Number(t.revenue_target) || 0), ban = sum(rows, t => dat(t.profile_id));
+    v.innerHTML = `<div class="page-head"><div><h1>Chỉ tiêu tháng</h1></div></div>${thangNut(st.m)}
+      ${D.oSo([['Sales', num(rows.length)], ['Tổng giao', D.short(giao)], ['Đã bán', D.short(ban), giao ? D.pct(ban, giao) + ' chỉ tiêu' : '', 'tot']])}
+      ${locked ? '<div class="card warnbox" style="margin-bottom:12px">Bảng lương tháng này đã chốt nên chỉ tiêu không sửa được. Mở lại bảng lương nếu cần sửa.</div>' : ''}
+      ${!locked && !rows.length && targets().some(t => t.month === prevMonth(st.m)) ? '<button type="button" class="btn tint tg-chep" id="cpy">Chép từ tháng trước</button>' : ''}
+      <form id="tgf" novalidate><div id="tgr" class="tg-ds2">${rows.map(rowHtml).join('')}</div>
+        ${!rows.length ? '<p class="small muted tg-trong">Chưa có Sales nào trong tháng. Chọn người ở ô bên dưới để giao chỉ tiêu.</p>' : ''}
+        ${!locked ? `${notIn.length ? `<select id="addp" aria-label="Thêm Sales"><option value="">+ Thêm Sales vào tháng</option>${notIn.map(p => `<option value="${esc(p.id)}">${esc(p.full_name)}</option>`).join('')}</select>` : ''}<div class="luu-dinh"><button type="submit" class="btn primary">Lưu chỉ tiêu</button></div>` : ''}
+      </form>
+      <p class="small muted">Chỉ Sales có trong trang này mới được tính KPI và lương. Ngày công để trống thì tính theo số ngày có viếng thăm.</p>`;
+    ganThang(v, st); D.moneyBlur?.($('#tgf', v));
     const tb = $('#tgr', v);
     const bindRow = tr => { const x = $('.icon-btn', tr); if (x) x.onclick = () => tr.remove(); };
-    $$('tr', tb).forEach(bindRow);
-    const ap = $('#addp', v); if (ap) ap.onchange = () => { if (!ap.value) return; tb.insertAdjacentHTML('beforeend', rowHtml({ profile_id: ap.value, revenue_target: 0, allowance: true })); bindRow(tb.lastElementChild); ap.querySelector(`option[value="${CSS.escape(ap.value)}"]`)?.remove(); ap.value = ''; };
+    $$('.tg-the', tb).forEach(bindRow);
+    const ap = $('#addp', v); if (ap) ap.onchange = () => { if (!ap.value) return; tb.insertAdjacentHTML('beforeend', rowHtml({ profile_id: ap.value, revenue_target: 0, allowance: true })); bindRow(tb.lastElementChild); $('.tg-trong', v)?.remove(); ap.querySelector(`option[value="${CSS.escape(ap.value)}"]`)?.remove(); ap.value = ''; };
     const cp = $('#cpy', v); if (cp) cp.onclick = async () => {
       const src = targets().filter(t => t.month === prevMonth(st.m));
       const ok = await D.attempt(async () => { for (const t of src) await D.Store.saveRow('sales_targets', { profile_id: t.profile_id, month: st.m, revenue_target: t.revenue_target, base_salary: t.base_salary ?? null, allowance: t.allowance !== false, work_days: null, update_score: null, adjust: 0, note: '' }); }, `Đã chép ${num(src.length)} Sales từ tháng trước`);
@@ -548,7 +581,7 @@
       const keep = [];
       const numOrNull = s => (String(s).trim() === '' ? null : D.parseQty(s));
       const ok = await D.attempt(async () => {
-        for (const tr of $$('tr', tb)) {
+        for (const tr of $$('.tg-the', tb)) {
           const us = numOrNull($('.us', tr).value);
           if (us != null && (us < 0 || us > 100)) throw new Error('Điểm cập nhật tiến độ từ 0 đến 100');
           const adj = Number(String($('.ad', tr).value).replace(/[^\d-]/g, '')) || 0;
@@ -653,56 +686,53 @@
     const W = P.weights, B = P.day_bands;
     const inp = (n, val, ph = '') => `<input name="${n}" class="money" inputmode="numeric" value="${esc(D.fmtMoneyInput(val))}" placeholder="${esc(ph)}" ${dis}>`;
     const pct = (n, val) => `<input name="${n}" class="money qty" inputmode="decimal" value="${esc(String(val).replace('.', ','))}" ${dis}>`;
-    // Bậc chiết khấu: ô CK nhận 15 hoặc 20+5 (chiết khấu chồng); dòng thêm mới thưởng 0%
-    const tierRow = t => `<tr class="pol-tier"><td class="pol-ck"><span class="sfx">CK ≤ <input class="money qty t-ck" inputmode="text" value="${esc(t.ck_txt || String(t.max_ck).replace('.', ','))}" aria-label="Chiết khấu tối đa, vd 15 hoặc 20+5" ${dis}><i>%</i>${t.ck_txt ? `<small class="muted">= ${D.pctTxt(t.max_ck)}%</small>` : ''}</span></td>${t.rates.map(r => `<td><span class="sfx"><input class="money qty t-r" inputmode="text" value="${esc(String(r).replace('.', ','))}" aria-label="Tỷ lệ thưởng, số âm là trừ" ${dis}><i>%</i></span></td>`).join('')}${mgr ? '<td><button type="button" class="icon-btn t-x" aria-label="Bỏ mức này">×</button></td>' : ''}</tr>`;
-    const bandHead = [`1 - ${B[0]} ngày`, `${B[0] + 1} - ${B[1]} ngày`, `${B[1] + 1} - ${B[2]} ngày`, `Từ ${B[2] + 1} ngày`];
-    v.innerHTML = `<div class="page-head"><div><h1>Chính sách lương thưởng Sales</h1><p class="sub">Tài liệu nội bộ cho nhân viên đã trúng tuyển. ${mgr ? 'Quản lý sửa số ở đây, bảng lương các tháng chưa chốt tự tính lại.' : 'Mọi thắc mắc liên hệ Quản lý.'}</p></div></div>
-      <form id="pol" class="pol ${mgr ? '' : 'ro'}" novalidate>
-        <div class="card"><h2>1. Lương cơ bản và phụ cấp</h2><div class="form-grid">
-          <label class="field"><span>Lương cơ bản (đ/tháng)</span>${inp('base_salary', P.base_salary)}</label>
-          <label class="field"><span>Phụ cấp cơm (đ/ngày công)</span>${inp('meal_per_day', P.meal_per_day)}</label>
-          <label class="field"><span>Phụ cấp xăng xe (đ/ngày công)</span>${inp('fuel_per_day', P.fuel_per_day)}</label>
-          <label class="field"><span>Phạm vi phụ cấp</span><input name="allowance_note" value="${esc(P.allowance_note)}" ${dis}></label></div>
-          <p class="small" style="margin:8px 0 0">Ngày công = số ngày có viếng thăm đại lý (Quản lý sửa được ở Chỉ tiêu tháng). Sales ngoài địa bàn: bỏ chọn "Phụ cấp" ở Chỉ tiêu tháng.</p></div>
-        <div class="card"><h2>2. KPI tháng (tổng ${money(P.kpi_total)})</h2>
-          <div class="form-grid"><label class="field"><span>Tổng tiền KPI (đ/tháng)</span>${inp('kpi_total', P.kpi_total)}</label>
-          <label class="field"><span>Bán kính check-in (m)</span>${pct('visit_radius_m', P.visit_radius_m ?? 10)}</label>
-          <label class="field"><span>Cách tính từng tiêu chí</span><select name="kpi_mode" ${dis}><option value="ty_le" ${P.kpi_mode !== 'dat' ? 'selected' : ''}>Theo tỷ lệ hoàn thành (tối đa 100%)</option><option value="dat" ${P.kpi_mode === 'dat' ? 'selected' : ''}>Phải đạt đủ mới được tính</option></select></label></div>
-          <div class="sp-wrap"><table class="lines pol-tbl pol-kpi"><thead><tr><th>KPI</th><th class="r">Tỷ trọng %</th><th>Mục tiêu</th></tr></thead><tbody>
-            <tr><td><b>Đại lý tiếp cận</b></td><td>${pct('w_tiep_can', W.tiep_can)}</td><td>Viếng thăm ≥ ${pct('visit_per_day', P.visit_per_day)} đại lý/ngày, check-in có GPS, hình ảnh</td></tr>
-            <tr><td><b>Đại lý mở mới</b></td><td>${pct('w_mo_moi', W.mo_moi)}</td><td>≥ ${pct('new_dealers', P.new_dealers)} đại lý/tháng có đơn hàng thứ 2 ≥ ${inp('new_min_order', P.new_min_order)} đ/lần</td></tr>
-            <tr><td><b>Đại lý tái mua</b></td><td>${pct('w_tai_mua', W.tai_mua)}</td><td>≥ ${pct('rebuy_share', P.rebuy_share)}% khách đã mở bán các tháng trước tái mua ≥ ${inp('rebuy_min_order', P.rebuy_min_order)} đ/lần, hoặc đạt doanh số được giao</td></tr>
-            <tr><td><b>Đạt doanh số tháng</b></td><td>${pct('w_doanh_so', W.doanh_so)}</td><td>Theo chỉ tiêu doanh số tháng được giao</td></tr>
-            <tr><td><b>Quản lý update tiến độ mục tiêu</b></td><td>${pct('w_cap_nhat', W.cap_nhat)}</td><td>Tiếp cận, mở mới, tái mua, doanh số bán, tiền thu (Quản lý chấm % ở Chỉ tiêu tháng)</td></tr>
-          </tbody></table></div>
-          <p class="small" style="margin:8px 0 0">Hoàn thành 100% KPI tháng = nhận đủ ${money(P.kpi_total)}. Vượt doanh số: thưởng = tỷ lệ vượt × ${pct('over_rate', P.over_rate)}% × ${money(P.kpi_total)} (không giới hạn).</p></div>
-        <div class="card"><h2>3. Thưởng năng suất (tiền thực thu trước VAT)</h2>
-          <div class="sp-wrap"><table class="lines pol-tbl"><thead><tr><th>Chiết khấu đại lý</th>${bandHead.map(h => `<th class="r">${esc(h)}</th>`).join('')}${mgr ? '<th></th>' : ''}</tr></thead><tbody>
-            ${P.tiers.map(tierRow).join('')}
-          </tbody></table></div>
-          ${mgr ? '<button type="button" class="btn tint sm" id="addtier" style="margin-top:8px">+ Thêm mức chiết khấu</button>' : ''}
-          <div class="form-grid" style="margin-top:10px">
-            <label class="field"><span>Mốc khoảng ngày thu (ngày)</span><input name="day_bands" value="${esc(B.join(', '))}" ${dis}></label>
-            <label class="field"><span>Thuế GTGT gồm trong tiền thu (%)</span>${pct('vat_pct', P.vat_pct)}</label>
-            <label class="field"><span>Nợ quá hạn từ (ngày)</span>${pct('overdue_days', P.overdue_days)}</label>
-            <label class="field"><span>Tạm giữ lương năng suất (%)</span>${pct('hold_pct', P.hold_pct)}</label></div>
-          <ul class="pol-notes"><li>Tính trên tiền thực thu trước VAT của từng đơn hàng, số ngày đếm từ ngày giao hàng (phiếu xuất kho hoàn tất) tới ngày thu. Thu càng nhanh, thưởng càng cao.</li>
-            <li>Mức chiết khấu là chiết khấu thực tế của đơn so với đơn giá niêm yết; chiết khấu chồng ghi 20+5 (giảm 20% rồi giảm tiếp 5%, tức 24%). Đơn có chiết khấu cao hơn mức cuối bảng thì không có thưởng năng suất.</li>
-            <li>Không áp dụng cho đơn hàng bị trả lại. Số âm ở bảng trên là mức trừ: tiền thu từ ngày thứ ${num(B[2] + 1)} trở đi bị trừ vào thưởng năng suất theo tỷ lệ đó.</li>
-            <li>Nếu phát sinh nợ ≥ ${num(P.overdue_days)} ngày: tạm giữ tối đa ${num(P.hold_pct)}% lương năng suất; hoàn trả vào kỳ lương kế tiếp sau khi Sales thu hồi hết nợ ≥ ${num(P.overdue_days)} ngày thuộc khách hàng mình quản lý.</li></ul></div>
-        <div class="card"><h2>Người không tính lương</h2><p class="small" style="margin:0 0 8px">Người được tick không có trong Chỉ tiêu tháng và Bảng lương (vd cộng tác viên chỉ ăn chia lợi nhuận). Lương trả 1 lần vào cuối tháng.</p>
-          <div class="np-list">${S.profiles.filter(p => p.active !== false).map(p => `<label class="check"><input type="checkbox" name="np" value="${esc(p.id)}" ${(P.no_payroll || []).map(String).includes(String(p.id)) ? 'checked' : ''} ${dis}> ${esc(D.nameOf(p.id))}</label>`).join('')}</div></div>
-        <div class="card"><h2>4. Điều kiện và chính sách chung</h2><ul class="pol-notes">
-          <li>Hoàn thành KPI được giao.</li><li>Tuân thủ chính sách giá.</li><li>Không bán sai khu vực, khách hàng được phân công.</li><li>Báo cáo CRM đầy đủ, đúng hạn (viếng thăm, hoạt động, đơn hàng trên app).</li>
+    const dv = (html, u) => `<span class="cs-i">${html}<i>${u}</i></span>`;
+    const o = (ten, phu, html, u) => `<label class="cs-o"><span>${ten}${phu ? `<small>${phu}</small>` : ''}</span>${dv(html, u)}</label>`;
+    const nh = [`Thu trong ${B[0]} ngày`, `${B[0] + 1} đến ${B[1]} ngày`, `${B[1] + 1} đến ${B[2]} ngày`, `Từ ${B[2] + 1} ngày`];
+    // Bậc chiết khấu: ô CK nhận 15 hoặc 20+5 (chiết khấu chồng); bậc thêm mới thưởng 0%
+    const tierRow = t => `<div class="pol-tier"><div class="cs-b"><span>Chiết khấu đến</span>${dv(`<input class="money qty t-ck" inputmode="text" value="${esc(t.ck_txt || String(t.max_ck).replace('.', ','))}" aria-label="Chiết khấu tối đa, vd 15 hoặc 20+5" ${dis}>`, '%')}${t.ck_txt ? `<small>= ${D.pctTxt(t.max_ck)}%</small>` : ''}${mgr ? '<button type="button" class="icon-btn t-x" aria-label="Xoá mức">×</button>' : ''}</div>
+      <div class="cs-4">${t.rates.map((r, i) => `<label><small>${nh[i]}</small>${dv(`<input class="money qty t-r" inputmode="text" value="${esc(String(r).replace('.', ','))}" aria-label="${nh[i]}: tỷ lệ thưởng, số âm là trừ" ${dis}>`, '%')}</label>`).join('')}</div></div>`;
+    const kpi = (ten, w, mo) => `<div class="cs-k"><div><b>${ten}</b>${dv(pct(w, W[w.slice(2)]), '%')}</div><p>${mo}</p></div>`;
+    const st = D.filter('chinh-sach', { mo: ['1'] });
+    const phan = (n, ten, tom, than) => `<details class="card cs-p" data-p="${n}" ${st.mo.includes(n) ? 'open' : ''}><summary><i>${n}</i><span><b>${ten}</b><small>${tom}</small></span></summary><div>${than}</div></details>`;
+    v.innerHTML = `<div class="page-head"><div><h1>Chính sách lương thưởng</h1></div></div>
+      ${D.oSo([['Lương cơ bản', D.short(P.base_salary), 'mỗi tháng'], ['KPI đủ 100%', D.short(P.kpi_total), 'mỗi tháng'], ['Phụ cấp', D.short(Number(P.meal_per_day) + Number(P.fuel_per_day)), 'mỗi ngày công']])}
+      <form id="pol" class="pol cs ${mgr ? '' : 'ro'}" novalidate>
+        ${phan('1', 'Lương cơ bản và phụ cấp', `${money(P.base_salary)} mỗi tháng`, `${o('Lương cơ bản', 'mỗi tháng', inp('base_salary', P.base_salary), 'đ')}${o('Phụ cấp cơm', 'mỗi ngày công', inp('meal_per_day', P.meal_per_day), 'đ')}${o('Phụ cấp xăng xe', 'mỗi ngày công', inp('fuel_per_day', P.fuel_per_day), 'đ')}
+          <label class="cs-r"><span>Phạm vi phụ cấp</span><input name="allowance_note" value="${esc(P.allowance_note)}" ${dis}></label>
+          <p class="cs-g">Ngày công là số ngày có viếng thăm đại lý. Sales ngoài địa bàn thì bỏ chọn phụ cấp ở Chỉ tiêu tháng.</p>`)}
+        ${phan('2', 'KPI tháng', `${money(P.kpi_total)}, 5 tiêu chí`, `${o('Tổng tiền KPI', 'mỗi tháng', inp('kpi_total', P.kpi_total), 'đ')}${o('Bán kính check-in', '', pct('visit_radius_m', P.visit_radius_m ?? 10), 'm')}
+          <label class="cs-r"><span>Cách tính từng tiêu chí</span><select name="kpi_mode" ${dis}><option value="ty_le" ${P.kpi_mode !== 'dat' ? 'selected' : ''}>Theo tỷ lệ hoàn thành (tối đa 100%)</option><option value="dat" ${P.kpi_mode === 'dat' ? 'selected' : ''}>Phải đạt đủ mới được tính</option></select></label>
+          <h3>Tỷ trọng từng tiêu chí <em data-tong></em></h3>
+          ${kpi('Đại lý tiếp cận', 'w_tiep_can', `Viếng thăm từ ${pct('visit_per_day', P.visit_per_day)} đại lý mỗi ngày, có GPS và hình ảnh`)}
+          ${kpi('Đại lý mở mới', 'w_mo_moi', `Từ ${pct('new_dealers', P.new_dealers)} đại lý mỗi tháng có đơn thứ 2 từ ${inp('new_min_order', P.new_min_order)} đ`)}
+          ${kpi('Đại lý tái mua', 'w_tai_mua', `Từ ${pct('rebuy_share', P.rebuy_share)}% khách cũ mua lại từ ${inp('rebuy_min_order', P.rebuy_min_order)} đ mỗi lần, hoặc đạt doanh số được giao`)}
+          ${kpi('Đạt doanh số tháng', 'w_doanh_so', 'Theo chỉ tiêu doanh số tháng được giao')}
+          ${kpi('Cập nhật tiến độ mục tiêu', 'w_cap_nhat', 'Quản lý chấm % ở Chỉ tiêu tháng')}
+          ${o('Thưởng vượt doanh số', `tỷ lệ vượt × mức này × ${money(P.kpi_total)}, không giới hạn`, pct('over_rate', P.over_rate), '%')}`)}
+        ${phan('3', 'Thưởng năng suất', `${P.tiers.length} mức chiết khấu, tính trên tiền thực thu`, `<div class="cs-t">${P.tiers.map(tierRow).join('')}</div>
+          ${mgr ? '<button type="button" class="btn tint sm" id="addtier">+ Thêm mức chiết khấu</button>' : ''}
+          <label class="cs-r"><span>Mốc khoảng ngày thu</span><input name="day_bands" value="${esc(B.join(', '))}" ${dis}></label>
+          ${o('Thuế GTGT gồm trong tiền thu', '', pct('vat_pct', P.vat_pct), '%')}${o('Nợ quá hạn từ', '', pct('overdue_days', P.overdue_days), 'ngày')}${o('Tạm giữ lương năng suất', 'khi có nợ quá hạn', pct('hold_pct', P.hold_pct), '%')}
+          <ul class="cs-g"><li>Tính trên tiền thực thu trước VAT của từng đơn, đếm ngày từ lúc giao hàng tới lúc thu. Thu càng nhanh, thưởng càng cao.</li>
+            <li>Mức chiết khấu là chiết khấu thực tế của đơn so với giá niêm yết. 20+5 là giảm 20% rồi giảm tiếp 5%, tức 24%. Đơn chiết khấu cao hơn mức cuối thì không có thưởng.</li>
+            <li>Đơn bị trả lại không tính. Số âm là mức trừ khi thu từ ngày thứ ${num(B[2] + 1)}.</li>
+            <li>Có nợ từ ${num(P.overdue_days)} ngày thì tạm giữ tối đa ${num(P.hold_pct)}% lương năng suất, trả lại vào kỳ lương sau khi thu hết nợ đó.</li></ul>`)}
+        ${phan('4', 'Người không tính lương', `${num((P.no_payroll || []).length)} người`, `<p class="cs-g">Người được chọn không có trong Chỉ tiêu tháng và Bảng lương, ví dụ cộng tác viên chỉ ăn chia lợi nhuận.</p>
+          <div class="np-list">${S.profiles.filter(p => p.active !== false).map(p => `<label class="check"><input type="checkbox" name="np" value="${esc(p.id)}" ${(P.no_payroll || []).map(String).includes(String(p.id)) ? 'checked' : ''} ${dis}> ${esc(D.nameOf(p.id))}</label>`).join('')}</div>`)}
+        ${phan('5', 'Điều kiện chung', '6 điều', `<ul class="cs-g"><li>Hoàn thành KPI được giao.</li><li>Tuân thủ chính sách giá.</li><li>Không bán sai khu vực, khách hàng được phân công.</li><li>Báo cáo đầy đủ, đúng hạn: viếng thăm, hoạt động, đơn hàng trên app.</li>
           <li>Không phát sinh công nợ quá hạn do lỗi quản lý.</li><li>Tuân thủ nội quy, quy trình của nhà phân phối.</li></ul>
-          <p style="margin:8px 0 0"><b>Thu nhập của Sales không giới hạn, phụ thuộc vào năng lực, kết quả bán hàng và tốc độ thu hồi công nợ.</b></p></div>
-        ${mgr ? '<div class="actbar"><button type="submit" class="btn primary">Lưu chính sách</button><button type="button" class="btn" id="pdef">Về mặc định</button></div>' : ''}
+          <p><b>Thu nhập của Sales không giới hạn, phụ thuộc năng lực, kết quả bán hàng và tốc độ thu hồi công nợ.</b></p>`)}
+        ${mgr ? '<div class="luu-dinh"><button type="submit" class="btn primary">Lưu chính sách</button><button type="button" class="btn" id="pdef">Về mặc định</button></div>' : ''}
       </form>`;
+    $$('.cs-p', v).forEach(d => { d.ontoggle = () => { st.mo = $$('.cs-p[open]', v).map(x => x.dataset.p); }; });
     const f = $('#pol', v);
     if (!mgr) return;
     D.moneyBlur?.(f);
     const q = n => D.parseQty(f[n].value), m = n => D.parseMoney(f[n].value);
-    const tbody = $('.pol-tier', f)?.parentElement;
+    const tongW = () => { const t = ['w_tiep_can', 'w_mo_moi', 'w_tai_mua', 'w_doanh_so', 'w_cap_nhat'].reduce((x, n) => x + D.parseQty(f[n].value), 0), e = $('[data-tong]', f); e.textContent = `Tổng ${D.num(t)}%`; e.className = Math.abs(t - 100) < 0.001 ? 'ok' : 'bad'; };
+    f.addEventListener('input', tongW); tongW();
+    const tbody = $('.cs-t', f);
     const bindTier = tr => { const x = $('.t-x', tr); if (x) x.onclick = () => tr.remove(); };
     $$('.pol-tier', f).forEach(bindTier);
     const at = $('#addtier', f); if (at && tbody) at.onclick = () => { tbody.insertAdjacentHTML('beforeend', tierRow({ max_ck: '', rates: [0, 0, 0, 0] })); bindTier(tbody.lastElementChild); $('.t-ck', tbody.lastElementChild).focus(); };
@@ -712,7 +742,7 @@
       if (bands.length !== 3 || !(bands[0] < bands[1] && bands[1] < bands[2])) return D.toast('Mốc khoảng ngày cần 3 số tăng dần, ví dụ 15, 29, 60', 'bad');
       const weights = { tiep_can: q('w_tiep_can'), mo_moi: q('w_mo_moi'), tai_mua: q('w_tai_mua'), doanh_so: q('w_doanh_so'), cap_nhat: q('w_cap_nhat') };
       const tw = Object.values(weights).reduce((s, x) => s + x, 0);
-      if (Math.abs(tw - 100) > 0.001) return D.toast(`Tổng tỷ trọng KPI phải bằng 100% (đang ${D.num(tw)}%)`, 'bad');
+      if (Math.abs(tw - 100) > 0.001) { $('.cs-p[data-p="2"]', f).open = true; return D.toast(`Tổng tỷ trọng KPI phải bằng 100% (đang ${D.num(tw)}%)`, 'bad'); }
       const tiers = [];
       for (const [i, tr] of $$('.pol-tier', f).entries()) {
         const c = D.chainPct($('.t-ck', tr).value); if (!c) return D.toast(`Mức chiết khấu dòng ${i + 1}: ghi dạng 15 hoặc 20+5`, 'bad');

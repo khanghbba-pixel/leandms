@@ -135,15 +135,17 @@
     if (!top) { el.innerHTML = '<div class="viz-empty">Chưa có báo giá trong kỳ</div>'; return; }
     const fmt = x => (metric === 'v' ? D.money(x) : D.num(x) + ' đơn');
     const pct = (a, b) => (b ? Math.round(a / b * 1000) / 10 : 0).toString().replace('.', ',') + '%';
-    el.innerHTML = `<div class="viz fn">
+    // GY_1226_1122, 1164: nhãn và số cùng một hàng, thanh mảnh có nền, màu đi từ xanh dương sang xanh lá; bước rớt nhiều nhất tô đỏ
+    const MAU = ['#4f6bed', '#3b82f6', '#0ea5c6', '#14b08f', '#22a35a', '#15803d'];
+    const rot = stages.map((s, i) => (i ? val(stages[i - 1]) - val(s) : 0)), nang = Math.max(...rot), viTri = nang > 0 ? rot.indexOf(nang) : -1;
+    el.innerHTML = `<div class="viz fn fn2">
       <ol class="fn-list">${stages.map((s, i) => {
-        const w = Math.max(val(s) / top * 100, 3);
-        const prev = i ? val(stages[i - 1]) : 0;
-        const lbl = s.href ? `<a href="${s.href}">${esc(s.label)}</a>` : esc(s.label);
-        return `<li tabindex="0" title="${esc(s.label)}: ${esc(D.num(s.n))} đơn · ${esc(D.money(s.v))}${i ? ` · đạt ${pct(val(s), prev)} bước trước` : ''}">
-          <span class="fn-l">${lbl}${i ? `<small>${pct(val(s), prev)} từ bước trước</small>` : '<small>điểm bắt đầu</small>'}</span>
-          <span class="fn-t"><i style="width:${w}%;background:${FUNNEL_C[i] || FUNNEL_C[FUNNEL_C.length - 1]}"></i></span>
-          <span class="fn-v"><b>${esc(fmt(val(s)))}</b><small>${i ? pct(val(s), top) + ' tổng' : esc(metric === 'v' ? D.num(s.n) + ' đơn' : D.short(s.v))}</small></span></li>`;
+        const w = Math.max(val(s) / top * 100, val(s) ? 2 : 0), prev = i ? val(stages[i - 1]) : 0, xau = i === viTri;
+        return `<li tabindex="0" title="${esc(s.label)}: ${esc(D.num(s.n))} đơn · ${esc(D.money(s.v))}">
+          <span class="fn-l">${s.href ? `<a href="${s.href}">${esc(s.label)}</a>` : esc(s.label)}</span>
+          <span class="fn-v"><b>${esc(fmt(val(s)))}</b></span>
+          <span class="fn-t"><i style="width:${w}%;background:${MAU[i] || MAU[5]}"></i></span>
+          <span class="fn-p">${i ? `<em class="${xau ? 'xau' : ''}">${pct(val(s), prev)} từ bước trước${xau ? ' · rớt nhiều nhất' : ''}</em>` : '<em>Điểm bắt đầu</em>'}<em>${metric === 'v' ? D.num(s.n) + ' đơn' : esc(D.short(s.v))}</em></span></li>`;
       }).join('')}</ol>
       ${note ? `<p class="small fn-note">${note}</p>` : ''}
       <details class="tbl"><summary>Xem bảng số liệu</summary><div class="tbl-wrap"><table>

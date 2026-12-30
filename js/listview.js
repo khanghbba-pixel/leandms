@@ -702,7 +702,7 @@
         const sub = cfg.phoneSub ? cfg.phoneSub(r) || '' : '';
         const line = cfg.phoneLine ? cfg.phoneLine(r) || '' : ''; // dòng rỗng thì không chèn khối trống
         const tags = cfg.phoneTags ? cfg.phoneTags(r) : pills.join('');
-        const amount = cfg.phoneAmount ? cfg.phoneAmount(r) : amt ? `${cfg.phoneAmt ? `<small class="ml-al">${esc(amt.label)}</small>` : ''}<b class="num">${cellHtml(amt, r)}</b>` : '';
+        const amount = cfg.phoneAmount ? cfg.phoneAmount(r) : amt ? `${cfg.phoneAmt && !cfg.phoneAmtNoLabel ? `<small class="ml-al">${esc(amt.label)}</small>` : ''}<b class="num">${cellHtml(amt, r)}</b>` : '';
         return `<div class="ml-row ${r && r.is_trial ? 'is-trial' : ''} ${cfg.rowClass ? cfg.rowClass(r) : ''}" ${href ? `data-href="${esc(href)}"` : cfg.onRow ? `data-ri="${lastRows.indexOf(r)}"` : ''} tabindex="0" role="${href || cfg.onRow ? 'link' : 'listitem'}">
           <div class="ml-main"><div class="ml-t">${cellHtml(c0, r)}</div>${meta.length ? `<div class="ml-m">${meta.join('<i>·</i>')}</div>` : ''}</div>
           <div class="ml-side">${amount}${sub ? `<span class="ml-sub">${sub}</span>` : ''}</div>${tags ? `<div class="ml-tags">${tags}</div>` : ''}${line ? `<div class="ml-line">${line}</div>` : ''}</div>`;

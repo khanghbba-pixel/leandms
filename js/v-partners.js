@@ -147,7 +147,7 @@
         { key: 'by', label: 'Người tạo', get: p => D.nameOf(p.created_by), optional: 'hide' }
       ],
       // Thẻ điện thoại: số bên phải là công nợ (có nhãn), không phải tổng mua
-      phoneAmt: 'balance',
+      phoneAmt: 'balance', phoneAmtNoLabel: true,
       ...(pc.kind === 'customer' ? {
         phoneMeta: p => [p.province, p.province_old && p.province_old !== p.province ? p.province_old : '', p.cust_group, p.salesperson_id ? D.ownerName(p) : 'Chưa giao'].filter(Boolean).map(esc),
         phoneLine: p => { const g = D.custYearGoal(p.id), tr = x => num(Math.round(Number(x) / 1e5) / 10) + 'tr';

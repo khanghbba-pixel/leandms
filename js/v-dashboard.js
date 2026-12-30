@@ -98,18 +98,15 @@
   D.salesFunnelPage = v => {
     D.nav = 'ban-hang/pheu';
     const mgr = D.isMgr();
-    S.funnelP ||= '30'; S.funnelM ||= 'n';
+    if (!D.PERIODS.some(([k]) => k === S.funnelP)) S.funnelP = 'thang'; S.funnelM ||= 'n';
     if (!mgr) S.funnelSp = S.me.id;
     const { from, to } = D.chart.periodRange(S.funnelP);
     const inP = d => d && d >= from && d <= to;
     const people = D.salesByPerson(inP);
     const f = D.salesFunnel(inP, S.funnelSp || null);
     v.innerHTML = `<div class="page-head"><div><h1>Phễu bán hàng</h1><p class="sub">${fmtDate(from)} đến ${fmtDate(to)} · tính trên báo giá lập trong kỳ, theo nhân viên bán hàng của đơn${mgr ? '' : ' (bạn chỉ xem số của mình)'}</p></div></div>
-      <div class="sp-tools" style="margin-bottom:14px">
-        <div class="seg" role="group" aria-label="Khoảng thời gian">${D.PERIODS.map(([k, x]) => `<button type="button" data-p="${k}" aria-pressed="${S.funnelP === k}">${x}</button>`).join('')}</div>
-        ${mgr ? `<select id="fsp" aria-label="Nhân viên bán hàng"><option value="">Tất cả nhân viên</option>${S.profiles.map(p => `<option value="${esc(p.id)}" ${S.funnelSp === p.id ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('')}</select>` : ''}
-        <div class="seg" role="group" aria-label="Đo theo">${[['n', 'Số đơn'], ['v', 'Giá trị']].map(([k, x]) => `<button type="button" data-m="${k}" aria-pressed="${S.funnelM === k}">${x}</button>`).join('')}</div>
-      </div>
+      <div id="fnloc"></div>
+      ${D.oSo([['Báo giá đã lập', num(f.stages[0].n), D.short(f.stages[0].v)], ['Đã chốt', num(f.stages[1].n), D.short(f.stages[1].v), 'tot'], ['Tỷ lệ chốt', f.stages[0].n ? Math.round(f.stages[1].n / f.stages[0].n * 100) + '%' : '-', num(f.lost.length) + ' đơn huỷ'], ['Đang mở', num(f.open.length), D.short(sum(f.open, 'total')), f.open.length ? 'nhac' : '']])}
       <div class="grid g2">
         ${card('Phễu bán hàng' + (S.funnelSp && mgr ? ' · ' + esc(D.nameOf(S.funnelSp)) : ''), '<div id="fn1"></div>')}
         ${mgr ? card('So sánh nhân viên bán hàng', '<div id="rd1"></div>') : ''}
@@ -118,9 +115,9 @@
     spSegBox($('#spseg', v), inP, mgr ? null : S.me.id);
     D.chart.funnel($('#fn1', v), { stages: f.stages, metric: S.funnelM, note: funnelNote(f) });
     if (mgr) D.radarBox($('#rd1', v), people, null);
-    $$('[data-p]', v).forEach(b => { b.onclick = () => { S.funnelP = b.dataset.p; D.salesFunnelPage(v); }; });
-    $$('[data-m]', v).forEach(b => { b.onclick = () => { S.funnelM = b.dataset.m; D.salesFunnelPage(v); }; });
-    const fs = $('#fsp', v); if (fs) fs.onchange = () => { S.funnelSp = fs.value || null; D.salesFunnelPage(v); };
+    D.boLoc($('#fnloc', v), { tieuDe: 'Xem phễu nào', phu: `${fmtDate(from)} đến ${fmtDate(to)}`, chon: { p: S.funnelP, sp: S.funnelSp || '', m: S.funnelM },
+      nhom: [{ k: 'p', ten: 'Kỳ', ds: D.PERIODS }, ...(mgr ? [{ k: 'sp', ten: 'Nhân viên', dai: true, ds: [['', 'Cả đội'], ...S.profiles.filter(p => p.active !== false).map(p => [p.id, p.full_name])] }] : []), { k: 'm', ten: 'Đo theo', ds: [['n', 'Số đơn'], ['v', 'Giá trị']] }],
+      xong: c => { S.funnelP = c.p; S.funnelM = c.m; if (mgr) S.funnelSp = c.sp || null; D.salesFunnelPage(v); } });
   };
 
   // ---------- Tổng hợp ----------

@@ -122,39 +122,36 @@
     if (!st.open) st.open = roots.filter(g => g.period_type === 'nam').map(g => g.id);
     const open = new Set(st.open);
     const t = D.today();
+    // GY_1226_1121: mỗi chỉ tiêu một thẻ, kỳ con là dòng gọn; chạm dòng để sửa hoặc chia xuống
+    const mgr = D.isMgr();
     const row = (g, depth) => {
-      const a = actualOf(g), p = pctOf(a.rev, Number(g.revenue_target)), ch = kids(g.id), isOpen = open.has(g.id), cur = g.date_from <= t && t <= g.date_to;
+      const a = actualOf(g), p = pctOf(a.rev, Number(g.revenue_target)), ch = kids(g.id), isOpen = open.has(g.id), cur = g.date_from <= t && t <= g.date_to, tn = tone(p, g);
       const extra = [g.qty_target ? `SL ${num(a.qty)} / ${num(g.qty_target)}` : '', g.orders_target ? `${num(a.orders)} / ${num(g.orders_target)} đơn` : '', g.new_customers ? `${num(a.newc)} / ${num(g.new_customers)} khách mới` : ''].filter(Boolean).join(' · ');
-      const wkSug = g.period_type === 'thang' && Number(g.revenue_target) > 0 ? `Gợi ý chia tuần: ≈ ${D.short(Number(g.revenue_target) / Math.max(1, Math.round(days(g.date_from, g.date_to) / 7)))}/tuần` : '';
-      const qSum = g.period_type === 'nam' && ch.length && ch[0].period_type === 'thang'
-        ? [1, 2, 3, 4].map(q => { const ms = ch.filter(m => Math.floor((Number(m.date_from.slice(5, 7)) - 1) / 3) + 1 === q); return ms.length ? `Q${q}: ${D.short(sum(ms, x => Number(x.revenue_target)))}` : ''; }).filter(Boolean).join(' · ')
-        : '';
-      return `<div class="sp-row ${cur ? 'cur' : ''}" style="--d:${depth}" data-id="${g.id}">
-        <div class="sp-name">${ch.length ? `<button type="button" class="sp-tg" data-tg="${g.id}" aria-expanded="${isOpen}" aria-label="${isOpen ? 'Thu gọn' : 'Mở'} ${esc(perLabel(g))}">${isOpen ? '▾' : '▸'}</button>` : '<span class="sp-tg0"></span>'}
-          <div><b>${esc(perLabel(g))}</b>${cur ? ' <span class="sp-now">Kỳ này</span>' : ''}${depth === 0 || g.period_type === 'nam' ? `<div class="small">${esc(whoText(g))} · ${esc(dimText(g))}</div>` : ''}${extra ? `<div class="small muted">${esc(extra)}</div>` : ''}${qSum ? `<div class="small muted">Tổng hợp quý: ${esc(qSum)}</div>` : ''}${wkSug ? `<div class="small muted">${esc(wkSug)}</div>` : ''}${ch.length && !isOpen ? `<div class="small muted">${num(ch.length)} ${PER[ch[0].period_type].toLowerCase()}</div>` : ''}</div></div>
-        <div class="sp-num"><span class="sp-l">Chỉ tiêu</span><b>${money(g.revenue_target)}</b></div>
-        <div class="sp-num"><span class="sp-l">Thực đạt</span><b>${money(a.rev)}</b></div>
-        <div class="sp-pct ${tone(p, g)}">${bar(p, tone(p, g))}<b>${p == null ? '-' : p + '%'}</b></div>
-        ${D.isMgr() ? `<div class="sp-act"><button type="button" class="btn sm" data-split="${g.id}" ${g.period_type === 'tuan' ? 'hidden' : ''}>Chia xuống</button><button type="button" class="btn sm" data-edit="${g.id}">Sửa</button></div>` : ''}
-      </div>${isOpen ? ch.map(c => row(c, depth + 1)).join('') : ''}`;
+      const nut = ch.length ? `<button type="button" class="gd-mo" data-tg="${g.id}" aria-expanded="${isOpen}">${isOpen ? 'Thu gọn' : `Xem ${num(ch.length)} ${PER[ch[0].period_type].toLowerCase()}`}</button>` : '';
+      const con = isOpen ? `<div class="gd-con">${ch.map(c => row(c, depth + 1)).join('')}</div>` : '';
+      if (depth) return `<div class="gd-dong${cur ? ' cur' : ''}"><button type="button" class="gd-h" ${mgr ? `data-gd="${g.id}"` : 'disabled'}><b>${esc(perLabel(g))}${cur ? '<i>Kỳ này</i>' : ''}</b><span class="num">${D.short(a.rev)} / ${D.short(g.revenue_target)}</span><em class="${tn}">${p == null ? '-' : p + '%'}</em>${bar(p, tn)}</button>${extra ? `<small>${esc(extra)}</small>` : ''}${nut}${con}</div>`;
+      const thieu = Number(g.revenue_target) - a.rev, con2 = t > g.date_to ? 0 : Math.max(1, Math.round(days(t < g.date_from ? g.date_from : t, g.date_to) / 30));
+      return `<section class="card gd-the"><header><div><b>${esc(whoText(g))}</b><small>${esc(perLabel(g))}${g.dim === 'tong' && !g.cust_seg ? '' : ' · ' + esc(dimText(g))}</small></div><em class="${tn}">${p == null ? '-' : p + '%'}</em></header>
+        ${bar(p, tn)}
+        <div class="gd-so"><div><span>Thực đạt</span><b class="num">${money(a.rev)}</b></div><div><span>Chỉ tiêu</span><b class="num">${money(g.revenue_target)}</b></div></div>
+        <p class="gd-chu">${p == null ? 'Chưa có số chỉ tiêu.' : thieu <= 0 ? 'Đã đạt chỉ tiêu.' : t > g.date_to ? `Hết kỳ, thiếu ${D.short(thieu)}.` : `Còn thiếu ${D.short(thieu)}${con2 > 1 ? `, mỗi tháng cần khoảng ${D.short(thieu / con2)}` : ''}.`}${extra ? ` ${esc(extra)}.` : ''}</p>
+        <div class="gd-nut">${nut}${mgr ? `${g.period_type === 'tuan' ? '' : `<button type="button" class="btn sm" data-split="${g.id}">Chia xuống</button>`}<button type="button" class="btn sm" data-edit="${g.id}">Sửa</button>` : ''}</div>${con}</section>`;
     };
-    // Tóm tắt: chỉ tiêu năm của công ty (nếu có) và tháng này
-    const dvs = scDv ? [scDv] : ['TPT', 'TK'];
-    const coY = dvs.map(dv => inY.find(g => g.scope === 'cong_ty' && g.dim === 'tong' && g.period_type === 'nam' && D.dvOf(g) === dv)).filter(Boolean);
-    const coM = dvs.map(dv => all.find(g => g.scope === 'cong_ty' && g.dim === 'tong' && g.period_type === 'thang' && g.date_from <= t && t <= g.date_to && D.dvOf(g) === dv)).filter(Boolean);
-    const myM = all.find(g => g.scope === 'nhan_vien' && g.profile_id === S.me.id && g.dim === 'tong' && g.period_type === 'thang' && g.date_from <= t && t <= g.date_to);
-    const kpi = (k, g) => { if (!g) return ''; const a = actualOf(g), p = pctOf(a.rev, Number(g.revenue_target)); return `<div class="kpi"><div class="k">${k}</div><div class="v">${p == null ? '-' : p + '%'}</div><div class="d">${D.short(a.rev)} / ${D.short(g.revenue_target)}${Number(g.revenue_target) > a.rev ? ` · còn thiếu ${D.short(Number(g.revenue_target) - a.rev)}` : ''}</div>${bar(p, tone(p, g))}</div>`; };
-    const kp = [...coY.map(g => kpi(`CTY ${D.dvOf(g)}, năm ${st.y}`, g)), ...coM.map(g => kpi(`CTY ${D.dvOf(g)}, tháng này`, g)), kpi('Của tôi, tháng này', myM)].join('');
     v.innerHTML = `<div class="page-head"><div><h1>Giao doanh số</h1><p class="sub">Giao chỉ tiêu năm cho công ty, đội hoặc từng nhân viên, rồi chia xuống quý, tháng, tuần. Thực đạt tính theo đơn bán đã chốt, không tính phí ship. Chỉ tiêu tháng tổng của nhân viên tự chép sang trang KPI lương nếu tháng đó chưa chốt lương.</p></div>
         ${D.isMgr() ? '<div class="acts"><button type="button" class="btn primary" data-nhanh>Giao nhanh cả đội</button><button type="button" class="btn" data-new>+ Giao chỉ tiêu chi tiết</button></div>' : ''}</div>
-      ${kp ? `<div class="kpis sp-kpis">${kp}</div>` : ''}
-      <div class="sp-bar-top sp-bar-gon">
-        <div class="seg" role="group" aria-label="Xem theo">${[['', 'Tất cả'], ['cong_ty:TPT', 'TPT'], ['cong_ty:TK', 'TK'], ['nhom', SCOPE.nhom], ['nhan_vien', SCOPE.nhan_vien]].map(([k, l]) => `<button type="button" data-sc="${k}" aria-pressed="${st.sc === k}">${l}</button>`).join('')}</div>
-        <label class="sp-y sp-y-row"><span class="small">Năm</span><select data-y aria-label="Chọn năm">${years.map(y => `<option ${y === st.y ? 'selected' : ''}>${y}</option>`).join('')}</select></label></div>
-      <div class="card sp-list ${D.isMgr() ? 'mgr' : ''}">${roots.length ? `<div class="sp-head" aria-hidden="true"><span>Kỳ</span><span>Chỉ tiêu</span><span>Thực đạt</span><span>Đạt</span>${D.isMgr() ? '<span></span>' : ''}</div>${roots.map(g => row(g, 0)).join('')}`
-        : `<div class="empty">Năm ${esc(st.y)} chưa có chỉ tiêu${st.sc ? ' cho ' + (scDv ? 'CTY ' + scDv : SCOPE[sc0].toLowerCase()) : ''}.${D.isMgr() ? ' Bấm "+ Giao chỉ tiêu" để bắt đầu.' : ''}</div>`}</div>`;
-    $('[data-y]', v).onchange = e => { st.y = e.target.value; st.open = null; goals(v); };
-    $$('[data-sc]', v).forEach(b => { b.onclick = () => { st.sc = b.dataset.sc; goals(v); }; });
+      <div id="gdloc"></div>
+      ${roots.length ? `<div class="gd-ds">${roots.map(g => row(g, 0)).join('')}</div>`
+        : `<div class="card">${D.empty(`Năm ${st.y} chưa có chỉ tiêu${st.sc ? ' cho ' + (scDv ? 'CTY ' + scDv : SCOPE[sc0].toLowerCase()) : ''}`, mgr ? 'Bấm Giao nhanh cả đội để bắt đầu.' : '')}</div>`}`;
+    D.boLoc($('#gdloc', v), { tieuDe: 'Xem chỉ tiêu nào', phu: `${num(inY.length)} chỉ tiêu`, chon: { sc: st.sc, y: st.y },
+      nhom: [{ k: 'sc', ten: 'Xem theo', ds: [['', 'Tất cả'], ['cong_ty:TPT', 'TPT'], ['cong_ty:TK', 'TK'], ['nhom', SCOPE.nhom], ['nhan_vien', SCOPE.nhan_vien]] }, { k: 'y', ten: 'Năm', ds: years.map(x => [x, 'Năm ' + x]) }],
+      xong: c => { st.sc = c.sc; if (st.y !== c.y) st.open = null; st.y = c.y; goals(v); } });
+    $$('[data-gd]', v).forEach(b => { b.onclick = () => {
+      const g = S.sales_goals.find(x => x.id === Number(b.dataset.gd)), a = actualOf(g), kc = kids(g.id);
+      const sh = D.sheet({ title: perLabel(g), sub: `${esc(whoText(g))} · thực đạt ${money(a.rev)} / ${money(g.revenue_target)}`, submit: 'Sửa chỉ tiêu',
+        body: g.period_type === 'tuan' ? '<p class="small muted">Tuần là kỳ nhỏ nhất, không chia nữa.</p>' : `<button type="button" class="btn gd-chia">${kc.length ? 'Chia lại xuống kỳ nhỏ hơn' : 'Chia xuống kỳ nhỏ hơn'}</button>`,
+        onSubmit: () => { setTimeout(() => goalSheet(g)); return true; } });
+      const c = $('.gd-chia', sh.form); if (c) c.onclick = () => { sh.close(); splitSheet(g); };
+    }; });
     $$('[data-tg]', v).forEach(b => { b.onclick = () => { const id = Number(b.dataset.tg); st.open = open.has(id) ? st.open.filter(x => x !== id) : [...st.open, id]; goals(v); }; });
     const nb = $('[data-new]', v); if (nb) nb.onclick = () => goalSheet(null, { y: st.y });
     $('[data-nhanh]', v)?.addEventListener('click', () => giaoNhanh('thang'));
@@ -547,7 +544,7 @@
     const MUC = [['khach', 'Khách', kg.length, sec2], ['sp', 'Sản phẩm', pg.length, sec3], ['tinh', 'Tỉnh', tgv.length, sec4]];
     const chonTxt = `${dv || 'Tất cả công ty'} · ${SEG[seg] || 'Tất cả nhóm'} · ${perTxt.replace(/^./, c => c.toUpperCase())}`;
     v.innerHTML = `<div class="page-head"><div><h1>Kế hoạch doanh thu thuần</h1></div>
-        <div class="acts"><button type="button" class="btn" data-khhd>KH Hành động</button><a class="btn" href="#/giao-doanh-so">Giao doanh số</a></div></div>
+        <div class="acts"><a class="btn" href="#/giao-doanh-so">Giao doanh số</a><button type="button" class="btn" data-khhd>KH Hành động</button></div></div>
       <button type="button" class="db-loc" data-loc aria-label="Chọn công ty, nhóm khách, kỳ"><span><b>${esc(chonTxt)}</b><small>${esc(groups.length ? groups.join(', ') : 'Chưa có nhóm khách')} · ${num(segCust.length)} khách</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7.500V18l-4 2v-7.500z"/></svg></button>
       ${sec1}
       <div class="seg khd-muc" role="group" aria-label="Mục tiêu theo">${MUC.map(([k, t2, n]) => `<button type="button" data-muc="${k}" aria-pressed="${muc === k}">${t2}${n ? ` <b>${num(n)}</b>` : ''}</button>`).join('')}</div>

@@ -577,36 +577,37 @@
   }
   D.routes.khac = v => khac(v);
   // GY_1226_925: trang Báo cáo dạng danh sách phẳng gọn như mẫu anh Hai gửi
+  // GY_1226_1123: chia nhóm, mỗi mục có biểu tượng và một dòng nói xem được gì; ô tìm ở trên
   const BAO_CAO_LIST = () => [
-    ['Tổng quan', 'tong-quan'],
-    ['Mục tiêu doanh số', 'giao-doanh-so'],
-    ['Kế hoạch hành động', 'ke-hoach-don-bay'],
-    ['Tăng trưởng khách hàng', 'khach-hang/vong-doi'],
-    ['Doanh số theo nhân viên', 'ban-hang/pheu'],
-    ['Doanh số theo đơn vị', 'tong-quan/ban-hang'],
-    ['Doanh số theo mặt hàng', 'ban-hang/chi-tiet'],
-    ['Phân tích cơ hội theo giai đoạn', 'ban-hang/giai-doan'],
-    ['Điểm kẹt bán hàng', 'ban-hang/diem-ket'],
-    ['Báo cáo viếng thăm', 'vieng-tham/bao-cao'],
-    ['Hàng hoá đã bán', 'ban-hang/phan-tich'],
-    ...(D.canSeeMargin() ? [['Báo cáo lời lỗ', 'lai-lo']] : []),
-    ['Phân tích nhập xuất kho', 'kho/phan-tich'],
-    ['Phân tích thu chi', 'ke-toan/phan-tich']
+    ['Tổng quan', 'tong-quan', 'today', 'Doanh số, đơn, nợ, kho trên một trang', 'Kế hoạch và tổng quan'],
+    ['Mục tiêu doanh số', 'giao-doanh-so', 'target', 'Chỉ tiêu và thực đạt từng công ty, từng người', 'Kế hoạch và tổng quan'],
+    ['Kế hoạch hành động', 'ke-hoach-don-bay', 'bolt', '5 đòn bẩy tạo 3 kết quả kinh doanh', 'Kế hoạch và tổng quan'],
+    ['Doanh số theo nhân viên', 'ban-hang/pheu', 'people', 'Phễu bán hàng, so sánh từng người', 'Bán hàng'],
+    ['Doanh số theo đơn vị', 'tong-quan/ban-hang', 'chart', 'Theo tháng, sản phẩm và khách mua nhiều', 'Bán hàng'],
+    ['Doanh số theo mặt hàng', 'ban-hang/chi-tiet', 'tag', 'Từng dòng hàng trong đơn bán', 'Bán hàng'],
+    ['Hàng hoá đã bán', 'ban-hang/phan-tich', 'pie', 'Phân tích theo khách, tỉnh, nhóm, kỳ', 'Bán hàng'],
+    ['Phân tích cơ hội theo giai đoạn', 'ban-hang/giai-doan', 'list', 'Đơn đang nằm ở bước nào', 'Bán hàng'],
+    ['Điểm kẹt bán hàng', 'ban-hang/diem-ket', 'clock', 'Bước nào giữ đơn lâu nhất', 'Bán hàng'],
+    ['Tăng trưởng khách hàng', 'khach-hang/vong-doi', 'userplus', 'Khách mới, đang mua, có nguy cơ, ngủ đông', 'Khách hàng'],
+    ['Báo cáo viếng thăm', 'vieng-tham/bao-cao', 'pin', 'Lượt ghé, kết quả, doanh số sau khi ghé', 'Khách hàng'],
+    ...(D.canSeeMargin() ? [['Báo cáo lời lỗ', 'lai-lo', 'wallet', 'Doanh thu, giá vốn, chi phí, lợi nhuận', 'Kho và tài chính']] : []),
+    ['Phân tích nhập xuất kho', 'kho/phan-tich', 'box', 'Số lượng vào ra theo kho và mặt hàng', 'Kho và tài chính'],
+    ['Phân tích thu chi', 'ke-toan/phan-tich', 'cash', 'Tiền vào, tiền ra theo loại và quỹ', 'Kho và tài chính']
   ];
   function baoCao(v) {
     D.nav = 'bao-cao';
-    const ds = BAO_CAO_LIST();
-    v.innerHTML = `<div class="bc-flat">
-      <div class="bc-flat-h"><a href="#/" class="bc-back" aria-label="Quay lại">${D.tic('chev', 'chev-l')}</a><div><h1>Báo cáo</h1><span class="small muted">Yamasu · TPT & TK</span></div><button type="button" class="bc-sort" data-bc-sort aria-label="Sắp xếp">A-Z</button></div>
-      <div class="bc-flat-list">${ds.map(([t, h]) => `<a href="#/${h}"><span>${esc(t)}</span>${D.tic('chev', 'chev')}</a>`).join('')}</div>
-    </div>`;
-    let az = false;
-    $('[data-bc-sort]', v).onclick = e => {
-      az = !az;
-      e.target.textContent = az ? 'Mặc định' : 'A-Z';
-      const sorted = az ? ds.slice().sort((a, b) => a[0].localeCompare(b[0], 'vi')) : ds;
-      $('.bc-flat-list', v).innerHTML = sorted.map(([t, h]) => `<a href="#/${h}"><span>${esc(t)}</span>${D.tic('chev', 'chev')}</a>`).join('');
+    const ds = BAO_CAO_LIST(), st = D.filter('bao-cao', { az: false });
+    const dong = x => `<a href="#/${x[1]}"><i class="bc-ic">${D.tic(x[2])}</i><span><b>${esc(x[0])}</b><small>${esc(x[3])}</small></span>${D.tic('chev', 'chev')}</a>`;
+    v.innerHTML = `<div class="page-head"><div><h1>Báo cáo</h1></div></div>
+      <div class="bc-tim">${D.searchBox('bcq', 'Tìm báo cáo', '')}<button type="button" class="btn" data-bc-sort aria-pressed="${st.az}">A-Z</button></div><div class="bc-ds"></div>`;
+    const ve = () => {
+      const q = $('#bcq', v).value, l = ds.filter(x => D.match(q, x[0], x[3], x[4]));
+      const nhom = st.az || q ? [['', st.az ? l.slice().sort((a, b) => a[0].localeCompare(b[0], 'vi')) : l]] : [...new Set(l.map(x => x[4]))].map(n => [n, l.filter(x => x[4] === n)]);
+      $('.bc-ds', v).innerHTML = l.length ? nhom.map(([n, c]) => `<section>${n ? `<h2>${esc(n)}</h2>` : ''}<div class="bc-the">${c.map(dong).join('')}</div></section>`).join('') : D.empty('Không có báo cáo này', 'Thử gõ từ khác.');
     };
+    $('#bcq', v).oninput = ve;
+    $('[data-bc-sort]', v).onclick = e => { st.az = !st.az; e.currentTarget.setAttribute('aria-pressed', String(st.az)); ve(); };
+    ve();
   }
   D.routes['bao-cao'] = v => baoCao(v);
 })();
