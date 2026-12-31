@@ -41,6 +41,8 @@
     const trongKy = don.filter(o => chot(o) && o.order_date >= a && o.order_date <= b), dat = sum(trongKy, thuan);
     const mt = mucTong(ky, a, b, dv, nv), suc = truoc.length ? sum(truoc, k => dtDon(don, k.a, k.b)) / truoc.length : 0;
     const K = [], T = [], L = [], them = (ds, viec, cach, ai = [], href = '') => ds.push({ viec, cach, ai: ai.slice(0, 3), con: Math.max(0, ai.length - 3), href });
+    // Gợi ý dựa trên giá vốn: khi giao thành việc chỉ ghi tên hàng, không chép mức lãi (việc thì người không có quyền Xem lợi nhuận cũng đọc được)
+    const kin = (ds, giao) => { ds[ds.length - 1].giao = giao; };
     const kh1 = (c, phu = '') => ({ ten: c.name, phu, href: '#/khach-hang/' + c.id, id: c.id });
     // ---- Khách
     const bg = don.filter(o => o.status === 'moi').sort((x, z) => Number(z.total) - Number(x.total));
@@ -81,8 +83,8 @@
     if (D.canSeeMargin()) {
       const lai = new Map(); trongKy.forEach(o => (o.items || []).forEach(i => { const p = S.products.find(x => x.id === i.product_id), v = Number(i.unit_cost) || Number(p?.cost) || 0, r = D.lineAmt(i); if (!p || !v || !(r > 0)) return; const x = lai.get(p.id) || { p, r: 0, v: 0 }; x.r += r; x.v += v * Number(i.qty); lai.set(p.id, x); }));
       const xep = [...lai.values()].map(x => ({ ...x, t: (x.r - x.v) / x.r * 100 })).sort((x, z) => z.t - x.t), tot = xep.filter(x => D.calc.qty(x.p.id) > 0).slice(0, 2), xau = xep.filter(x => x.t < 5).slice(-2);
-      if (tot.length && tot[0].t > 0) them(L, 'Bán hàng lãi cao trước', 'Hàng còn tồn, chào đầu tiên khi gặp khách.', tot.map(x => ({ ten: x.p.name, phu: `lãi ${Math.round(x.t)}%`, href: '#/san-pham/' + x.p.id })));
-      if (xau.length) them(L, 'Xem lại giá bán', 'Mấy món này gần như không có lãi.', xau.map(x => ({ ten: x.p.name, phu: `lãi ${Math.round(x.t)}%`, href: '#/san-pham/' + x.p.id })));
+      if (tot.length && tot[0].t > 0) them(L, 'Bán hàng lãi cao trước', 'Hàng còn tồn, chào đầu tiên khi gặp khách.', tot.map(x => ({ ten: x.p.name, phu: `lãi ${Math.round(x.t)}%`, href: '#/san-pham/' + x.p.id }))), kin(L, 'Ưu tiên chào các món này');
+      if (xau.length) them(L, 'Xem lại giá bán', 'Mấy món này gần như không có lãi.', xau.map(x => ({ ten: x.p.name, phu: `lãi ${Math.round(x.t)}%`, href: '#/san-pham/' + x.p.id }))), kin(L, 'Xem lại giá bán');
     }
     return { kh: K.slice(0, 3), dt: T.slice(0, 3), ln: L.slice(0, 3), dat, mt, suc, conLam, qua };
   };
@@ -92,13 +94,13 @@
   D.chienLuocGiao = (x, nv) => {
     const mgr = D.isMgr(), ql = x.ai?.map(k => khach(k.id)?.salesperson_id).find(Boolean), chon = nv || ql || S.me.id, han = d => { const n = new Date(+dt(D.today()) + d * NGAY); return D.ymd(n); };
     D.sheet({
-      title: mgr ? 'Giao việc' : 'Thêm vào việc của tôi', sub: esc(x.viec), submit: 'Lưu việc',
+      title: mgr ? 'Giao việc' : 'Thêm vào việc của tôi', sub: esc(x.giao || x.viec), submit: 'Lưu việc',
       body: `${mgr ? `<label class="field"><span>Giao cho</span><select name="ai">${S.profiles.filter(p => p.active).map(p => `<option value="${esc(p.id)}" ${p.id === chon ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('')}</select></label>` : ''}
         <div class="field"><span>Hạn làm</span><select name="han">${[[0, 'Hôm nay'], [1, 'Mai'], [3, '3 ngày'], [7, '1 tuần']].map(([n, t]) => `<option value="${n}" ${n === 3 ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-        <label class="field"><span>Cách làm</span><textarea name="note" rows="4" maxlength="800">${esc([x.cach, x.ai?.length ? 'Với: ' + x.ai.map(k => k.ten + (k.phu ? ` (${k.phu})` : '')).join(', ') : ''].filter(Boolean).join('\n'))}</textarea></label>`,
+        <label class="field"><span>Cách làm</span><textarea name="note" rows="4" maxlength="800">${esc((x.giao ? ['Hàng: ' + x.ai.map(k => k.ten).join(', ')] : [x.cach, x.ai?.length ? 'Với: ' + x.ai.map(k => k.ten + (k.phu ? ` (${k.phu})` : '')).join(', ') : '']).filter(Boolean).join('\n'))}</textarea></label>`,
       onOpen: f => D.oChon(f.han),
       onSubmit: async f => {
-        const ok = await D.attempt(() => D.Store.saveActivity({ type: 'todo', summary: x.viec, note: f.note.value.trim(), due_date: han(Number(f.han.value)), user_id: mgr ? f.ai.value : S.me.id }), 'Đã lưu vào Việc cần làm');
+        const ok = await D.attempt(() => D.Store.saveActivity({ type: 'todo', summary: x.giao || x.viec, note: f.note.value.trim(), due_date: han(Number(f.han.value)), user_id: mgr ? f.ai.value : S.me.id }), 'Đã lưu vào Việc cần làm');
         if (ok !== false) await D.refresh(true);
         return ok;
       }
