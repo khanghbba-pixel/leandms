@@ -162,7 +162,7 @@
     const the = p => {
       const self = p.id === S.me.id, admin = p.role === 'admin', khoa = self || admin, ql = p.role !== 'nhan_vien';
       return `<article class="card pq-u ${p.active ? '' : 'off'}"><div class="pq-h"><span class="avatar sm">${esc(D.initials(p.full_name))}</span><div><b>${esc(p.full_name)}</b><span class="small muted">${esc(D.loginName(p.email))}${self ? ' · bạn' : ''}</span></div></div>
-        ${admin ? '<p class="small muted">Tài khoản quản trị hệ thống, có mọi quyền.</p>' : `<div class="seg" role="group" aria-label="Vai trò của ${esc(p.full_name)}">${[['nhan_vien', 'Nhân viên bán hàng'], ['quan_ly', 'Quản lý']].map(([k, ten]) => `<button type="button" data-u="${esc(p.id)}" data-role="${k}" aria-pressed="${p.role === k}" ${khoa ? 'disabled' : ''}>${ten}</button>`).join('')}</div>
+        ${admin ? '<p class="small muted">Tài khoản quản trị hệ thống, có mọi quyền.</p>' : `<div class="seg" role="group" aria-label="Vai trò của ${esc(p.full_name)}">${[['nhan_vien', D.vaiTro({ ...p, role: 'nhan_vien' }, true)], ['quan_ly', 'Quản lý']].map(([k, ten]) => `<button type="button" data-u="${esc(p.id)}" data-role="${k}" aria-pressed="${p.role === k}" ${khoa ? 'disabled' : ''}>${ten}</button>`).join('')}</div>
         ${sw(p.id, 'active', 'Được đăng nhập', p.active, khoa)}
         ${ql ? sw(p.id, 'settings', 'Vào Thành viên, Phân quyền, Cài đặt', !p.no_settings, khoa) : ''}
         ${ql && D.canSeeMargin() ? sw(p.id, 'see_margin', 'Xem giá vốn, lợi nhuận', p.see_margin, khoa) : ''}`}</article>`;

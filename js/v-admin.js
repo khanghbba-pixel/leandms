@@ -79,7 +79,7 @@
       columns: [
         { key: 'name', label: 'Họ tên', get: p => p.full_name, render: p => `<span class="who"><span class="avatar sm" style="${p.active ? '' : 'background:var(--gray)'}">${esc(D.initials(p.full_name))}</span><b>${esc(p.full_name)}${p.id === S.me.id ? ' (bạn)' : ''}</b></span>`, required: true },
         { key: 'email', label: 'Tên đăng nhập', get: p => D.loginName(p.email) },
-        { key: 'role', label: 'Vai trò', get: p => D.ROLE[p.role], render: p => D.pill(D.ROLE[p.role], p.role === 'quan_ly' ? 'var(--accent)' : 'var(--gray)') + (D.canSeeMargin() && p.see_margin && p.role === 'quan_ly' ? ' ' + D.pill('Xem lợi nhuận', 'var(--good)') : '') + (p.no_settings && p.role === 'quan_ly' ? ' ' + D.pill('Không vào Cài đặt', 'var(--gray)') : '') + (D.trialForcedIds?.().includes(String(p.id)) ? ' ' + D.pill('Dùng thử', 'var(--warn)') : '') },
+        { key: 'role', label: 'Vai trò', get: p => D.vaiTro(p), render: p => D.pill(D.vaiTro(p), p.role === 'quan_ly' ? 'var(--accent)' : 'var(--gray)') + (D.canSeeMargin() && p.see_margin && p.role === 'quan_ly' ? ' ' + D.pill('Xem lợi nhuận', 'var(--good)') : '') + (p.no_settings && p.role === 'quan_ly' ? ' ' + D.pill('Không vào Cài đặt', 'var(--gray)') : '') + (D.trialForcedIds?.().includes(String(p.id)) ? ' ' + D.pill('Dùng thử', 'var(--warn)') : '') },
         { key: 'active', label: 'Trạng thái', get: p => (p.active ? 'Đang dùng' : 'Đã khoá'), render: p => D.pill(p.active ? 'Đang dùng' : 'Đã khoá', p.active ? 'var(--good)' : 'var(--bad)') },
         { key: 'orders', label: 'Đơn đã bán', get: p => cnt(p.id), align: 'r', fmt: D.num },
         { key: 'login', label: 'Đăng nhập gần nhất', get: p => logins[p.id] || '', render: p => (logins[p.id] ? D.fmtDT(logins[p.id]) : `<span class="muted">${loginsAt ? 'Chưa đăng nhập' : 'Đang lấy...'}</span>`) },
@@ -110,7 +110,7 @@
         { key: 'tgy', group: 'Telegram', label: 'Đã liên kết Telegram', fn: p => !!tgl[p.id] }, { key: 'tgn', group: 'Telegram', label: 'Chưa liên kết Telegram', fn: p => !tgl[p.id] },
         { key: 'mgr', group: 'Vai trò', label: 'Quản lý', fn: p => p.role === 'quan_ly' }, { key: 'staff', group: 'Vai trò', label: 'Nhân viên', fn: p => p.role === 'nhan_vien' }
       ],
-      groupBys: [{ key: 'role', label: 'Vai trò', get: p => D.ROLE[p.role] }, { key: 'active', label: 'Trạng thái', get: p => (p.active ? 'Đang dùng' : 'Đã khoá') }],
+      groupBys: [{ key: 'role', label: 'Vai trò', get: p => D.vaiTro(p) }, { key: 'active', label: 'Trạng thái', get: p => (p.active ? 'Đang dùng' : 'Đã khoá') }],
       pivotRow: 'role', pivotMeasure: '__count'
     });
     $('#idle', v).onchange = e => D.attempt(async () => { await D.Store.saveSetting('idle_logout_minutes', Number(e.target.value)); await D.refresh(true); }, 'Đã lưu chính sách');
@@ -195,7 +195,7 @@
       <div class="page-head"><div><h1>Tài khoản</h1></div></div>
       <div class="grid g2">
         <div class="card tk-dau"><div style="display:flex;gap:14px;align-items:center;margin-bottom:16px"><span class="avatar lg">${esc(D.initials(S.me.full_name))}</span>
-          <div><h2 style="margin:0">${esc(S.me.full_name)}</h2><span class="muted">${esc(D.loginName(S.me.email))} · ${D.ROLE[S.me.role]}</span></div></div>
+          <div><h2 style="margin:0">${esc(S.me.full_name)}</h2><span class="muted">${esc(D.loginName(S.me.email))} · ${D.vaiTro(S.me)}</span></div></div>
           <div class="actbar"><button class="btn" id="name">Sửa họ tên</button>${D.canSettings() ? '<a class="btn" href="#/thanh-vien">Thành viên</a><button class="btn" id="co">Thông tin công ty</button>' : ''}<button class="btn danger" id="out" data-act-stay>Đăng xuất</button></div></div>
         <div class="card"><h2>Bảo mật</h2>
           <dl class="kv"><dt>Lần đăng nhập</dt><dd>${S.me.last_sign_in_at ? D.fmtDT(S.me.last_sign_in_at) : 'Không rõ'}</dd>
@@ -290,7 +290,7 @@
         ['Khách hàng', d.customers.map(c => ({ 'Mã': c.id, 'Tên': c.name, 'SĐT': c.phone, 'Email': c.email, 'Địa chỉ': c.address, 'Ghi chú': c.note }))],
         ['Nhà cung cấp', d.suppliers.map(c => ({ 'Mã': c.id, 'Tên': c.name, 'SĐT': c.phone, 'Email': c.email, 'Địa chỉ': c.address, 'MST': c.tax_code, 'Ghi chú': c.note }))],
         ['Sản phẩm', d.products.map(p => ({ 'Mã': p.sku, 'Tên': p.name, 'Đơn vị': p.unit, 'Giá bán': +p.price, 'Giá vốn': +p.cost, 'Tồn tối thiểu': +p.min_qty, 'Đang bán': p.active ? 'Có' : 'Không' }))],
-        ['Thành viên', d.profiles.map(p => ({ 'Họ tên': p.full_name, 'Email': p.email, 'Vai trò': D.ROLE[p.role], 'Hoạt động': p.active ? 'Có' : 'Không' }))]
+        ['Thành viên', d.profiles.map(p => ({ 'Họ tên': p.full_name, 'Email': p.email, 'Vai trò': D.vaiTro(p), 'Hoạt động': p.active ? 'Có' : 'Không' }))]
       ]);
     });
     if (bj) bj.onclick = () => D.attempt(async () => {

@@ -13,7 +13,7 @@
   const SEG = { dai_ly: 'Đại lý', du_an: 'Dự án' };
   const custSeg = c => { const g = String(c?.cust_group || '').trim().toUpperCase(); return g.startsWith('DL') ? 'dai_ly' : g.startsWith('DA') ? 'du_an' : ''; };
   D.custSeg = custSeg;
-  const DIM = { tong: 'Tổng doanh số', brand: 'Theo brand', categ: 'Theo danh mục sản phẩm', product: 'Theo sản phẩm', nhom_sp: 'Theo nhóm hàng', tinh: 'Theo tỉnh / thành', khach: 'Theo khách hàng' };
+  const DIM = { tong: 'Tổng doanh số', brand: 'Theo brand', categ: 'Theo danh mục sản phẩm', product: 'Theo sản phẩm', nhom_sp: 'Theo nhóm sản phẩm', tinh: 'Theo tỉnh / thành', khach: 'Theo khách hàng' };
 
   // ---------- Ngày ----------
   const dt = s => new Date(s + 'T12:00:00');
@@ -98,7 +98,7 @@
     if (g.dim === 'brand') return 'Brand ' + ((S.brands || []).find(b => b.id === g.brand_id)?.name || '?');
     if (g.dim === 'categ') return 'Danh mục ' + (g.categ_id ? D.categFull(g.categ_id) : '?');
     if (g.dim === 'product') return 'Sản phẩm ' + (prodOf(g.product_id)?.name || '?');
-    if (g.dim === 'nhom_sp') return 'Nhóm hàng ' + (g.nhom_sp || '?');
+    if (g.dim === 'nhom_sp') return 'Nhóm sản phẩm ' + (g.nhom_sp || '?');
     if (g.dim === 'tinh') return 'Tỉnh ' + g.province;
     return 'Khách ' + (custOf(g.customer_id)?.name || '?');
   };
@@ -268,9 +268,9 @@
         ${m2o('team_id', 'Đội', 'sales_teams', r.team_id)}${m2o('profile_id', 'Nhân viên', 'profiles', r.profile_id)}
       </div>
       <div class="g2f">
-        <label class="field"><span>Chỉ tiêu</span>${sel('dim', Object.entries({ tong: 'Tổng', brand: 'Brand', categ: 'Danh mục', ...(D.nhomSp().length || r.nhom_sp ? { nhom_sp: 'Nhóm hàng' } : {}), product: 'Sản phẩm', tinh: 'Tỉnh', khach: 'Khách' }), r.dim, child)}</label>
+        <label class="field"><span>Chỉ tiêu</span>${sel('dim', Object.entries({ tong: 'Tổng', brand: 'Brand', categ: 'Danh mục', ...(D.nhomSp().length || r.nhom_sp ? { nhom_sp: 'Nhóm sản phẩm' } : {}), product: 'Sản phẩm', tinh: 'Tỉnh', khach: 'Khách' }), r.dim, child)}</label>
         <label class="field" data-show="seg" ${D.cap19 === false ? 'hidden' : ''}><span>Nhóm khách</span>${sel('cust_seg', [['', 'Mọi khách'], ['dai_ly', 'Đại lý'], ['du_an', 'Dự án']], r.cust_seg || '', child)}</label>
-        <label class="field" data-show="nhom_sp"><span>Nhóm hàng</span>${sel('nhom_sp', [['', 'Chọn nhóm hàng'], ...[...new Set([...D.nhomSp().map(x => x.ten), r.nhom_sp].filter(Boolean))].map(x => [x, x])], r.nhom_sp || '', child)}</label>
+        <label class="field" data-show="nhom_sp"><span>Nhóm sản phẩm</span>${sel('nhom_sp', [['', 'Chọn nhóm sản phẩm'], ...[...new Set([...D.nhomSp().map(x => x.ten), r.nhom_sp].filter(Boolean))].map(x => [x, x])], r.nhom_sp || '', child)}</label>
         ${m2o('brand_id', 'Brand', 'brands', r.brand_id)}${m2o('categ_id', 'Danh mục sản phẩm', 'product_categories', r.categ_id)}${m2o('product_id', 'Sản phẩm', 'products', r.product_id)}${m2o('province', 'Tỉnh / thành', 'provinces', r.province)}${m2o('customer_id', 'Khách hàng', 'customers', r.customer_id)}
         <p class="small muted sp-kh" data-show="customer_id"></p>
       </div>
@@ -660,9 +660,9 @@
     const NH = D.nhomSp(), thuTu = new Map(NH.map((x, i) => [x.ten, i])), dcCua = new Map(NH.map(x => [x.ten, x.dc])), datNh = new Map(), slNh = new Map();
     if (NH.length) os.forEach(o => (o.items || []).forEach(i => { const k = i.product_id && D.nhomCua(prodOf(i.product_id)); if (!k) return; datNh.set(k, (datNh.get(k) || 0) + D.lineAmt(i)); slNh.set(k, (slNh.get(k) || 0) + Number(i.qty || 0)); }));
     const ng = seg ? [] : D.gopMuc('nhom_sp', a, b, { nv, dv }).filter(x => x.id).map(x => ({ ...x, act: datNh.get(x.id) || 0, sl: slNh.get(x.id) || 0 })).sort((x, z) => (thuTu.get(x.id) ?? 999) - (thuTu.get(z.id) ?? 999));
-    const sec3b = !NH.length ? '' : card('Mục tiêu theo nhóm hàng', seg ? 'Mục tiêu nhóm hàng tính cho mọi nhóm khách. Chọn Tất cả nhóm ở bộ lọc để xem.' : nv ? `Xếp theo thứ tự ưu tiên, ${perTxt}.` : `Cộng từ kế hoạch của từng sales, ${perTxt}.`,
+    const sec3b = !NH.length ? '' : card('Mục tiêu nhóm sản phẩm', seg ? 'Mục tiêu nhóm sản phẩm tính cho mọi nhóm khách. Chọn Tất cả nhóm ở bộ lọc để xem.' : nv ? `Xếp theo thứ tự ưu tiên, ${perTxt}.` : `Cộng từ kế hoạch của từng sales, ${perTxt}.`,
       tongMuc(ng) + (ng.length ? `<div class="khd-list">${ng.map(x => `<div class="khd-row"><div class="khd-n"><b>${esc(x.id)}</b><span class="small muted">${[dcCua.get(x.id), `Đã bán ${num(x.sl)}`, nv ? '' : aiTxt(x)].filter(Boolean).map(esc).join(' · ')}</span></div>${thanh(x.m, x.act)}<div class="khd-a">${chiaBtn(x)}</div></div>`).join('')}</div>`
-        : empty(`Chưa đặt mục tiêu nhóm hàng cho ${perTxt}.`)),
+        : empty(`Chưa đặt mục tiêu nhóm sản phẩm cho ${perTxt}.`)),
       seg ? '' : nutDat('nhom_sp', ng), ng.flatMap(x => x.gs));
 
     // 4. Tỉnh / thành: GY_1226_1310, tự cộng từ các khách đã đặt mục tiêu, không nhập tay
@@ -673,7 +673,8 @@
         : empty('Chọn khách mục tiêu xong, tỉnh tự hiện ở đây.')), '');
 
     const muc = st.muc || 'khach';
-    const MUC = [['khach', 'Khách', kg.length, sec2], ...(NH.length ? [['nh', 'Nhóm hàng', ng.length, sec3b]] : []), ['sp', 'Sản phẩm', pg.length, sec3], ['tinh', 'Tỉnh', tgv.length, sec4]];
+    // GY_1226_1326: ba mục; mục tiêu nhóm nằm trong mục Sản phẩm, sản phẩm lẻ chỉ hiện khi đã đặt
+    const MUC = [['khach', 'Khách', kg.length, sec2], ['sp', 'Sản phẩm', NH.length ? ng.length + pg.length : pg.length, NH.length ? sec3b + (pg.length ? sec3 : '') : sec3], ['tinh', 'Tỉnh', tgv.length, sec4]];
     const chonTxt = `${nv && mgr ? D.nameOf(nv) + ' · ' : ''}${dv || 'Cả hai công ty'}${SEG[seg] ? ' · ' + SEG[seg] : ''} · ${perTxt.replace(/^./, c => c.toUpperCase())}`;
     v.innerHTML = `<div class="page-head"><div><h1>Kế hoạch doanh thu thuần</h1></div>
         <div class="acts khd-gop" role="group" aria-label="Chọn kế hoạch"><a href="#/giao-doanh-so">Giao doanh số</a><button type="button" data-khhd>KH Hành động</button></div></div>
@@ -730,12 +731,12 @@
     }; });
     $('.khd-ds', v).ontoggle = e => { st.ds = e.target.open; };
     if (gs.length) {
-      const LOAI = { tong: 'Doanh số', khach: 'Khách hàng', product: 'Sản phẩm', nhom_sp: 'Nhóm hàng', brand: 'Brand', categ: 'Danh mục', tinh: 'Tỉnh / thành' };
+      const LOAI = { tong: 'Doanh số', khach: 'Khách hàng', product: 'Sản phẩm', nhom_sp: 'Nhóm sản phẩm', brand: 'Brand', categ: 'Danh mục', tinh: 'Tỉnh / thành' };
       D.listView($('#khd-lv', v), {
         key: 'khd-ds', title: 'Danh sách đã lập', hideTitle: true, rows: () => gs,
         onRow: g => { if (mgr) goalSheet(g.goc || g); },
         columns: [
-          { key: 'ten', label: 'Đối tượng', get: g => (g.dim === 'tong' ? 'Tổng doanh số' : dimText0(g).replace(/^(Sản phẩm|Nhóm hàng|Brand|Danh mục|Tỉnh|Khách) /, '')), required: true },
+          { key: 'ten', label: 'Đối tượng', get: g => (g.dim === 'tong' ? 'Tổng doanh số' : dimText0(g).replace(/^(Nhóm sản phẩm|Sản phẩm|Brand|Danh mục|Tỉnh|Khách) /, '')), required: true },
           { key: 'loai', label: 'Loại', get: g => LOAI[g.dim] },
           { key: 'ai', label: 'Người phụ trách', get: g => whoText(g) },
           { key: 'ct', label: 'Chỉ tiêu', get: g => Number(g.revenue_target), align: 'r', fmt: money, sum: true },

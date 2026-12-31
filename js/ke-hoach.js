@@ -99,11 +99,11 @@
     const hang = (r, i) => `<div class="bm-h" data-i="${i}" data-tk="${esc(D.norm(`${r.x.name} ${r.x.code || r.x.sku || ''} ${r.x.province || ''}`))}"><span><b>${esc(r.x.name)}</b><small>${khoa(r) ? 'Quản lý giao · ' : ''}${N && r.x.dc ? esc(r.x.dc) + ' · ' : ''}${K ? [r.x.province, !nv && (r.ai ? D.nameOf(r.ai) : 'Chưa giao sales')].filter(Boolean).map(esc).join(' · ') + ' · ' : ''}<i>${y - 1}: ${r.cu ? D.short(r.cu) + (K ? '' : `, ${num(r.sl)} ${esc(r.x.unit || 'cái')}`) : K ? 'chưa mua' : 'chưa bán'}</i></small></span>
       ${!SP ? '' : `<input data-sl ${khoa(r) ? 'disabled' : ''} inputmode="numeric" placeholder="SL" aria-label="Số lượng ${esc(r.x.name)}" value="${r.g?.qty_target ? num(r.g.qty_target).replace(/\./g, '') : ''}">`}<input data-tien ${khoa(r) ? 'disabled title="Quản lý giao"' : ''} class="money" inputmode="numeric" placeholder="0" aria-label="Mục tiêu ${esc(r.x.name)}" value="${r.g ? D.fmtMoneyInput(r.g.revenue_target) : ''}"></div>`;
     D.sheet({
-      title: `Mục tiêu theo ${K ? 'khách' : N ? 'nhóm hàng' : 'sản phẩm'} năm ${y}`, wide: true, submit: 'Lưu mục tiêu',
+      title: `Mục tiêu theo ${K ? 'khách' : N ? 'nhóm sản phẩm' : 'sản phẩm'} năm ${y}`, wide: true, submit: 'Lưu mục tiêu',
       sub: `${esc(cua)}. App tự chia ra quý, tháng, tuần theo ngày làm việc.`,
       body: `${mgr ? `<label class="field bm-ai"><span>Của ai</span><select name="ai"><option value="">${K ? 'Mọi sales' : 'Công ty, chưa chia sales'}</option>${S.profiles.filter(p => p.active && p.role !== 'admin').map(p => `<option value="${esc(p.id)}" ${p.id === nv ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('')}</select></label>` : ''}
         <div class="bm-tong"><p><span>Đã phân</span><b class="num" data-tong></b></p><i><s></s></i><small data-con></small></div>
-        <div class="bm-dau"><input type="search" data-tim placeholder="${K ? 'Tìm khách, tỉnh' : N ? 'Tìm nhóm hàng' : 'Tìm tên, mã hàng'}" aria-label="Tìm"><button type="button" class="btn sm" data-goi>Năm trước +10%</button></div>
+        <div class="bm-dau"><input type="search" data-tim placeholder="${K ? 'Tìm khách, tỉnh' : N ? 'Tìm nhóm sản phẩm' : 'Tìm tên, mã hàng'}" aria-label="Tìm"><button type="button" class="btn sm" data-goi>Năm trước +10%</button></div>
         <div class="bm-ds">${dong.map(hang).join('') || `<p class="small muted bm-trong">${K ? (chua.length ? 'Chưa có khách nào khai báo công ty. Chọn TK hoặc TPT cho khách bên dưới, khách sẽ hiện lên đây.' : 'Chưa có khách nào.') : 'Chưa có sản phẩm nào có giá.'}</p>`}</div>
         ${chua.length ? `<details class="bm-chua" ${dong.length ? '' : 'open'}><summary>${num(chua.length)} khách chưa khai báo công ty</summary>${chua.map(c => `<div data-c="${c.id}"><span>${esc(c.name)}</span>${mgr || c.salesperson_id === S.me.id || c.created_by === S.me.id ? '<button type="button" data-dv="TK">TK</button><button type="button" data-dv="TPT">TPT</button>' : ''}</div>`).join('')}</details>` : ''}`,
       onOpen: f => {
@@ -123,7 +123,7 @@
         const doi = $$('.bm-h', f).map((h, i) => ({ r: dong[i], m: D.parseMoney($('[data-tien]', h).value), q: !SP ? null : D.parseQty($('[data-sl]', h).value) || null })).filter(({ r, m, q }) => m !== (Number(r.g?.revenue_target) || 0) || (SP && r.g && (q || 0) !== (Number(r.g.qty_target) || 0)));
         if (!doi.length) { D.toast('Chưa có số nào thay đổi', 'bad'); return false; }
         const xoa = doi.filter(x => !(x.m > 0) && x.r.g).length;
-        if (xoa && !(await D.confirm(`Bỏ mục tiêu của ${num(xoa)} ${K ? 'khách' : N ? 'nhóm hàng' : 'sản phẩm'}?`, 'Ô để trống hoặc bằng 0 thì mục tiêu đang có bị xoá, kể cả phần đã chia kỳ nhỏ.', 'Bỏ mục tiêu'))) return false;
+        if (xoa && !(await D.confirm(`Bỏ mục tiêu của ${num(xoa)} ${K ? 'khách' : N ? 'nhóm sản phẩm' : 'sản phẩm'}?`, 'Ô để trống hoặc bằng 0 thì mục tiêu đang có bị xoá, kể cả phần đã chia kỳ nhỏ.', 'Bỏ mục tiêu'))) return false;
         let n = 0;
         const ok = await D.attempt(async () => {
           for (const { r, m, q } of doi) {
@@ -150,11 +150,11 @@
     const so = (m, t) => `${D.short(m)}${t ? ` / ${D.short(t)}` : ''}`, tk = sum(kh, x => x.m), ts = sum(sp, x => x.m), tn = sum(nh, x => x.m), nut = (k, t) => (D.lapDuoc(nv) ? `<button type="button" data-bk="${k}">${t}</button>` : '');
     const ds = [
       ...(nv && !mgr ? [] : [
-        { t: 'Công ty đặt mục tiêu năm', p: `TK ${cty.TK ? D.short(cty.TK) : 'chưa đặt'} · TPT ${cty.TPT ? D.short(cty.TPT) : 'chưa đặt'}`, x: cty.TK > 0 && cty.TPT > 0, n: mgr ? nut('sales', cty.TK && cty.TPT ? 'Sửa' : 'Đặt') : '' },
-        { t: 'Giao phần cho từng sales', p: `${num(co.length)}/${num(sales.length)} sales, ${so(tongNv, tongCty)}`, x: !!sales.length && co.length === sales.length, n: mgr ? nut('sales', co.length ? 'Sửa' : 'Giao') : '' }]),
-      { t: nv ? 'Chọn khách cần đạt' : 'Sales chọn khách', p: `${num(kh.length)} khách, ${so(tk, dich)}`, x: dich > 0 && tk >= dich * 0.99, n: nut('khach', kh.length ? 'Sửa' : 'Chọn') },
-      ...(coNhom ? [{ t: nv ? 'Đặt mục tiêu theo nhóm hàng' : 'Sales đặt mục tiêu theo nhóm hàng', p: `${num(nh.length)}/${num(coNhom)} nhóm, ${so(tn, dich)}`, x: nh.length > 0, n: nut('nhom_sp', nh.length ? 'Sửa' : 'Đặt') }] : []),
-      { t: nv ? 'Chọn sản phẩm cần đẩy' : 'Sales chọn sản phẩm', p: `${num(sp.length)} sản phẩm, ${so(ts, dich)}`, x: sp.length > 0, n: nut('product', sp.length ? 'Sửa' : 'Chọn') },
+        { t: 'Tổng mục tiêu năm', p: `TK ${cty.TK ? D.short(cty.TK) : 'chưa đặt'} · TPT ${cty.TPT ? D.short(cty.TPT) : 'chưa đặt'}`, x: cty.TK > 0 && cty.TPT > 0, n: mgr ? nut('sales', cty.TK && cty.TPT ? 'Sửa' : 'Đặt') : '' },
+        { t: 'Chỉ tiêu giao Sales', p: `${num(co.length)}/${num(sales.length)} sales, ${so(tongNv, tongCty)}`, x: !!sales.length && co.length === sales.length, n: mgr ? nut('sales', co.length ? 'Sửa' : 'Giao') : '' }]),
+      { t: nv ? 'KH mục tiêu' : 'KH mục tiêu (Sales)', p: `${num(kh.length)} khách, ${so(tk, dich)}`, x: dich > 0 && tk >= dich * 0.99, n: nut('khach', kh.length ? 'Sửa' : 'Chọn') },
+      // GY_1226_1325: đã có mục tiêu theo nhóm thì bỏ bước chọn từng sản phẩm
+      ...(coNhom ? [{ t: nv ? 'Mục tiêu nhóm sản phẩm' : 'Mục tiêu nhóm sản phẩm (Sales)', p: `${num(nh.length)}/${num(coNhom)} nhóm, ${so(tn, dich)}`, x: nh.length > 0, n: nut('nhom_sp', nh.length ? 'Sửa' : 'Đặt') }] : [{ t: nv ? 'Chọn sản phẩm cần đẩy' : 'Sales chọn sản phẩm', p: `${num(sp.length)} sản phẩm, ${so(ts, dich)}`, x: sp.length > 0, n: nut('product', sp.length ? 'Sửa' : 'Chọn') }]),
       { t: 'Chia quý, tháng, tuần', p: 'App tự chia theo ngày làm việc, trừ lễ. Muốn khác thì bấm Chia kỳ ở từng dòng', x: kh.length > 0 && (sp.length > 0 || nh.length > 0), n: `<button type="button" data-bk="ky">Xem</button>` },
       { t: 'Kế hoạch theo tỉnh', p: `Tự cộng từ khách đã chọn: ${num(new Set(kh.map(x => S.customers.find(c => c.id === x.id)?.province).filter(Boolean)).size)} tỉnh`, x: kh.length > 0, n: `<button type="button" data-bk="tinh">Xem</button>` }];
     const xong = ds.filter(x => x.x).length, i = ds.findIndex(x => !x.x);
