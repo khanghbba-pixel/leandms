@@ -89,7 +89,8 @@
     if (b > a + 1 && o.status !== 'moi') return D.toast(`Chuyển lần lượt từng bước: ${D.DOCS.order.next[o.status]?.[1] || ''}`, 'bad');
     if (o.status === 'moi' && b > 1) return D.toast('Chốt đơn trước, rồi mới xuất kho', 'bad');
     if (to === 'don_ban' && D.vuongNo(o)) return D.toast('Khách vượt hạn nợ. Mở đơn, xử lý bước Công nợ, bảo lãnh trước.', 'bad');
-    if (to === 'xuat_kho' && !D.isMgr()) return D.toast('Kho xác nhận xuất ở phiếu kho', 'bad');
+    if (to === 'xuat_kho' && !(D.duocGiao(o) && (D.isMgr() || D.laKho()))) return D.toast('Kho xác nhận xuất ở phiếu kho', 'bad');
+    if (to === 'da_giao' && o.status === 'dang_giao') return D.duocGiao(o) ? D.xongGiao(o) : D.toast(`${D.tenKho() || 'Kho'} hoàn thành giao hàng`, 'bad');
     if (to === 'don_ban' && o.approval_state === 'can_duyet' && !D.isMgr()) return D.toast('Đơn đang chờ Quản lý duyệt giá', 'bad');
     if (await D.attempt(() => D.Store.setDocStatus('order', o.id, st), `${o.code}: ${D.STAGES[to].label}`)) { await D.refresh(true); D.route(); }
   };

@@ -38,7 +38,7 @@
       partnersKey: 'customers', listKey: 'orders', payDir: 'thu', payFk: 'order_id', partnerFk: 'customer_id', payVerb: 'Thu tiền', paidLabel: 'Đã thu', leftLabel: 'Còn phải thu',
       STATUS: {
         moi: { label: 'Báo giá', c: 'var(--s-moi)' }, da_xac_nhan: { label: 'Đã chốt', c: 'var(--s-xn)' },
-        dang_giao: { label: 'Đã xuất kho', c: 'var(--s-giao)' }, hoan_tat: { label: 'Đã giao', c: 'var(--s-ht)' }, huy: { label: 'Đã huỷ', c: 'var(--s-huy)' }
+        dang_giao: { label: 'Đang giao', c: 'var(--s-giao)' }, hoan_tat: { label: 'Đã giao', c: 'var(--s-ht)' }, huy: { label: 'Đã huỷ', c: 'var(--s-huy)' }
       },
       flow: ['moi', 'da_xac_nhan', 'dang_giao', 'hoan_tat'],
       next: { moi: ['da_xac_nhan', 'Xác nhận đơn'], da_xac_nhan: ['dang_giao', 'Xuất kho'], dang_giao: ['hoan_tat', 'Đã giao xong'] },
@@ -211,7 +211,7 @@
   D.STAGES = {
     bao_gia: { label: 'BG mục tiêu', c: 'var(--s-moi)', sla: 3 }, dam_phan: { label: 'Đàm phán', c: 'var(--indigo)', sla: 5 },
     cho_duyet: { label: 'Chờ duyệt giá', c: 'var(--orange)', sla: 1 }, don_ban: { label: 'Đã chốt', c: 'var(--s-xn)', sla: 2 },
-    xuat_kho: { label: 'Đã xuất kho', c: 'var(--s-giao)', sla: 3 }, da_giao: { label: 'Đã giao', c: 'var(--s-ht)', sla: 15 },
+    xuat_kho: { label: 'Đang giao', c: 'var(--s-giao)', sla: 3 }, da_giao: { label: 'Đã giao', c: 'var(--s-ht)', sla: 15 },
     thu_du: { label: 'Đã thu đủ', c: 'var(--good)', sla: 0 }, huy: { label: 'Huỷ / mất đơn', c: 'var(--s-huy)', sla: 0 }
   };
   D.STAGE_ORDER = ['bao_gia', 'dam_phan', 'cho_duyet', 'don_ban', 'xuat_kho', 'da_giao', 'thu_du'];

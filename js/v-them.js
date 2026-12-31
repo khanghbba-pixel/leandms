@@ -167,9 +167,12 @@
         ${ql ? sw(p.id, 'settings', 'Vào Thành viên, Phân quyền, Cài đặt', !p.no_settings, khoa) : ''}
         ${ql && D.canSeeMargin() ? sw(p.id, 'see_margin', 'Xem giá vốn, lợi nhuận', p.see_margin, khoa) : ''}`}</article>`;
     };
+    const khoMo = D.Store.mode === 'demo' || S.settings?.ke_hoach_nv === true;   // cờ do SQL 50 bật
     const o = x => (x ? '<b class="pq-co" aria-label="Được">✓</b>' : '<span class="muted" aria-label="Không">–</span>');
     v.innerHTML = `<div class="page-head"><div><h1>Phân quyền</h1><p class="sub">Chọn vai trò và bật tắt quyền cho từng người. Bấm là lưu, người đó mở lại app sẽ thấy đổi. Không tự đổi quyền của chính mình.</p></div>
         <div class="acts"><a class="btn" href="#/thanh-vien">Thêm thành viên, đổi mật khẩu</a></div></div>
+      <section class="card pq-kho"><h2>Phụ trách kho, giao hàng, hoá đơn</h2><p class="small muted">Người được chọn xác nhận xuất kho, hoàn thành giao hàng và đề nghị hoá đơn cho mọi đơn. Sales khác chỉ theo dõi, Quản lý làm thay được. Không chọn ai thì người lập đơn tự làm.</p>${khoMo ? '' : '<p class="small"><b>Máy chủ đang chờ cập nhật, chọn được sau khi cập nhật xong.</b></p>'}
+        <div class="pq-kho-ds">${ds.filter(p => p.active && p.role !== 'admin').map(p => `<button type="button" data-kho="${esc(p.id)}" aria-pressed="${D.nguoiKho().includes(p.id)}" ${khoMo ? '' : 'disabled'}>${esc(p.full_name)}</button>`).join('')}</div></section>
       <div class="pq-ds">${ds.map(the).join('')}</div>
       <section class="card pq-bang"><h2>Vai trò nào làm được gì</h2><div class="pq-r pq-d"><span>Việc</span><span>Nhân viên</span><span>Quản lý</span></div>
         ${QUYEN.map(([t, nv, ql]) => `<div class="pq-r"><span>${t}</span><span>${o(nv)}</span><span>${ql === 2 ? o(1) + '<small>khi bật</small>' : ql === 3 ? '<small>khi bật</small>' : o(ql)}</span></div>`).join('')}</section>`;
@@ -178,6 +181,7 @@
       if (await D.attempt(() => D.Store.saveProfileFields(p.id, doi), 'Đã lưu quyền của ' + p.full_name)) await D.refresh(true);
       phanQuyen(v);
     };
+    $$('[data-kho]', v).forEach(b => { b.onclick = async () => { const cu = D.nguoiKho(), id = b.dataset.kho, moi = cu.includes(id) ? cu.filter(x => x !== id) : [...cu, id]; if (await D.attempt(() => D.Store.saveSetting('phu_trach_kho', moi), 'Đã lưu người phụ trách kho')) await D.refresh(true); phanQuyen(v); }; });
     $$('[data-role]', v).forEach(b => { b.onclick = async () => {
       const p = S.profiles.find(x => x.id === b.dataset.u); if (!p || p.role === b.dataset.role) return;
       if (b.dataset.role === 'quan_ly' && !(await D.confirm(`Cho ${esc(p.full_name)} làm Quản lý?`, 'Quản lý xem doanh số toàn công ty, sửa mọi chứng từ và quản lý thành viên.', 'Đồng ý', false))) return;

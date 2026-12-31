@@ -6,6 +6,23 @@
   const { $, $$, esc, money, num, S, fmtDate } = D;
   const congNgay = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return D.ymd(x); };
 
+  // ================= Người phụ trách kho, giao hàng, hoá đơn =================
+  // Chọn ở Phân quyền. Chưa chọn ai thì quyền như cũ (người lập đơn và Quản lý)
+  D.nguoiKho = () => (Array.isArray(S.settings?.phu_trach_kho) ? S.settings.phu_trach_kho : []).filter(id => S.profiles.some(p => p.id === id && p.active));
+  D.laKho = () => D.nguoiKho().includes(S.me.id);
+  D.tenKho = () => D.nguoiKho().map(D.nameOf).join(', ');
+  D.duocGiao = o => !!o && !(D.Store.trial && !o.is_trial) && (D.isMgr() || (D.nguoiKho().length ? D.laKho() : D.canEditDoc(D.DOCS.order, o)));
+  D.hoiLamThay = async () => !D.nguoiKho().length || D.laKho() || D.confirm(`Làm thay ${esc(D.tenKho())}?`, `${D.tenKho()} đang phụ trách xuất kho và giao hàng.`, 'Làm thay', false);
+  // Trả lời của Quản lý 31/12: chỉ hoàn thành giao hàng mới cần ảnh phiếu có chữ ký
+  D.xongGiao = async o => {
+    if (!D.coPhieuKy(o.id)) { D.toast('Chụp phiếu giao hàng có chữ ký trước, rồi mới hoàn thành được', 'bad'); $('.ky-card')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return false; }
+    if (!(await D.hoiLamThay())) return false;
+    const p = D.calc.payState(D.DOCS.order, o);
+    if (p.left > 0 && !(await D.confirm('Hoàn thành giao hàng?', `Đơn còn ${money(p.left)} chưa thu, vẫn tính vào công nợ của khách.`, 'Hoàn thành', false))) return false;
+    if (await D.attempt(() => D.Store.setDocStatus('order', o.id, 'hoan_tat'), `${o.code}: đã giao xong`)) await D.refresh(true);
+    D.route(); return true;
+  };
+
   // ================= Hàng đặt trước =================
   D.henGiao = oid => (S.activities || []).filter(a => a.model === 'order' && a.res_id === oid && !a.done && /^Hẹn giao/.test(a.summary || '')).sort((a, b) => a.due_date.localeCompare(b.due_date))[0] || null;
   D.hangThieu = items => {
@@ -100,9 +117,10 @@
     } else ds.push({ t: 'Ghi số', x: true });
     const dt = D.datTruocChu(o);
     if (hr && st === 'da_xac_nhan') ds.push({ t: `Đề xuất: ${D.HELP[hr] || hr}`, p: cho, n: xuLy });
-    ds.push({ t: 'Kho xuất hàng', x: sau, p: dt || 'Kho xác nhận ở phiếu kho', n: phieu ? `<a class="btn sm primary" href="#/kho/phieu/${phieu}">Phiếu kho</a>` : '' });
-    ds.push({ t: 'Giao hàng', x: st === 'hoan_tat', p: 'Giao xong thì bấm', n: canEdit ? nut('Đã giao xong', 'data-to="hoan_tat"') : '' });
-    ds.push({ t: 'Phiếu giao đã ký', x: D.coPhieuKy(o.id), p: 'Chụp phiếu khách ký', n: nut('Tải phiếu', 'data-toi-ky') });
+    ds.push({ t: 'Kho xuất hàng', x: sau, p: dt || (D.nguoiKho().length ? `${D.tenKho()} đang xử lý` : 'Kho xác nhận ở phiếu kho'), n: phieu ? `<a class="btn sm primary" href="#/kho/phieu/${phieu}">Phiếu kho</a>` : '' });
+    const giao = D.duocGiao(o), aiKho = D.nguoiKho().length ? `Chờ ${D.tenKho()}` : '';
+    ds.push({ t: 'Phiếu giao có chữ ký', x: D.coPhieuKy(o.id) || st === 'hoan_tat', p: 'Đang giao. Chụp phiếu khách ký', n: nut('Tải phiếu', 'data-toi-ky') });
+    ds.push({ t: 'Hoàn thành giao hàng', x: st === 'hoan_tat', p: giao ? 'Đủ phiếu ký thì bấm' : aiKho, n: giao ? nut('Hoàn thành', 'data-xong-giao') : '' });
     ds.push({ t: 'Thu đủ tiền', x: sau && conThu <= 0.5, p: conThu > 0.5 ? 'Còn ' + D.short(conThu) : '', n: thuDuoc ? nut('Thu tiền', 'data-bam="#pay"') : '' });
     const i = ds.findIndex(x => !x.x), b = ds[i];
     const o1 = (x, k) => `<li class="${x.x ? 'x' : k === i ? 'nay' : ''}"><i>${x.x ? '✓' : k + 1}</i><span>${esc(x.t)}${k === i && x.p ? `<small>${esc(x.p)}</small>` : ''}</span></li>`;
@@ -110,6 +128,7 @@
   };
   D.ganBuoc = (v, o, { saveFirst, coDon }) => {
     $$('[data-bam]', v).forEach(b => { const dich = () => $(b.dataset.bam, v); if (!dich()) { b.remove(); return; } b.onclick = () => dich()?.click(); });
+    $$('[data-xong-giao]', v).forEach(b => { b.onclick = async () => { if (await saveFirst()) D.xongGiao(coDon()); }; });
     $$('[data-toi-ky]', v).forEach(b => { b.onclick = () => { const k = $('.ky-card', v); if (!k) return; const tab = $('.ftabs button[data-tab="hist"]', v); if (k.closest('[hidden]') && tab) tab.click(); setTimeout(() => k.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); }; });
     $$('[data-de-xuat-no]', v).forEach(b => { b.onclick = async () => { if (await saveFirst()) D.helpSheet(coDon(), { title: 'Đề xuất công nợ', sub: 'Quản lý đồng ý rồi mới tới bước ghi số.', reason: 'Nội dung đề xuất', to: 'Gửi cho', submit: 'Gửi đề xuất', chon: 'cong_no', mau: 'Khách hẹn trả ngày nào, ai bảo lãnh' }); }; });
     $$('[data-cho-no]', v).forEach(b => { b.onclick = async () => {
@@ -137,11 +156,11 @@
 
   // ================= Phiếu giao đã ký =================
   const ngayDung = x => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
-  D.phieuKyCard = async (v, o) => {
-    const anchor = $('#chat', v); if (!anchor) return;
+  D.phieuKyCard = async (v, o, neo) => {
+    const anchor = neo || $('#chat', v); if (!anchor) return;
     const box = document.createElement('div'); box.className = 'card ky-card';
     anchor.before(box);
-    const duoc = !(D.inTrial?.() && !o.is_trial) && (D.isMgr() || o.created_by === S.me.id || o.salesperson_id === S.me.id);
+    const duoc = !(D.inTrial?.() && !o.is_trial) && (D.isMgr() || D.laKho() || o.created_by === S.me.id || o.salesperson_id === S.me.id);
     const may = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.500h3.500L9 6h6l1.500 2.500H20v10.500H4z"/><circle cx="12" cy="13.300" r="3.200"/></svg>', tep = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.500V4.500m-4 4 4-4 4 4M5 14.500V19h14v-4.500"/></svg>';
     const ve = async () => {
       const ms = (await D.Store.phieuKy([o.id])).slice().reverse(), tong = D.tepKy(ms).length;

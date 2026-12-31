@@ -11,7 +11,7 @@
   const invs = () => S.invoices || [];
   const orderOf = r => S.orders.find(o => o.id === r.order_id);
   const pickOf = r => S.pickings.find(p => p.id === r.picking_id);
-  const canReq = o => o && (D.isMgr() || o.created_by === S.me.id || o.salesperson_id === S.me.id);
+  const canReq = o => o && (D.isMgr() || D.laKho() || o.created_by === S.me.id || o.salesperson_id === S.me.id);
   const day = s => String(s || '').slice(0, 10);
 
   // ---------- Đọc file XML hoá đơn điện tử (mẫu Thông tư 78) ----------
@@ -68,7 +68,7 @@
     if (p.src_type !== 'order' || p.reason !== 'ban') return '';
     const o = S.orders.find(x => x.id === p.src_id);
     const out = [];
-    if (p.status === 'san_sang' && o?.status === 'da_xac_nhan' && D.canEditDoc(D.DOCS.order, o)) out.push('<button type="button" class="btn" id="dlpart">Giao một phần</button>');
+    if (p.status === 'san_sang' && o?.status === 'da_xac_nhan' && D.duocGiao(o)) out.push('<button type="button" class="btn" id="dlpart">Giao một phần</button>');
     if (p.status === 'hoan_tat') {
       const r = invs().find(x => x.picking_id === p.id && x.status !== 'huy');
       if (r) out.push(`<a class="btn tint" href="#/hoa-don/${r.id}">Hoá đơn ${esc(r.code)} · ${esc(INV[r.status].label)}</a>`);

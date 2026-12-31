@@ -1,0 +1,153 @@
+// Bản 1.1.129: ngày làm việc trừ lễ (GY_1226_1308), bảng nhập mục tiêu khách và sản phẩm một lần (GY_1226_1309),
+// luồng kế hoạch: công ty giao năm, sales nhận phần, chọn khách và sản phẩm, app tự chia quý, tháng, tuần, tỉnh tự tổng hợp (GY_1226_1310, 1311).
+(() => {
+  'use strict';
+  const D = window.DMS;
+  const { $, $$, esc, money, num, S, sum } = D;
+  const NGAY = 864e5, dt = s => new Date(s + 'T12:00:00'), cong = (s, n) => D.ymd(new Date(+dt(s) + n * NGAY));
+
+  // ================= Ngày lễ Việt Nam =================
+  // Mùng 1 Tết và Giỗ Tổ (10/3 âm lịch) theo lịch Việt Nam, tính sẵn
+  const AM = { 2024: ['02-10', '04-18'], 2025: ['01-29', '04-07'], 2026: ['02-17', '04-26'], 2027: ['02-06', '04-16'], 2028: ['01-26', '04-04'], 2029: ['02-13', '04-23'], 2030: ['02-02', '04-12'], 2031: ['01-23', '04-01'], 2032: ['02-11', '04-19'], 2033: ['01-31', '04-09'], 2034: ['02-19', '04-28'], 2035: ['02-08', '04-17'], 2036: ['01-28', '04-06'] };
+  const nhoLe = {}, nhoNam = {};
+  // { ngày: tên } gồm cả ngày nghỉ bù khi lễ rơi vào thứ 7, chủ nhật
+  D.ngayLe = y => {
+    if (nhoLe[y]) return nhoLe[y];
+    const ds = [[`${y}-01-01`, 'Tết Dương lịch']], am = AM[y];
+    if (am) { const tu = y === 2027 ? -2 : -1;   // 2027 nghỉ từ 28 tháng Chạp theo thông báo chính thức; năm chưa công bố lấy từ 29 Tết
+      for (let i = tu; i < tu + 5; i++) ds.push([cong(`${y}-${am[0]}`, i), 'Tết Nguyên đán']); ds.push([`${y}-${am[1]}`, 'Giỗ Tổ Hùng Vương']); }
+    ds.push([`${y}-04-30`, 'Ngày 30/4'], [`${y}-05-01`, 'Ngày 1/5']);
+    if (y >= 2027) ds.push([`${y}-07-27`, 'Ngày 27/7']);
+    // Quốc khánh nghỉ hai ngày: ngày kề nằm về phía cuối tuần
+    const qk = dt(`${y}-09-02`).getDay(); ds.push([`${y}-09-02`, 'Quốc khánh'], [`${y}-09-0${[1, 2, 3].includes(qk) ? 1 : 3}`, 'Quốc khánh']);
+    if (y >= 2026) ds.push([`${y}-11-24`, 'Ngày Văn hóa Việt Nam']);
+    const ra = {}; ds.forEach(([d, t]) => { ra[d] = t; });
+    ds.forEach(([d, t]) => { const k = dt(d).getDay(); if (k && k !== 6) return; let b = cong(d, 1); while (ra[b] || [0, 6].includes(dt(b).getDay())) b = cong(b, 1); ra[b] = t + ' (nghỉ bù)'; });
+    return (nhoLe[y] = ra);
+  };
+  // Số ngày làm việc trong [a, b]: thứ 2 đến thứ 6, trừ lễ. Nhớ sẵn theo năm vì trang kế hoạch hỏi rất nhiều lần
+  const dongNam = y => { if (nhoNam[y]) return nhoNam[y]; const le = D.ngayLe(y), ra = [0]; for (let d = `${y}-01-01`; d.slice(0, 4) === String(y); d = cong(d, 1)) { const k = dt(d).getDay(); ra.push(ra[ra.length - 1] + (k && k !== 6 && !le[d] ? 1 : 0)); } return (nhoNam[y] = ra); };
+  const thu = s => Math.round((dt(s) - dt(s.slice(0, 4) + '-01-01')) / NGAY);
+  D.ngayLam = (a, b) => { if (a > b) return 0; let n = 0; for (let y = Number(a.slice(0, 4)); y <= Number(b.slice(0, 4)); y++) { const r = dongNam(y), t = Number(a.slice(0, 4)) === y ? thu(a) : 0, d = Number(b.slice(0, 4)) === y ? thu(b) : r.length - 2; n += r[d + 1] - r[t]; } return n; };
+  D.leTrong = (a, b) => { const ra = []; for (let y = Number(a.slice(0, 4)); y <= Number(b.slice(0, 4)); y++) Object.entries(D.ngayLe(y)).forEach(([d, t]) => { const k = dt(d).getDay(); if (d >= a && d <= b && k && k !== 6) ra.push([d, t]); }); return ra.sort((x, z) => x[0].localeCompare(z[0])); };
+
+  // ================= Chỉ tiêu của một kỳ bất kỳ =================
+  // Có chia tay thì lấy đúng số đã chia; chưa chia thì tự chia theo ngày làm việc từ kỳ lớn hơn
+  const goals = () => S.sales_goals || [];
+  const conCua = id => goals().filter(x => x.parent_id === id);
+  const dai = g => dt(g.date_to) - dt(g.date_from);
+  D.mucKy = (g, a, b) => {
+    if (g.date_from === a && g.date_to === b) return { m: Number(g.revenue_target) || 0, q: g.qty_target == null ? null : Number(g.qty_target), tu: false };
+    const kid = conCua(g.id);
+    if (kid.length) {
+      const chua = kid.filter(x => x.date_from <= a && x.date_to >= b).sort((x, z) => dai(x) - dai(z))[0];
+      if (chua) return D.mucKy(chua, a, b);
+      const trong = kid.filter(x => x.date_from <= b && x.date_to >= a);
+      if (trong.length) { const p = trong.map(x => D.mucKy(x, x.date_from > a ? x.date_from : a, x.date_to < b ? x.date_to : b)); return { m: sum(p, x => x.m), q: p.some(x => x.q != null) ? sum(p, x => x.q || 0) : null, tu: p.some(x => x.tu) }; }
+    }
+    const w = D.ngayLam(g.date_from, g.date_to) || 1, t = D.ngayLam(a, b) / w;
+    return { m: Math.round((Number(g.revenue_target) || 0) * t), q: g.qty_target == null ? null : Math.round(Number(g.qty_target) * t * 10) / 10, tu: true };
+  };
+  // Mục tiêu gốc (chưa có cha) phủ khoảng [a, b]; ưu tiên kỳ sát nhất
+  D.mucGoc = (loc, a, b) => goals().filter(g => !g.parent_id && loc(g) && g.date_from <= b && g.date_to >= a);
+
+  // Nhân viên tự lập kế hoạch được khi máy chủ đã mở (SQL 50)
+  D.lapDuoc = nv => D.isMgr() || (S.settings?.ke_hoach_nv === true && (!nv || nv === S.me.id));
+
+  // Gộp mục tiêu theo khách hoặc sản phẩm. Số của sales là chuẩn; chưa sales nào nhận thì lấy số công ty giao
+  D.gopMuc = (dim, a, b, { nv = '', dv = '' } = {}) => {
+    const khoa = dim === 'khach' ? 'customer_id' : 'product_id', theo = new Map();
+    D.mucGoc(g => g.dim === dim && (!nv || (g.scope === 'nhan_vien' ? g.profile_id === nv : dim === 'khach' && S.customers.find(c => c.id === g.customer_id)?.salesperson_id === nv))
+      && (dim === 'khach' ? !dv || D.dvOf(S.customers.find(c => c.id === g.customer_id)) === dv : !dv || !g.don_vi || g.don_vi === dv), a, b)
+      .forEach(g => { if (!theo.has(g[khoa])) theo.set(g[khoa], []); theo.get(g[khoa]).push(g); });
+    return [...theo].map(([id, gs]) => {
+      const cuaNv = gs.filter(g => g.scope === 'nhan_vien'), dung = cuaNv.length ? cuaNv : gs, p = dung.map(g => D.mucKy(g, g.date_from > a ? g.date_from : a, g.date_to < b ? g.date_to : b));
+      return { id, gs: dung, m: sum(p, x => x.m), q: p.some(x => x.q != null) ? sum(p, x => x.q || 0) : null, tu: p.some(x => x.tu) };
+    });
+  };
+
+  // ================= Bảng nhập một lần cho nhiều khách hoặc sản phẩm =================
+  D.bangMuc = (dim, { y, nv = '', dv = '' }) => {
+    const K = dim === 'khach', mgr = D.isMgr(), a = `${y}-01-01`, b = `${y}-12-31`, a0 = `${y - 1}-01-01`, b0 = `${y - 1}-12-31`;
+    if (!mgr) nv = S.me.id;
+    if (!D.lapDuoc(nv)) return D.toast('Máy chủ chưa mở phần nhân viên tự lập kế hoạch', 'bad');
+    const cua = nv ? D.nameOf(nv) : dv ? 'CTY ' + dv : 'Mọi sales';
+    // Năm trước bán được bao nhiêu: để điền nhanh và để biết số đang gõ cao hay thấp
+    const cu = new Map(), cuSl = new Map();
+    S.orders.filter(o => D.DOCS.order.counted.includes(o.status) && o.order_date >= a0 && o.order_date <= b0 && (!nv || D.salesOf(o) === nv || K)).forEach(o => {
+      if (K) cu.set(o.partner_id, (cu.get(o.partner_id) || 0) + Number(o.total || 0) - Number(o.shipping_fee || 0));
+      else (o.items || []).forEach(i => { if (!i.product_id) return; cu.set(i.product_id, (cu.get(i.product_id) || 0) + D.lineAmt(i)); cuSl.set(i.product_id, (cuSl.get(i.product_id) || 0) + Number(i.qty || 0)); });
+    });
+    const khDung = S.customers.filter(c => c.active !== false && (!nv || c.salesperson_id === nv)), coDv = D.coDonVi?.();
+    const chua = K && coDv ? khDung.filter(c => !c.don_vi) : [];
+    const goc = (id, ai) => goals().find(g => !g.parent_id && g.dim === dim && g.period_type === 'nam' && g.date_from === a && (K ? g.customer_id : g.product_id) === id && (ai ? g.scope === 'nhan_vien' && g.profile_id === ai : g.scope === 'cong_ty'));
+    const dong = (K ? khDung.filter(c => !coDv || (dv ? c.don_vi === dv : c.don_vi)) : S.products.filter(p => p.active !== false && D.isGoods(p) && Number(p.price) > 0)).map(x => {
+      // Khách có người phụ trách thì mục tiêu ghi cho người đó, công ty tự cộng lại
+      const ai = K ? nv || x.salesperson_id || '' : nv;
+      return { id: x.id, x, ai, g: goc(x.id, ai) || (K && ai ? goc(x.id, '') : null), cu: cu.get(x.id) || 0, sl: cuSl.get(x.id) || 0 };
+    }).sort((p, q) => (Number(q.g?.revenue_target) || 0) - (Number(p.g?.revenue_target) || 0) || q.cu - p.cu || p.x.name.localeCompare(q.x.name, 'vi'));
+    const dich = sum(D.mucGoc(g => g.dim === 'tong' && !g.cust_seg && (nv ? g.scope === 'nhan_vien' && g.profile_id === nv : g.scope === 'cong_ty' && (!dv || D.dvOf(g) === dv)), a, b).filter(g => g.period_type === 'nam'), g => Number(g.revenue_target));
+    const hang = (r, i) => `<div class="bm-h" data-i="${i}" data-tk="${esc(D.norm(`${r.x.name} ${r.x.code || r.x.sku || ''} ${r.x.province || ''}`))}"><span><b>${esc(r.x.name)}</b><small>${K ? [r.x.province, !nv && (r.ai ? D.nameOf(r.ai) : 'Chưa giao sales')].filter(Boolean).map(esc).join(' · ') + ' · ' : ''}<i>${y - 1}: ${r.cu ? D.short(r.cu) + (K ? '' : `, ${num(r.sl)} ${esc(r.x.unit || 'cái')}`) : 'chưa mua'}</i></small></span>
+      ${K ? '' : `<input data-sl inputmode="numeric" placeholder="SL" aria-label="Số lượng ${esc(r.x.name)}" value="${r.g?.qty_target ? num(r.g.qty_target).replace(/\./g, '') : ''}">`}<input data-tien class="money" inputmode="numeric" placeholder="0" aria-label="Mục tiêu ${esc(r.x.name)}" value="${r.g ? D.fmtMoneyInput(r.g.revenue_target) : ''}"></div>`;
+    D.sheet({
+      title: `${K ? 'Mục tiêu theo khách' : 'Mục tiêu theo sản phẩm'} năm ${y}`, wide: true, submit: 'Lưu mục tiêu',
+      sub: `${esc(cua)}. App tự chia ra quý, tháng, tuần theo ngày làm việc.`,
+      body: `${mgr ? `<label class="field bm-ai"><span>Của ai</span><select name="ai"><option value="">${K ? 'Mọi sales' : 'Công ty, chưa chia sales'}</option>${S.profiles.filter(p => p.active && p.role !== 'admin').map(p => `<option value="${esc(p.id)}" ${p.id === nv ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('')}</select></label>` : ''}
+        <div class="bm-tong"><p><span>Đã phân</span><b class="num" data-tong></b></p><i><s></s></i><small data-con></small></div>
+        <div class="bm-dau"><input type="search" data-tim placeholder="${K ? 'Tìm khách, tỉnh' : 'Tìm tên, mã hàng'}" aria-label="Tìm"><button type="button" class="btn sm" data-goi>Năm trước +10%</button></div>
+        <div class="bm-ds">${dong.map(hang).join('') || `<p class="small muted bm-trong">${K ? (chua.length ? 'Chưa có khách nào khai báo công ty. Chọn TK hoặc TPT cho khách bên dưới, khách sẽ hiện lên đây.' : 'Chưa có khách nào.') : 'Chưa có sản phẩm nào có giá.'}</p>`}</div>
+        ${chua.length ? `<details class="bm-chua" ${dong.length ? '' : 'open'}><summary>${num(chua.length)} khách chưa khai báo công ty</summary>${chua.map(c => `<div data-c="${c.id}"><span>${esc(c.name)}</span>${mgr || c.salesperson_id === S.me.id || c.created_by === S.me.id ? '<button type="button" data-dv="TK">TK</button><button type="button" data-dv="TPT">TPT</button>' : ''}</div>`).join('')}</details>` : ''}`,
+      onOpen: f => {
+        const doc = () => $$('.bm-h', f).map(h => D.parseMoney($('[data-tien]', h).value));
+        const tinh = () => { const t = sum(doc(), x => x), con = dich - t; $('[data-tong]', f).textContent = `${D.short(t)}${dich ? ' / ' + D.short(dich) : ''}`; $('.bm-tong s', f).style.width = (dich ? Math.min(100, t / dich * 100) : t ? 100 : 0) + '%'; $('[data-con]', f).textContent = !dich ? 'Chưa giao chỉ tiêu năm để đối chiếu' : con > 0 ? `Còn ${money(con)} chưa phân` : con < 0 ? `Cao hơn chỉ tiêu năm ${money(-con)}` : 'Vừa đủ chỉ tiêu năm'; };
+        const xin = async () => { const coSua = $$('.bm-h', f).some((h, i) => D.parseMoney($('[data-tien]', h).value) !== (Number(dong[i].g?.revenue_target) || 0)); return !coSua || D.confirm('Bỏ số đang nhập?', 'Số vừa gõ chưa lưu sẽ mất.', 'Bỏ'); };
+        f.ai && (f.ai.onchange = async () => { const moi = f.ai.value; if (await xin()) D.bangMuc(dim, { y, nv: moi, dv }); else D.bangMuc(dim, { y, nv, dv }); });
+        $$('.bm-h', f).forEach((h, i) => { const sl = $('[data-sl]', h), t = $('[data-tien]', h), gia = Number(dong[i].x.price) || 0;
+          if (sl) { sl.oninput = () => { t.value = D.fmtMoneyInput(Math.round(D.parseQty(sl.value) * gia) || ''); tinh(); }; }
+          t.addEventListener('input', () => { if (sl) sl.value = gia && D.parseMoney(t.value) ? String(Math.round(D.parseMoney(t.value) / gia)) : ''; tinh(); }); });
+        $('[data-tim]', f).oninput = e => { const w = D.norm(e.target.value).trim().split(/\s+/).filter(Boolean); $$('.bm-h', f).forEach(h => { h.hidden = !w.every(k => h.dataset.tk.includes(k)); }); };
+        $('[data-goi]', f).onclick = () => { let n = 0; $$('.bm-h', f).forEach((h, i) => { const t = $('[data-tien]', h); if (D.parseMoney(t.value) || !dong[i].cu) return; t.value = D.fmtMoneyInput(Math.ceil(dong[i].cu * 1.1 / 1e5) * 1e5); const sl = $('[data-sl]', h); if (sl) sl.value = String(Math.ceil(dong[i].sl * 1.1)); n++; }); D.toast(n ? `Đã điền ${num(n)} ô còn trống, xem lại rồi Lưu` : `Không có ô trống nào có số năm ${y - 1}`, n ? 'good' : 'bad'); tinh(); };
+        $$('[data-c] [data-dv]', f).forEach(n => { n.onclick = async () => { const c = Number(n.closest('[data-c]').dataset.c), giu = $$('.bm-h', f).map((h, i) => [dong[i].id, $('[data-tien]', h).value]); if (!(await D.attempt(() => D.Store.saveRow('customers', { id: c, don_vi: n.dataset.dv }), 'Đã khai báo công ty'))) return; await D.refresh(true); D.bangMuc(dim, { y, nv, dv }); const g = new Map(giu), f2 = $('#modal form'); $$('.bm-h', f2).forEach(h => { const id = D._bmIds?.[h.dataset.i]; if (g.has(id)) $('[data-tien]', h).value = g.get(id); }); $('.bm-chua', f2)?.setAttribute('open', ''); f2._tinh?.(); }; });
+        D._bmIds = dong.map(r => r.id); f._tinh = tinh; D.moneyBlur(f); tinh();
+      },
+      onSubmit: async f => {
+        const doi = $$('.bm-h', f).map((h, i) => ({ r: dong[i], m: D.parseMoney($('[data-tien]', h).value), q: K ? null : D.parseQty($('[data-sl]', h).value) || null })).filter(({ r, m, q }) => m !== (Number(r.g?.revenue_target) || 0) || (!K && r.g && (q || 0) !== (Number(r.g.qty_target) || 0)));
+        if (!doi.length) { D.toast('Chưa có số nào thay đổi', 'bad'); return false; }
+        const xoa = doi.filter(x => !(x.m > 0) && x.r.g).length;
+        if (xoa && !(await D.confirm(`Bỏ mục tiêu của ${num(xoa)} ${K ? 'khách' : 'sản phẩm'}?`, 'Ô để trống hoặc bằng 0 thì mục tiêu đang có bị xoá, kể cả phần đã chia kỳ nhỏ.', 'Bỏ mục tiêu'))) return false;
+        let n = 0;
+        const ok = await D.attempt(async () => {
+          for (const { r, m, q } of doi) {
+            if (!(m > 0)) { if (r.g) await D.Store.deleteRow('sales_goals', r.g.id); n++; continue; }
+            const chung = { revenue_target: m, qty_target: q, ...(r.ai ? { scope: 'nhan_vien', profile_id: r.ai } : { scope: 'cong_ty', profile_id: null }) };
+            if (r.g) { await D.Store.saveRow('sales_goals', { id: r.g.id, ...chung }); await D.chiaLaiMuc?.(r.g.id, m); }
+            else await D.Store.saveRow('sales_goals', { period_type: 'nam', date_from: a, date_to: b, ...chung, don_vi: r.ai ? '' : K ? r.x.don_vi || 'TK' : dv || 'TK', team_id: null, dim, brand_id: null, categ_id: null, product_id: K ? null : r.id, province: '', customer_id: K ? r.id : null, orders_target: null, new_customers: null, note: '' });
+            n++;
+          }
+        }, `Đã lưu ${num(doi.length)} mục tiêu`);
+        if (ok === false && n) D.toast(`Mới lưu được ${num(n)}/${num(doi.length)} dòng, mở lại để lưu tiếp`, 'bad');
+        if (ok !== false || n) { await D.refresh(true); D.route(); }
+        return ok !== false;
+      }
+    });
+  };
+
+  // ================= Các bước lập kế hoạch năm =================
+  D.buocKeHoach = (y, { nv = '', dv = '' }) => {
+    const a = `${y}-01-01`, b = `${y}-12-31`, mgr = D.isMgr(), nam = loc => sum(D.mucGoc(g => g.dim === 'tong' && !g.cust_seg && g.period_type === 'nam' && loc(g), a, b), g => Number(g.revenue_target));
+    const cty = Object.fromEntries(['TK', 'TPT'].map(k => [k, nam(g => g.scope === 'cong_ty' && D.dvOf(g) === k)])), tongCty = cty.TK + cty.TPT;
+    const sales = S.profiles.filter(p => p.active && p.role !== 'admin' && S.customers.some(c => c.salesperson_id === p.id)), co = sales.filter(p => nam(g => g.scope === 'nhan_vien' && g.profile_id === p.id) > 0), tongNv = nam(g => g.scope === 'nhan_vien');
+    const kh = D.gopMuc('khach', a, b, { nv, dv }), sp = D.gopMuc('product', a, b, { nv, dv }), dich = nv ? nam(g => g.scope === 'nhan_vien' && g.profile_id === nv) : dv ? cty[dv] : tongCty;
+    const so = (m, t) => `${D.short(m)}${t ? ` / ${D.short(t)}` : ''}`, tk = sum(kh, x => x.m), ts = sum(sp, x => x.m), nut = (k, t) => (D.lapDuoc(nv) ? `<button type="button" data-bk="${k}">${t}</button>` : '');
+    const ds = [
+      ...(nv && !mgr ? [] : [
+        { t: 'Công ty đặt mục tiêu năm', p: `TK ${cty.TK ? D.short(cty.TK) : 'chưa đặt'} · TPT ${cty.TPT ? D.short(cty.TPT) : 'chưa đặt'}`, x: cty.TK > 0 && cty.TPT > 0, n: mgr ? nut('sales', cty.TK && cty.TPT ? 'Sửa' : 'Đặt') : '' },
+        { t: 'Giao phần cho từng sales', p: `${num(co.length)}/${num(sales.length)} sales, ${so(tongNv, tongCty)}`, x: !!sales.length && co.length === sales.length, n: mgr ? nut('sales', co.length ? 'Sửa' : 'Giao') : '' }]),
+      { t: nv ? 'Chọn khách cần đạt' : 'Sales chọn khách', p: `${num(kh.length)} khách, ${so(tk, dich)}`, x: dich > 0 && tk >= dich * 0.99, n: nut('khach', kh.length ? 'Sửa' : 'Chọn') },
+      { t: nv ? 'Chọn sản phẩm cần đẩy' : 'Sales chọn sản phẩm', p: `${num(sp.length)} sản phẩm, ${so(ts, dich)}`, x: sp.length > 0, n: nut('product', sp.length ? 'Sửa' : 'Chọn') },
+      { t: 'Chia quý, tháng, tuần', p: 'App tự chia theo ngày làm việc, trừ lễ. Muốn khác thì bấm Chia kỳ ở từng dòng', x: kh.length > 0 && sp.length > 0, n: `<button type="button" data-bk="ky">Xem</button>` },
+      { t: 'Kế hoạch theo tỉnh', p: `Tự cộng từ khách đã chọn: ${num(new Set(kh.map(x => S.customers.find(c => c.id === x.id)?.province).filter(Boolean)).size)} tỉnh`, x: kh.length > 0, n: `<button type="button" data-bk="tinh">Xem</button>` }];
+    const xong = ds.filter(x => x.x).length, i = ds.findIndex(x => !x.x);
+    return `<details class="card bk" ${xong < ds.length ? 'open' : ''}><summary><b>Các bước lập kế hoạch ${y}</b><span>${num(xong)}/${ds.length}</span>${D.icon('down', 'chev')}</summary><ol>${ds.map((x, k) => `<li class="${x.x ? 'x' : k === i ? 'nay' : ''}"><i>${x.x ? '✓' : k + 1}</i><span><b>${x.t}</b><small>${x.p}</small></span>${x.n}</li>`).join('')}</ol></details>`;
+  };
+})();

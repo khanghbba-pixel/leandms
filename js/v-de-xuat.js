@@ -120,6 +120,7 @@
       if (h) { ly.push(['do', `${h.due_date < t ? 'Lỡ hẹn trả ' + fmtDate(h.due_date) : 'Hẹn trả hôm nay'}: ${h.summary.replace(/^Hẹn trả( nợ)?\s*/, '')}`]); diem += 100; }
       const qh = tre(r);
       if (qh > 0 && !hen.some(a => a.res_id === c.id && a.due_date > t)) { ly.push(['do', `Nợ quá hạn ${money(qh)}`]); diem += 80 + Math.min(19, qh / 1e6); }
+      const con = D.sapHan(c); if (con != null && con <= 3 && !(qh > 0)) { ly.push(['cam', con ? `Còn ${con} ngày tới hạn nợ ${money(r.balance)}` : `Hôm nay tới hạn nợ ${money(r.balance)}`]); diem += 70; }
       const bg = S.orders.filter(o => o.partner_id === c.id && o.status === 'moi' && D.daysSince(o.order_date) >= 3);
       if (bg.length) { ly.push(['cam', `Báo giá ${D.daysSince(bg[0].order_date)} ngày chưa chốt`]); diem += 60; }
       const vc = (S.activities || []).filter(a => a.model === 'customer' && a.res_id === c.id && !a.done && a.due_date <= t && a.user_id === S.me.id && !/^Hẹn trả/.test(a.summary || ''));
@@ -185,7 +186,7 @@
     v.innerHTML = `${dau('Việc hôm nay', '')}
       <div class="tc-tien"><p><b>${num(daLienHe().size)}</b> đã xong <span>còn ${num(ds.length)} khách</span></p><i><s style="width:${Math.round(daLienHe().size / Math.max(1, daLienHe().size + ds.length) * 100)}%"></s></i></div>
       <div class="dx-loc">${chon('nguong', NGUONG, nguong, 'Khi nào coi là lâu chưa mua')}<button type="button" class="btn sm${st.gan ? ' tint' : ''}" data-gan>Gần tôi trước</button></div>
-      ${ds.length ? `<section class="tc-ds">${ds.slice(0, 60).map(({ c, ly, xa }) => `<article class="tc ${ly[0][0] === 'do' ? 'gap' : ly[0][0] === 'cam' ? 'vua' : ''}"><a href="#/khach-hang/${c.id}"><span class="tc-t"><b>${esc(c.name)}</b><small>${esc(D.chuKhach(c))}${xa != null ? ` · cách ${(Math.round(xa * 10) / 10).toLocaleString('vi-VN')} km` : ''}</small><span class="tc-ly">${ly.map(([m, t]) => `<em class="${m}">${esc(t)}</em>`).join('')}</span></span></a>${nutLienHe(c, `<button type="button" class="m-thu" data-xong="${c.id}">${hinh('xong')}Đã liên hệ</button>`)}</article>`).join('')}</section>` : D.empty('Hôm nay không còn khách nào cần liên hệ', 'Không có nợ quá hạn, lời hẹn hay khách lâu chưa mua.')}`;
+      ${ds.length ? `<section class="tc-ds">${ds.slice(0, 60).map(({ c, ly, xa }) => `<article class="tc ${ly[0][0] === 'do' ? 'gap' : ly[0][0] === 'cam' ? 'vua' : ''}"><a href="#/khach-hang/${c.id}"><span class="tc-t"><b>${esc(c.name)}</b><small>${esc(D.chuKhach(c))}${xa != null ? ` · cách ${(Math.round(xa * 10) / 10).toLocaleString('vi-VN')} km` : ''}</small><span class="tc-ly">${ly.map(([m, t]) => `<em class="${m}">${esc(t)}</em>`).join('')}</span></span></a>${nutLienHe(c, `<button type="button" class="m-so" data-xong="${c.id}">${hinh('xong')}Đã liên hệ</button>`)}</article>`).join('')}</section>` : D.empty('Hôm nay không còn khách nào cần liên hệ', 'Không có nợ quá hạn, lời hẹn hay khách lâu chưa mua.')}`;
     const xong = daGhiHomNay();
     if (xong.length) v.insertAdjacentHTML('beforeend', `<section class="card dx-ds dx-xong"><h2>Đã liên hệ hôm nay (${num(xong.length)})</h2>${xong.slice(0, 30).map(({ m, c }) => `<div class="dx-viec"><a href="#/khach-hang/${c.id}"><b>${esc(c.name)}</b><span>${esc(String(m.body).replace(/^Đã liên hệ( · |: )?/, '') || 'Đã liên hệ')}</span></a></div>`).join('')}</section>`);
     $('[data-nguong]', v).onchange = e => { ghiCau('nguong', e.target.value); ve(); };
@@ -199,26 +200,34 @@
   }
 
   // ================= 3. Thu nợ, hẹn ngày trả =================
+  // GY_1226_1305: còn mấy ngày thì đơn nợ cũ nhất tới hạn (null: chưa đặt hạn hoặc đã quá hạn)
+  D.sapHan = c => { const t = D.debtTerms?.(c), s = D.debtState?.(c.id); if (!t || t.days == null || !s || s.balance <= 0.5 || !s.oldest) return null; const con = Number(t.days) - s.oldestDays; return con >= 0 ? con : null; };
+  const daNhac = c => (S.messages || []).filter(m => m.model === 'customer' && m.res_id === c.id && /^Nhắc nợ qua Zalo/.test(m.body || '')).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0] || null;
   D.dsThuNo = () => {
     const so = no(), hen = henTra();
     return khachXem().map(c => {
       const r = so[c.id]; if (!r || r.balance <= 0.5) return null;
       const h = hen.filter(a => a.res_id === c.id).sort((a, b) => a.due_date.localeCompare(b.due_date))[0];
-      return { c, no: r.balance, qh: tre(r), h };
+      const con = D.sapHan(c); return { c, no: r.balance, qh: tre(r), h, sap: con != null && con <= 3 && !(tre(r) > 0) ? con : null };
     }).filter(Boolean).sort((a, b) => Number(!!b.h && b.h.due_date <= D.today()) - Number(!!a.h && a.h.due_date <= D.today()) || b.qh - a.qh || b.no - a.no);
   };
   // GY_1226_1119: đúng câu chữ của Quản lý; số ngày là tuổi của đơn nợ cũ nhất
   const soanTin = x => { const n = D.debtState?.(x.c.id)?.oldestDays || 0;
     return `Dạ, Em xin phép gửi số công nợ của ${x.c.name} đến ngày ${fmtDate(D.today())}: ${num(x.no)}₫${x.qh > 0 ? ` (trong đó: ${num(x.qh)}₫ là ${n} ngày nợ)` : ''}. Bên mình xem qua trước và cho em xin ngày thanh toán nhé. Em cảm ơn!`; };
-  function tinSheet(x) {
+  // GY_1226_1305: chạm Soạn Zalo là tin được chép sẵn; mở Zalo chỉ việc dán. Zalo cá nhân không cho app tự bấm gửi
+  const chep = async tin => { try { await navigator.clipboard.writeText(tin); return true; } catch (_) { return false; } };
+  function tinSheet(x, sau) {
+    const goc = soanTin(x), co = soZalo(x.c), san = chep(goc);
     D.sheet({
-      title: 'Tin nhắc nợ', sub: esc(x.c.name), submit: soZalo(x.c) ? 'Chép tin và mở Zalo' : 'Chép tin',
-      body: `<label class="field"><span>Nội dung (sửa được trước khi gửi)</span><textarea name="tin" rows="6">${esc(soanTin(x))}</textarea></label>
-        <p class="small muted">${soZalo(x.c) ? `App chép sẵn tin và mở đúng Zalo ${esc(soZalo(x.c))} của khách. Anh chỉ cần dán vào khung chat rồi gửi.` : 'Khách chưa có số điện thoại nên chưa mở được Zalo. Thêm số trong hồ sơ khách.'}</p>`,
+      title: 'Soạn Zalo', sub: esc(x.c.name), submit: co ? 'Mở Zalo' : 'Chép tin',
+      body: `<p class="tin-san" data-san>Đang chép tin...</p><label class="field"><span>Nội dung, sửa được</span><textarea name="tin" rows="6">${esc(goc)}</textarea></label>
+        ${co ? '' : `<p class="small muted">Khách chưa có số điện thoại nên chưa mở được Zalo.</p>`}`,
+      onOpen: f => { san.then(ok => { const e = $('[data-san]', f); if (e) { e.textContent = ok ? 'Tin đã chép sẵn. Mở Zalo, dán vào khung chat rồi gửi.' : 'Máy chưa cho chép sẵn, bấm nút bên dưới để chép.'; e.classList.toggle('ok', ok); } }); f.tin.addEventListener('input', () => { const e = $('[data-san]', f); e.textContent = 'Đã sửa. Bấm nút bên dưới, app chép lại bản mới.'; e.classList.remove('ok'); }); },
       onSubmit: async f => {
-        const tin = f.tin.value;
-        try { await navigator.clipboard.writeText(tin); D.toast('Đã sao chép tin', 'good'); } catch (_) { D.toast('Máy không cho sao chép, giữ tay vào ô để chép', 'bad'); return false; }
-        const z = soZalo(x.c); if (z) window.open('https://zalo.me/' + z, '_blank', 'noopener');
+        if (!(await chep(f.tin.value))) { D.toast('Máy không cho sao chép, giữ tay vào ô để chép', 'bad'); return false; }
+        if (co) window.open('https://zalo.me/' + co, '_blank', 'noopener');
+        D.toast(co ? 'Tin đã chép, dán vào Zalo' : 'Đã chép tin', 'good');
+        if (co) D.Store.postMessage({ model: 'customer', res_id: x.c.id, kind: 'note', body: `Nhắc nợ qua Zalo, đang nợ ${money(x.no)}`, values: {} }).then(() => D.refresh(true)).then(() => sau?.()).catch(() => {});
         return true;
       }
     });
@@ -259,18 +268,19 @@
     const dsSales = [...new Set(goc.map(x => x.c.salesperson_id || '-'))].map(id => [id, id === '-' ? 'Chưa giao' : D.nameOf(id)]).sort((a, b) => a[1].localeCompare(b[1], 'vi'));
     const coHen = all.filter(x => x.h && x.h.due_date <= tuan);
     const tienHen = sum(coHen, x => D.parseMoney(String(x.h.summary).replace(/^Hẹn trả( nợ)?/, '')) || 0);
-    const ds = st.loc === 'qh' ? all.filter(x => x.qh > 0) : st.loc === 'hen' ? coHen : st.loc === 'chua' ? all.filter(x => !x.h) : all;
+    const sap = all.filter(x => x.sap != null), ds = st.loc === 'sap' ? sap : st.loc === 'qh' ? all.filter(x => x.qh > 0) : st.loc === 'hen' ? coHen : st.loc === 'chua' ? all.filter(x => !x.h) : all;
     // GY_1226_1275, 1276: đầu trang nói đã thu được bao nhiêu trong tháng, mỗi khách một thẻ, nút có màu theo việc
     const dau1 = t.slice(0, 7) + '-01', cua = new Set(khachXem().filter(hop).map(c => c.id));
     const daThu = sum((S.payments || []).filter(p => p.direction === 'thu' && cua.has(p.customer_id) && String(p.pay_date).slice(0, 10) >= dau1 && String(p.pay_date).slice(0, 10) <= t), p => Number(p.amount));
     const tongNo = sum(all, x => x.no), pt = daThu + tongNo > 0 ? Math.round(daThu / (daThu + tongNo) * 100) : 0;
     v.innerHTML = `${dau('Thu nợ', '')}
-      <section class="tn-dau"><div class="tn-vong" style="--p:${pt}%"><span><b>${pt}%</b></span></div><div><small>Đã thu trong tháng</small><b class="num">${money(daThu)}</b><p>Còn phải thu <b class="num">${money(tongNo)}</b></p></div></section>
+      <section class="tn-dau"><div class="tn-vong" style="--p:${pt}%"><span><b>${pt}%</b></span></div><p><small>Đã thu tháng này</small><b class="num">${money(daThu)}</b></p><p><small>Còn phải thu</small><b class="num">${money(tongNo)}</b></p></section>
       <div class="tn-tim">${D.searchBox('tnq', 'Tìm khách, số điện thoại, sales', st.q)}${D.isMgr() ? `<div class="dx-loc">${chon('sp', [['', 'Tất cả sales'], ...dsSales], st.sp, 'Lọc theo sales')}${D.coDonVi?.() ? chon('dv', [['', 'Cả hai công ty'], ['TK', 'TK'], ['TPT', 'TPT']], st.dv, 'Lọc theo công ty') : ''}</div>` : ''}</div>
-      <div class="tn-loc" role="group" aria-label="Lọc">${[['', 'Tất cả', num(all.length)], ['qh', 'Quá hạn', num(all.filter(x => x.qh > 0).length)], ['hen', 'Có hẹn', num(coHen.length)], ['chua', 'Chưa hẹn', num(all.filter(x => !x.h).length)]].map(([k, n, s2]) => `<button type="button" data-loc="${k}" aria-pressed="${st.loc === k}"><b>${s2}</b>${n}</button>`).join('')}</div>
+      <div class="tn-loc" role="group" aria-label="Lọc">${[['', 'Tất cả', num(all.length)], ['qh', 'Quá hạn', num(all.filter(x => x.qh > 0).length)], ['sap', 'Sắp hạn', num(sap.length)], ['hen', 'Có hẹn', num(coHen.length)], ['chua', 'Chưa hẹn', num(all.filter(x => !x.h).length)]].map(([k, n, s2]) => `<button type="button" data-loc="${k}" aria-pressed="${st.loc === k}"><b>${s2}</b>${n}</button>`).join('')}</div>
+      ${sap.length && st.loc !== 'sap' ? `<button type="button" class="tn-sap" data-loc="sap"><b>${num(sap.length)} khách còn dưới 3 ngày tới hạn</b><span>Nhắc ngay</span></button>` : ''}
       ${st.loc === 'hen' && tienHen ? `<p class="tn-hen">Khách hẹn trả <b class="num">${money(tienHen)}</b> trong 7 ngày tới</p>` : ''}
-      ${ds.length ? `<section class="tc-ds">${ds.slice(0, 200).map(x => { const n = D.debtState?.(x.c.id)?.oldestDays || 0; return `<article class="tc ${x.qh > 0 ? 'gap' : ''}" data-tk="${esc(D.norm([x.c.name, x.c.code, soDt(x.c), x.c.salesperson_id ? D.nameOf(x.c.salesperson_id) : 'Chưa giao'].join(' ')))}"><a href="#/khach-hang/${x.c.id}"><span class="tc-t"><b>${esc(x.c.name)}</b><small>${esc(D.chuKhach(x.c))}</small></span><span class="tc-so"><b class="num">${money(x.no)}</b>${x.qh > 0 ? `<em>${x.qh < x.no - 1 ? `Quá hạn ${D.short(x.qh)}` : `Quá hạn ${num(n)} ngày`}</em>` : '<em class="xanh">Trong hạn</em>'}</span></a>${x.h ? `<p class="tc-hen ${x.h.due_date < t ? 'lo' : ''}">${hinh('hen')}${esc(x.h.summary)} · ${x.h.due_date < t ? 'lỡ hẹn ' : ''}${fmtDate(x.h.due_date)}</p>` : ''}
-        <div class="tc-nut bon"><button type="button" class="m-tin" data-tin="${x.c.id}">${hinh('tin')}Soạn tin</button><button type="button" class="m-hen" data-hen="${x.c.id}">${hinh('hen')}${x.h ? 'Đổi hẹn' : 'Hẹn trả'}</button><button type="button" class="m-so" data-dc="${x.c.id}">${hinh('so')}Đối chiếu</button><button type="button" class="m-thu" data-thu="${x.c.id}">${hinh('thu')}Thu tiền</button></div></article>`; }).join('')}</section>` : D.empty('Không có khách nào trong mục này')}<p class="small muted tn-ko" hidden>Không có khách nào khớp ô tìm.</p>`;
+      ${ds.length ? `<section class="tc-ds">${ds.slice(0, 200).map(x => { const n = D.debtState?.(x.c.id)?.oldestDays || 0; return `<article class="tc ${x.qh > 0 ? 'gap' : ''}" data-tk="${esc(D.norm([x.c.name, x.c.code, soDt(x.c), x.c.salesperson_id ? D.nameOf(x.c.salesperson_id) : 'Chưa giao'].join(' ')))}"><a href="#/khach-hang/${x.c.id}"><span class="tc-t"><b>${esc(x.c.name)}</b><small>${esc(D.chuKhach(x.c))}</small></span><span class="tc-so"><b class="num">${money(x.no)}</b>${x.qh > 0 ? `<em>${x.qh < x.no - 1 ? `Quá hạn ${D.short(x.qh)}` : `Quá hạn ${num(n)} ngày`}</em>` : x.sap != null ? `<em class="cam">${x.sap ? `Còn ${x.sap} ngày tới hạn` : 'Hôm nay tới hạn'}</em>` : '<em class="xanh">Trong hạn</em>'}</span></a>${daNhac(x.c) ? `<p class="tc-nhac">Nhắc gần nhất ${fmtDate(D.ymd(new Date(daNhac(x.c).created_at)))}</p>` : ''}${x.h ? `<p class="tc-hen ${x.h.due_date < t ? 'lo' : ''}">${hinh('hen')}${esc(x.h.summary)} · ${x.h.due_date < t ? 'lỡ hẹn ' : ''}${fmtDate(x.h.due_date)}</p>` : ''}
+        <div class="tc-nut bon"><button type="button" class="m-tin" data-tin="${x.c.id}">${hinh('tin')}Soạn Zalo</button><button type="button" class="m-hen" data-hen="${x.c.id}">${hinh('hen')}${x.h ? 'Đổi hẹn' : 'Hẹn trả'}</button><button type="button" class="m-so" data-dc="${x.c.id}">${hinh('so')}Đối chiếu</button><button type="button" class="m-thu" data-thu="${x.c.id}">${hinh('thu')}Thu tiền</button></div></article>`; }).join('')}</section>` : D.empty('Không có khách nào trong mục này')}<p class="small muted tn-ko" hidden>Không có khách nào khớp ô tìm.</p>`;
     const tim = b => all.find(x => x.c.id === Number(b));
     // Tìm thì ẩn hiện thẻ tại chỗ, không vẽ lại trang nên bàn phím không bị đóng
     const timKh = () => { const w = D.norm(st.q).trim().split(/\s+/).filter(Boolean); let n = 0; $$('[data-tk]', v).forEach(e => { e.hidden = !w.every(k => e.dataset.tk.includes(k)); if (!e.hidden) n++; }); $('.tn-ko', v).hidden = !!n || !ds.length; };
@@ -278,7 +288,7 @@
     $$('[data-sp],[data-dv]', v).forEach(s => { s.onchange = () => { st[s.dataset.sp !== undefined ? 'sp' : 'dv'] = s.value; ve(); }; });
     timKh();
     $$('[data-loc]', v).forEach(b => { b.onclick = () => { st.loc = st.loc === b.dataset.loc ? '' : b.dataset.loc; ve(); }; });
-    $$('[data-tin]', v).forEach(b => { b.onclick = () => tinSheet(tim(b.dataset.tin)); });
+    $$('[data-tin]', v).forEach(b => { b.onclick = () => tinSheet(tim(b.dataset.tin), ve); });
     $$('[data-hen]', v).forEach(b => { b.onclick = () => henSheet(tim(b.dataset.hen), ve); });
     $$('[data-dc]', v).forEach(b => { b.onclick = () => moSo(b.dataset.dc); });
     $$('[data-thu]', v).forEach(b => { b.onclick = () => D.paymentSheet?.({ direction: 'thu', partnerId: Number(b.dataset.thu), quick: true }); });

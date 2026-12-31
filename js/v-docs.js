@@ -72,7 +72,7 @@
         ...(thu ? [
           { label: 'Xác nhận báo giá', mgr: true, only: o => o.status === 'moi' && !D.vuongNo(o), none: 'Chỉ báo giá không vướng công nợ mới xác nhận được. Đơn vướng nợ thì mở ra xử lý bước Công nợ trước', run: rs => D.bulkRun(rs, o => D.Store.setDocStatus('order', o.id, 'da_xac_nhan'), 'Đã xác nhận') },
           { label: 'Xuất kho', mgr: true, only: o => o.status === 'da_xac_nhan', none: 'Chỉ đơn bán đã xác nhận mới xuất kho được', confirm: rs => ['Xuất kho ' + rs.length + ' đơn?', 'Trừ tồn kho theo dòng hàng của từng đơn. Đơn thiếu hàng vẫn xuất (tồn có thể âm).', 'Xuất kho'], run: rs => D.bulkRun(rs, o => D.Store.setDocStatus('order', o.id, 'dang_giao'), 'Đã xuất kho') },
-          { label: 'Đã giao xong', only: o => o.status === 'dang_giao', none: 'Chỉ đơn đã xuất kho mới đánh dấu giao xong được', run: rs => D.bulkRun(rs, o => D.Store.setDocStatus('order', o.id, 'hoan_tat'), 'Đã giao xong') }
+          { label: 'Đã giao xong', only: o => o.status === 'dang_giao' && D.duocGiao(o) && D.coPhieuKy(o.id), none: 'Chỉ đơn đang giao và đã có ảnh phiếu ký mới đánh dấu giao xong được', run: rs => D.bulkRun(rs, o => D.Store.setDocStatus('order', o.id, 'hoan_tat'), 'Đã giao xong') }
         ] : [
           { label: 'Đặt hàng', only: o => o.status === 'nhap', none: 'Chỉ đơn mua nháp mới đặt hàng được', run: rs => D.bulkRun(rs, o => D.Store.setDocStatus('purchase', o.id, 'da_dat'), 'Đã đặt hàng') },
           { label: 'Nhận hàng', only: o => o.status === 'da_dat', none: 'Chỉ đơn đã đặt mới nhận hàng được', confirm: rs => ['Nhận hàng ' + rs.length + ' đơn mua?', 'Cộng tồn kho và cập nhật giá vốn bình quân, phát sinh công nợ phải trả.', 'Nhận hàng'], run: rs => D.bulkRun(rs, o => D.Store.setDocStatus('purchase', o.id, 'da_nhan'), 'Đã nhận hàng') }
@@ -126,7 +126,7 @@
     });
     if (thu) D.lvDau?.(v, {
       key: cfg.type, ten: 'đơn hàng', tieuDe: 'Đơn hàng', quet: true,
-      xem: [['', 'Tất cả đơn hàng'], ['st:moi', 'Báo giá'], ['st:da_xac_nhan', 'Đơn chờ xuất kho'], ['st:dang_giao', 'Đơn đã xuất kho'], ['st:hoan_tat', 'Đơn đã giao'], ['pay:Chưa thu', 'Đơn chưa thu tiền'], ['mine', 'Đơn tôi bán'], ['late', 'Đơn quá hạn giai đoạn']],
+      xem: [['', 'Tất cả đơn hàng'], ['st:moi', 'Báo giá'], ['st:da_xac_nhan', 'Đơn chờ xuất kho'], ['st:dang_giao', 'Đơn đang giao'], ['st:hoan_tat', 'Đơn đã giao'], ['pay:Chưa thu', 'Đơn chưa thu tiền'], ['mine', 'Đơn tôi bán'], ['late', 'Đơn quá hạn giai đoạn']],
       sap: [['', 'Ngày đơn mới trước'], ['date:asc', 'Ngày đơn cũ trước'], ['total:desc', 'Tổng tiền cao trước'], ['left:desc', 'Còn phải thu cao trước'], ['partner:asc', 'Khách hàng A đến Z']],
       muc: [['#/ban-hang/moi', 'Tạo đơn bán'], ['#/ban-hang/giai-doan', 'Đơn theo giai đoạn'], ['#/ban-hang/chi-tiet', 'Chi tiết đơn hàng']],
       so: () => { const t = sum(S.orders.filter(o => o.status !== 'huy'), o => ps(o)?.left || 0); return `Còn phải thu ${money(t)}`; }
@@ -314,7 +314,7 @@
 
     v.innerHTML = `${D.subnav(subOf(cfg), cfg.route)}
       <div class="bc">${thu && (isNew || o.status === 'moi') ? `<a href="#/${cfg.route}?status=moi">Báo giá</a>` : `<a href="#/${cfg.route}">${cfg.name}</a>`}<span>/</span><b>${isNew ? 'Mới' : esc(o.code)}</b><span class="bc-kh"></span>
-        <span class="savebar" ${isNew ? '' : 'hidden'}><span class="sb-tot"><span class="small">Tổng tiền</span><b class="num"></b></span><button type="button" class="btn sm primary" id="save">${thu && (isNew || o.status === 'moi') ? 'Lưu nháp' : 'Lưu'}</button><button type="button" class="btn sm" id="discard">${isNew ? 'Huỷ bỏ' : 'Bỏ thay đổi'}</button><span class="small muted">${isNew ? 'Chưa lưu' : 'Có thay đổi chưa lưu'}</span></span></div>
+        <span class="savebar" ${isNew ? '' : 'hidden'}><span class="sb-tot"><span class="small">Tổng tiền</span><b class="num"></b></span>${thu && (isNew || (o.status === 'moi' && canEdit && live.approval_state !== 'can_duyet')) ? '<button type="button" class="btn sm primary" id="lendon">Lên đơn</button>' : ''}<button type="button" class="btn sm ${thu && (isNew || o.status === 'moi') ? '' : 'primary'}" id="save">${thu && (isNew || o.status === 'moi') ? 'Lưu nháp' : 'Lưu'}</button><button type="button" class="btn sm" id="discard">${isNew ? 'Huỷ bỏ' : 'Bỏ thay đổi'}</button><span class="small muted">${isNew ? 'Chưa lưu' : 'Có thay đổi chưa lưu'}</span></span></div>
       ${D.trialRealNote?.(isNew ? null : o, thu ? 'đơn bán' : 'đơn mua') || ''}
       ${!isNew ? `<div class="doc-top">
         <div class="actbar${thu ? ' order-actions' : ''}">
@@ -1022,6 +1022,20 @@
       D.toast(isNew ? `Đã tạo ${saved.code || ''}` : 'Đã lưu', 'good');
       if (isNew) D.go(`${cfg.route}/${saved.id}`); else D.route();
     };
+    // Trả lời của Quản lý 31/12: đủ bước và lưu được thì đơn tự chuyển thành phiếu xuất cho kho.
+    // Quản lý lên đơn là ghi số luôn; nhân viên lên đơn thì gửi đề nghị ghi số, Quản lý đồng ý là phiếu tự có
+    const ld = $('#lendon', v); if (ld) ld.onclick = async () => {
+      ld.disabled = true;
+      try {
+        const saved = await save(); if (!saved) return;
+        const d = S.orders.find(x => x.id === saved.id), mo = () => (isNew ? D.go(`${cfg.route}/${d.id}`) : D.route());
+        if (D.vuongNo(d) || d.help_reason) { mo(); return D.toast(d.help_reason ? 'Đã lưu. Còn đề xuất chưa xử lý xong nên chưa chuyển kho.' : 'Đã lưu. Khách vượt hạn nợ, xử lý bước Công nợ, bảo lãnh rồi mới chuyển kho.', 'bad'); }
+        if (d.approval_state === 'can_duyet' && !mgr) { mo(); return D.toast('Đã lưu, đơn đang chờ Quản lý duyệt giá.'); }
+        const ok = await D.attempt(() => (mgr ? (d.approval_state === 'can_duyet' ? D.Store.reviewOrderRecording(d.id, 'approve', 'Đồng ý ghi số') : D.Store.setDocStatus('order', d.id, 'da_xac_nhan')) : D.Store.reviewOrderRecording(d.id, 'request', 'Đề nghị ghi số')));
+        await D.refresh(true); mo();
+        if (ok !== false) { const k = S.pickings.find(x => x.src_type === 'order' && x.src_id === d.id && x.status === 'san_sang'); D.toast(mgr ? `Đã lên đơn${k ? `, chuyển phiếu xuất ${k.code} cho ${D.tenKho() || 'kho'}` : ''}` : 'Đã gửi Quản lý. Quản lý đồng ý là phiếu tự chuyển kho.', 'good'); }
+      } finally { ld.disabled = false; }
+    };
     $('#discard', v).onclick = () => { dirty = false; D.formGuard = null; if (isNew) D.go(cfg.route); else D.route(); };
     if (isNew) return;
 
@@ -1038,6 +1052,7 @@
       const lbl = cfg.STATUS[to].label;
       if (thu && to === 'huy') return D.lostSheet(L);
       if (to === 'huy' && !(await D.confirm(`Huỷ ${o.code}?`, cfg.stockOn.includes(L.status) ? 'Hàng đã xuất/nhập sẽ được hoàn lại kho tự động. Tiền đã thu/trả vẫn giữ, xử lý ở mục Công nợ.' : 'Chứng từ chuyển sang Đã huỷ. Sau đó chỉ Quản lý mở lại được.', 'Huỷ chứng từ'))) return D.route();
+      if (thu && to === 'hoan_tat') return D.xongGiao(L);
       const stockWarn = thu && to === 'dang_giao' ? stockShortages(L.items) : [];
       if (stockWarn.length && !(await D.confirm('Xuất kho khi thiếu hàng?', 'Tồn kho sẽ âm: ' + stockWarn.join('; '), 'Vẫn xuất kho', false))) return D.route();
       if (thu && to === 'hoan_tat' && p2.left > 0 && !(await D.confirm('Đã giao xong?', `Đơn còn ${money(p2.left)} chưa thu, vẫn tính vào công nợ phải thu của khách cho đến khi thu đủ.`, 'Đã giao xong', false))) return D.route();

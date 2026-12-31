@@ -5,7 +5,7 @@
   const D = window.DMS;
   const { esc, num, S, sum } = D;
   const NGAY = 864e5, dt = s => new Date(s + 'T12:00:00');
-  const ngayLam = (a, b) => { let n = 0; for (let d = dt(a), e = dt(b); d <= e; d = new Date(+d + NGAY)) { const k = d.getDay(); if (k && k !== 6) n += 1; } return n; };
+  const ngayLam = (a, b) => D.ngayLam(a, b);
   const soNgay = (a, b) => Math.round((dt(b) - dt(a)) / NGAY) + 1;
   const khach = id => S.customers.find(c => c.id === id);
   const chot = o => D.DOCS.order.counted.includes(o.status);
@@ -29,17 +29,14 @@
   };
   const cuaAi = (dv, nv) => g => (nv ? g.scope === 'nhan_vien' && g.profile_id === nv : g.scope === 'cong_ty' && (!dv || D.dvOf(g) === dv));
   const mucTong = (ky, a, b, dv, nv) => sum(muc(g => g.dim === 'tong' && cuaAi(dv, nv)(g), ky, a, b), x => x.m);
-  // Mục tiêu theo khách, sản phẩm, tỉnh: của người đó, hoặc của công ty mà khách thuộc người đó
-  const thieuCua = (dim, k, a, b, dv, nv) => {
-    const ds = muc(g => g.dim === dim && (!dv || g.scope !== 'cong_ty' || D.dvOf(g) === dv) && (!nv || g.profile_id === nv || g.scope !== 'nhan_vien'), k, a, b);
-    return ds.map(({ g, m }) => ({ g, m, dat: D.goalActual(g, a, b).rev })).map(x => ({ ...x, thieu: x.m - x.dat })).filter(x => x.thieu > 1000).sort((x, z) => z.thieu - x.thieu);
-  };
 
   // k: {ky, a, b}; truoc: ba kỳ liền trước [{a, b}]
   D.chienLuoc = ({ ky, a, b, dv = '', nv = '', truoc = [] }) => {
     const { kh, don } = phan(dv, nv), ids = new Set(kh.map(c => c.id)), t = D.today(), qua = t > b, conLam = qua ? 0 : ngayLam(t > a ? t : a, b);
     const trongKy = don.filter(o => chot(o) && o.order_date >= a && o.order_date <= b), dat = sum(trongKy, thuan);
     const mt = mucTong(ky, a, b, dv, nv), suc = truoc.length ? sum(truoc, k => dtDon(don, k.a, k.b)) / truoc.length : 0;
+    // Khách, sản phẩm có mục tiêu mà kỳ này chưa đủ
+    const thieuCua = dim => D.gopMuc(dim, a, b, { nv, dv }).map(x => ({ g: { customer_id: x.id, product_id: x.id }, thieu: x.m - (dim === 'khach' ? sum(trongKy.filter(o => o.partner_id === x.id), thuan) : sum(trongKy.flatMap(o => o.items || []).filter(i => i.product_id === x.id), D.lineAmt)) })).filter(x => x.thieu > 1000).sort((x, z) => z.thieu - x.thieu);
     const K = [], T = [], L = [], them = (ds, viec, cach, ai = [], href = '') => ds.push({ viec, cach, ai: ai.slice(0, 3), con: Math.max(0, ai.length - 3), href });
     // Gợi ý dựa trên giá vốn: khi giao thành việc chỉ ghi tên hàng, không chép mức lãi (việc thì người không có quyền Xem lợi nhuận cũng đọc được)
     const kin = (ds, giao) => { ds[ds.length - 1].giao = giao; };
@@ -47,14 +44,23 @@
     // ---- Khách
     const bg = don.filter(o => o.status === 'moi').sort((x, z) => Number(z.total) - Number(x.total));
     if (bg.length) them(K, `Chốt ${num(bg.length)} báo giá đang chờ`, `Trị giá ${D.short(sum(bg, o => Number(o.total) || 0))}. Gọi từng khách, hẹn ngày chốt cụ thể.`, bg.map(o => ({ ten: o.partner_name || 'Khách lẻ', phu: D.short(o.total), href: '#/ban-hang/' + o.id })), '#/ban-hang?status=moi');
-    const khThieu = thieuCua('khach', ky, a, b, dv, nv).filter(x => ids.has(x.g.customer_id));
+    const khThieu = thieuCua('khach').filter(x => ids.has(x.g.customer_id));
     if (khThieu.length) them(K, 'Bán thêm cho khách mục tiêu còn thiếu', 'Chào đúng hàng khách hay lấy, hỏi lịch nhập lần tới.', khThieu.map(x => kh1(khach(x.g.customer_id), 'thiếu ' + D.short(x.thieu))));
     const lau = kh.map(c => ({ c, s: D.custStats(c) })).filter(x => x.s.since != null && x.s.since > (x.s.n >= 3 && x.s.cycle ? Math.max(14, x.s.cycle * 1.5) : 30)).sort((x, z) => z.s.revenue / z.s.n - x.s.revenue / x.s.n);
     if (lau.length) them(K, `Gọi lại ${num(lau.length)} khách lâu chưa mua`, 'Gọi khách có đơn lớn trước. Hỏi hàng còn bao nhiêu, cần thêm gì.', lau.map(x => kh1(x.c, `${num(x.s.since)} ngày`)), '#/viec-hom-nay');
-    const tinh = thieuCua('tinh', ky, a, b, dv, nv)[0];
+    // Tỉnh cộng từ các khách đã đặt mục tiêu (GY_1226_1310)
+    const tT = new Map(); thieuCua('khach').forEach(x => { const p = khach(x.g.customer_id)?.province; if (p && ids.has(x.g.customer_id)) tT.set(p, (tT.get(p) || 0) + x.thieu); });
+    const tinh = [...tT].sort((x, z) => z[1] - x[1]).map(([province, thieu]) => ({ g: { province }, thieu }))[0];
     if (tinh) { const o = kh.filter(c => c.province === tinh.g.province), mua = new Set(trongKy.map(x => x.partner_id)), chua = o.filter(c => !mua.has(c.id)); them(K, `${chua.length ? 'Ghé thêm khách' : 'Mở khách mới'} ở ${tinh.g.province}`, `Tỉnh này còn thiếu ${D.short(tinh.thieu)}, đã có ${num(o.length - chua.length)}/${num(o.length)} khách mua.`, chua.map(c => kh1(c))); }
     const moi = kh.filter(c => !D.custStats(c).n);
     if (moi.length) them(K, `Mở đơn đầu cho ${num(moi.length)} khách mới`, 'Chọn 2 đến 3 khách gần nhau, ghé trong tuần.', moi.map(c => kh1(c)));
+    // GY_1226_1307: thêm các cách kéo khách hợp với đội, đủ 3 đến 5 việc; việc nào không có khách thật để làm thì không hiện
+    const mot = kh.map(c => ({ c, s: D.custStats(c) })).filter(x => x.s.n === 1 && x.s.since > 14 && x.s.since <= 120).sort((x, z) => z.s.revenue - x.s.revenue);
+    if (mot.length) them(K, `Kéo ${num(mot.length)} khách mới mua một lần quay lại`, 'Hỏi hàng lần trước dùng sao, chào đúng món đó kèm phụ kiện.', mot.map(x => kh1(x.c, `${num(x.s.since)} ngày`)));
+    const dt2 = (S.customer_markets || []).filter(m => ids.has(m.customer_id) && Number(m.price) > 0 && String(m.seen_date || '') >= D.ymd(new Date(+dt(t) - 120 * NGAY))), dtKh = [...new Set(dt2.map(m => m.customer_id))].map(khach).filter(Boolean);
+    if (dtKh.length) them(K, `Giành khách đang lấy hàng hãng khác`, `${num(dtKh.length)} khách đã cho biết giá đang mua. Mở So giá, chào món mình có giá tốt hơn trước.`, dtKh.map(c => kh1(c, dt2.find(m => m.customer_id === c.id)?.supplier_name || '')), D.isMgr() ? '#/so-gia' : '');
+    const than = kh.map(c => ({ c, s: D.custStats(c) })).filter(x => x.s.n >= 3 && x.s.since <= 45).sort((x, z) => z.s.revenue - x.s.revenue).slice(0, 3);
+    if (than.length) them(K, 'Nhờ khách thân giới thiệu cửa hàng quen', 'Mỗi tuần xin một khách thân một mối mới, tạo hồ sơ và hẹn ghé trong 3 ngày.', than.map(x => kh1(x.c, `${num(x.s.n)} đơn`)));
     // ---- Doanh thu
     const tb = trongKy.length ? dat / trongKy.length : 0;
     if (mt > 0) {
@@ -67,7 +73,7 @@
       }
     } else them(T, suc > 0 ? `Đặt kế hoạch khoảng ${D.short(suc * 1.1)}` : 'Đặt kế hoạch cho kỳ này', suc > 0 ? `Bình quân ${num(truoc.length)} kỳ gần đây bán ${D.short(suc)}, cộng thêm 10%.` : 'Chưa đủ số bán để gợi ý mức giao.', [], '#/giao-doanh-so');
     const muaSp = pid => new Set(don.filter(o => chot(o) && (o.items || []).some(i => i.product_id === pid)).map(o => o.partner_id));
-    const sp = thieuCua('product', ky, a, b, dv, nv)[0];
+    const sp = thieuCua('product')[0];
     if (sp) { const p = S.products.find(x => x.id === sp.g.product_id), tung = [...muaSp(sp.g.product_id)].map(khach).filter(c => c && ids.has(c.id)), kyNay = new Set(trongKy.filter(o => (o.items || []).some(i => i.product_id === sp.g.product_id)).map(o => o.partner_id)), hoi = tung.filter(c => !kyNay.has(c.id)); if (p) them(T, `Đẩy ${p.name}`, `Còn thiếu ${D.short(sp.thieu)}.${hoi.length ? ' Gọi khách từng mua mà kỳ này chưa lấy.' : ''}`, hoi.map(c => kh1(c)), '#/san-pham/' + p.id); }
     // Hàng đang bán chạy mà khách quen chưa lấy, chỉ gợi ý hàng còn tồn
     const moc90 = D.ymd(new Date(+dt(t) - 90 * NGAY)), dem = new Map();
@@ -86,7 +92,7 @@
       if (tot.length && tot[0].t > 0) them(L, 'Bán hàng lãi cao trước', 'Hàng còn tồn, chào đầu tiên khi gặp khách.', tot.map(x => ({ ten: x.p.name, phu: `lãi ${Math.round(x.t)}%`, href: '#/san-pham/' + x.p.id }))), kin(L, 'Ưu tiên chào các món này');
       if (xau.length) them(L, 'Xem lại giá bán', 'Mấy món này gần như không có lãi.', xau.map(x => ({ ten: x.p.name, phu: `lãi ${Math.round(x.t)}%`, href: '#/san-pham/' + x.p.id }))), kin(L, 'Xem lại giá bán');
     }
-    return { kh: K.slice(0, 3), dt: T.slice(0, 3), ln: L.slice(0, 3), dat, mt, suc, conLam, qua };
+    return { kh: K.slice(0, 5), dt: T.slice(0, 3), ln: L.slice(0, 3), dat, mt, suc, conLam, qua };
   };
 
   // GY_1226_1293: mỗi gợi ý là một việc: làm gì, làm sao, làm với ai; bấm là mở đúng khách hoặc giao luôn thành việc có hạn

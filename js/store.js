@@ -66,7 +66,7 @@
   // Giai đoạn bán hàng của đơn: tính từ trạng thái + giai đoạn trước chốt (Báo giá / Đàm phán) + duyệt giá
   const stageKey = d => (d.status === 'moi' ? (d.approval_state === 'can_duyet' ? 'cho_duyet' : d.stage || 'bao_gia')
     : d.status === 'da_xac_nhan' ? 'don_ban' : d.status === 'dang_giao' ? 'xuat_kho' : d.status === 'hoan_tat' ? 'da_giao' : 'huy');
-  const STAGE_LBL = { bao_gia: 'BG mục tiêu', dam_phan: 'Đàm phán', cho_duyet: 'Chờ duyệt giá', don_ban: 'Đã chốt', xuat_kho: 'Đã xuất kho', da_giao: 'Đã giao', thu_du: 'Đã thu đủ', huy: 'Huỷ / mất đơn' };
+  const STAGE_LBL = { bao_gia: 'BG mục tiêu', dam_phan: 'Đàm phán', cho_duyet: 'Chờ duyệt giá', don_ban: 'Đã chốt', xuat_kho: 'Đang giao', da_giao: 'Đã giao', thu_du: 'Đã thu đủ', huy: 'Huỷ / mất đơn' };
   const HELP_LBL = { gia: 'Giá, chiết khấu', ton_kho: 'Tồn kho, hàng về', giao_hang: 'Giao hàng', cong_no: 'Công nợ khách', ky_thuat: 'Kỹ thuật, sản phẩm', khac: 'Khác' };
   const priceSig = (items, disc) => JSON.stringify([items.map(i => [i.product_id || i.product_name, Number(i.price), Number(i.discount || 0)]).sort(), Number(disc || 0)]);
   // Tiền 1 dòng hàng sau chiết khấu %
@@ -1656,7 +1656,9 @@
       async setDocStatus(type, id, status) {
         const d = db[DOC[type].table].find(x => x.id === id);
         if (!d) throw new Error('Không tìm thấy chứng từ');
-        need(canEditDoc(type, d));
+        const kho = db.settings?.phu_trach_kho || [], buocKho = type === 'order' && ['dang_giao', 'hoan_tat'].includes(status) && ['da_xac_nhan', 'dang_giao'].includes(d.status);
+        need(buocKho && kho.length ? isMgr() || kho.includes(uid) : canEditDoc(type, d));
+        if (buocKho && status === 'hoan_tat' && !(db.messages || []).some(m => m.model === 'order' && m.res_id === id && m.values?.phieu_ky) && !(db.messages || []).some(m => m.model === 'picking' && m.values?.files?.length && db.pickings.some(k => k.id === m.res_id && k.src_type === 'order' && k.src_id === id))) throw new Error('Cần ảnh phiếu giao hàng có chữ ký rồi mới hoàn thành giao hàng được.');
         const fl = DOC[type].flow, a = fl.indexOf(d.status), b = fl.indexOf(status);
         // Như trigger orders_chi_quan_ly_xac_nhan (supabase/41)
         if (type === 'order' && d.status === 'moi' && !['moi', 'huy'].includes(status) && !isMgr()) throw new Error('Chỉ Quản lý xác nhận đơn. Dùng Đề nghị ghi số.');
@@ -1727,7 +1729,7 @@
           const cfg = DOC[pk.src_type];
           const d = db[cfg.table].find(x => x.id === pk.src_id);
           if (!d) throw new Error('Không tìm thấy chứng từ gốc');
-          need(canEditDoc(pk.src_type, d));
+          { const kho = db.settings?.phu_trach_kho || []; need(pk.src_type === 'order' && kho.length ? isMgr() || kho.includes(uid) : canEditDoc(pk.src_type, d)); }
           if (action === 'validate') { if (pk.status !== 'san_sang') throw new Error('Phiếu không ở trạng thái chờ'); setStatusRaw(pk.src_type, d, cfg.done); }
           else throw new Error('Phiếu sinh từ đơn hàng: huỷ ở đơn gốc');
         } else {
