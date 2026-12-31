@@ -187,14 +187,14 @@
     D.sheet({
       title: 'Giao nhanh cả đội', sub: `${perLabel({ date_from: a, date_to: b, period_type: pt })}. Ô để trống thì không giao.`, submit: 'Lưu chỉ tiêu',
       body: `<div class="gn-ky">${[['pt', 'Giao theo', [['thang', 'Tháng'], ['quy', 'Quý'], ['nam', 'Cả năm']]], ['y', 'Năm', Array.from({ length: 6 }, (_, i) => [yNay + i, yNay + i])],
-          ...(pt === 'thang' ? [['m', 'Tháng', Array.from({ length: 12 }, (_, i) => [i + 1, 'T' + (i + 1)])]] : pt === 'quy' ? [['q', 'Quý', [1, 2, 3, 4].map(x => [x, 'Quý ' + x])]] : [])]
+          ...(pt === 'thang' ? [['m', 'Tháng', Array.from({ length: 12 }, (_, i) => [i + 1, 'T' + (i + 1)])]] : pt === 'quy' ? [['q', 'Quý', [1, 2, 3, 4].map(x => [x, 'Q' + x])]] : [])]
           .map(([k, ten, o]) => `<label class="field"><span>${ten}</span><select data-ky="${k}">${o.map(([x, l]) => `<option value="${x}" ${String(x) === String(c[k]) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}</div>
         <div class="gn-ds">${ds.map((x, i) => `<div class="gn-hang"><span><b>${esc(x.ten)}</b><small>${chuaToi ? (x.cu ? 'Kỳ trước giao ' + D.short(x.cu) : 'Kỳ trước chưa giao') : 'Kỳ trước đạt ' + D.short(x.cu)}</small></span>
           <input name="g${i}" class="money" inputmode="numeric" value="${x.g ? D.fmtMoneyInput(x.g.revenue_target) : ''}" placeholder="Chỉ tiêu" aria-label="Chỉ tiêu ${esc(x.ten)}">
           <button type="button" class="btn sm" data-tang="${i}" ${x.cu > 0 ? '' : 'disabled'}>+10%</button></div>`).join('')}</div>
         <p class="gn-tong" aria-live="polite"></p>`,
       onOpen: f => {
-        $$('[data-ky]', f).forEach(k => D.oChon(k, k.dataset.ky === 'm' ? 'sau' : k.dataset.ky === 'y' ? 'ba' : '')); const gian = ds.map((x, i) => D.oGian(f['g' + i]));
+        $$('[data-ky]', f).forEach(k => D.oChon(k, k.dataset.ky === 'm' ? 'sau' : k.dataset.ky === 'y' ? 'buoc' : k.dataset.ky === 'q' ? 'bon' : 'ba')); const gian = ds.map((x, i) => D.oGian(f['g' + i]));
         const tong = () => { gian.forEach(z => z()); $('.gn-tong', f).textContent = `Tổng giao cho nhân viên: ${money(ds.reduce((s2, x, i) => s2 + (x.scope === 'nhan_vien' ? D.parseMoney(f['g' + i].value) : 0), 0))}`; };
         $$('[data-ky]', f).forEach(k => { k.onchange = async () => {
           const moi = { ...c, [k.dataset.ky]: k.dataset.ky === 'pt' ? k.value : Number(k.value) };
@@ -257,17 +257,17 @@
       <div class="g2f">
         <label class="field"><span>Kỳ</span>${sel('period_type', [['nam', 'Năm'], ['quy', 'Quý'], ['thang', 'Tháng'], ...(r.period_type === 'tuan' ? [['tuan', 'Tuần']] : [])], r.period_type, lock)}</label>
         <label class="field"><span>Năm</span>${sel('year', [...new Set([Number(y0), ...Array.from({ length: 6 }, (_, i) => Number(D.today().slice(0, 4)) + i)])].sort((x, z) => x - z).map(x => [x, x]), y0, lock)}</label>
-        <label class="field" data-show="q"><span>Quý</span>${sel('q', [1, 2, 3, 4].map(q => [q, 'Quý ' + q]), Math.floor((m0 - 1) / 3) + 1, lock)}</label>
+        <label class="field" data-show="q"><span>Quý</span>${sel('q', [1, 2, 3, 4].map(q => [q, 'Q' + q]), Math.floor((m0 - 1) / 3) + 1, lock)}</label>
         <label class="field" data-show="m"><span>Tháng</span>${sel('m', Array.from({ length: 12 }, (_, i) => [i + 1, 'T' + (i + 1)]), m0, lock)}</label>
       </div>
       ${lock ? `<p class="small muted">${esc(perLabel(r))}${child ? ', là kỳ con nên không đổi kỳ, đối tượng, chiều' : ''}. Muốn đổi kỳ thì xoá rồi giao lại.</p>` : ''}
       <div class="g2f">
         <label class="field"><span>Giao cho</span>${sel('scope', Object.entries(SCOPE), r.scope, child)}</label>
-        <label class="field" data-show="dv"><span>Công ty nào</span>${sel('don_vi', [['TK', 'TK'], ['TPT', 'TPT']], D.dvOf(r), child)}</label>
+        <label class="field" data-show="dv"><span>Công ty</span>${sel('don_vi', [['TK', 'TK'], ['TPT', 'TPT']], D.dvOf(r), child)}</label>
         ${m2o('team_id', 'Đội', 'sales_teams', r.team_id)}${m2o('profile_id', 'Nhân viên', 'profiles', r.profile_id)}
       </div>
       <div class="g2f">
-        <label class="field"><span>Chỉ tiêu cho</span>${sel('dim', Object.entries({ tong: 'Tổng', brand: 'Brand', categ: 'Danh mục', product: 'Sản phẩm', tinh: 'Tỉnh', khach: 'Khách' }), r.dim, child)}</label>
+        <label class="field"><span>Chỉ tiêu</span>${sel('dim', Object.entries({ tong: 'Tổng', brand: 'Brand', categ: 'Danh mục', product: 'Sản phẩm', tinh: 'Tỉnh', khach: 'Khách' }), r.dim, child)}</label>
         <label class="field" data-show="seg" ${D.cap19 === false ? 'hidden' : ''}><span>Nhóm khách</span>${sel('cust_seg', [['', 'Mọi khách'], ['dai_ly', 'Đại lý'], ['du_an', 'Dự án']], r.cust_seg || '', child)}</label>
         ${m2o('brand_id', 'Brand', 'brands', r.brand_id)}${m2o('categ_id', 'Danh mục sản phẩm', 'product_categories', r.categ_id)}${m2o('product_id', 'Sản phẩm', 'products', r.product_id)}${m2o('province', 'Tỉnh / thành', 'provinces', r.province)}${m2o('customer_id', 'Khách hàng', 'customers', r.customer_id)}
         <p class="small muted sp-kh" data-show="customer_id"></p>
@@ -279,7 +279,7 @@
         <label class="field"><span>Khách mới</span><input name="new_customers" inputmode="numeric" value="${r.new_customers ?? ''}" placeholder="0"></label>
       </div>
       ${kcon.length ? `<label class="check"><input type="checkbox" name="doi_con"> Đổi luôn ${num(kcon.length)} kỳ nhỏ bên dưới cho cộng đủ chỉ tiêu này</label>` : ''}
-      <label class="field"><span>Ghi chú</span><input name="note" value="${esc(r.note || '')}" placeholder="${isNew ? '' : 'Lý do điều chỉnh'}"></label></div>`;
+      <label class="field sp-gc"><span>Ghi chú</span><input name="note" value="${esc(r.note || '')}" placeholder="${isNew ? '' : 'Lý do điều chỉnh'}"></label></div>`;
     D.sheet({
       title: isNew ? 'Giao chỉ tiêu' : 'Điều chỉnh chỉ tiêu', wide: true,
       sub: isNew ? 'Giao cả năm rồi bấm Chia xuống để có quý, tháng.' : esc(`${whoText(r)} · ${dimText(r)}`),
@@ -289,7 +289,7 @@
         // GY_1226_1280: khách chọn được phải đúng công ty đã khai báo trong hồ sơ khách
         const theoCty = D.coDonVi?.(), khCty = { ...D.REL.customers, items: () => S.customers.filter(c => c.active !== false && (!theoCty || c.don_vi === f.don_vi.value || c.id === g?.customer_id)) };
         $$('[data-m2o-for]', f).forEach(t => { const h = f[t.dataset.m2oFor]; D.m2oField(t, h, { rel: h.dataset.rel === 'customers' ? khCty : h.dataset.rel, noCreate: true }); });
-        ['period_type', 'year', 'q', 'm', 'scope', 'don_vi', 'dim', 'cust_seg'].forEach(k => D.oChon(f[k], k === 'm' ? 'sau' : ['year', 'dim'].includes(k) ? 'ba' : ''));
+        ['period_type', 'year', 'q', 'm', 'scope', 'don_vi', 'dim', 'cust_seg'].forEach(k => D.oChon(f[k], k === 'm' ? 'sau' : k === 'year' ? 'buoc' : k === 'don_vi' ? 'hai' : k === 'q' ? 'bon' : 'ba'));
         const nhacKh = () => {
           const kh = S.customers.filter(c => c.active !== false), dung = kh.filter(c => c.don_vi === f.don_vi.value).length, chua = kh.filter(c => !c.don_vi).length;
           $('.sp-kh', f).innerHTML = theoCty ? `${num(dung)} khách thuộc ${f.don_vi.value}.${chua ? ` ${num(chua)} khách chưa khai báo công ty nên chưa có trong danh sách. <a href="#/ho-so-thieu">Khai báo</a>` : ''}` : '';

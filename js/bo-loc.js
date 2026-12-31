@@ -24,7 +24,8 @@
     if (!sel || sel._ve) return;
     const w = document.createElement('div'); w.className = 'oc ' + kieu; w.setAttribute('role', 'group');
     w.setAttribute('aria-label', sel.getAttribute('aria-label') || sel.closest('.field')?.querySelector('span')?.textContent || '');
-    const ve = sel._ve = () => { w.innerHTML = [...sel.options].filter(o => !sel.disabled || o.selected).map(o => `<button type="button" data-v="${esc(o.value)}" aria-pressed="${o.selected}" ${sel.disabled ? 'disabled' : ''}>${esc(o.text)}</button>`).join(''); };
+    const buoc = kieu === 'buoc' && !sel.disabled;
+    const ve = sel._ve = () => { const i = sel.selectedIndex, n = sel.options.length; w.innerHTML = buoc ? `<button type="button" data-v="${esc(sel.options[Math.max(0, i - 1)]?.value)}" ${i <= 0 ? 'disabled' : ''} aria-label="Lùi">‹</button><b>${esc(sel.options[i]?.text || '')}</b><button type="button" data-v="${esc(sel.options[Math.min(n - 1, i + 1)]?.value)}" ${i >= n - 1 ? 'disabled' : ''} aria-label="Tới">›</button>` : [...sel.options].filter(o => !sel.disabled || o.selected).map(o => `<button type="button" data-v="${esc(o.value)}" aria-pressed="${o.selected}" ${sel.disabled ? 'disabled' : ''}>${esc(o.text)}</button>`).join(''); };
     w.onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; e.preventDefault(); if (b.getAttribute('aria-pressed') === 'true') return; sel.value = b.dataset.v; ve(); sel.dispatchEvent(new Event('change', { bubbles: true })); };
     sel.classList.add('oc-an'); sel.tabIndex = -1; sel.after(w); ve();
   };

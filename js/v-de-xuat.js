@@ -31,7 +31,6 @@
   // Hình nhỏ và chữ đầu tên dùng chung cho các trang chăm sóc khách
   const HINH = { goi: 'M6.500 3.500 9 4l1 4-2 1.500a11 11 0 0 0 6.500 6.500L16 14l4 1 .5 2.500c0 1.700-1.300 3-3 3C10 20 4 14 3.500 6.500c0-1.700 1.300-3 3-3z', tin: 'M4 5.500h16v11H11l-4.500 3.500v-3.500H4z', hen: 'M5 6h14v14H5zM5 10h14M9 3.500V7M15 3.500V7', so: 'M6 3.500h12v17l-3-2-3 2-3-2-3 2zM9 8.500h6M9 12.500h6', thu: 'M3.500 7h17v11h-17zM12 10a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5', xong: 'm5 12.500 4.500 4.500L19 7.500', ghim: 'M12 21c4-4.500 6-7.700 6-10.500a6 6 0 1 0-12 0C6 13.300 8 16.500 12 21zM12 8.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4', sua: 'M4.500 19.500h4L19 9l-4-4L4.500 15.500zM13 7l4 4' };
   const hinh = k => `<svg class="dx-h" viewBox="0 0 24 24" aria-hidden="true"><path d="${HINH[k]}"/></svg>`;
-  const dauTen = t => String(t || '').replace(/^(cửa hàng|công ty|cty|shop|đại lý|chị|anh|cô|chú)\s+/i, '').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
 
   // ---------- Điền nhanh hồ sơ một khách ----------
   function dienKhach(c, sau) {
@@ -186,7 +185,7 @@
     v.innerHTML = `${dau('Việc hôm nay', '')}
       <div class="tc-tien"><p><b>${num(daLienHe().size)}</b> đã xong <span>còn ${num(ds.length)} khách</span></p><i><s style="width:${Math.round(daLienHe().size / Math.max(1, daLienHe().size + ds.length) * 100)}%"></s></i></div>
       <div class="dx-loc">${chon('nguong', NGUONG, nguong, 'Khi nào coi là lâu chưa mua')}<button type="button" class="btn sm${st.gan ? ' tint' : ''}" data-gan>Gần tôi trước</button></div>
-      ${ds.length ? `<section class="tc-ds">${ds.slice(0, 60).map(({ c, ly, xa }) => `<article class="tc ${ly[0][0] === 'do' ? 'gap' : ly[0][0] === 'cam' ? 'vua' : ''}"><a href="#/khach-hang/${c.id}"><i class="tc-a"><span>${esc(dauTen(c.name))}</span></i><span class="tc-t"><b>${esc(c.name)}</b><small>${esc(D.chuKhach(c))}${xa != null ? ` · cách ${(Math.round(xa * 10) / 10).toLocaleString('vi-VN')} km` : ''}</small><span class="tc-ly">${ly.map(([m, t]) => `<em class="${m}">${esc(t)}</em>`).join('')}</span></span></a>${nutLienHe(c, `<button type="button" class="m-thu" data-xong="${c.id}">${hinh('xong')}Đã liên hệ</button>`)}</article>`).join('')}</section>` : D.empty('Hôm nay không còn khách nào cần liên hệ', 'Không có nợ quá hạn, lời hẹn hay khách lâu chưa mua.')}`;
+      ${ds.length ? `<section class="tc-ds">${ds.slice(0, 60).map(({ c, ly, xa }) => `<article class="tc ${ly[0][0] === 'do' ? 'gap' : ly[0][0] === 'cam' ? 'vua' : ''}"><a href="#/khach-hang/${c.id}"><span class="tc-t"><b>${esc(c.name)}</b><small>${esc(D.chuKhach(c))}${xa != null ? ` · cách ${(Math.round(xa * 10) / 10).toLocaleString('vi-VN')} km` : ''}</small><span class="tc-ly">${ly.map(([m, t]) => `<em class="${m}">${esc(t)}</em>`).join('')}</span></span></a>${nutLienHe(c, `<button type="button" class="m-thu" data-xong="${c.id}">${hinh('xong')}Đã liên hệ</button>`)}</article>`).join('')}</section>` : D.empty('Hôm nay không còn khách nào cần liên hệ', 'Không có nợ quá hạn, lời hẹn hay khách lâu chưa mua.')}`;
     const xong = daGhiHomNay();
     if (xong.length) v.insertAdjacentHTML('beforeend', `<section class="card dx-ds dx-xong"><h2>Đã liên hệ hôm nay (${num(xong.length)})</h2>${xong.slice(0, 30).map(({ m, c }) => `<div class="dx-viec"><a href="#/khach-hang/${c.id}"><b>${esc(c.name)}</b><span>${esc(String(m.body).replace(/^Đã liên hệ( · |: )?/, '') || 'Đã liên hệ')}</span></a></div>`).join('')}</section>`);
     $('[data-nguong]', v).onchange = e => { ghiCau('nguong', e.target.value); ve(); };
@@ -253,22 +252,31 @@
   }
   function thuNo(v) {
     D.nav = 'thu-no';
-    const st = D.filter('dx-thuno', { loc: '' }), t = D.today(), tuan = congNgay(t, 7);
-    const all = D.dsThuNo(), ve = () => thuNo(v);
+    const st = D.filter('dx-thuno', { loc: '', q: '', sp: '', dv: '' }), t = D.today(), tuan = congNgay(t, 7);
+    // GY_1226_1296: lọc theo sales, công ty; tìm theo tên khách, số điện thoại hoặc tên sales
+    const hop = c => (!st.sp || (st.sp === '-' ? !c.salesperson_id : c.salesperson_id === st.sp)) && (!st.dv || D.dvOf(c) === st.dv);
+    const goc = D.dsThuNo(), all = goc.filter(x => hop(x.c)), ve = () => thuNo(v);
+    const dsSales = [...new Set(goc.map(x => x.c.salesperson_id || '-'))].map(id => [id, id === '-' ? 'Chưa giao' : D.nameOf(id)]).sort((a, b) => a[1].localeCompare(b[1], 'vi'));
     const coHen = all.filter(x => x.h && x.h.due_date <= tuan);
     const tienHen = sum(coHen, x => D.parseMoney(String(x.h.summary).replace(/^Hẹn trả( nợ)?/, '')) || 0);
     const ds = st.loc === 'qh' ? all.filter(x => x.qh > 0) : st.loc === 'hen' ? coHen : st.loc === 'chua' ? all.filter(x => !x.h) : all;
     // GY_1226_1275, 1276: đầu trang nói đã thu được bao nhiêu trong tháng, mỗi khách một thẻ, nút có màu theo việc
-    const dau1 = t.slice(0, 7) + '-01', cua = new Set(khachXem().map(c => c.id));
+    const dau1 = t.slice(0, 7) + '-01', cua = new Set(khachXem().filter(hop).map(c => c.id));
     const daThu = sum((S.payments || []).filter(p => p.direction === 'thu' && cua.has(p.customer_id) && String(p.pay_date).slice(0, 10) >= dau1 && String(p.pay_date).slice(0, 10) <= t), p => Number(p.amount));
     const tongNo = sum(all, x => x.no), pt = daThu + tongNo > 0 ? Math.round(daThu / (daThu + tongNo) * 100) : 0;
     v.innerHTML = `${dau('Thu nợ', '')}
       <section class="tn-dau"><div class="tn-vong" style="--p:${pt}%"><span><b>${pt}%</b></span></div><div><small>Đã thu trong tháng</small><b class="num">${money(daThu)}</b><p>Còn phải thu <b class="num">${money(tongNo)}</b></p></div></section>
-      <div class="tn-loc" role="group" aria-label="Lọc">${[['', 'Tất cả', num(all.length)], ['qh', 'Quá hạn', num(all.filter(x => x.qh > 0).length)], ['hen', 'Hẹn 7 ngày tới', num(coHen.length)], ['chua', 'Chưa hẹn', num(all.filter(x => !x.h).length)]].map(([k, n, s2]) => `<button type="button" data-loc="${k}" aria-pressed="${st.loc === k}">${n} <b>${s2}</b></button>`).join('')}</div>
+      <div class="tn-tim">${D.searchBox('tnq', 'Tìm khách, số điện thoại, sales', st.q)}${D.isMgr() ? `<div class="dx-loc">${chon('sp', [['', 'Tất cả sales'], ...dsSales], st.sp, 'Lọc theo sales')}${D.coDonVi?.() ? chon('dv', [['', 'Cả hai công ty'], ['TK', 'TK'], ['TPT', 'TPT']], st.dv, 'Lọc theo công ty') : ''}</div>` : ''}</div>
+      <div class="tn-loc" role="group" aria-label="Lọc">${[['', 'Tất cả', num(all.length)], ['qh', 'Quá hạn', num(all.filter(x => x.qh > 0).length)], ['hen', 'Có hẹn', num(coHen.length)], ['chua', 'Chưa hẹn', num(all.filter(x => !x.h).length)]].map(([k, n, s2]) => `<button type="button" data-loc="${k}" aria-pressed="${st.loc === k}"><b>${s2}</b>${n}</button>`).join('')}</div>
       ${st.loc === 'hen' && tienHen ? `<p class="tn-hen">Khách hẹn trả <b class="num">${money(tienHen)}</b> trong 7 ngày tới</p>` : ''}
-      ${ds.length ? `<section class="tc-ds">${ds.slice(0, 80).map(x => { const n = D.debtState?.(x.c.id)?.oldestDays || 0; return `<article class="tc ${x.qh > 0 ? 'gap' : ''}"><a href="#/khach-hang/${x.c.id}"><i class="tc-a"><span>${esc(dauTen(x.c.name))}</span></i><span class="tc-t"><b>${esc(x.c.name)}</b><small>${esc(D.chuKhach(x.c))}</small></span><span class="tc-so"><b class="num">${money(x.no)}</b>${x.qh > 0 ? `<em>${x.qh < x.no - 1 ? `Quá hạn ${D.short(x.qh)}` : `Quá hạn ${num(n)} ngày`}</em>` : '<em class="xanh">Trong hạn</em>'}</span></a>${x.h ? `<p class="tc-hen ${x.h.due_date < t ? 'lo' : ''}">${hinh('hen')}${esc(x.h.summary)} · ${x.h.due_date < t ? 'lỡ hẹn ' : ''}${fmtDate(x.h.due_date)}</p>` : ''}
-        <div class="tc-nut bon"><button type="button" class="m-tin" data-tin="${x.c.id}">${hinh('tin')}Soạn tin</button><button type="button" class="m-hen" data-hen="${x.c.id}">${hinh('hen')}${x.h ? 'Đổi hẹn' : 'Hẹn trả'}</button><button type="button" class="m-so" data-dc="${x.c.id}">${hinh('so')}Đối chiếu</button><button type="button" class="m-thu" data-thu="${x.c.id}">${hinh('thu')}Thu tiền</button></div></article>`; }).join('')}</section>` : D.empty('Không có khách nào trong mục này')}`;
+      ${ds.length ? `<section class="tc-ds">${ds.slice(0, 200).map(x => { const n = D.debtState?.(x.c.id)?.oldestDays || 0; return `<article class="tc ${x.qh > 0 ? 'gap' : ''}" data-tk="${esc(D.norm([x.c.name, x.c.code, soDt(x.c), x.c.salesperson_id ? D.nameOf(x.c.salesperson_id) : 'Chưa giao'].join(' ')))}"><a href="#/khach-hang/${x.c.id}"><span class="tc-t"><b>${esc(x.c.name)}</b><small>${esc(D.chuKhach(x.c))}</small></span><span class="tc-so"><b class="num">${money(x.no)}</b>${x.qh > 0 ? `<em>${x.qh < x.no - 1 ? `Quá hạn ${D.short(x.qh)}` : `Quá hạn ${num(n)} ngày`}</em>` : '<em class="xanh">Trong hạn</em>'}</span></a>${x.h ? `<p class="tc-hen ${x.h.due_date < t ? 'lo' : ''}">${hinh('hen')}${esc(x.h.summary)} · ${x.h.due_date < t ? 'lỡ hẹn ' : ''}${fmtDate(x.h.due_date)}</p>` : ''}
+        <div class="tc-nut bon"><button type="button" class="m-tin" data-tin="${x.c.id}">${hinh('tin')}Soạn tin</button><button type="button" class="m-hen" data-hen="${x.c.id}">${hinh('hen')}${x.h ? 'Đổi hẹn' : 'Hẹn trả'}</button><button type="button" class="m-so" data-dc="${x.c.id}">${hinh('so')}Đối chiếu</button><button type="button" class="m-thu" data-thu="${x.c.id}">${hinh('thu')}Thu tiền</button></div></article>`; }).join('')}</section>` : D.empty('Không có khách nào trong mục này')}<p class="small muted tn-ko" hidden>Không có khách nào khớp ô tìm.</p>`;
     const tim = b => all.find(x => x.c.id === Number(b));
+    // Tìm thì ẩn hiện thẻ tại chỗ, không vẽ lại trang nên bàn phím không bị đóng
+    const timKh = () => { const w = D.norm(st.q).trim().split(/\s+/).filter(Boolean); let n = 0; $$('[data-tk]', v).forEach(e => { e.hidden = !w.every(k => e.dataset.tk.includes(k)); if (!e.hidden) n++; }); $('.tn-ko', v).hidden = !!n || !ds.length; };
+    $('#tnq', v).oninput = e => { st.q = e.target.value; timKh(); };
+    $$('[data-sp],[data-dv]', v).forEach(s => { s.onchange = () => { st[s.dataset.sp !== undefined ? 'sp' : 'dv'] = s.value; ve(); }; });
+    timKh();
     $$('[data-loc]', v).forEach(b => { b.onclick = () => { st.loc = st.loc === b.dataset.loc ? '' : b.dataset.loc; ve(); }; });
     $$('[data-tin]', v).forEach(b => { b.onclick = () => tinSheet(tim(b.dataset.tin)); });
     $$('[data-hen]', v).forEach(b => { b.onclick = () => henSheet(tim(b.dataset.hen), ve); });

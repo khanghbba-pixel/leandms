@@ -38,11 +38,38 @@
     const h = o.id ? D.henGiao(o.id) : null, ve = D.ngayHangVe(thieu);
     const cu = $('input', box);
     if (!cu) {
-      box.innerHTML = `<div class="dt-t"><b>Hàng đặt trước</b><span></span></div><label><span>Hẹn giao</span><input type="date" name="hen_giao" min="${D.today()}" value="${esc(h?.due_date || ve.ngay)}" ${sua ? '' : 'disabled'}></label>`;
+      box.innerHTML = `<div class="dt-t"><b>Hàng đặt trước</b><span></span></div>
+        <div class="dt-n"><input type="date" name="hen_giao" aria-label="Ngày hẹn giao" min="${D.today()}" value="${esc(h?.due_date || ve.ngay)}" ${sua ? '' : 'disabled'}>${sua ? [3, 7, 15].map(n => `<button type="button" data-dn="${n}">${n} ngày</button>`).join('') : ''}</div>
+        ${sua && D.isMgr() && !ve.tuDon ? '<button type="button" class="dt-mua" data-mua>Đặt mua số thiếu</button>' : ''}`;
+      const o1 = $('input', box), sang = () => $$('[data-dn]', box).forEach(b => b.setAttribute('aria-pressed', String(congNgay(D.today(), Number(b.dataset.dn)) === o1.value)));
+      $$('[data-dn]', box).forEach(b => { b.onclick = () => { o1.value = congNgay(D.today(), Number(b.dataset.dn)); o1.dispatchEvent(new Event('input', { bubbles: true })); }; });
+      o1.addEventListener('input', sang); sang();
+      const mua = $('[data-mua]', box); if (mua) mua.onclick = () => D.datMuaThieu(box._thieu, ma => { mua.textContent = `Đã tạo đơn mua ${ma}`; mua.disabled = true; });
       $('input', box).addEventListener('input', () => { box.dataset.tay = '1'; });
     } else if (!h && !box.dataset.tay) cu.value = ve.ngay;
-    $('.dt-t span', box).textContent = `${thieu.map(x => `${x.ten} thiếu ${num(x.sl - Math.max(0, x.ton))}`).join(', ')}. ${ve.tuDon ? `Hàng về theo đơn mua ${ve.tuDon}.` : 'Nhập kho đủ thì app báo giao được.'}`;
+    box._thieu = thieu;
+    $('.dt-t span', box).textContent = `${thieu.map(x => `${x.ten} thiếu ${num(x.sl - Math.max(0, x.ton))}`).join(', ')}${ve.tuDon ? `. Hàng về theo đơn mua ${ve.tuDon}` : ''}`;
     box.hidden = false;
+  };
+
+  // Tạo đơn mua nháp cho số đang thiếu, không rời đơn bán đang lập
+  D.datMuaThieu = (thieu, xong) => {
+    const ncc = (S.suppliers || []).filter(x => x.active !== false);
+    if (!ncc.length) return D.toast('Chưa có nhà cung cấp, thêm ở Mua hàng > Nhà cung cấp', 'bad');
+    const cu = (S.purchases || []).filter(o => (o.items || []).some(i => thieu.some(x => x.id === i.product_id))).sort((a, b) => String(b.order_date).localeCompare(String(a.order_date)))[0]?.partner_id;
+    D.sheet({
+      title: 'Đặt mua số thiếu', sub: 'Tạo đơn mua nháp, xem lại giá rồi mới đặt.', submit: 'Tạo đơn mua nháp',
+      body: `<label class="field"><span>Nhà cung cấp</span><select name="ncc"><option value="">Chọn nhà cung cấp</option>${ncc.map(x => `<option value="${x.id}" ${x.id === cu ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+        ${thieu.map((x, i) => `<label class="dt-sl"><span>${esc(x.ten)}</span><input name="sl${i}" inputmode="numeric" value="${Math.ceil(x.sl - x.ton)}" aria-label="Số lượng ${esc(x.ten)}"></label>`).join('')}`,
+      onSubmit: async f => {
+        const s = ncc.find(x => x.id === Number(f.ncc.value)); if (!s) { D.toast('Chọn nhà cung cấp', 'bad'); return false; }
+        const items = thieu.map((x, i) => { const p = S.products.find(z => z.id === x.id); return { product_id: x.id, product_name: p.name, unit: p.unit, qty: D.parseQty(f['sl' + i].value), price: Number(p.cost) || 0 }; }).filter(x => x.qty > 0);
+        if (!items.length) { D.toast('Nhập số lượng cần mua', 'bad'); return false; }
+        const kq = await D.attempt(() => D.Store.saveDoc('purchase', { order_date: D.today(), partner_id: s.id, partner_name: s.name, phone: s.phone || '', address: s.address || '', shipping_fee: 0, discount: 0, note: 'Mua cho đơn đặt trước' }, items), 'Đã tạo đơn mua nháp');
+        if (kq === false) return false;
+        await D.refresh(true); xong(kq?.code || S.purchases.find(x => x.id === (kq?.id ?? kq))?.code || ''); return true;
+      }
+    });
   };
 
   // ================= Từng bước của đơn =================

@@ -269,12 +269,13 @@
     // GY_1226_1283: chiến lược viết theo số thật của phần đang xem
     const baKy = [-1, -2, -3].map(i => { const q = khung(st.ky, st.lech + i); return { a: q.a, b: q.b }; });
     const cl = D.chienLuoc({ ky: st.ky, a: k.a, b: k.b, dv: st.dv, nv: nguoi, truoc: baKy });
+    const clMuc = t => (cl[t.v].length ? cl[t.v] : t.cl.map(viec => ({ viec })));
     const the = t => { const viec = String(cuaNv(row?.viec, st.nv)?.[t.v] || '').trim();
       return `<section class="card db-the" style="--m:${t.mau}"><header><span>${O[t.kq].t}</span><b class="num ${tt(t.kq)}">${so(t.kq)}</b><p class="db-ct">${t.ct(so)}</p></header><div class="db-than">${dich(t.kq)}
       ${mgr && mt && mt[O[t.kq].k] && !an(t.kq) ? `<div class="db-thanh"><i class="${mau(pt(t.kq))}" style="width:${Math.min(100, pt(t.kq))}%"></i></div>` : ''}
-      ${t.tin.map(dong).join('')}${t.v === 'ln' ? boc() : ''}
+      ${t.tin.map(dong).join('')}
       ${viec ? `<div class="db-viec"><b>Việc sẽ làm</b><p>${esc(viec)}</p></div>` : ''}
-      <details class="db-cl" ${st.cl?.[t.v] === false ? '' : 'open'} data-cl="${t.v}"><summary>Chiến lược cho đòn bẩy</summary><ul>${(cl[t.v].length ? cl[t.v] : t.cl.map(chu => ({ chu }))).map(x => `<li>${x.href ? `<a href="${x.href}">${esc(x.chu)}</a>` : esc(x.chu)}</li>`).join('')}</ul></details></div></section>`; };
+      <details class="db-cl" ${st.cl?.[t.v] === false ? '' : 'open'} data-cl="${t.v}"><summary>Chiến lược cho đòn bẩy</summary>${D.chienLuocMuc(clMuc(t), t.v)}</details>${t.v === 'ln' ? boc() : ''}</div></section>`; };
     const kyTruoc = [0, -1, -2, -3, -4, -5].map(i => { const q = khung(st.ky, st.lech + i); return { ten: q.ten, ...D.donBay(q.a, q.b, st.dv, nguoi) }; });
     // GY_1226_1176: mỗi chỉ số một dòng, mỗi kỳ một cột cho dễ so
     const le6 = x => O[4].f(x).replace(' lần', ''), KQ = new Set(['gd', 'dt', 'ln']), tenNgan = t => String(t).replace(/^Tháng /, 'T').replace(/^Quý /, 'Q').replace(new RegExp('/' + D.today().slice(0, 4) + '$'), '');
@@ -315,6 +316,7 @@
     });
     $('[data-xuat]', v).onclick = () => D.writeBook(`ke-hoach-hanh-dong-${st.ky}-${D.today()}${st.nv ? '-' + D.nameOf(st.nv) : ''}`, [['Ke hoach', kyTruoc.map(r => Object.fromEntries([['Kỳ', r.ten], ...cot.map(x => [x.t, Math.round(r[x.k] * 10) / 10])]))]]);
     $$('[data-cl]', v).forEach(x => x.addEventListener('toggle', () => { st.cl = { ...(st.cl || {}), [x.dataset.cl]: x.open }; }));
+    $$('[data-cl-giao]', v).forEach(x => { x.onclick = () => { const [k2, i] = x.dataset.clGiao.split(':'); D.chienLuocGiao(clMuc(THE.find(t => t.v === k2))[Number(i)], nguoi); }; });
     $$('[data-cl-nv]', v).forEach(x => { x.onclick = () => { st.nv = x.dataset.clNv; donBayPage(v); window.scrollTo(0, 0); }; });
     const nut = $('[data-mt]', v);
     const moKh = dungGoi => {
