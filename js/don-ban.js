@@ -1,0 +1,150 @@
+// Bản 1.1.125: đơn bán đi từng bước (GY_1226_1286, 1287), hàng đặt trước có hẹn giao (GY_1226_1266), phiếu giao đã ký (GY_1226_1288).
+// Không thêm cột: hẹn giao là một việc cần làm gắn vào đơn, tiêu đề bắt đầu "Hẹn giao"; đồng ý cho nợ là một dòng ở Trao đổi của đơn.
+(() => {
+  'use strict';
+  const D = window.DMS;
+  const { $, $$, esc, money, num, S, fmtDate } = D;
+  const congNgay = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return D.ymd(x); };
+
+  // ================= Hàng đặt trước =================
+  D.henGiao = oid => (S.activities || []).filter(a => a.model === 'order' && a.res_id === oid && !a.done && /^Hẹn giao/.test(a.summary || '')).sort((a, b) => a.due_date.localeCompare(b.due_date))[0] || null;
+  D.hangThieu = items => {
+    const can = new Map();
+    (items || []).forEach(i => { if (i.product_id) can.set(i.product_id, (can.get(i.product_id) || 0) + Number(i.qty || 0)); });
+    return [...can].map(([id, sl]) => ({ id, sl, ton: D.calc.qty(id), ten: S.products.find(p => p.id === id)?.name || '' })).filter(x => x.ton < x.sl);
+  };
+  // Đơn mua đang về có ngày dự kiến thì lấy ngày đó, chưa có thì tính theo số ngày hàng về đang chọn ở Gợi ý đặt hàng
+  D.ngayHangVe = thieu => {
+    const t = D.today(); let tuDon = '';
+    const ngay = thieu.map(x => {
+      const m = (S.purchases || []).filter(o => o.status === 'da_dat' && o.expected_date >= t && (o.items || []).some(i => i.product_id === x.id)).sort((a, b) => a.expected_date.localeCompare(b.expected_date))[0];
+      if (m) { tuDon = m.code; return m.expected_date; }
+      let n = 15; try { n = Number(JSON.parse(localStorage.getItem('leandms-dx-ngayve'))) || 15; } catch (_) { /* dùng 15 ngày */ }
+      return congNgay(t, n);
+    }).sort().pop() || t;
+    return { ngay, tuDon };
+  };
+  D.datTruoc = o => { if (!o || !['moi', 'da_xac_nhan'].includes(o.status)) return null; const h = D.henGiao(o.id); return h ? { h, du: !D.hangThieu(o.items).length } : null; };
+  D.datTruocChu = o => { const x = D.datTruoc(o); return x ? (x.du ? 'Đủ hàng, giao được' : `Đặt trước · giao ${fmtDate(x.h.due_date).slice(0, 5)}`) : ''; };
+  D.luuHenGiao = async (o, ngay, thieu, nguoi) => {
+    const h = D.henGiao(o.id), note = thieu.map(x => `${x.ten}: cần ${num(x.sl)}, tồn ${num(x.ton)}`).join('; ');
+    if (h && h.due_date === ngay && h.note === note) return;
+    await D.Store.saveActivity({ ...(h ? { id: h.id } : {}), model: 'order', res_id: o.id, type: 'todo', summary: 'Hẹn giao hàng đặt trước', note, due_date: ngay, user_id: nguoi || S.me.id });
+  };
+  D.xongHenGiao = async oid => { const h = D.henGiao(oid); if (h) try { await D.Store.doneActivity(h.id, 'Đã xuất kho'); } catch (_) { /* việc của người khác thì họ tự đóng */ } };
+  // Khung đặt trước nằm trong thẻ Dòng hàng, chỉ hiện khi thiếu hàng
+  D.khungDatTruoc = (box, thieu, o, sua) => {
+    if (!thieu.length) { box.hidden = true; return; }
+    const h = o.id ? D.henGiao(o.id) : null, ve = D.ngayHangVe(thieu);
+    const cu = $('input', box);
+    if (!cu) {
+      box.innerHTML = `<div class="dt-t"><b>Hàng đặt trước</b><span></span></div><label><span>Hẹn giao</span><input type="date" name="hen_giao" min="${D.today()}" value="${esc(h?.due_date || ve.ngay)}" ${sua ? '' : 'disabled'}></label>`;
+      $('input', box).addEventListener('input', () => { box.dataset.tay = '1'; });
+    } else if (!h && !box.dataset.tay) cu.value = ve.ngay;
+    $('.dt-t span', box).textContent = `${thieu.map(x => `${x.ten} thiếu ${num(x.sl - Math.max(0, x.ton))}`).join(', ')}. ${ve.tuDon ? `Hàng về theo đơn mua ${ve.tuDon}.` : 'Nhập kho đủ thì app báo giao được.'}`;
+    box.hidden = false;
+  };
+
+  // ================= Từng bước của đơn =================
+  const laQl = id => ['quan_ly', 'admin'].includes(S.profiles.find(p => p.id === id)?.role);
+  const chuDon = oid => (S.messages || []).filter(m => m.model === 'order' && m.res_id === oid).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  // Đã có người quyết công nợ: Quản lý ghi "Đồng ý cho nợ", hoặc đề xuất công nợ đã được xử lý xong
+  const daQuyetNo = o => {
+    const ms = chuDon(o.id); let hoi = false, xong = false;
+    ms.forEach(m => { const b = String(m.body || ''); if (/^Đồng ý cho nợ/.test(b) && laQl(m.author_id)) xong = true; if (/^Cần hỗ trợ.*(công nợ|cong_no)/i.test(b)) { hoi = true; xong = false; } else if (hoi && /^Đã hỗ trợ xong/.test(b)) { xong = true; hoi = false; } });
+    return xong;
+  };
+  // Đơn nháp còn vướng công nợ: khách vượt hạn mức hoặc nợ quá hạn mà chưa ai quyết
+  D.vuongNo = o => !!(o && o.status === 'moi' && o.partner_id && !daQuyetNo(o) && D.debtCheck(S.customers.find(c => c.id === o.partner_id), Number(o.total) || 0, o.id)?.bad);
+  // Phiếu ký có thể nằm ở đơn, hoặc kho đã đính vào phiếu xuất lúc xác nhận
+  D.coPhieuKy = oid => { const px = new Set((S.pickings || []).filter(k => k.src_type === 'order' && k.src_id === oid).map(k => k.id)); return (S.messages || []).some(m => (m.model === 'order' && m.res_id === oid && m.values?.phieu_ky) || (m.model === 'picking' && px.has(m.res_id) && m.values?.files?.length)); };
+  D.buocDon = (o, { canEdit, phieu, conThu, thuDuoc, tuChoi }) => {
+    if (!o || o.status === 'huy') return '';
+    const mgr = D.isMgr(), st = o.status, sau = ['dang_giao', 'hoan_tat'].includes(st), ds = [], hr = o.help_reason;
+    const nut = (chu, thuoc) => `<button type="button" class="btn sm primary" ${thuoc}>${chu}</button>`;
+    const cho = `Chờ ${D.nameOf(o.help_to) || 'Quản lý'} xử lý`;
+    const xuLy = mgr || o.help_to === S.me.id ? nut('Đã xử lý', 'data-bam="#helpok"') : '';
+    ds.push({ t: 'Lập báo giá', x: true });
+    if (st === 'moi') {
+      const vuong = D.vuongNo(o);
+      if (hr === 'cong_no') ds.push({ t: 'Công nợ, bảo lãnh', p: cho, n: xuLy });
+      else if (vuong) ds.push({ t: 'Công nợ, bảo lãnh', p: 'Khách vượt hạn nợ', n: mgr ? nut('Đồng ý cho nợ', 'data-cho-no') : canEdit ? nut('Đề xuất', 'data-de-xuat-no') : '' });
+      else if (daQuyetNo(o)) ds.push({ t: 'Công nợ, bảo lãnh', x: true });
+      if (hr && hr !== 'cong_no') ds.push({ t: `Đề xuất: ${D.HELP[hr] || hr}`, p: cho, n: xuLy });
+      const doi = o.approval_state === 'can_duyet';
+      ds.push(tuChoi ? { t: 'Sửa lại đơn', p: 'Quản lý trả lại, sửa rồi gửi lại', n: canEdit && !mgr ? nut('Gửi lại', 'data-bam="#req_post"') : '' }
+        : { t: 'Ghi số', p: doi ? 'Chờ Quản lý đồng ý' : mgr ? '' : 'Gửi Quản lý xác nhận', n: mgr ? nut('Đồng ý ghi số', 'data-bam="#apv,[data-to=da_xac_nhan]"') : doi || !canEdit ? '' : nut('Đề nghị ghi số', 'data-bam="#req_post"') });
+    } else ds.push({ t: 'Ghi số', x: true });
+    const dt = D.datTruocChu(o);
+    if (hr && st === 'da_xac_nhan') ds.push({ t: `Đề xuất: ${D.HELP[hr] || hr}`, p: cho, n: xuLy });
+    ds.push({ t: 'Kho xuất hàng', x: sau, p: dt || 'Kho xác nhận ở phiếu kho', n: phieu ? `<a class="btn sm primary" href="#/kho/phieu/${phieu}">Phiếu kho</a>` : '' });
+    ds.push({ t: 'Giao hàng', x: st === 'hoan_tat', p: 'Giao xong thì bấm', n: canEdit ? nut('Đã giao xong', 'data-to="hoan_tat"') : '' });
+    ds.push({ t: 'Phiếu giao đã ký', x: D.coPhieuKy(o.id), p: 'Chụp phiếu khách ký', n: nut('Tải phiếu', 'data-toi-ky') });
+    ds.push({ t: 'Thu đủ tiền', x: sau && conThu <= 0.5, p: conThu > 0.5 ? 'Còn ' + D.short(conThu) : '', n: thuDuoc ? nut('Thu tiền', 'data-bam="#pay"') : '' });
+    const i = ds.findIndex(x => !x.x), b = ds[i];
+    const o1 = (x, k) => `<li class="${x.x ? 'x' : k === i ? 'nay' : ''}"><i>${x.x ? '✓' : k + 1}</i><span>${esc(x.t)}${k === i && x.p ? `<small>${esc(x.p)}</small>` : ''}</span></li>`;
+    return `<div class="buoc${b ? '' : ' het'}"><details><summary><span class="buoc-so">${b ? `${i + 1}/${ds.length}` : '✓'}</span><span class="buoc-t"><b>${b ? esc(b.t) : 'Đơn đã xong hết các bước'}</b>${b?.p ? `<small>${esc(b.p)}</small>` : ''}</span>${D.icon('down', 'chev')}</summary><ol>${ds.map(o1).join('')}</ol></details>${b?.n || ''}</div>`;
+  };
+  D.ganBuoc = (v, o, { saveFirst, coDon }) => {
+    $$('[data-bam]', v).forEach(b => { const dich = () => $(b.dataset.bam, v); if (!dich()) { b.remove(); return; } b.onclick = () => dich()?.click(); });
+    $$('[data-toi-ky]', v).forEach(b => { b.onclick = () => { const k = $('.ky-card', v); if (!k) return; const tab = $('.ftabs button[data-tab="hist"]', v); if (k.closest('[hidden]') && tab) tab.click(); setTimeout(() => k.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); }; });
+    $$('[data-de-xuat-no]', v).forEach(b => { b.onclick = async () => { if (await saveFirst()) D.helpSheet(coDon(), { title: 'Đề xuất công nợ', sub: 'Quản lý đồng ý rồi mới tới bước ghi số.', reason: 'Nội dung đề xuất', to: 'Gửi cho', submit: 'Gửi đề xuất', chon: 'cong_no', mau: 'Khách hẹn trả ngày nào, ai bảo lãnh' }); }; });
+    $$('[data-cho-no]', v).forEach(b => { b.onclick = async () => {
+      if (!(await saveFirst())) return;
+      const d = coDon(), k = D.debtCheck(S.customers.find(c => c.id === d.partner_id), Number(d.total) || 0, d.id);
+      D.sheet({
+        title: 'Đồng ý cho nợ đơn này', sub: esc(d.partner_name), submit: 'Đồng ý cho nợ',
+        body: `<p class="small">${esc([k?.over ? `Nợ sau đơn này ${money(k.after)}, hạn mức ${money(k.limit)}` : '', k?.late ? `Có đơn nợ ${num(k.oldestDays)} ngày, được nợ ${num(k.days)} ngày` : ''].filter(Boolean).join('. '))}.</p>
+          <div class="form-grid"><label class="field"><span>Khách hẹn trả ngày</span><input type="date" name="ngay" min="${D.today()}"></label><label class="field"><span>Người bảo lãnh</span><select name="bl"><option value="">Không có</option>${S.profiles.filter(p => p.active).map(p => `<option>${esc(p.full_name)}</option>`).join('')}</select></label>
+          <label class="field wide"><span>Ghi chú</span><input name="note" maxlength="200" placeholder="Không bắt buộc"></label></div>`,
+        onSubmit: async f => {
+          const chu = ['Đồng ý cho nợ', f.ngay.value && `khách hẹn trả ${fmtDate(f.ngay.value)}`, f.bl.value && `bảo lãnh: ${f.bl.value}`, f.note.value.trim()].filter(Boolean).join(' · ');
+          const ok = await D.attempt(() => D.Store.postMessage({ model: 'order', res_id: d.id, kind: 'note', body: chu, values: {} }), 'Đã ghi, chuyển sang bước ghi số');
+          if (ok !== false) { await D.refresh(true); D.route(); }
+          return ok;
+        }
+      });
+    }; });
+    // chạm ra ngoài thì danh sách bước tự đóng
+    const dt = $('.buoc details', v); if (dt) dt.addEventListener('toggle', () => { if (!dt.open) return; const tat = e => { if (dt.contains(e.target)) return; dt.open = false; document.removeEventListener('pointerdown', tat); }; document.addEventListener('pointerdown', tat); });
+  };
+
+  // ================= Phiếu giao đã ký =================
+  D.phieuKyCard = async (v, o) => {
+    const anchor = $('#chat', v); if (!anchor) return;
+    const box = document.createElement('div'); box.className = 'card ky-card';
+    anchor.before(box);
+    const duoc = !(D.inTrial?.() && !o.is_trial) && (D.isMgr() || o.created_by === S.me.id || o.salesperson_id === S.me.id);
+    const may = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.500h3.500L9 6h6l1.500 2.500H20v10.500H4z"/><circle cx="12" cy="13.300" r="3.200"/></svg>', tep = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.500V4.500m-4 4 4-4 4 4M5 14.500V19h14v-4.500"/></svg>';
+    const ve = async () => {
+      const ms = (await D.Store.phieuKy([o.id])).slice().reverse(), tong = D.tepKy(ms).length;
+      box.innerHTML = `<div class="ky-dau"><h2>Phiếu giao đã ký</h2><span class="ky-tt ${tong ? 'co' : ''}">${tong ? `Đã có ${num(tong)} tệp` : 'Chưa có'}</span></div>
+        ${duoc ? `<div class="ky-nut"><label>${may}<b>Chụp phiếu</b><input type="file" accept="image/*" capture="environment"></label><label>${tep}<b>Chọn ảnh, PDF</b><input type="file" accept="image/*,application/pdf" multiple></label></div>` : ''}
+        ${ms.map((m, i) => { const x = m.values || {}; return `<div class="ky-lan"><p><b>${x.nguoi ? esc(x.nguoi) : 'Người nhận chưa ghi'}</b><span>${fmtDate(x.ngay || D.ymd(new Date(m.created_at)))}</span>${x.tinh_trang ? `<em class="${x.tinh_trang === 'du' ? 'du' : 'thieu'}">${x.tinh_trang === 'du' ? 'Đủ hàng' : 'Thiếu hoặc hư'}</em>` : ''}</p>${x.ghi_chu ? `<p class="ky-gc">${esc(x.ghi_chu)}</p>` : ''}${D.chatFiles.html(D.tepKy([m]), 'ky' + i)}</div>`; }).join('') || '<p class="ky-nhac">Phiếu cần đủ: chữ ký khách, ngày nhận, số lượng thực nhận.</p>'}`;
+      D.chatFiles.bind(box, k => { const [a, b] = k.split(':'); return D.tepKy([ms[Number(a.slice(2))]])[Number(b)]; });
+      $$('input[type=file]', box).forEach(inp => { inp.onchange = () => { const ds = [...inp.files]; inp.value = ''; if (ds.length) ghi(ds); }; });
+    };
+    const ghi = ds => {
+      const url = ds.map(f => (f.type.startsWith('image/') ? URL.createObjectURL(f) : ''));
+      D.sheet({
+        title: 'Lưu phiếu giao', sub: `${esc(o.code)} · ${esc(o.partner_name)}`, submit: 'Lưu phiếu',
+        body: `<div class="ky-xem">${ds.map((f, i) => (url[i] ? `<img src="${url[i]}" alt="${esc(f.name)}">` : `<span>${esc(f.name)}</span>`)).join('')}</div>
+          <div class="form-grid"><label class="field"><span>Người nhận hàng</span><input name="nguoi" maxlength="80" placeholder="Tên người ký"></label><label class="field"><span>Ngày nhận</span><input type="date" name="ngay" value="${D.today()}" max="${D.today()}"></label></div>
+          <div class="field"><span>Tình trạng hàng</span><select name="tt"><option value="du">Đủ hàng</option><option value="thieu">Thiếu hoặc hư</option></select></div>
+          <label class="field"><span>Ghi chú</span><input name="gc" maxlength="300" placeholder="Thiếu gì, hư gì, hẹn bù khi nào"></label>`,
+        onOpen: f => D.oChon(f.tt),
+        onSubmit: async f => {
+          if (f.tt.value === 'thieu' && !f.gc.value.trim()) { D.toast('Ghi rõ thiếu hoặc hư gì', 'bad'); f.gc.focus(); return false; }
+          const x = { nguoi: f.nguoi.value.trim(), ngay: f.ngay.value, tinh_trang: f.tt.value, ghi_chu: f.gc.value.trim() };
+          const ok = await D.attempt(async () => {
+            const up = []; for (const file of ds) up.push(await D.Store.uploadChatFile(file));
+            await D.Store.postMessage({ model: 'order', res_id: o.id, kind: 'note', body: 'Phiếu giao đã ký' + (x.nguoi ? ` · ${x.nguoi} nhận` : '') + (x.tinh_trang === 'thieu' ? ` · thiếu hoặc hư: ${x.ghi_chu}` : ''), values: { files: up, phieu_ky: true, ...x } });
+          }, 'Đã lưu phiếu giao');
+          if (ok !== false) { url.forEach(u => u && URL.revokeObjectURL(u)); await D.refresh(true); D.route(); }
+          return ok;
+        }
+      });
+    };
+    await ve();
+  };
+})();

@@ -179,6 +179,8 @@
     function plan(p, ls) {
       const tag = tagOf(p), v = value(p), changes = [], why = [];
       let gift = null;
+      // GY_1226_1267: chương trình đã quy ra tiền giảm trên dòng thì không áp thêm lần nữa
+      if (p.kind !== 'giam_tien' && ls.some(L => L.tags.off?.t === tag)) return { changes, gift, why };
       if (p.kind === 'chiet_khau') {
         ls.forEach(L => {
           const mine = L.tags.ck?.t === tag;
@@ -326,6 +328,43 @@
       return `<div class="ctkm-row${applied ? ' on' : ''}"><div class="ctkm-m"><b>${esc(p.name)}</b><span class="ctkm-sub">${esc(sub)}</span>${st ? `<span class="ctkm-st ${cls}">${esc(st)}</span>` : ''}</div>${btn ? `<div class="ctkm-a">${btn}</div>` : ''}</div>`;
     }
 
+    // ----- GY_1226_1267: bảng Giảm tiền của một dòng, mỗi chương trình tự quy ra số tiền giảm -----
+    // Mua tặng: số lượng trên dòng đã gồm hàng tặng, tiền giảm bằng giá của số hàng tặng đó
+    function choDong(r) {
+      const L = read(r); if (!L.pid || !(L.qty > 0) || !(L.price > 0)) return [];
+      return progs().filter(p => value(p) > 0 && open(p) && inScope(p, L.pid)).map(p => {
+        const v = value(p), per = perUnit(p), min = Math.max(p.kind === 'tang_hang' ? 1 : 0, Number(p.min_qty) || 0), max = D.parseQty(noteField(p, 'SL tối đa'));
+        const it = { tag: tagOf(p), ten: p.name, phu: [p.code, benefit(p), cond(p)].filter(Boolean).join(' · '), ok: false, chu: '' };
+        const thieu = min - L.qty, tien = Number(p.min_amount || 0) - L.gross;
+        if (thieu > 0) { it.chu = `Mua thêm ${num(thieu)} ${L.unit} để được áp`; it.them = min; return it; }
+        if (tien > 0) { it.chu = `Mua thêm ${money(tien)} để được áp`; return it; }
+        if (max && L.qty > max) { it.chu = `Chỉ áp khi mua tối đa ${num(max)}`; return it; }
+        it.ok = true; it.sl = L.qty; it.mode = 'cai';
+        if (p.kind === 'giam_tien') { it.amt = v; if (!per) it.mode = 'dong'; it.chu = per ? `${num(L.qty)} × ${money(v)} = ${money(v * L.qty)}` : `Giảm ${money(v)} cho cả dòng`; }
+        else if (p.kind === 'chiet_khau') { it.amt = Math.round(L.list * v / 100); it.chu = `${D.pctTxt(v)}% của ${money(L.list)} = ${money(it.amt)} mỗi ${L.unit}`; }
+        else {
+          const g = p.gift_product_id && productOf(p.gift_product_id), cung = !g || g.id === L.pid;
+          let so;
+          if (cung) { const goi = min + v; it.sl = Math.max(L.qty, goi); so = per ? Math.floor(it.sl / goi) * v : v; }
+          else so = per ? Math.floor(L.qty / min) * v : v;
+          const gia = cung ? L.list : Number(g.price) || 0;
+          it.mode = 'dong'; it.amt = so * gia;
+          it.chu = `${cung ? (it.sl !== L.qty ? `Số lượng thành ${num(it.sl)}, trong đó tặng ${num(so)}` : `Trong ${num(it.sl)} ${L.unit} có ${num(so)} tặng`) : `Quà ${num(so)} ${g.name}`}: giảm ${num(so)} × ${money(gia)} = ${money(it.amt)}`;
+        }
+        return it;
+      }).sort((a, b) => b.ok - a.ok);
+    }
+    function apDong(r, it) {
+      const L = read(r), keep = { ...L.tags };
+      if (L.hand && !L.dealer) L.ck = Number(r.dataset.ckb) || 0;
+      if (keep.off) writeNote(r, keep.off.t, 'off');
+      const o = { amt: it.amt, mode: it.mode, unit: L.unit, tag: it.tag };
+      keep.off = { t: it.tag, v: it.amt, mode: it.mode };
+      write(L, { off: o }); writeNote(r, it.tag, 'off', offDesc(o));
+      r.dataset.km = JSON.stringify(keep);
+      api.changed();
+    }
+
     let shown = [];
     function refresh() {
       if (!box.isConnected) return;
@@ -346,6 +385,6 @@
     });
     D.Store.hasCol('order_items', 'note').then(c => { canNote = c; }).catch(() => {});
 
-    return { refresh, sync };
+    return { refresh, sync, choDong, apDong };
   }
 })();

@@ -311,8 +311,8 @@
     const view = f.view === 'doc' ? 'doc' : 'time';
     const ngan = d => fmtDate(d).slice(0, 5) + (String(from).slice(0, 4) === String(to).slice(0, 4) ? '' : '/' + String(d).slice(2, 4));
     const ctl = `<div class="lg-ctl">
-        <div class="lg-hang"><div class="seg lg-xem" role="group" aria-label="Cách xem">${VIEWS.map(([k, t]) => `<button type="button" data-lxem="${k}" aria-pressed="${view === k}">${k === 'time' ? 'Thời gian' : 'Từng đơn'}</button>`).join('')}</div><button type="button" class="btn sm lg-pheu" data-lpheu aria-label="Lọc kỳ"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h14l-5.5 6.5V16l-3 1.5v-7z" fill="currentColor"/></svg><span>${f.per === 'tu' ? `${ngan(from)} đến ${ngan(to)}` : (f.per || 'all') === 'all' ? 'Tất cả' : PER[f.per]?.[0] || 'Tất cả'}</span></button></div>
-        ${cus ? `<div class="lg-print"><button type="button" class="btn sm" data-lpm="toa">Xem toa</button><button type="button" class="btn sm" data-lpm="dc">Đối chiếu công nợ</button></div>` : '<button type="button" class="btn sm" data-lprint>Xem bản in, xuất PDF</button>'}
+        <div class="lg-hang"><div class="seg lg-xem" role="group" aria-label="Cách xem">${VIEWS.map(([k, t]) => `<button type="button" data-lxem="${k}" aria-pressed="${view === k}">${k === 'time' ? 'Thời gian' : 'Từng đơn'}</button>`).join('')}</div><button type="button" class="btn sm lg-pheu" data-lpheu aria-label="Lọc kỳ"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h14l-5.5 6.5V16l-3 1.5v-7z" fill="currentColor"/></svg><span>${f.per === 'tu' ? `${ngan(from)} - ${ngan(to)}` : (f.per || 'all') === 'all' ? 'Tất cả' : PER[f.per]?.[0] || 'Tất cả'}</span></button></div>
+        ${cus ? `<div class="lg-print"><button type="button" class="btn sm" data-lpm="toa">TOA HÀNG</button><button type="button" class="btn sm" data-lpm="dc">ĐỐI CHIẾU CN</button></div>` : '<button type="button" class="btn sm" data-lprint>Xem bản in, xuất PDF</button>'}
       </div>
       <div class="lg-kpi">
         <div><span class="k">Đầu kỳ</span><b>${from ? balTxt(open) : '<span class="muted">-</span>'}</b></div>

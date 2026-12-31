@@ -19,6 +19,17 @@
       });
     };
   };
+  // GY_1226_1257: ô chọn thành hàng nút, chạm một lần là xong; ô select vẫn còn phía sau để form đọc như cũ
+  D.oChon = (sel, kieu = '') => {
+    if (!sel || sel._ve) return;
+    const w = document.createElement('div'); w.className = 'oc ' + kieu; w.setAttribute('role', 'group');
+    w.setAttribute('aria-label', sel.getAttribute('aria-label') || sel.closest('.field')?.querySelector('span')?.textContent || '');
+    const ve = sel._ve = () => { w.innerHTML = [...sel.options].filter(o => !sel.disabled || o.selected).map(o => `<button type="button" data-v="${esc(o.value)}" aria-pressed="${o.selected}" ${sel.disabled ? 'disabled' : ''}>${esc(o.text)}</button>`).join(''); };
+    w.onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; e.preventDefault(); if (b.getAttribute('aria-pressed') === 'true') return; sel.value = b.dataset.v; ve(); sel.dispatchEvent(new Event('change', { bubbles: true })); };
+    sel.classList.add('oc-an'); sel.tabIndex = -1; sel.after(w); ve();
+  };
+  // Ô số giãn theo số chữ đang gõ
+  D.oGian = (inp, min = 9) => { const g = () => { inp.style.width = `calc(${Math.max(min, (inp.value || inp.placeholder || '').length + 1)}ch + 20px)`; }; inp.addEventListener('input', g); inp.addEventListener('blur', () => setTimeout(g)); g(); return g; };
   // GY_1226_1236, 1237: bảng xếp hạng: thứ tự, tên, tỷ trọng trên tổng, số tiền
   D.xepHang = (ds, toi = 6) => {
     const xep = ds.filter(x => x.v > 0).sort((a, b) => b.v - a.v), tong = xep.reduce((s, x) => s + x.v, 0);

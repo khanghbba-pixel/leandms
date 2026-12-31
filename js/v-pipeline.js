@@ -88,6 +88,8 @@
     // Đi tuần tự như nút trên form (xác nhận rồi mới xuất kho...)
     if (b > a + 1 && o.status !== 'moi') return D.toast(`Chuyển lần lượt từng bước: ${D.DOCS.order.next[o.status]?.[1] || ''}`, 'bad');
     if (o.status === 'moi' && b > 1) return D.toast('Chốt đơn trước, rồi mới xuất kho', 'bad');
+    if (to === 'don_ban' && D.vuongNo(o)) return D.toast('Khách vượt hạn nợ. Mở đơn, xử lý bước Công nợ, bảo lãnh trước.', 'bad');
+    if (to === 'xuat_kho' && !D.isMgr()) return D.toast('Kho xác nhận xuất ở phiếu kho', 'bad');
     if (to === 'don_ban' && o.approval_state === 'can_duyet' && !D.isMgr()) return D.toast('Đơn đang chờ Quản lý duyệt giá', 'bad');
     if (await D.attempt(() => D.Store.setDocStatus('order', o.id, st), `${o.code}: ${D.STAGES[to].label}`)) { await D.refresh(true); D.route(); }
   };
@@ -118,9 +120,9 @@
       title: copy.title ? `${copy.title} ${o.code}` : `Cần hỗ trợ: ${o.code}`,
       sub: copy.sub || 'Báo đang vướng ở đâu. App tạo việc cho người hỗ trợ, đơn gắn cờ đỏ trên bảng giai đoạn cho tới khi xử lý xong.',
       body: `<div class="form-grid" style="grid-template-columns:1fr">
-        <label class="field"><span>${copy.reason || 'Đang vướng'}</span><select name="reason">${Object.entries(D.HELP).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
+        <label class="field"><span>${copy.reason || 'Đang vướng'}</span><select name="reason">${Object.entries(D.HELP).map(([k, t]) => `<option value="${k}" ${k === copy.chon ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <label class="field"><span>${copy.to || 'Nhờ ai'}</span><select name="to">${mgrs.sort((a, b) => (b.role === 'quan_ly') - (a.role === 'quan_ly')).map(p => `<option value="${esc(p.id)}">${esc(p.full_name)}${p.role === 'quan_ly' ? ' (Quản lý)' : ''}</option>`).join('')}</select></label>
-        <label class="field"><span>Mô tả ngắn</span><textarea name="note" rows="3" placeholder="Khách xin giá 25% thay vì 20%, hẹn trả lời trước 5h chiều"></textarea></label></div>`,
+        <label class="field"><span>Mô tả ngắn</span><textarea name="note" rows="3" placeholder="${copy.mau || 'Khách xin giá 25% thay vì 20%, hẹn trả lời trước 5h chiều'}"></textarea></label></div>`,
       submit: copy.submit || 'Gửi yêu cầu',
       onSubmit: async form => {
         const ok = await D.attempt(() => D.Store.requestHelp(o.id, { reason: form.reason.value, to: form.to.value, note: form.note.value.trim() }), copy.submit ? 'Đã gửi đề xuất' : 'Đã gửi yêu cầu hỗ trợ');

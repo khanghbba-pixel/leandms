@@ -187,14 +187,15 @@
     D.sheet({
       title: 'Giao nhanh cả đội', sub: `${perLabel({ date_from: a, date_to: b, period_type: pt })}. Ô để trống thì không giao.`, submit: 'Lưu chỉ tiêu',
       body: `<div class="gn-ky">${[['pt', 'Giao theo', [['thang', 'Tháng'], ['quy', 'Quý'], ['nam', 'Cả năm']]], ['y', 'Năm', Array.from({ length: 6 }, (_, i) => [yNay + i, yNay + i])],
-          ...(pt === 'thang' ? [['m', 'Tháng', Array.from({ length: 12 }, (_, i) => [i + 1, 'Tháng ' + (i + 1)])]] : pt === 'quy' ? [['q', 'Quý', [1, 2, 3, 4].map(x => [x, 'Quý ' + x])]] : [])]
+          ...(pt === 'thang' ? [['m', 'Tháng', Array.from({ length: 12 }, (_, i) => [i + 1, 'T' + (i + 1)])]] : pt === 'quy' ? [['q', 'Quý', [1, 2, 3, 4].map(x => [x, 'Quý ' + x])]] : [])]
           .map(([k, ten, o]) => `<label class="field"><span>${ten}</span><select data-ky="${k}">${o.map(([x, l]) => `<option value="${x}" ${String(x) === String(c[k]) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}</div>
         <div class="gn-ds">${ds.map((x, i) => `<div class="gn-hang"><span><b>${esc(x.ten)}</b><small>${chuaToi ? (x.cu ? 'Kỳ trước giao ' + D.short(x.cu) : 'Kỳ trước chưa giao') : 'Kỳ trước đạt ' + D.short(x.cu)}</small></span>
           <input name="g${i}" class="money" inputmode="numeric" value="${x.g ? D.fmtMoneyInput(x.g.revenue_target) : ''}" placeholder="Chỉ tiêu" aria-label="Chỉ tiêu ${esc(x.ten)}">
           <button type="button" class="btn sm" data-tang="${i}" ${x.cu > 0 ? '' : 'disabled'}>+10%</button></div>`).join('')}</div>
         <p class="gn-tong" aria-live="polite"></p>`,
       onOpen: f => {
-        const tong = () => { $('.gn-tong', f).textContent = `Tổng giao cho nhân viên: ${money(ds.reduce((s2, x, i) => s2 + (x.scope === 'nhan_vien' ? D.parseMoney(f['g' + i].value) : 0), 0))}`; };
+        $$('[data-ky]', f).forEach(k => D.oChon(k, k.dataset.ky === 'm' ? 'sau' : k.dataset.ky === 'y' ? 'ba' : '')); const gian = ds.map((x, i) => D.oGian(f['g' + i]));
+        const tong = () => { gian.forEach(z => z()); $('.gn-tong', f).textContent = `Tổng giao cho nhân viên: ${money(ds.reduce((s2, x, i) => s2 + (x.scope === 'nhan_vien' ? D.parseMoney(f['g' + i].value) : 0), 0))}`; };
         $$('[data-ky]', f).forEach(k => { k.onchange = async () => {
           const moi = { ...c, [k.dataset.ky]: k.dataset.ky === 'pt' ? k.value : Number(k.value) };
           const dangGo = ds.some((x, i) => D.parseMoney(f['g' + i].value) !== Number(x.g?.revenue_target || 0));
@@ -236,9 +237,9 @@
     // Đổi một loạt kỳ nhỏ cùng lúc cũng gom lại
     const goc = new Set((Array.isArray(g) ? g : [g]).map(x => x.id)), dong = [];
     gom.forEach(x => { const c = dong[dong.length - 1], nho = !x.tao && !goc.has(x.g.id); if (nho && c?.nho && c.phut === x.phut && c.ai === x.ai) c.ds.push(x); else dong.push({ ...x, nho, ds: [x] }); });
-    const chu = x => `${perLabel(x.g)}. ${x.doi.join('; ')}`;
+    const chu = x => `${Array.isArray(g) && x.g.dim !== 'tong' ? dimText0(x.g) + ', ' : ''}${perLabel(x.g)}. ${x.doi.join('; ')}`;
     D.sheet({ title: 'Lịch sử điều chỉnh', sub: Array.isArray(g) ? '' : esc(`${perLabel(g)} · ${whoText(g)}`),
-      body: dong.length ? dong.map(x => `<div class="db-ls"><b>${D.fmtDT(x.at)}${x.ai ? ' · ' + esc(x.ai) : ''}</b><span>${esc(x.tao ? (x.n > 1 ? `Giao ${num(x.n)} chỉ tiêu` : `Giao chỉ tiêu ${perLabel(x.g)}`) : x.ds.length > 2 ? `Chia lại ${num(x.ds.length)} kỳ nhỏ bên dưới` : x.ds.map(chu).join('. '))}</span></div>`).join('') : '<p class="small muted">Chưa có lần điều chỉnh nào.</p>' });
+      body: dong.length ? dong.map(x => `<div class="db-ls"><b>${D.fmtDT(x.at)}${x.ai ? ' · ' + esc(x.ai) : ''}</b><span>${esc(x.tao ? (x.n > 1 ? `Giao ${num(x.n)} chỉ tiêu` : `Giao chỉ tiêu ${Array.isArray(g) && x.g.dim !== 'tong' ? dimText0(x.g) + ', ' : ''}${perLabel(x.g)}`) : x.ds.length > 2 ? `Chia lại ${num(x.ds.length)} kỳ nhỏ bên dưới` : x.ds.map(chu).join('. '))}</span></div>`).join('') : '<p class="small muted">Chưa có lần điều chỉnh nào.</p>' });
   }
 
   // Bảng trượt: tạo / sửa 1 chỉ tiêu
@@ -255,9 +256,9 @@
     const body = `<div class="sp-form">
       <div class="g2f">
         <label class="field"><span>Kỳ</span>${sel('period_type', [['nam', 'Năm'], ['quy', 'Quý'], ['thang', 'Tháng'], ...(r.period_type === 'tuan' ? [['tuan', 'Tuần']] : [])], r.period_type, lock)}</label>
-        <label class="field"><span>Năm</span><input name="year" inputmode="numeric" value="${esc(y0)}" ${lock ? 'disabled' : ''}></label>
+        <label class="field"><span>Năm</span>${sel('year', [...new Set([Number(y0), ...Array.from({ length: 6 }, (_, i) => Number(D.today().slice(0, 4)) + i)])].sort((x, z) => x - z).map(x => [x, x]), y0, lock)}</label>
         <label class="field" data-show="q"><span>Quý</span>${sel('q', [1, 2, 3, 4].map(q => [q, 'Quý ' + q]), Math.floor((m0 - 1) / 3) + 1, lock)}</label>
-        <label class="field" data-show="m"><span>Tháng</span>${sel('m', Array.from({ length: 12 }, (_, i) => [i + 1, 'Tháng ' + (i + 1)]), m0, lock)}</label>
+        <label class="field" data-show="m"><span>Tháng</span>${sel('m', Array.from({ length: 12 }, (_, i) => [i + 1, 'T' + (i + 1)]), m0, lock)}</label>
       </div>
       ${lock ? `<p class="small muted">${esc(perLabel(r))}${child ? ', là kỳ con nên không đổi kỳ, đối tượng, chiều' : ''}. Muốn đổi kỳ thì xoá rồi giao lại.</p>` : ''}
       <div class="g2f">
@@ -266,28 +267,39 @@
         ${m2o('team_id', 'Đội', 'sales_teams', r.team_id)}${m2o('profile_id', 'Nhân viên', 'profiles', r.profile_id)}
       </div>
       <div class="g2f">
-        <label class="field"><span>Chỉ tiêu cho</span>${sel('dim', Object.entries(DIM), r.dim, child)}</label>
-        <label class="field" data-show="seg" ${D.cap19 === false ? 'hidden' : ''}><span>Nhóm khách</span>${sel('cust_seg', [['', 'Mọi khách'], ['dai_ly', 'Đại lý (DLA, DLB, DLC...)'], ['du_an', 'Dự án (DA1, DA2, DA3...)']], r.cust_seg || '', child)}</label>
+        <label class="field"><span>Chỉ tiêu cho</span>${sel('dim', Object.entries({ tong: 'Tổng', brand: 'Brand', categ: 'Danh mục', product: 'Sản phẩm', tinh: 'Tỉnh', khach: 'Khách' }), r.dim, child)}</label>
+        <label class="field" data-show="seg" ${D.cap19 === false ? 'hidden' : ''}><span>Nhóm khách</span>${sel('cust_seg', [['', 'Mọi khách'], ['dai_ly', 'Đại lý'], ['du_an', 'Dự án']], r.cust_seg || '', child)}</label>
         ${m2o('brand_id', 'Brand', 'brands', r.brand_id)}${m2o('categ_id', 'Danh mục sản phẩm', 'product_categories', r.categ_id)}${m2o('product_id', 'Sản phẩm', 'products', r.product_id)}${m2o('province', 'Tỉnh / thành', 'provinces', r.province)}${m2o('customer_id', 'Khách hàng', 'customers', r.customer_id)}
+        <p class="small muted sp-kh" data-show="customer_id"></p>
       </div>
-      <div class="g2f">
-        <label class="field"><span>Doanh số (đ)</span><input name="revenue_target" class="money" inputmode="numeric" value="${D.fmtMoneyInput(r.revenue_target || 0)}"></label>
-        <label class="field"><span>Số lượng bán</span><input name="qty_target" inputmode="decimal" value="${r.qty_target ?? ''}" placeholder="Không bắt buộc"></label>
-        <label class="field"><span>Số đơn</span><input name="orders_target" inputmode="numeric" value="${r.orders_target ?? ''}" placeholder="Không bắt buộc"></label>
-        <label class="field"><span>Khách mới</span><input name="new_customers" inputmode="numeric" value="${r.new_customers ?? ''}" placeholder="Không bắt buộc"></label>
+      <div class="g2f sp-so">
+        <label class="field sp-ds"><span>Doanh số (đ)</span><input name="revenue_target" class="money" inputmode="numeric" value="${r.revenue_target ? D.fmtMoneyInput(r.revenue_target) : ''}" placeholder="0"></label>
+        <label class="field"><span>Số lượng bán</span><input name="qty_target" inputmode="decimal" value="${r.qty_target ?? ''}" placeholder="0"></label>
+        <label class="field"><span>Số đơn</span><input name="orders_target" inputmode="numeric" value="${r.orders_target ?? ''}" placeholder="0"></label>
+        <label class="field"><span>Khách mới</span><input name="new_customers" inputmode="numeric" value="${r.new_customers ?? ''}" placeholder="0"></label>
       </div>
       ${kcon.length ? `<label class="check"><input type="checkbox" name="doi_con"> Đổi luôn ${num(kcon.length)} kỳ nhỏ bên dưới cho cộng đủ chỉ tiêu này</label>` : ''}
       <label class="field"><span>Ghi chú</span><input name="note" value="${esc(r.note || '')}" placeholder="${isNew ? '' : 'Lý do điều chỉnh'}"></label></div>`;
     D.sheet({
       title: isNew ? 'Giao chỉ tiêu' : 'Điều chỉnh chỉ tiêu', wide: true,
-      sub: isNew ? 'Giao chỉ tiêu năm trước, sau đó bấm "Chia xuống" để sinh quý, tháng, tuần.' : esc(`${whoText(r)} · ${dimText(r)}`),
+      sub: isNew ? 'Giao cả năm rồi bấm Chia xuống để có quý, tháng.' : esc(`${whoText(r)} · ${dimText(r)}`),
       body,
       danger: isNew ? null : { label: 'Xoá', run: async () => { const n = (S.sales_goals || []).filter(x => x.parent_id === g.id).length; if (!(await D.confirm('Xoá chỉ tiêu?', `Xoá ${perLabel(g)}${n ? ' và các kỳ con bên dưới' : ''}. Không lấy lại được.`, 'Xoá'))) return false; const ok = await D.attempt(() => D.Store.deleteRow('sales_goals', g.id), 'Đã xoá'); if (ok) { await D.refresh(true); D.route(); } return ok; } },
       onOpen: f => {
-        $$('[data-m2o-for]', f).forEach(t => { const h = f[t.dataset.m2oFor]; D.m2oField(t, h, { rel: h.dataset.rel, noCreate: true }); });
+        // GY_1226_1280: khách chọn được phải đúng công ty đã khai báo trong hồ sơ khách
+        const theoCty = D.coDonVi?.(), khCty = { ...D.REL.customers, items: () => S.customers.filter(c => c.active !== false && (!theoCty || c.don_vi === f.don_vi.value || c.id === g?.customer_id)) };
+        $$('[data-m2o-for]', f).forEach(t => { const h = f[t.dataset.m2oFor]; D.m2oField(t, h, { rel: h.dataset.rel === 'customers' ? khCty : h.dataset.rel, noCreate: true }); });
+        ['period_type', 'year', 'q', 'm', 'scope', 'don_vi', 'dim', 'cust_seg'].forEach(k => D.oChon(f[k], k === 'm' ? 'sau' : ['year', 'dim'].includes(k) ? 'ba' : ''));
+        const nhacKh = () => {
+          const kh = S.customers.filter(c => c.active !== false), dung = kh.filter(c => c.don_vi === f.don_vi.value).length, chua = kh.filter(c => !c.don_vi).length;
+          $('.sp-kh', f).innerHTML = theoCty ? `${num(dung)} khách thuộc ${f.don_vi.value}.${chua ? ` ${num(chua)} khách chưa khai báo công ty nên chưa có trong danh sách. <a href="#/ho-so-thieu">Khai báo</a>` : ''}` : '';
+          $('.sp-kh a', f)?.addEventListener('click', () => { D.filter('dx-hoso', { loai: 'khach', thieu: '' }).thieu = 'công ty'; $('#modal').innerHTML = ''; });
+        };
+        f.don_vi.addEventListener('change', () => { const c = S.customers.find(x => x.id === Number(f.customer_id.value)); if (theoCty && c && c.don_vi !== f.don_vi.value) { f.customer_id.value = ''; const t = $('[data-m2o-for="customer_id"]', f); t._m2o?.set?.(null); t.value = ''; } nhacKh(); });
+        nhacKh();
         const sync = () => {
           const pt = f.period_type.value, sc = f.scope.value, dim = f.dim.value;
-          const show = { q: pt === 'quy', m: pt === 'thang', dv: sc === 'cong_ty', team_id: sc === 'nhom', profile_id: sc === 'nhan_vien', brand_id: dim === 'brand', categ_id: dim === 'categ', product_id: dim === 'product', province: dim === 'tinh', customer_id: dim === 'khach', seg: dim !== 'khach' };
+          const show = { q: pt === 'quy', m: pt === 'thang', dv: sc === 'cong_ty' || (dim === 'khach' && !!theoCty && !child), team_id: sc === 'nhom', profile_id: sc === 'nhan_vien', brand_id: dim === 'brand', categ_id: dim === 'categ', product_id: dim === 'product', province: dim === 'tinh', customer_id: dim === 'khach', seg: dim !== 'khach' };
           if (D.cap19 === false) show.seg = false;   // bản 1.1.16: chưa chạy SQL 19 thì không chia nhóm khách
           $$('[data-show]', f).forEach(el => { el.hidden = !show[el.dataset.show]; });
           if (child || lock) { ['team_id', 'profile_id', 'brand_id', 'categ_id', 'product_id', 'province', 'customer_id'].forEach(k => { const t = $(`[data-m2o-for="${k}"]`, f); if (t) t.disabled = !!child; }); }
@@ -312,6 +324,10 @@
           // Chỉ gửi nhóm khách khi có chọn (hoặc đang sửa chỉ tiêu đã có nhóm), để máy chủ chưa chạy SQL 19 vẫn giao chỉ tiêu thường được
           const seg = dim === 'khach' ? '' : f.cust_seg.value;
           if (seg || g?.cust_seg) row.cust_seg = seg;
+          if (dim === 'khach' && row.customer_id && D.coDonVi?.() && row.customer_id !== g?.customer_id) {
+            const c = S.customers.find(x => x.id === row.customer_id);
+            if (c && c.don_vi !== f.don_vi.value) { D.toast(`${c.name} ${c.don_vi ? 'thuộc ' + c.don_vi : 'chưa khai báo công ty'}, không giao cho ${f.don_vi.value} được`, 'bad'); return false; }
+          }
           if (sc === 'nhom' && !row.team_id) { D.toast('Chọn đội', 'bad'); return false; }
           if (sc === 'nhan_vien' && !row.profile_id) { D.toast('Chọn nhân viên', 'bad'); return false; }
           if (dim !== 'tong' && !row[{ brand: 'brand_id', categ: 'categ_id', product: 'product_id', tinh: 'province', khach: 'customer_id' }[dim]]) { D.toast('Chọn ' + DIM[dim].replace('Theo ', ''), 'bad'); return false; }
@@ -345,15 +361,20 @@
     D.sheet({
       title: 'Chia xuống kỳ nhỏ', sub: esc(`${perLabel(g)} · ${whoText(g)} · ${dimText(g)} · ${money(g.revenue_target)}`),
       submit: 'Chia',
-      body: `<label class="field"><span>Chia thành</span><select name="lv">${lower.map(l => `<option value="${l}" ${l === (g.period_type === 'nam' ? 'thang' : lower[0]) ? 'selected' : ''}>${PER[l]}</option>`).join('')}</select></label>
+      body: `<div class="seg chia-kieu" role="group" aria-label="Chia hay không"><button type="button" data-kieu="chia" aria-pressed="true">Chia số</button><button type="button" data-kieu="khong" aria-pressed="false">Không chia</button></div>
+        <div class="chia-khong" data-khong hidden><b>${money(g.revenue_target)}</b><p>Giữ một chỉ tiêu cho cả ${esc(perLabel(g).toLowerCase())}, không tách xuống kỳ nhỏ.${exist.length ? ` ${num(exist.length)} kỳ nhỏ đã chia sẽ bị xoá khi bấm Lưu.` : ''}</p></div><div data-chia>
+        <label class="field"><span>Chia thành</span><select name="lv">${lower.map(l => `<option value="${l}" ${l === (g.period_type === 'nam' ? 'thang' : lower[0]) ? 'selected' : ''}>${PER[l]}</option>`).join('')}</select></label>
         <fieldset class="field sp-how"><legend>Cách chia</legend>
           <label class="check"><input type="radio" name="how" value="deu" checked> Chia đều theo ngày làm việc (không tính thứ 7, chủ nhật)</label>
           <label class="check"><input type="radio" name="how" value="ly"> <span>Theo cùng kỳ năm trước, tăng <input name="tang" class="sp-tang" inputmode="decimal" value="30" aria-label="Phần trăm tăng so với cùng kỳ năm trước"> %</span></label>
           <label class="check"><input type="radio" name="how" value="tay"> Tự nhập % hoặc số tiền cho từng kỳ</label></fieldset>
         <div class="sp-tay" data-tay hidden></div>
         <div class="sp-prev small" data-prev></div>
-        ${exist.length ? `<p class="banner warn small">${D.icon('alert')}<span>Đã có ${num(exist.length)} kỳ con. Chia lại sẽ xoá các kỳ con cũ (kể cả kỳ nhỏ hơn bên dưới) rồi tạo mới.</span></p>` : ''}`,
+        ${exist.length ? `<p class="banner warn small">${D.icon('alert')}<span>Đã có ${num(exist.length)} kỳ con. Chia lại sẽ xoá các kỳ con cũ (kể cả kỳ nhỏ hơn bên dưới) rồi tạo mới.</span></p>` : ''}</div>`,
       onOpen: f => {
+        D.oChon(f.lv);
+        // GY_1226_1256, 1258: một nút gạt hai chế độ Chia số / Không chia
+        $$('[data-kieu]', f).forEach(b => { b.onclick = () => { f._khong = b.dataset.kieu === 'khong'; $$('[data-kieu]', f).forEach(x => x.setAttribute('aria-pressed', String(x === b))); $('[data-khong]', f).hidden = !f._khong; $('[data-chia]', f).hidden = f._khong; const luu = $('button[type=submit]', f); if (luu) luu.textContent = f._khong ? 'Lưu' : 'Chia'; }; });
         // Tỷ trọng tự nhập: điền sẵn theo năm trước (chưa có thì theo số ngày), làm tròn 0,1%, kỳ cuối nhận phần dư cho đủ 100%
         const box = $('[data-tay]', f), T = Number(g.revenue_target) || 0, hangT = () => $$('tr[data-w]', box), tayW = () => hangT().map(r => Number(r.dataset.w) || 0);
         const gan = (r, w, tru) => { r.dataset.w = w; if (tru !== 'p') $('[data-p]', r).value = w ? D.pctTxt(Math.round(w * 100) / 100) : ''; if (tru !== 't') $('[data-t]', r).value = w && T ? D.fmtMoneyInput(Math.round(T * w / 100)) : ''; };
@@ -361,8 +382,8 @@
           const { ps, w } = weights(g, f.lv.value, 'ly'), W = sum(w, x => x) || 1;
           const p = w.map(x => Math.round(x / W * 1000) / 10); p[p.length - 1] = Math.round((100 - sum(p.slice(0, -1), x => x)) * 10) / 10;
           const nhan = (a, b) => (f.lv.value === 'thang' ? 'Tháng ' + Number(a.slice(5, 7)) : f.lv.value === 'quy' ? 'Quý ' + (Math.floor((Number(a.slice(5, 7)) - 1) / 3) + 1) : `${a.slice(8, 10)}/${a.slice(5, 7)} - ${b.slice(8, 10)}/${b.slice(5, 7)}`);
-          box.innerHTML = `<div class="tay-nut"><button type="button" class="btn sm" data-tn="deu">Chia đều</button><button type="button" class="btn sm" data-tn="con">Điền phần còn lại</button><button type="button" class="btn sm" data-tn="xoa">Xoá hết</button></div>
-            <div class="tay-khung"><table class="tay-b"><thead><tr><th>Kỳ</th><th>%</th><th>Số tiền (đ)</th></tr></thead><tbody>${ps.map(([a, b]) => `<tr data-w="0"><th>${nhan(a, b)}</th><td><input data-p class="money qty" inputmode="decimal" placeholder="0" aria-label="Phần trăm ${nhan(a, b)}"></td><td><input data-t class="money qty" inputmode="numeric" placeholder="0" ${T ? '' : 'disabled'} aria-label="Số tiền ${nhan(a, b)}"></td></tr>`).join('')}</tbody><tfoot><tr><th>Tổng</th><td data-tot></td><td data-tott class="num"></td></tr></tfoot></table></div>`;
+          box.innerHTML = `<div class="tay-nut"><button type="button" class="btn sm" data-tn="deu">Chia đều</button><button type="button" class="btn sm" data-tn="con">Điền phần còn lại</button></div>
+            <div class="tay-khung"><table class="tay-b"><thead><tr><th>Kỳ</th><th>%</th><th><span>Số tiền (đ)</span><button type="button" class="tay-lai" data-tn="xoa" aria-label="Xoá hết số đã nhập để điền lại"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.500 8.500a6 6 0 1 1-.3 3.500M4 4.500v4h4"/></svg>Xoá số</button></th></tr></thead><tbody>${ps.map(([a, b]) => `<tr data-w="0"><th>${nhan(a, b)}</th><td><input data-p class="money qty" inputmode="decimal" placeholder="0" aria-label="Phần trăm ${nhan(a, b)}"></td><td><input data-t class="money qty" inputmode="numeric" placeholder="0" ${T ? '' : 'disabled'} aria-label="Số tiền ${nhan(a, b)}"></td></tr>`).join('')}</tbody><tfoot><tr><th>Tổng</th><td data-tot></td><td data-tott class="num"></td></tr></tfoot></table></div>`;
           hangT().forEach((r, i) => gan(r, p[i]));
           $$('[data-tn]', box).forEach(n => { n.onclick = () => { const rs = hangT(); if (n.dataset.tn === 'xoa') rs.forEach(r => gan(r, 0)); else { const trongO = n.dataset.tn === 'deu' ? rs : rs.filter(r => !Number(r.dataset.w)), con = n.dataset.tn === 'deu' ? 100 : 100 - sum(tayW(), x => x); if (!trongO.length || con <= 0) { D.toast(con <= 0 ? 'Đã đủ hoặc vượt 100%' : 'Không còn ô trống để điền', 'bad'); return; } trongO.forEach(r => gan(r, con / trongO.length)); } prev(); }; });
           box.oninput = e => { const r = e.target.closest('tr[data-w]'); if (!r) return; if ('p' in e.target.dataset) gan(r, D.parseQty(e.target.value) || 0, 'p'); else gan(r, T ? D.parseMoney(e.target.value) / T * 100 : 0, 't'); };
@@ -380,6 +401,13 @@
         f._tay = () => (f.how.value === 'tay' ? { w: tayW(), t: tot() } : null);
       },
       onSubmit: async f => {
+        if (f._khong) {
+          if (!exist.length) return true;
+          if (!(await D.confirm('Bỏ chia kỳ nhỏ?', `Xoá ${num(exist.length)} kỳ nhỏ của ${perLabel(g)}, giữ lại chỉ tiêu tổng.`, 'Bỏ chia'))) return false;
+          const xong = await D.attempt(async () => { for (const x of exist) await D.Store.deleteRow('sales_goals', x.id); }, 'Đã giữ một chỉ tiêu, không chia');
+          if (xong) { await D.refresh(true); D.route(); }
+          return xong;
+        }
         const lv = f.lv.value, tay = f._tay?.();
         if (tay && Math.abs(tay.t - 100) >= 0.01) { D.toast(`Tổng tỷ trọng phải bằng 100% (đang ${D.pctTxt(tay.t)}%)`, 'bad'); return false; }
         if (tay && tay.w.some(x => x < 0)) { D.toast('Tỷ trọng không được âm', 'bad'); return false; }
@@ -558,7 +586,9 @@
     const prog = (g, act) => { const p = pctOf(act, Number(g.revenue_target)); return `<div class="khd-p ${tone(p, g)}">${bar(p, tone(p, g))}<b>${pctTxt(p)}</b></div>`; };
     const who = g => (g.scope === 'cong_ty' ? '' : ` · ${esc(whoText(g))}`);
     const addBtn = (pre, label) => (mgr ? `<button type="button" class="btn sm" data-add='${esc(JSON.stringify(pre))}'>${label}</button>` : '');
-    const card = (title, hint, inner, add) => `<section class="card khd-card"><div class="khd-h"><div><h2>${title}</h2><p class="small muted">${hint}</p></div>${add || ''}</div>${inner}</section>`;
+    // GY_1226_1281: mỗi danh sách mục tiêu có Điều chỉnh và Lịch sử riêng
+    const dsMuc = [];
+    const card = (title, hint, inner, add, ds = []) => `<section class="card khd-card"><div class="khd-h"><div><h2>${title}</h2><p class="small muted">${hint}</p></div>${add || ''}</div>${inner}${mgr && ds.length ? `<div class="khd-nut khd-duoi"><button type="button" class="btn sm" data-dcm="${dsMuc.push(ds) - 1}">Điều chỉnh</button><button type="button" class="btn sm" data-lsm="${dsMuc.length - 1}">Lịch sử</button></div>` : ''}</section>`;
     const empty = txt => `<div class="khd-empty small muted">${txt}</div>`;
 
     // 1. Kế hoạch doanh số: GY_1226_1034, 1041: một thẻ nói đạt bao nhiêu, nhanh hay chậm, mỗi tháng còn phải bán bao nhiêu
@@ -593,7 +623,7 @@
           <div class="khd-v"><span class="num">${D.short(act)} / ${D.short(g.revenue_target)}</span>${prog(g, act)}</div>
           <div class="khd-a">${D.checkInAt ? `<button type="button" class="btn sm" data-ci="${c.id}">${D.openVisit?.()?.customer_id === c.id ? 'Check-out' : 'Check-in'}</button>` : ''}<a class="btn sm tint" href="#/ban-hang/moi?doi_tac=${c.id}">Tạo đơn</a></div></div>`).join('')}</div>`
         : empty(`Chưa có khách mục tiêu ${segName} cho ${perTxt}.`),
-      addBtn({ period_type: st.per, dim: 'khach' }, '+ Khách'));
+      addBtn({ period_type: st.per, dim: 'khach', don_vi: dv || 'TK' }, '+ Khách'), kg.map(x => x.g));
 
     // 3. Sản phẩm mục tiêu (sản phẩm, brand, danh mục)
     const pg = gs.filter(g => ['product', 'brand', 'categ'].includes(g.dim));
@@ -602,7 +632,7 @@
           <div class="khd-v"><span class="num">${D.short(x.rev)} / ${D.short(g.revenue_target)}</span>${prog(g, x.rev)}</div>
           <div class="khd-a">${g.dim === 'product' ? `<a class="btn sm" href="#/san-pham/${g.product_id}">Xem hàng</a>` : ''}</div></div>`; }).join('')}</div>`
         : empty(`Chưa có sản phẩm mục tiêu ${segName} cho ${perTxt}.`),
-      addBtn({ period_type: st.per, dim: 'product', ...(seg ? { cust_seg: seg } : {}), don_vi: dv || 'TK' }, '+ Sản phẩm'));
+      addBtn({ period_type: st.per, dim: 'product', ...(seg ? { cust_seg: seg } : {}), don_vi: dv || 'TK' }, '+ Sản phẩm'), pg);
 
     // 4. Tỉnh / thành mục tiêu
     const tgv = gs.filter(g => g.dim === 'tinh');
@@ -611,7 +641,7 @@
           return `<div class="khd-row"><div class="khd-n"><b>${esc(g.province)}</b><span class="small muted">${num(buy)}/${num(cs.length)} khách đã mua${who(g)}</span></div>
           <div class="khd-v"><span class="num">${D.short(x.rev)} / ${D.short(g.revenue_target)}</span>${prog(g, x.rev)}</div><div class="khd-a"></div></div>`; }).join('')}</div>`
         : empty(`Chưa có tỉnh / thành mục tiêu ${segName} cho ${perTxt}.`),
-      addBtn({ period_type: st.per, dim: 'tinh', ...(seg ? { cust_seg: seg } : {}), don_vi: dv || 'TK' }, '+ Tỉnh'));
+      addBtn({ period_type: st.per, dim: 'tinh', ...(seg ? { cust_seg: seg } : {}), don_vi: dv || 'TK' }, '+ Tỉnh'), tgv);
 
     const muc = st.muc || 'khach';
     const MUC = [['khach', 'Khách', kg.length, sec2], ['sp', 'Sản phẩm', pg.length, sec3], ['tinh', 'Tỉnh', tgv.length, sec4]];
@@ -628,11 +658,14 @@
     const gop = $$('.khd-gop>*', v); gop.forEach(x => x.addEventListener('pointerdown', () => gop.forEach(z => z.classList.toggle('on', z === x))));
     $('[data-khhd]', v).onclick = () => { D.campaignPick(); const m = $('#modal'), ob = new MutationObserver(() => { if (!m.innerHTML) { ob.disconnect(); gop.forEach(z => z.classList.remove('on')); } }); ob.observe(m, { childList: true }); };
     $('[data-lsk]', v)?.addEventListener('click', () => lichSu(tg));
-    $('[data-dc]', v)?.addEventListener('click', () => {
-      if (tg.length === 1) return goalSheet(tg[0]);
-      const sh = D.sheet({ title: 'Điều chỉnh chỉ tiêu nào', body: `<div class="qs-list">${tg.map(g => `<button type="button" class="qs-item" data-g="${g.id}"><span>${esc(whoText(g))}<small>${esc(dimText(g))} · ${money(g.revenue_target)}</small></span>${D.tic('chev', 'chev')}</button>`).join('')}</div>` });
-      $$('[data-g]', sh.form).forEach(x => { x.onclick = () => { sh.close(); goalSheet(tg.find(g => g.id === Number(x.dataset.g))); }; });
-    });
+    const chonDc = ds => {
+      if (ds.length === 1) return goalSheet(ds[0]);
+      const sh = D.sheet({ title: 'Điều chỉnh chỉ tiêu nào', body: `<div class="qs-list">${ds.map(g => `<button type="button" class="qs-item" data-g="${g.id}"><span>${esc(g.dim === 'tong' ? whoText(g) : dimText0(g))}<small>${esc(g.dim === 'tong' ? dimText(g) : whoText(g))} · ${money(g.revenue_target)}</small></span>${D.tic('chev', 'chev')}</button>`).join('')}</div>` });
+      $$('[data-g]', sh.form).forEach(x => { x.onclick = () => { sh.close(); goalSheet(ds.find(g => g.id === Number(x.dataset.g))); }; });
+    };
+    $('[data-dc]', v)?.addEventListener('click', () => chonDc(tg));
+    $$('[data-dcm]', v).forEach(x => { x.onclick = () => chonDc(dsMuc[x.dataset.dcm]); });
+    $$('[data-lsm]', v).forEach(x => { x.onclick = () => lichSu(dsMuc[x.dataset.lsm]); });
     $('[data-loc]', v).onclick = () => {
       const chon = { dv, seg, per: st.per, y, th: m, quy: q };
       const hang = (t2, k, ds) => `<div class="lk-nhom" data-hang="${k}"><span>${t2}</span><div>${ds.map(([x, ten]) => `<button type="button" data-k="${k}" data-x="${x}" aria-pressed="${String(chon[k]) === String(x)}">${ten}</button>`).join('')}</div></div>`;

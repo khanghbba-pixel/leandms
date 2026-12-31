@@ -168,7 +168,9 @@
     const cfg = linked ? D.DOCS[p.src_type] : null;
     const src = linked ? S[cfg.listKey].find(d => d.id === p.src_id) : null;
     const pending = p.status === 'nhap' || p.status === 'san_sang';
-    const canValidate = !isNew && pending && (linked ? src && D.canEditDoc(cfg, src) : mgr);
+    // GY_1226_1287: đơn còn đề xuất chưa xử lý thì kho chưa xuất
+    const doiXuLy = !isNew && pending && p.src_type === 'order' && !!src?.help_reason;
+    const canValidate = !isNew && pending && !doiXuLy && (linked ? src && D.canEditDoc(cfg, src) : mgr);
     const editable = isNew || (!linked && p.status === 'nhap' && (mgr || p.created_by === S.me.id));
     const dis = editable ? '' : 'disabled';
     const reasons = Object.entries(D.REASON).filter(([, r]) => r.t === p.type && (r.manual || r === D.REASON[p.reason]));
@@ -201,8 +203,9 @@
           ${!linked && p.status !== 'hoan_tat' && mgr ? '<button class="btn" id="del">Xoá</button>' : ''}
         </div>
         <div class="statusbar">${p.status === 'huy' ? '<span class="cur cancel">Đã huỷ</span>' : steps.map((s2, k) => `<span class="${steps.indexOf(p.status) > k ? 'done' : s2 === p.status ? 'cur' : ''}">${D.PICK[s2].label}</span>`).join('')}</div></div>` : ''}
-      ${short.length ? `<div class="banner warn">${D.icon('alert')}<span>Không đủ hàng: ${esc(short.map(i => `${i.product_name} (tồn${p.location_id ? ' ' + D.locName(p.location_id) : ''} ${num(tonPhieu(i.product_id))}, cần ${num(i.qty)})`).join('; '))}. Xác nhận vẫn được nhưng tồn sẽ âm.</span></div>` : ''}
-      ${!isNew && linked && pending && !canValidate ? `<div class="banner">${D.icon('lock')}<span>Phiếu sinh từ ${esc(p.src_code)}: chỉ người tạo đơn hoặc Quản lý xác nhận được.</span></div>` : ''}
+      ${short.length ? `<details class="order-warning warn px-thieu"><summary>${D.icon('alert')}<span>Thiếu ${num(short.length)} mặt hàng</span>${D.icon('down', 'chev')}</summary><div class="order-warning-text"><p>${esc(short.map(i => `${i.product_name} (tồn${p.location_id ? ' ' + D.locName(p.location_id) : ''} ${num(tonPhieu(i.product_id))}, cần ${num(i.qty)})`).join('; '))}. Xác nhận vẫn được nhưng tồn sẽ âm.</p>${src && D.datTruoc?.(src) ? `<p>${esc(D.datTruocChu(src))}</p>` : ''}</div></details>` : ''}
+      ${doiXuLy ? `<div class="banner warn">${D.icon('lock')}<span>Đơn ${esc(p.src_code)} còn đề xuất chưa xử lý xong (${esc(D.HELP[src.help_reason] || '')}), chưa xuất kho được.</span></div>` : ''}
+      ${!isNew && linked && pending && !canValidate && !doiXuLy ? `<div class="banner">${D.icon('lock')}<span>Phiếu sinh từ ${esc(p.src_code)}: chỉ người tạo đơn hoặc Quản lý xác nhận được.</span></div>` : ''}
       ${!linked && pending && !mgr ? `<div class="banner">${D.icon('lock')}<span>Phiếu ${p.type === 'nhap' ? 'nhập' : noi ? 'chuyển' : 'xuất'} khác cần Quản lý xác nhận vì ảnh hưởng giá trị kho${pnl ? ' và lời lỗ' : ''}.</span></div>` : ''}
       <form id="pkf" class="split ${editable ? '' : 'ro'}" novalidate>
         <div class="card split-l doc-sheet ${editable ? '' : 'ro'}">
@@ -338,7 +341,7 @@
         showTab('chat'); return;
       }
       if (!(await D.confirm(p.type === 'nhap' ? 'Nhập kho?' : noi ? 'Chuyển kho?' : 'Xuất kho?', `${p.type === 'nhap' ? 'Cộng' : noi ? 'Chuyển' : 'Trừ'} ${num(sum(live.items, 'qty'))} đơn vị ${p.type === 'nhap' ? 'vào' : noi ? 'giữa các vị trí trong' : 'khỏi'} tồn kho${linked ? ` và chuyển ${p.src_code} sang "${cfg.STATUS[cfg.stockOn[0]].label}"` : ''}. Phiếu đã ghi sổ không sửa được.`, 'Xác nhận', false))) return;
-      if (await D.attempt(() => D.Store.pickingAction(p.id, 'validate'), `${p.code}: đã ${p.type === 'nhap' ? 'nhập' : noi ? 'chuyển' : 'xuất'} kho`)) await D.refresh(true);
+      if (await D.attempt(() => D.Store.pickingAction(p.id, 'validate'), `${p.code}: đã ${p.type === 'nhap' ? 'nhập' : noi ? 'chuyển' : 'xuất'} kho`)) { if (p.src_type === 'order') await D.xongHenGiao?.(p.src_id); await D.refresh(true); }
       D.route();
     };
     const cn = $('#cancel', v);

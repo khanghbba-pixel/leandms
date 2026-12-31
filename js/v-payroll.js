@@ -83,12 +83,26 @@
     return { ok: m <= lim, m, lim, txt: m <= lim ? `Cách cửa hàng ${num(Math.round(m))} m, đúng chỗ.` : `Cách cửa hàng ${num(Math.round(m))} m, xa hơn mức cho phép ${num(Math.round(lim))} m. Tới đúng cửa hàng rồi bấm Lấy vị trí.` };
   };
 
+  // GY_1226_1291: iPhone hay báo lỗi hoặc chờ mãi ở lần lấy đầu. Nghe vị trí liên tục, đủ chính xác thì dừng;
+  // hết giờ mà đã có số thì dùng số tốt nhất; chưa có số nào thì thử thêm một lần bằng sóng di động, wifi.
+  const LOI_VT = { 1: 'Máy đang chặn app lấy vị trí.', 2: 'Máy chưa bắt được vị trí. Ra chỗ thoáng, bật wifi hoặc 4G rồi bấm lấy lại.', 3: 'Lấy vị trí lâu quá. Ra chỗ thoáng rồi bấm lấy lại.' };
   const getPos = () => new Promise((ok, fail) => {
-    if (!navigator.geolocation) return fail(new Error('Máy không hỗ trợ định vị GPS'));
-    navigator.geolocation.getCurrentPosition(p => ok({ lat: Math.round(p.coords.latitude * 1e6) / 1e6, lng: Math.round(p.coords.longitude * 1e6) / 1e6, acc: Math.round(p.coords.accuracy) }),
-      e => fail(new Error(e.code === 1 ? 'Chưa cho phép app lấy vị trí. Mở cài đặt trình duyệt, cho phép Vị trí rồi thử lại.' : 'Không lấy được vị trí GPS, ra chỗ thoáng rồi thử lại.')),
-      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    const geo = navigator.geolocation; if (!geo) return fail(new Error('Máy không hỗ trợ định vị GPS'));
+    let tot = null, xong = false, ma = 0, loi = 3;
+    const gon = p => ({ lat: Math.round(p.coords.latitude * 1e6) / 1e6, lng: Math.round(p.coords.longitude * 1e6) / 1e6, acc: Math.round(p.coords.accuracy) });
+    const dung = () => { xong = true; geo.clearWatch(ma); clearTimeout(het); };
+    const hong = m => { const e = new Error(LOI_VT[m] || LOI_VT[2]); e.chan = m === 1; fail(e); };
+    const chot = () => {
+      if (xong) return; dung();
+      if (tot) return ok(tot);
+      geo.getCurrentPosition(p => ok(gon(p)), e => hong(e.code || loi), { enableHighAccuracy: false, timeout: 10000, maximumAge: 30000 });
+    };
+    const het = setTimeout(chot, 12000);
+    ma = geo.watchPosition(p => { if (xong) return; const x = gon(p); if (!tot || x.acc < tot.acc) tot = x; if (tot.acc <= 25) { dung(); ok(tot); } },
+      e => { if (xong) return; loi = e.code; if (e.code === 1) { dung(); hong(1); } }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
   });
+  // Bị chặn thì chỉ đúng chỗ bật trên máy đang dùng
+  const loiVt = e => { const ios = /iPhone|iPad/.test(navigator.userAgent); return `<span class="vt-loi"><b>${esc(e.message)}</b>${e.chan ? `<ol>${(ios ? ['Mở Cài đặt của iPhone', 'Quyền riêng tư & Bảo mật, Dịch vụ định vị, bật lên', 'Kéo xuống Trang web Safari, chọn Khi dùng ứng dụng, bật Vị trí chính xác', 'Quay lại app, bấm lấy lại, chọn Cho phép'] : ['Bấm biểu tượng cạnh địa chỉ trang web', 'Cho phép Vị trí', 'Bấm lấy lại']).map(x => `<li>${x}</li>`).join('')}</ol>` : ''}</span>`; };
   // Chụp ảnh bằng camera sau (điện thoại), máy tính thì chọn file; thu nhỏ trước khi lưu
   const takePhoto = (max = 1000) => new Promise((ok, fail) => {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment');
@@ -123,7 +137,7 @@
         <div class="field wide"><span>Kết quả làm việc</span><div class="vr-chips">${Object.entries(RESULT).map(([k, t]) => `<label class="chip"><input type="radio" name="res" value="${k}" ${x.result === k ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div></div>
         <label class="field wide"><span>Ghi chú</span><textarea name="note" rows="2" placeholder="Nội dung trao đổi, nhu cầu, hẹn ngày...">${esc(x.note || '')}</textarea></label></div>`,
       onOpen: form => {
-        const loc = async () => { const b = $('#oloc', form); b.disabled = true; $('#ogps', form).textContent = 'Đang lấy vị trí...'; try { pos = await getPos(); $('#ogps', form).innerHTML = `<a href="${mapUrl(pos.lat, pos.lng)}" target="_blank" rel="noopener">${pos.lat}, ${pos.lng}</a> · sai số ${num(pos.acc)} m`; } catch (e) { $('#ogps', form).textContent = e.message; } finally { b.disabled = false; } };
+        const loc = async () => { const b = $('#oloc', form); b.disabled = true; $('#ogps', form).textContent = 'Đang lấy vị trí...'; try { pos = await getPos(); $('#ogps', form).innerHTML = `<a href="${mapUrl(pos.lat, pos.lng)}" target="_blank" rel="noopener">${pos.lat}, ${pos.lng}</a> · sai số ${num(pos.acc)} m`; } catch (e) { $('#ogps', form).innerHTML = loiVt(e); } finally { b.disabled = false; } };
         $('#oloc', form).onclick = loc; loc();
       },
       onSubmit: async form => {
@@ -179,7 +193,7 @@
         D.m2o(form.cust, { items: () => S.customers, value: cust?.id, label: c => c.name, sub: c => [c.phone, c.province].filter(Boolean).join(' · '), onPick: c => { cust = c; showDist(); showBrief(); } });
         showBrief();
         D.micAttach?.(form.note);
-        const loc = async () => { const b = $('#vloc', form); b.disabled = true; $('#vgps', form).textContent = 'Đang lấy vị trí...'; try { pos = await getPos(); $('#vgps', form).innerHTML = `<a href="${mapUrl(pos.lat, pos.lng)}" target="_blank" rel="noopener">${pos.lat}, ${pos.lng}</a> · sai số ${num(pos.acc)} m`; } catch (e) { $('#vgps', form).textContent = e.message; } finally { b.disabled = false; showDist(); } };
+        const loc = async () => { const b = $('#vloc', form); b.disabled = true; $('#vgps', form).textContent = 'Đang lấy vị trí...'; try { pos = await getPos(); $('#vgps', form).innerHTML = `<a href="${mapUrl(pos.lat, pos.lng)}" target="_blank" rel="noopener">${pos.lat}, ${pos.lng}</a> · sai số ${num(pos.acc)} m`; } catch (e) { $('#vgps', form).innerHTML = loiVt(e); } finally { b.disabled = false; showDist(); } };
         $('#vloc', form).onclick = loc;
         $('#vshot', form).onclick = async () => { try { const raw = await takePhoto(); photo = await D.saveImage('visits', raw, 900); $('#vph', form).innerHTML = `<img class="thumb" src="${esc(photo)}" alt="" width="72" height="72">`; } catch (e) { D.toast(e.message, 'bad'); } };
         loc();
