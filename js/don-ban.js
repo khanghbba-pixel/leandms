@@ -12,6 +12,8 @@
   D.laKho = () => D.nguoiKho().includes(S.me.id);
   D.tenKho = () => D.nguoiKho().map(D.nameOf).join(', ');
   D.duocGiao = o => !!o && !(D.Store.trial && !o.is_trial) && (D.isMgr() || (D.nguoiKho().length ? D.laKho() : D.canEditDoc(D.DOCS.order, o)));
+  // Hàng đã rời kho (kể cả giao một phần) mà có người phụ trách kho: chỉ Quản lý huỷ đơn hoặc sửa số lượng
+  D.khoaSl = o => !!o && !D.isMgr() && !!D.nguoiKho().length && (['dang_giao', 'hoan_tat'].includes(o.status) || (S.pickings || []).some(k => k.src_type === 'order' && k.src_id === o.id && k.type === 'xuat' && k.status === 'hoan_tat'));
   D.hoiLamThay = async () => !D.nguoiKho().length || D.laKho() || D.confirm(`Làm thay ${esc(D.tenKho())}?`, `${D.tenKho()} đang phụ trách xuất kho và giao hàng.`, 'Làm thay', false);
   // Trả lời của Quản lý 31/12: chỉ hoàn thành giao hàng mới cần ảnh phiếu có chữ ký
   D.xongGiao = async o => {

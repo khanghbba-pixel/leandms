@@ -15,10 +15,14 @@ begin
   end if;
   if not public.can_edit_doc(p_type, p_id) then raise exception 'Bạn không có quyền thực hiện thao tác này'; end if;
 end $$;
+-- Đơn có hàng đã rời kho, kể cả mới giao một phần
+create or replace function public.don_da_xuat(p_order bigint) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from orders o where o.id = p_order and o.status in ('dang_giao','hoan_tat'))
+      or exists (select 1 from pickings k where k.src_type = 'order' and k.src_id = p_order and k.type = 'xuat' and k.status = 'hoan_tat') $$;
 create or replace function public.co_phieu_ky(p_order bigint) returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from messages m where m.model = 'order' and m.res_id = p_order and jsonb_typeof(m.values) = 'object' and m.values ? 'phieu_ky') $$;
 do $$ declare f text; begin
-  foreach f in array array['co_nguoi_kho()','la_kho()','kiem_quyen_kho(text,bigint)','co_phieu_ky(bigint)'] loop
+  foreach f in array array['co_nguoi_kho()','la_kho()','kiem_quyen_kho(text,bigint)','co_phieu_ky(bigint)','don_da_xuat(bigint)'] loop
     execute format('revoke execute on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated', f);
   end loop;
@@ -158,8 +162,7 @@ begin
   elsif not public.can_edit_doc(p_type, p_id) then raise exception 'Bạn không có quyền thực hiện thao tác này'; end if;
   -- Hàng đã rời kho thì huỷ đơn là đổi tồn kho: có người phụ trách kho rồi thì chỉ Quản lý huỷ
   -- (giao một phần thì đơn vẫn ở Đã chốt, nên xét cả phiếu xuất đã hoàn tất)
-  if p_type = 'order' and p_status = 'huy' and public.co_nguoi_kho() and not public.is_manager()
-     and (v_old = 'dang_giao' or exists (select 1 from pickings k where k.src_type = 'order' and k.src_id = p_id and k.type = 'xuat' and k.status = 'hoan_tat')) then
+  if p_type = 'order' and p_status = 'huy' and public.co_nguoi_kho() and not public.is_manager() and public.don_da_xuat(p_id) then
     raise exception 'Hàng đã xuất kho, nhờ Quản lý huỷ đơn.';
   end if;
   if p_type = 'order' and p_status = 'hoan_tat' and v_old is distinct from 'hoan_tat' and not public.co_phieu_ky(p_id) then
@@ -261,6 +264,174 @@ begin
     end if;
   end loop;
   return new;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.save_doc(p_type text, p_head jsonb, p_items jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_id bigint := nullif(p_head->>'id', '')::bigint;
+  v_ship numeric := coalesce(nullif(p_head->>'shipping_fee', '')::numeric, 0);
+  v_disc numeric := coalesce(nullif(p_head->>'discount', '')::numeric, 0);
+  v_vat numeric := greatest(round(coalesce(nullif(p_head->>'vat_amount', '')::numeric, 0)), 0);
+  v_vat_in numeric; v_k numeric := 1;
+  v_sub numeric; v_out jsonb; v_old jsonb; v_new boolean := nullif(p_head->>'id', '') is null;
+  v_notes jsonb := '{}'::jsonb;
+  v_partner bigint := nullif(p_head->>'partner_id', '')::bigint; v_sp uuid; v_keep jsonb := '{}'::jsonb; v_status text;
+begin
+  if not public.is_member() then raise exception 'Bạn không có quyền thực hiện thao tác này'; end if;
+  if p_type not in ('order','purchase') then raise exception 'Loại chứng từ không hợp lệ'; end if;
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then raise exception 'Chứng từ cần ít nhất 1 dòng hàng'; end if;
+  if exists (select 1 from jsonb_array_elements(p_items) i where coalesce(nullif(i->>'qty', '')::numeric, 0) <= 0) then raise exception 'Số lượng phải lớn hơn 0'; end if;
+  if exists (select 1 from jsonb_array_elements(p_items) i where coalesce(nullif(i->>'price', '')::numeric, 0) < 0) then raise exception 'Đơn giá không được âm'; end if;
+  if exists (select 1 from jsonb_array_elements(p_items) i where coalesce(nullif(i->>'discount', '')::numeric, 0) not between 0 and 100) then raise exception 'Chiết khấu dòng phải từ 0 đến 100%%'; end if;
+  if exists (select 1 from jsonb_array_elements(p_items) i where length(trim(coalesce(i->>'product_name', ''))) = 0) then raise exception 'Có dòng chưa nhập tên sản phẩm'; end if;
+  if v_ship < 0 or v_disc < 0 then raise exception 'Phí ship và chiết khấu đơn không được âm'; end if;
+  select coalesce(sum(round((i->>'qty')::numeric * coalesce(nullif(i->>'price', '')::numeric, 0) * (1 - coalesce(nullif(i->>'discount', '')::numeric, 0) / 100))), 0)
+    into v_sub from jsonb_array_elements(p_items) i;
+  -- Đơn mua: giá vốn dòng = giá sau chiết khấu, cộng phần chia của phí ship, chiết khấu đơn và thuế GTGT (khi thuế tính vào giá vốn)
+  v_vat_in := case when p_type = 'purchase' and coalesce((select value from app_settings where key = 'vat_in_cost'), 'true'::jsonb) <> 'false'::jsonb then v_vat else 0 end;
+  if p_type = 'purchase' and v_sub > 0 then v_k := (v_sub + v_ship - v_disc + v_vat_in) / v_sub; end if;
+
+  if v_id is null then
+    if p_type = 'order' then
+      v_sp := case when public.is_manager() then coalesce(nullif(p_head->>'salesperson_id','')::uuid, auth.uid()) else auth.uid() end;
+      if not public.is_manager() and nullif(p_head->>'salesperson_id','') is not null and (p_head->>'salesperson_id')::uuid is distinct from auth.uid() then
+        raise exception 'Chỉ Quản lý đổi được nhân viên bán hàng';
+      end if;
+      insert into orders (order_date, partner_id, partner_name, phone, address, subtotal, shipping_fee, discount, total, note, salesperson_id)
+      values (coalesce(nullif(p_head->>'order_date','')::date, current_date), v_partner, trim(p_head->>'partner_name'),
+              coalesce(p_head->>'phone',''), coalesce(p_head->>'address',''), v_sub, v_ship, v_disc, greatest(v_sub + v_ship - v_disc, 0), coalesce(p_head->>'note',''), v_sp)
+      returning id into v_id;
+    else
+      insert into purchases (order_date, expected_date, partner_id, partner_name, phone, address, subtotal, shipping_fee, discount, total, note)
+      values (coalesce(nullif(p_head->>'order_date','')::date, current_date), nullif(p_head->>'expected_date','')::date, v_partner,
+              trim(p_head->>'partner_name'), coalesce(p_head->>'phone',''), coalesce(p_head->>'address',''), v_sub, v_ship, v_disc, greatest(v_sub + v_ship - v_disc + v_vat, 0), coalesce(p_head->>'note',''))
+      returning id into v_id;
+    end if;
+  else
+    if p_type = 'order' then select to_jsonb(o) into v_old from orders o where id = v_id for update;
+    else select to_jsonb(o) into v_old from purchases o where id = v_id for update; end if;
+    if v_old is null then raise exception 'Không tìm thấy chứng từ'; end if;
+    if not public.can_edit_doc(p_type, v_id) then raise exception 'Bạn không có quyền sửa chứng từ này (chỉ người tạo sửa được khi chưa đóng)'; end if;
+    v_status := v_old->>'status';
+    -- Hai người cùng sửa: người lưu sau phải tải lại, không đè lên bản người kia vừa lưu
+    if nullif(p_head->>'expected_updated_at', '') is not null
+       and date_trunc('milliseconds', (v_old->>'updated_at')::timestamptz) <> date_trunc('milliseconds', (p_head->>'expected_updated_at')::timestamptz) then
+      raise exception 'Chứng từ vừa được người khác sửa. Tải lại trang để xem bản mới rồi sửa tiếp.';
+    end if;
+    if v_status <> (case p_type when 'order' then 'moi' else 'nhap' end) then
+      perform public.check_lock((v_old->>'order_date')::date);
+      perform public.check_lock(nullif(p_head->>'order_date','')::date);
+    end if;
+    -- Đổi khách / NCC khi đơn đã có phiếu thu chi: công nợ 2 bên sẽ lệch, phải xử lý phiếu trước
+    if v_partner is distinct from nullif(v_old->>'partner_id', '')::bigint and exists (
+        select 1 from payments where (p_type = 'order' and order_id = v_id) or (p_type = 'purchase' and purchase_id = v_id)) then
+      raise exception '%', case when p_type = 'order' then 'Đơn đã có phiếu thu, không đổi khách hàng được. Xoá hoặc chuyển phiếu trước.'
+                                else 'Đơn đã có phiếu chi, không đổi nhà cung cấp được. Xoá hoặc chuyển phiếu trước.' end;
+    end if;
+    -- Đơn mua đã đặt: giá, chiết khấu, phí ship chỉ Quản lý sửa (ảnh hưởng giá vốn)
+    if p_type = 'purchase' and not public.is_manager() and v_status <> 'nhap' then
+      if (select string_agg(coalesce(product_id::text, product_name) || ':' || round(price) || ':' || round(discount, 6), ',' order by 1) from
+            (select product_id, product_name, price, discount from purchase_items where doc_id = v_id) a)
+         is distinct from
+         (select string_agg(coalesce(nullif(i->>'product_id', ''), i->>'product_name') || ':' || round(coalesce(nullif(i->>'price','')::numeric, 0)) || ':' || round(coalesce(nullif(i->>'discount','')::numeric, 0), 6), ',' order by 1)
+            from jsonb_array_elements(p_items) i)
+         or (v_old->>'shipping_fee')::numeric <> v_ship or (v_old->>'discount')::numeric <> v_disc
+         -- VAT cũng vào giá vốn (khi vat_in_cost bật) nên khoá như giá
+         or round(coalesce(nullif(v_old->>'vat_amount', '')::numeric, 0)) <> v_vat
+         or coalesce(nullif(v_old->>'vat_rate', '')::numeric, 0) <> coalesce(nullif(p_head->>'vat_rate', '')::numeric, 0) then
+        raise exception 'Đơn mua đã đặt hàng: giá, chiết khấu, phí ship, VAT chỉ Quản lý sửa được (ảnh hưởng giá vốn).';
+      end if;
+    end if;
+    -- 1.1.132: hàng đã rời kho mà đổi số lượng là đổi tồn kho. Có người phụ trách kho rồi thì chỉ Quản lý sửa số lượng
+    if p_type = 'order' and public.co_nguoi_kho() and not public.is_manager() and public.don_da_xuat(v_id)
+       and (select coalesce(jsonb_object_agg(k, q), '{}'::jsonb) from (select coalesce(product_id::text, product_name) k, sum(qty) q from order_items where doc_id = v_id group by 1) x)
+           is distinct from
+           (select coalesce(jsonb_object_agg(k, q), '{}'::jsonb) from (select coalesce(nullif(i->>'product_id', ''), trim(i->>'product_name')) k, sum((i->>'qty')::numeric) q from jsonb_array_elements(p_items) i group by 1) y) then
+      raise exception 'Hàng đã xuất kho, nhờ Quản lý sửa số lượng.';
+    end if;
+    -- Đơn bán đã chốt: giá, chiết khấu chỉ Quản lý sửa (duyệt giá chỉ chạy lúc còn Báo giá, chốt rồi mới tăng chiết khấu là lách duyệt giá)
+    if p_type = 'order' and not public.is_manager() and v_status <> 'moi' then
+      if (select string_agg(coalesce(product_id::text, product_name) || ':' || round(price) || ':' || round(discount, 6), ',' order by 1) from
+            (select product_id, product_name, price, discount from order_items where doc_id = v_id) a)
+         is distinct from
+         (select string_agg(coalesce(nullif(i->>'product_id', ''), i->>'product_name') || ':' || round(coalesce(nullif(i->>'price','')::numeric, 0)) || ':' || round(coalesce(nullif(i->>'discount','')::numeric, 0), 6), ',' order by 1)
+            from jsonb_array_elements(p_items) i)
+         or (v_old->>'discount')::numeric <> v_disc then
+        raise exception 'Đơn đã chốt: giá, chiết khấu chỉ Quản lý sửa được. Cần đổi thì nhờ Quản lý hoặc huỷ đơn rồi lập lại.';
+      end if;
+    end if;
+    if p_type = 'order' then
+      v_sp := coalesce(nullif(v_old->>'salesperson_id', '')::uuid, nullif(v_old->>'created_by', '')::uuid);
+      if nullif(p_head->>'salesperson_id','') is not null and (p_head->>'salesperson_id')::uuid is distinct from v_sp then
+        if not public.is_manager() then raise exception 'Chỉ Quản lý đổi được nhân viên bán hàng'; end if;
+        if not exists (select 1 from profiles where id = (p_head->>'salesperson_id')::uuid and active) then raise exception 'Nhân viên bán hàng không hợp lệ hoặc đã bị khoá'; end if;
+        v_sp := (p_head->>'salesperson_id')::uuid;
+      end if;
+      -- Đơn đã xuất kho: giữ giá vốn đã ghi của từng sản phẩm, không lấy lại theo giá vốn hôm sửa
+      if v_status in ('dang_giao','hoan_tat') then
+        select coalesce(jsonb_object_agg(product_id::text, unit_cost), '{}'::jsonb) into v_keep
+          from (select product_id, max(unit_cost) unit_cost from order_items where doc_id = v_id and product_id is not null group by product_id) k;
+      end if;
+      -- App cũ không gửi note. Giữ ghi chú cho dòng cũ còn cùng vị trí và mặt hàng.
+      select coalesce(jsonb_object_agg(line_no, jsonb_build_object('product', coalesce(product_id::text, product_name), 'note', note)), '{}'::jsonb)
+        into v_notes from order_items where doc_id = v_id and note <> '';
+      delete from order_items where doc_id = v_id;
+    else
+      delete from purchase_items where doc_id = v_id;
+    end if;
+  end if;
+
+  if p_type = 'order' then
+    insert into order_items (doc_id, line_no, product_id, product_name, unit, qty, price, discount, price_rule, unit_cost, note)
+    select v_id, t.ord::int, nullif(t.i->>'product_id','')::bigint, trim(t.i->>'product_name'), coalesce(t.i->>'unit',''),
+           (t.i->>'qty')::numeric, coalesce(nullif(t.i->>'price','')::numeric, 0), round(coalesce(nullif(t.i->>'discount','')::numeric, 0), 8), left(coalesce(t.i->>'price_rule', ''), 200),
+           coalesce((v_keep->>(t.i->>'product_id'))::numeric, (select cost from products p where p.id = nullif(t.i->>'product_id','')::bigint), 0),
+           case when t.i ? 'note' then left(trim(coalesce(t.i->>'note', '')), 500)
+                when v_notes->(t.ord::text)->>'product' = coalesce(nullif(t.i->>'product_id', ''), trim(t.i->>'product_name'))
+                  then v_notes->(t.ord::text)->>'note'
+                else '' end
+    from jsonb_array_elements(p_items) with ordinality as t(i, ord);
+  else
+    insert into purchase_items (doc_id, line_no, product_id, product_name, unit, qty, price, discount, unit_cost)
+    select v_id, t.ord::int, nullif(t.i->>'product_id','')::bigint, trim(t.i->>'product_name'), coalesce(t.i->>'unit',''),
+           (t.i->>'qty')::numeric, coalesce(nullif(t.i->>'price','')::numeric, 0), round(coalesce(nullif(t.i->>'discount','')::numeric, 0), 8),
+           round(coalesce(nullif(t.i->>'price','')::numeric, 0) * (1 - coalesce(nullif(t.i->>'discount','')::numeric, 0) / 100) * v_k)
+    from jsonb_array_elements(p_items) with ordinality as t(i, ord);
+  end if;
+
+  if not v_new then
+    if p_type = 'order' then
+      update orders set order_date = coalesce(nullif(p_head->>'order_date','')::date, order_date),
+        partner_id = v_partner, partner_name = trim(p_head->>'partner_name'),
+        phone = coalesce(p_head->>'phone',''), address = coalesce(p_head->>'address',''),
+        subtotal = v_sub, shipping_fee = v_ship, discount = v_disc, total = greatest(v_sub + v_ship - v_disc, 0), note = coalesce(p_head->>'note',''),
+        salesperson_id = v_sp
+      where id = v_id;
+    else
+      update purchases set order_date = coalesce(nullif(p_head->>'order_date','')::date, order_date), expected_date = nullif(p_head->>'expected_date','')::date,
+        partner_id = v_partner, partner_name = trim(p_head->>'partner_name'),
+        phone = coalesce(p_head->>'phone',''), address = coalesce(p_head->>'address',''),
+        subtotal = v_sub, shipping_fee = v_ship, discount = v_disc, total = greatest(v_sub + v_ship - v_disc + v_vat, 0), note = coalesce(p_head->>'note','')
+      where id = v_id;
+    end if;
+  end if;
+
+  if p_type = 'order' and (v_new or p_head ? 'commissions') then
+    perform public.apply_order_commissions(v_id, case when p_head ? 'commissions' then p_head->'commissions' else null end, v_new);
+  end if;
+  if p_type = 'order' then update orders set location_id = nullif(p_head->>'location_id', '')::bigint where id = v_id;
+  else update purchases set location_id = nullif(p_head->>'location_id', '')::bigint,
+      vat_rate = coalesce(nullif(p_head->>'vat_rate', '')::numeric, 0), vat_amount = v_vat where id = v_id; end if;
+  if not v_new then perform public.sync_doc_stock(p_type, v_id); end if;
+  if p_type = 'order' then perform public.mark_price_approval(v_id); end if;
+  if p_type = 'order' then select to_jsonb(o) into v_out from orders o where id = v_id;
+  else select to_jsonb(o) into v_out from purchases o where id = v_id; end if;
+  return v_out;
 end $function$;
 
 -- 3. Nhân viên ghi được kế hoạch của chính mình: khách mình phụ trách, sản phẩm mình bán. Mục tiêu do Quản lý giao thì không sửa, không xoá. Chỉ tiêu tổng vẫn chỉ Quản lý giao.

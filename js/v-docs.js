@@ -307,7 +307,7 @@
     const recordingActions = thu && mgr && o.status === 'moi' && canEdit && !recordingDeclined && !vuongNo ? `
       <button type="button" class="btn" ${awaitingApproval ? 'id="apv"' : 'data-to="da_xac_nhan"'}>Đồng ý ghi số</button>
       ${mgr && awaitingApproval ? '<button type="button" class="btn" id="rej">Từ chối ghi số</button><button type="button" class="btn" id="revise">Sửa lại đơn ghi số</button>' : ''}` : '';
-    const lifecycleActions = `${canEdit && !isFinal && !(thu && !mgr && D.nguoiKho().length && (o.status === 'dang_giao' || picks.some(k => k.type === 'xuat' && k.status === 'hoan_tat'))) ? '<button class="btn danger" data-to="huy">Huỷ</button>' : ''}
+    const lifecycleActions = `${canEdit && !isFinal && !(thu && D.khoaSl(live)) ? '<button class="btn danger" data-to="huy">Huỷ</button>' : ''}
       ${mgr && isFinal ? `<button class="btn" data-to="${cfg.flow[0]}">Mở lại</button>` : ''}`;
     const deleteAction = mgr ? `<button class="btn${thu ? ' danger' : ''}" id="del">Xoá</button>` : '';
     const printAction = '<button type="button" class="btn" id="print">In</button>';
@@ -949,6 +949,10 @@
           ck.focus();
           return false;
         }
+      }
+      if (thu && id && D.khoaSl(live)) {
+        const gom = ds => JSON.stringify([...ds.reduce((m, i) => m.set(String(i.product_id || i.product_name), (m.get(String(i.product_id || i.product_name)) || 0) + Number(i.qty)), new Map())].sort());
+        if (gom(items) !== gom(live.items)) { D.toast('Hàng đã xuất kho, nhờ Quản lý sửa số lượng', 'bad'); return false; }
       }
       if (thieuThongTin()) return false;
       const d = draft();

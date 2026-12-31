@@ -56,6 +56,15 @@ d = await don(3); await la(KHO); const gp = await loi("select deliver_partial($1
 ok(!gp && await st(d) === 'da_xac_nhan', 'người kho giao một phần, đơn vẫn Đã chốt', gp);
 await la(NV1); ok(/Quản lý huỷ/.test(await loi("select set_doc_status('order',$1,'huy')", [d])) && await st(d) === 'da_xac_nhan', 'đã giao một phần thì người bán không huỷ được');
 d = await don(); await la(NV1); ok(!(await loi("select set_doc_status('order',$1,'huy')", [d])) && await st(d) === 'huy', 'chưa xuất gì thì người bán vẫn huỷ được');
+// Sửa số lượng qua đường lưu đơn
+const luu = async (id, sl, ghi = '') => loi("select save_doc('order', $1::jsonb, $2::jsonb)", [JSON.stringify({ id, order_date: '2026-12-31', partner_id: k1, partner_name: 'Khách 1', phone: '1', address: 'a', shipping_fee: 0, discount: 0, note: ghi }), JSON.stringify([{ product_id: sp, product_name: 'Máy thử', unit: 'cái', qty: sl, price: 100000, discount: 0 }])]);
+const ton = async () => Number((await q('select coalesce(sum(qty),0) t from stock_moves where product_id=$1', [sp]))[0].t);
+d = await don(3); await la(NV1); ok(!(await luu(d, 4)), 'chưa xuất: người bán sửa số lượng được'); await la(KHO); await q("select picking_action($1,'validate')", [await px(d)]);
+let t0 = await ton(); await la(NV1); ok(/Quản lý sửa số lượng/.test(await luu(d, 1)) && await ton() === t0, 'đã xuất hết: người bán không hạ số lượng, tồn không đổi');
+ok(!(await luu(d, 4, 'giao buổi chiều')), 'đã xuất: người bán vẫn sửa được ghi chú');
+d = await don(3); await la(KHO); await q('select deliver_partial($1,$2::jsonb)', [await px(d), JSON.stringify([{ product_id: sp, qty: 1 }])]); t0 = await ton();
+await la(NV1); ok(/Quản lý sửa số lượng/.test(await luu(d, 1)) && await ton() === t0, 'giao một phần: người bán không sửa số lượng');
+await la(QL); ok(!(await luu(d, 2)), 'Quản lý sửa số lượng được');
 // Nhảy cóc từ báo giá, đơn huỷ: vẫn phải qua đủ luật
 const nhap = async () => { const id = await don(); await q("select set_doc_status('order',$1,'moi')", [id]); return id; };
 d = await nhap(); ok(/chữ ký/.test(await loi("select set_doc_status('order',$1,'hoan_tat')", [d])) && await st(d) === 'moi', 'Quản lý nhảy từ báo giá sang hoàn tất cũng cần ảnh');
