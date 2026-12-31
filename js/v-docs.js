@@ -951,7 +951,8 @@
         }
       }
       if (thu && id && D.khoaSl(live)) {
-        const gom = ds => JSON.stringify([...ds.reduce((m, i) => m.set(String(i.product_id || i.product_name), (m.get(String(i.product_id || i.product_name)) || 0) + Number(i.qty)), new Map())].sort());
+        const khoa = i => `${i.product_id ? 'p:' + i.product_id : 'n:' + String(i.product_name).trim()}|${Math.round(Number(i.price) || 0)}|${(Number(i.discount) || 0).toFixed(6)}`;
+        const gom = ds => JSON.stringify([...ds.reduce((m, i) => m.set(khoa(i), (m.get(khoa(i)) || 0) + Number(i.qty)), new Map())].sort());
         if (gom(items) !== gom(live.items)) { D.toast('Hàng đã xuất kho, nhờ Quản lý sửa số lượng', 'bad'); return false; }
       }
       if (thieuThongTin()) return false;

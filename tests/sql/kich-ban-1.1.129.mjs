@@ -62,6 +62,14 @@ const ton = async () => Number((await q('select coalesce(sum(qty),0) t from stoc
 d = await don(3); await la(NV1); ok(!(await luu(d, 4)), 'chưa xuất: người bán sửa số lượng được'); await la(KHO); await q("select picking_action($1,'validate')", [await px(d)]);
 let t0 = await ton(); await la(NV1); ok(/Quản lý sửa số lượng/.test(await luu(d, 1)) && await ton() === t0, 'đã xuất hết: người bán không hạ số lượng, tồn không đổi');
 ok(!(await luu(d, 4, 'giao buổi chiều')), 'đã xuất: người bán vẫn sửa được ghi chú');
+const luuDong = async (id, ds) => loi("select save_doc('order', $1::jsonb, $2::jsonb)", [JSON.stringify({ id, order_date: '2026-12-31', partner_id: k1, partner_name: 'Khách 1', phone: '1', address: 'a', shipping_fee: 0, discount: 0, note: '' }), JSON.stringify(ds)]);
+t0 = await ton(); await la(NV1); ok(!!(await luuDong(d, [{ product_id: null, product_name: String(sp), unit: 'cái', qty: 4, price: 100000, discount: 0 }])) && await ton() === t0, 'không thay dòng hàng bằng dòng chữ tên trùng mã');
+await la(QL); await luuDong(d, [{ product_id: sp, product_name: 'Máy thử', unit: 'cái', qty: 3, price: 100000, discount: 0 }, { product_id: sp, product_name: 'Máy thử', unit: 'cái', qty: 1, price: 50000, discount: 0 }]);
+await la(NV1); ok(/Quản lý sửa số lượng/.test(await luuDong(d, [{ product_id: sp, product_name: 'Máy thử', unit: 'cái', qty: 1, price: 100000, discount: 0 }, { product_id: sp, product_name: 'Máy thử', unit: 'cái', qty: 3, price: 50000, discount: 0 }])), 'không dồn số lượng sang dòng giá thấp');
+const nguyen = await luuDong(d, [{ product_id: String(sp), product_name: 'Máy thử', unit: 'cái', qty: 3, price: 100000, discount: 0 }, { product_id: sp, product_name: 'Máy thử', unit: 'cái', qty: 1, price: 50000, discount: 0 }]);
+ok(!nguyen, 'lưu lại y nguyên các dòng thì được', nguyen);
+const dao = await luuDong(d, [{ product_id: sp, product_name: 'Máy thử', unit: 'cái', qty: 1, price: 50000, discount: 0 }, { product_id: sp, product_name: 'Máy thử', unit: 'cái', qty: 3, price: 100000, discount: 0 }]);
+ok(!dao || /giá, chiết khấu chỉ Quản lý/.test(dao), 'đảo thứ tự dòng: luật mới không chặn (luật giá có từ trước thì có)', dao); if (dao) console.log('       ' + dao);
 d = await don(3); await la(KHO); await q('select deliver_partial($1,$2::jsonb)', [await px(d), JSON.stringify([{ product_id: sp, qty: 1 }])]); t0 = await ton();
 await la(NV1); ok(/Quản lý sửa số lượng/.test(await luu(d, 1)) && await ton() === t0, 'giao một phần: người bán không sửa số lượng');
 await la(QL); ok(!(await luu(d, 2)), 'Quản lý sửa số lượng được');

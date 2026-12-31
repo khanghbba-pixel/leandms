@@ -335,10 +335,10 @@ begin
     end if;
     -- Đơn mua đã đặt: giá, chiết khấu, phí ship chỉ Quản lý sửa (ảnh hưởng giá vốn)
     if p_type = 'purchase' and not public.is_manager() and v_status <> 'nhap' then
-      if (select string_agg(coalesce(product_id::text, product_name) || ':' || round(price) || ':' || round(discount, 6), ',' order by 1) from
+      if (select string_agg(coalesce('p' || product_id, 'n' || trim(product_name)) || ':' || round(price) || ':' || round(discount, 6), ',' order by 1) from
             (select product_id, product_name, price, discount from purchase_items where doc_id = v_id) a)
          is distinct from
-         (select string_agg(coalesce(nullif(i->>'product_id', ''), i->>'product_name') || ':' || round(coalesce(nullif(i->>'price','')::numeric, 0)) || ':' || round(coalesce(nullif(i->>'discount','')::numeric, 0), 6), ',' order by 1)
+         (select string_agg(coalesce('p' || nullif(i->>'product_id', '')::bigint, 'n' || trim(i->>'product_name')) || ':' || round(coalesce(nullif(i->>'price','')::numeric, 0)) || ':' || round(coalesce(nullif(i->>'discount','')::numeric, 0), 6), ',' order by 1)
             from jsonb_array_elements(p_items) i)
          or (v_old->>'shipping_fee')::numeric <> v_ship or (v_old->>'discount')::numeric <> v_disc
          -- VAT cũng vào giá vốn (khi vat_in_cost bật) nên khoá như giá
@@ -349,17 +349,17 @@ begin
     end if;
     -- 1.1.132: hàng đã rời kho mà đổi số lượng là đổi tồn kho. Có người phụ trách kho rồi thì chỉ Quản lý sửa số lượng
     if p_type = 'order' and public.co_nguoi_kho() and not public.is_manager() and public.don_da_xuat(v_id)
-       and (select coalesce(jsonb_object_agg(k, q), '{}'::jsonb) from (select coalesce(product_id::text, product_name) k, sum(qty) q from order_items where doc_id = v_id group by 1) x)
+       and (select coalesce(jsonb_object_agg(k, q), '{}'::jsonb) from (select case when product_id is not null then 'p:' || product_id else 'n:' || trim(product_name) end || '|' || round(price) || '|' || round(discount, 6) k, sum(qty) q from order_items where doc_id = v_id group by 1) x)
            is distinct from
-           (select coalesce(jsonb_object_agg(k, q), '{}'::jsonb) from (select coalesce(nullif(i->>'product_id', ''), trim(i->>'product_name')) k, sum((i->>'qty')::numeric) q from jsonb_array_elements(p_items) i group by 1) y) then
+           (select coalesce(jsonb_object_agg(k, q), '{}'::jsonb) from (select case when nullif(i->>'product_id', '') is not null then 'p:' || (i->>'product_id')::bigint else 'n:' || trim(i->>'product_name') end || '|' || round(coalesce(nullif(i->>'price','')::numeric, 0)) || '|' || round(coalesce(nullif(i->>'discount','')::numeric, 0), 6) k, sum((i->>'qty')::numeric) q from jsonb_array_elements(p_items) i group by 1) y) then
       raise exception 'Hàng đã xuất kho, nhờ Quản lý sửa số lượng.';
     end if;
     -- Đơn bán đã chốt: giá, chiết khấu chỉ Quản lý sửa (duyệt giá chỉ chạy lúc còn Báo giá, chốt rồi mới tăng chiết khấu là lách duyệt giá)
     if p_type = 'order' and not public.is_manager() and v_status <> 'moi' then
-      if (select string_agg(coalesce(product_id::text, product_name) || ':' || round(price) || ':' || round(discount, 6), ',' order by 1) from
+      if (select string_agg(coalesce('p' || product_id, 'n' || trim(product_name)) || ':' || round(price) || ':' || round(discount, 6), ',' order by 1) from
             (select product_id, product_name, price, discount from order_items where doc_id = v_id) a)
          is distinct from
-         (select string_agg(coalesce(nullif(i->>'product_id', ''), i->>'product_name') || ':' || round(coalesce(nullif(i->>'price','')::numeric, 0)) || ':' || round(coalesce(nullif(i->>'discount','')::numeric, 0), 6), ',' order by 1)
+         (select string_agg(coalesce('p' || nullif(i->>'product_id', '')::bigint, 'n' || trim(i->>'product_name')) || ':' || round(coalesce(nullif(i->>'price','')::numeric, 0)) || ':' || round(coalesce(nullif(i->>'discount','')::numeric, 0), 6), ',' order by 1)
             from jsonb_array_elements(p_items) i)
          or (v_old->>'discount')::numeric <> v_disc then
         raise exception 'Đơn đã chốt: giá, chiết khấu chỉ Quản lý sửa được. Cần đổi thì nhờ Quản lý hoặc huỷ đơn rồi lập lại.';
