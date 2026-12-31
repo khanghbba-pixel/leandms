@@ -660,7 +660,7 @@
     const NH = D.nhomSp(), thuTu = new Map(NH.map((x, i) => [x.ten, i])), dcCua = new Map(NH.map(x => [x.ten, x.dc])), datNh = new Map(), slNh = new Map();
     if (NH.length) os.forEach(o => (o.items || []).forEach(i => { const k = i.product_id && D.nhomCua(prodOf(i.product_id)); if (!k) return; datNh.set(k, (datNh.get(k) || 0) + D.lineAmt(i)); slNh.set(k, (slNh.get(k) || 0) + Number(i.qty || 0)); }));
     const ng = seg ? [] : D.gopMuc('nhom_sp', a, b, { nv, dv }).filter(x => x.id).map(x => ({ ...x, act: datNh.get(x.id) || 0, sl: slNh.get(x.id) || 0 })).sort((x, z) => (thuTu.get(x.id) ?? 999) - (thuTu.get(z.id) ?? 999));
-    const sec3b = !NH.length ? '' : card('Mục tiêu nhóm sản phẩm', seg ? 'Mục tiêu nhóm sản phẩm tính cho mọi nhóm khách. Chọn Tất cả nhóm ở bộ lọc để xem.' : nv ? `Xếp theo thứ tự ưu tiên, ${perTxt}.` : `Cộng từ kế hoạch của từng sales, ${perTxt}.`,
+    const sec3b = !NH.length ? '' : card('Mục tiêu sản phẩm', seg ? 'Mục tiêu nhóm sản phẩm tính cho mọi nhóm khách. Chọn Tất cả nhóm ở bộ lọc để xem.' : nv ? `Xếp theo thứ tự ưu tiên, ${perTxt}.` : `Cộng từ kế hoạch của từng sales, ${perTxt}.`,
       tongMuc(ng) + (ng.length ? `<div class="khd-list">${ng.map(x => `<div class="khd-row"><div class="khd-n"><b>${esc(x.id)}</b><span class="small muted">${[dcCua.get(x.id), `Đã bán ${num(x.sl)}`, nv ? '' : aiTxt(x)].filter(Boolean).map(esc).join(' · ')}</span></div>${thanh(x.m, x.act)}<div class="khd-a">${chiaBtn(x)}</div></div>`).join('')}</div>`
         : empty(`Chưa đặt mục tiêu nhóm sản phẩm cho ${perTxt}.`)),
       seg ? '' : nutDat('nhom_sp', ng), ng.flatMap(x => x.gs));
