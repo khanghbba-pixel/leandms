@@ -46,6 +46,18 @@ ok(!/quyền/.test(await loi('select request_invoice($1)', [(await q("select id 
 d = await don(); await la(KHO); ok(!!(await loi("select set_doc_status('order',$1,'huy')", [d])) && !!(await loi("select set_doc_status('order',$1,'moi')", [d])), 'người kho không huỷ, không mở lại đơn đang chờ');
 ok(!!(await anh(d, NV2)), 'nhân viên ngoài đơn không gắn được phiếu ký');
 await la(QL); ok(!(await loi("select picking_action($1,'validate')", [await px(d)])), 'Quản lý vẫn làm thay được');
+// Hàng đã rời kho: người bán không tự huỷ; ảnh ở phiếu kho không thay phiếu ký của đơn
+d = await don(); await la(KHO); await q("select picking_action($1,'validate')", [await px(d)]);
+await la(NV1); ok(/Quản lý huỷ/.test(await loi("select set_doc_status('order',$1,'huy')", [d])) && await st(d) === 'dang_giao', 'người bán không huỷ đơn đã xuất kho');
+await la(KHO); await q("insert into messages (model,res_id,res_name,kind,body,author_id,values) values ('picking',(select id from pickings where src_id=$1 limit 1),'x','note','ảnh',$2,'{\"files\":[{\"path\":\"x\"}]}'::jsonb)", [d, KHO]);
+ok(/chữ ký/.test(await loi("select set_doc_status('order',$1,'hoan_tat')", [d])), 'tệp bất kỳ ở phiếu kho không tính là phiếu ký');
+await la(QL); ok(!(await loi("select set_doc_status('order',$1,'huy')", [d])) && await st(d) === 'huy', 'Quản lý vẫn huỷ được');
+// Nhảy cóc từ báo giá, đơn huỷ: vẫn phải qua đủ luật
+const nhap = async () => { const id = await don(); await q("select set_doc_status('order',$1,'moi')", [id]); return id; };
+d = await nhap(); ok(/chữ ký/.test(await loi("select set_doc_status('order',$1,'hoan_tat')", [d])) && await st(d) === 'moi', 'Quản lý nhảy từ báo giá sang hoàn tất cũng cần ảnh');
+await la(NV1); ok(!!(await loi("select set_doc_status('order',$1,'dang_giao')", [d])) && !!(await loi("select set_doc_status('order',$1,'hoan_tat')", [d])), 'người bán không nhảy cóc từ báo giá');
+await la(KHO); ok(!!(await loi("select set_doc_status('order',$1,'dang_giao')", [d])) && !!(await loi("select set_doc_status('order',$1,'hoan_tat')", [d])) && await st(d) === 'moi', 'người kho không xuất đơn chưa ghi số');
+await la(QL); await q("select set_doc_status('order',$1,'huy')", [d]); await la(KHO); ok(!!(await loi("select set_doc_status('order',$1,'dang_giao')", [d])) && await st(d) === 'huy', 'người kho không mở lại đơn đã huỷ');
 // Kế hoạch của nhân viên, thử bằng vai authenticated để luật dòng có tác dụng
 const nv = async (id, s, a) => { await la(id); await db.exec('set role authenticated'); const e = await loi(s, a); await db.exec('reset role'); return e; };
 const them = (scope, prof, dim, kh, pr = null, par = null) => [`insert into sales_goals (period_type,date_from,date_to,scope,profile_id,dim,customer_id,product_id,parent_id,revenue_target) values ('nam','2027-01-01','2027-12-31',$1,$2,$3,$4,$5,$6,1000000)`, [scope, prof, dim, kh, pr, par]];
@@ -61,4 +73,7 @@ ok(Number((await q('select revenue_target r from sales_goals where id=$1', [g1])
 ok(!(await nv(NV1, 'update sales_goals set revenue_target=2000000 where id=$1', [g1])) && Number((await q('select revenue_target r from sales_goals where id=$1', [g1]))[0].r) === 2000000, 'tự sửa của mình được');
 ok(!(await nv(NV1, ...them('nhan_vien', NV1, 'khach', k1, null, g1))), 'chia kỳ nhỏ của mình được');
 ok(!!(await nv(NV1, "update sales_goals set dim='tong', customer_id=null where id=$1", [g1])), 'không đổi mục tiêu khách thành chỉ tiêu tổng');
+await la(QL); const gq = (await q("insert into sales_goals (period_type,date_from,date_to,scope,profile_id,dim,product_id,revenue_target,created_by) values ('nam','2028-01-01','2028-12-31','nhan_vien',$1,'product',$2,5000000,$3) returning id", [NV1, sp, QL]))[0].id;
+await nv(NV1, 'update sales_goals set revenue_target=1 where id=$1', [gq]); await nv(NV1, 'delete from sales_goals where id=$1', [gq]);
+ok(Number((await q('select revenue_target r from sales_goals where id=$1', [gq]))[0]?.r) === 5000000, 'mục tiêu Quản lý giao thì nhân viên không hạ, không xoá');
 console.log(`\n${pass} đạt, ${fail} hỏng`); process.exit(fail ? 1 : 0);

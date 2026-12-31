@@ -16,9 +16,7 @@ begin
   if not public.can_edit_doc(p_type, p_id) then raise exception 'Bạn không có quyền thực hiện thao tác này'; end if;
 end $$;
 create or replace function public.co_phieu_ky(p_order bigint) returns boolean language sql stable security definer set search_path = public as $$
-  select exists (select 1 from messages m where m.model = 'order' and m.res_id = p_order and jsonb_typeof(m.values) = 'object' and m.values ? 'phieu_ky')
-      or exists (select 1 from pickings k join messages m on m.model = 'picking' and m.res_id = k.id
-                  where k.src_type = 'order' and k.src_id = p_order and jsonb_typeof(m.values) = 'object' and jsonb_typeof(m.values->'files') = 'array' and jsonb_array_length(m.values->'files') > 0) $$;
+  select exists (select 1 from messages m where m.model = 'order' and m.res_id = p_order and jsonb_typeof(m.values) = 'object' and m.values ? 'phieu_ky') $$;
 do $$ declare f text; begin
   foreach f in array array['co_nguoi_kho()','la_kho()','kiem_quyen_kho(text,bigint)','co_phieu_ky(bigint)'] loop
     execute format('revoke execute on function public.%s from public, anon', f);
@@ -156,9 +154,13 @@ begin
   if v_old is null then raise exception 'Không tìm thấy chứng từ'; end if;
   if not (p_status = 'huy' or p_status = any(v_flow)) then raise exception 'Trạng thái không hợp lệ'; end if;
   -- 1.1.129: xuất kho và hoàn thành giao hàng là việc của người phụ trách kho (nếu đã chọn), Quản lý làm thay được
-  if p_type = 'order' and p_status in ('dang_giao','hoan_tat') and v_old in ('da_xac_nhan','dang_giao') then perform public.kiem_quyen_kho('order', p_id);
+  if p_type = 'order' and p_status in ('dang_giao','hoan_tat') then perform public.kiem_quyen_kho('order', p_id);
   elsif not public.can_edit_doc(p_type, p_id) then raise exception 'Bạn không có quyền thực hiện thao tác này'; end if;
-  if p_type = 'order' and p_status = 'hoan_tat' and v_old in ('da_xac_nhan','dang_giao') and not public.co_phieu_ky(p_id) then
+  -- Hàng đã rời kho thì huỷ đơn là đổi tồn kho: có người phụ trách kho rồi thì chỉ Quản lý huỷ
+  if p_type = 'order' and v_old = 'dang_giao' and p_status = 'huy' and public.co_nguoi_kho() and not public.is_manager() then
+    raise exception 'Hàng đã xuất kho, nhờ Quản lý huỷ đơn.';
+  end if;
+  if p_type = 'order' and p_status = 'hoan_tat' and v_old is distinct from 'hoan_tat' and not public.co_phieu_ky(p_id) then
     raise exception 'Cần ảnh phiếu giao hàng có chữ ký rồi mới hoàn thành giao hàng được.';
   end if;
   a := array_position(v_flow, v_old); b := array_position(v_flow, p_status);
@@ -259,7 +261,7 @@ begin
   return new;
 end $function$;
 
--- 3. Nhân viên ghi được kế hoạch của chính mình: khách mình phụ trách, sản phẩm mình bán. Chỉ tiêu tổng vẫn chỉ Quản lý giao.
+-- 3. Nhân viên ghi được kế hoạch của chính mình: khách mình phụ trách, sản phẩm mình bán. Mục tiêu do Quản lý giao thì không sửa, không xoá. Chỉ tiêu tổng vẫn chỉ Quản lý giao.
 create or replace function public.ke_hoach_cua_toi(p_scope text, p_profile uuid, p_dim text, p_customer bigint, p_parent bigint) returns boolean
 language sql stable security definer set search_path = public as $$
   select public.is_member() and p_scope = 'nhan_vien' and p_profile = auth.uid() and p_dim in ('khach','product')
@@ -271,9 +273,9 @@ drop policy if exists sales_goals_nv_them on public.sales_goals;
 create policy sales_goals_nv_them on public.sales_goals for insert to authenticated with check (public.ke_hoach_cua_toi(scope, profile_id, dim, customer_id, parent_id));
 drop policy if exists sales_goals_nv_sua on public.sales_goals;
 create policy sales_goals_nv_sua on public.sales_goals for update to authenticated
-  using (scope = 'nhan_vien' and profile_id = auth.uid() and dim in ('khach','product')) with check (public.ke_hoach_cua_toi(scope, profile_id, dim, customer_id, parent_id));
+  using (created_by = auth.uid() and scope = 'nhan_vien' and profile_id = auth.uid() and dim in ('khach','product')) with check (created_by = auth.uid() and public.ke_hoach_cua_toi(scope, profile_id, dim, customer_id, parent_id));
 drop policy if exists sales_goals_nv_xoa on public.sales_goals;
-create policy sales_goals_nv_xoa on public.sales_goals for delete to authenticated using (scope = 'nhan_vien' and profile_id = auth.uid() and dim in ('khach','product'));
+create policy sales_goals_nv_xoa on public.sales_goals for delete to authenticated using (created_by = auth.uid() and scope = 'nhan_vien' and profile_id = auth.uid() and dim in ('khach','product'));
 
 -- Giao diện đọc cờ này để biết nhân viên đã lập kế hoạch được chưa
 insert into public.app_settings (key, value) values ('ke_hoach_nv', 'true'::jsonb) on conflict (key) do update set value = excluded.value;

@@ -630,7 +630,7 @@
       ${byGroup.length ? `<div class="khd-nhom">${byGroup.map(x => `<div><b>${esc(x.n)}</b><span class="khd-vach"><i style="width:${Math.round(x.rev / maxNhom * 100)}%"></i></span><span class="num">${D.short(x.rev)}</span><small>${num(x.buy)}/${num(x.all)} khách</small></div>`).join('')}</div>` : ''}</section>`;
 
     // 2. Khách mục tiêu: cộng từ kế hoạch của từng sales; chậm nhất lên đầu
-    const lap = D.lapDuoc(nv), chiaBtn = x => (lap && x.gs.length === 1 && (mgr || x.gs[0].profile_id === S.me.id) ? `<button type="button" class="btn sm" data-chia="${x.gs[0].id}">Chia kỳ</button>` : '');
+    const lap = D.lapDuoc(nv), chiaBtn = x => (lap && x.gs.length === 1 && (mgr || (x.gs[0].profile_id === S.me.id && (x.gs[0].created_by || S.me.id) === S.me.id)) ? `<button type="button" class="btn sm" data-chia="${x.gs[0].id}">Chia kỳ</button>` : '');
     const aiTxt = x => { const n = [...new Set(x.gs.map(g => (g.scope === 'cong_ty' ? 'Công ty giao' : D.nameOf(g.profile_id))))]; return n.length > 2 ? `${num(n.length)} người` : n.join(', '); };
     const thanh = (m, act) => { const p = pctOf(act, m), l = tone(p, { date_from: a, date_to: b }); return `<div class="khd-v"><span class="num">${D.short(act)} / ${D.short(m)}</span><div class="khd-p ${l}">${bar(p, l)}<b>${pctTxt(p)}</b></div></div>`; };
     const cham = (x, z) => (pctOf(x.act, x.m) ?? 999) - (pctOf(z.act, z.m) ?? 999) || z.m - x.m;

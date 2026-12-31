@@ -96,8 +96,8 @@
   const daQuyetNo = o => chuDon(o.id).some(m => { const x = m.values || {}; return x.cho_no === true && laQl(m.author_id) && Number(x.partner_id) === Number(o.partner_id) && Number(o.total || 0) <= Number(x.total) + 0.5; });
   // Đơn nháp còn vướng công nợ: khách vượt hạn mức hoặc nợ quá hạn mà chưa ai quyết
   D.vuongNo = o => !!(o && o.status === 'moi' && o.partner_id && !daQuyetNo(o) && D.debtCheck(S.customers.find(c => c.id === o.partner_id), Number(o.total) || 0, o.id)?.bad);
-  // Phiếu ký có thể nằm ở đơn, hoặc kho đã đính vào phiếu xuất lúc xác nhận
-  D.coPhieuKy = oid => { const px = new Set((S.pickings || []).filter(k => k.src_type === 'order' && k.src_id === oid).map(k => k.id)); return (S.messages || []).some(m => (m.model === 'order' && m.res_id === oid && m.values?.phieu_ky) || (m.model === 'picking' && px.has(m.res_id) && m.values?.files?.length)); };
+  // Phiếu ký luôn lưu ở đơn (kho chụp ngay trên phiếu xuất cũng lưu về đơn), máy chủ kiểm người gắn và tệp
+  D.coPhieuKy = oid => (S.messages || []).some(m => m.model === 'order' && m.res_id === oid && m.values?.phieu_ky);
   D.buocDon = (o, { canEdit, phieu, conThu, thuDuoc, tuChoi }) => {
     if (!o || o.status === 'huy') return '';
     const mgr = D.isMgr(), st = o.status, sau = ['dang_giao', 'hoan_tat'].includes(st), ds = [], hr = o.help_reason;

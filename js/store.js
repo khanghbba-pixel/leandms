@@ -1658,7 +1658,8 @@
         if (!d) throw new Error('Không tìm thấy chứng từ');
         const kho = db.settings?.phu_trach_kho || [], buocKho = type === 'order' && ['dang_giao', 'hoan_tat'].includes(status) && ['da_xac_nhan', 'dang_giao'].includes(d.status);
         need(buocKho && kho.length ? isMgr() || kho.includes(uid) : canEditDoc(type, d));
-        if (buocKho && status === 'hoan_tat' && !(db.messages || []).some(m => m.model === 'order' && m.res_id === id && m.values?.phieu_ky) && !(db.messages || []).some(m => m.model === 'picking' && m.values?.files?.length && db.pickings.some(k => k.id === m.res_id && k.src_type === 'order' && k.src_id === id))) throw new Error('Cần ảnh phiếu giao hàng có chữ ký rồi mới hoàn thành giao hàng được.');
+        if (type === 'order' && d.status === 'dang_giao' && status === 'huy' && kho.length && !isMgr()) throw new Error('Hàng đã xuất kho, nhờ Quản lý huỷ đơn.');
+        if (type === 'order' && status === 'hoan_tat' && d.status !== 'hoan_tat' && !(db.messages || []).some(m => m.model === 'order' && m.res_id === id && m.values?.phieu_ky)) throw new Error('Cần ảnh phiếu giao hàng có chữ ký rồi mới hoàn thành giao hàng được.');
         const fl = DOC[type].flow, a = fl.indexOf(d.status), b = fl.indexOf(status);
         // Như trigger orders_chi_quan_ly_xac_nhan (supabase/41)
         if (type === 'order' && d.status === 'moi' && !['moi', 'huy'].includes(status) && !isMgr()) throw new Error('Chỉ Quản lý xác nhận đơn. Dùng Đề nghị ghi số.');

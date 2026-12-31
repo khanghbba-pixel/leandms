@@ -84,11 +84,12 @@
     const dong = (K ? khDung.filter(c => !coDv || (dv ? c.don_vi === dv : c.don_vi)) : S.products.filter(p => p.active !== false && D.isGoods(p) && Number(p.price) > 0)).map(x => {
       // Khách có người phụ trách thì mục tiêu ghi cho người đó, công ty tự cộng lại
       const ai = K ? nv || x.salesperson_id || '' : nv;
-      return { id: x.id, x, ai, g: goc(x.id, ai) || (K && ai ? goc(x.id, '') : null), cu: cu.get(x.id) || 0, sl: cuSl.get(x.id) || 0 };
+      return { id: x.id, x, ai, g: goc(x.id, ai) || (mgr && K && ai ? goc(x.id, '') : null), cu: cu.get(x.id) || 0, sl: cuSl.get(x.id) || 0 };
     }).sort((p, q) => (Number(q.g?.revenue_target) || 0) - (Number(p.g?.revenue_target) || 0) || q.cu - p.cu || p.x.name.localeCompare(q.x.name, 'vi'));
     const dich = sum(D.mucGoc(g => g.dim === 'tong' && !g.cust_seg && (nv ? g.scope === 'nhan_vien' && g.profile_id === nv : g.scope === 'cong_ty' && (!dv || D.dvOf(g) === dv)), a, b).filter(g => g.period_type === 'nam'), g => Number(g.revenue_target));
-    const hang = (r, i) => `<div class="bm-h" data-i="${i}" data-tk="${esc(D.norm(`${r.x.name} ${r.x.code || r.x.sku || ''} ${r.x.province || ''}`))}"><span><b>${esc(r.x.name)}</b><small>${K ? [r.x.province, !nv && (r.ai ? D.nameOf(r.ai) : 'Chưa giao sales')].filter(Boolean).map(esc).join(' · ') + ' · ' : ''}<i>${y - 1}: ${r.cu ? D.short(r.cu) + (K ? '' : `, ${num(r.sl)} ${esc(r.x.unit || 'cái')}`) : 'chưa mua'}</i></small></span>
-      ${K ? '' : `<input data-sl inputmode="numeric" placeholder="SL" aria-label="Số lượng ${esc(r.x.name)}" value="${r.g?.qty_target ? num(r.g.qty_target).replace(/\./g, '') : ''}">`}<input data-tien class="money" inputmode="numeric" placeholder="0" aria-label="Mục tiêu ${esc(r.x.name)}" value="${r.g ? D.fmtMoneyInput(r.g.revenue_target) : ''}"></div>`;
+    const khoa = r => !mgr && !!r.g?.created_by && r.g.created_by !== S.me.id;   // Quản lý giao thì nhân viên chỉ xem
+    const hang = (r, i) => `<div class="bm-h" data-i="${i}" data-tk="${esc(D.norm(`${r.x.name} ${r.x.code || r.x.sku || ''} ${r.x.province || ''}`))}"><span><b>${esc(r.x.name)}</b><small>${khoa(r) ? 'Quản lý giao · ' : ''}${K ? [r.x.province, !nv && (r.ai ? D.nameOf(r.ai) : 'Chưa giao sales')].filter(Boolean).map(esc).join(' · ') + ' · ' : ''}<i>${y - 1}: ${r.cu ? D.short(r.cu) + (K ? '' : `, ${num(r.sl)} ${esc(r.x.unit || 'cái')}`) : 'chưa mua'}</i></small></span>
+      ${K ? '' : `<input data-sl ${khoa(r) ? 'disabled' : ''} inputmode="numeric" placeholder="SL" aria-label="Số lượng ${esc(r.x.name)}" value="${r.g?.qty_target ? num(r.g.qty_target).replace(/\./g, '') : ''}">`}<input data-tien ${khoa(r) ? 'disabled title="Quản lý giao"' : ''} class="money" inputmode="numeric" placeholder="0" aria-label="Mục tiêu ${esc(r.x.name)}" value="${r.g ? D.fmtMoneyInput(r.g.revenue_target) : ''}"></div>`;
     D.sheet({
       title: `${K ? 'Mục tiêu theo khách' : 'Mục tiêu theo sản phẩm'} năm ${y}`, wide: true, submit: 'Lưu mục tiêu',
       sub: `${esc(cua)}. App tự chia ra quý, tháng, tuần theo ngày làm việc.`,
