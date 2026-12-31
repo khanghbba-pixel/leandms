@@ -42,6 +42,19 @@ ok(await sua("nhom_sp='Máy khoan pin' and scope='nhan_vien'") === 1, 'nhân vi�
 ok(await sua("nhom_sp='Quản lý giao'") === 0, 'nhân viên không sửa được số Quản lý giao');
 ok(await sua("nhom_sp='Quản lý giao'", 'delete from sales_goals where ') === 0, 'nhân viên không xoá được số Quản lý giao');
 ok(await sua("nhom_sp='Máy khoan pin' and scope='nhan_vien'", 'delete from sales_goals where ') === 1, 'nhân viên xoá được số mình đặt');
+// Kỳ nhỏ: chỉ gắn được dưới mục tiêu do chính mình lập, đúng cùng nhóm hàng, sản phẩm
+const con = (cha, o = {}) => loi(`insert into sales_goals (period_type,date_from,date_to,parent_id,scope,profile_id,dim,nhom_sp,product_id,revenue_target${o.gia ? ',created_by' : ''}) values ('quy','2027-01-01','2027-03-31',${cha},'nhan_vien','${NV1}','${o.d || 'nhom_sp'}','${o.n ?? 'Máy khoan pin'}',${o.p || 'null'},500${o.gia ? `,'${QL}'` : ''})`);
+const ma = async w => (await q('select id from sales_goals where ' + w))[0].id;
+await them({ ai: NV1 }); const cua = await ma("nhom_sp='Máy khoan pin' and scope='nhan_vien'"), giao = await ma("nhom_sp='Quản lý giao'");
+ok(!(await con(cua)), 'nhân viên chia kỳ được mục tiêu của mình');
+ok(/policy/.test(await con(giao, { n: 'Quản lý giao' })), 'nhân viên không gắn được kỳ nhỏ vào mục tiêu Quản lý giao');
+ok(/policy/.test(await con(cua, { n: 'Máy mài pin' })), 'kỳ nhỏ khác nhóm hàng với mục tiêu lớn thì bị chặn');
+ok(/policy/.test(await con(cua, { d: 'product', n: '', p: sp })), 'kỳ nhỏ khác loại thì bị chặn');
+ok(/policy/.test(await loi(`update sales_goals set parent_id=${giao} where parent_id=${cua}`)), 'không chuyển được kỳ nhỏ sang mục tiêu Quản lý giao');
+await con(cua, { gia: true }); ok((await q(`select count(*)::int n from sales_goals where parent_id=${cua} and created_by is distinct from '${NV1}'`))[0].n === 0, 'không mạo được người lập');
+await la(QL, true); await loi(`insert into sales_goals (period_type,date_from,date_to,scope,profile_id,dim,product_id,revenue_target) values ('nam','2027-01-01','2027-12-31','nhan_vien','${NV1}','product',${sp},1000)`);
+const giaoSp = await ma(`dim='product' and scope='nhan_vien'`); await la(NV1, true);
+ok(/policy/.test(await con(giaoSp, { d: 'product', n: '', p: sp })), 'mục tiêu sản phẩm Quản lý giao cũng không chen được kỳ nhỏ');
 await db.query('update products set nhom_sp=$1 where id=$2', ['Hack', sp]).catch(() => {}); await la(QL);
 ok((await q('select nhom_sp from products where id=$1', [sp]))[0].nhom_sp === '', 'nhân viên không đổi được nhóm của sản phẩm');
 console.log(`\n${pass} đạt, ${fail} hỏng`); process.exit(fail ? 1 : 0);

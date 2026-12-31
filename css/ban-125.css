@@ -339,5 +339,12 @@ select.oc-an{display:none!important}
 
 /* ===== Bản 1.1.135 (GY_1226_1317) ===== */
 /* Kế hoạch: hàng Khách, Sản phẩm, Tỉnh đứng yên ngay dưới tên trang khi lướt; nền liền để chữ không lọt qua mép */
-@media (max-width:899px){#view .khd-muc{position:sticky;top:var(--gd-day,0px);z-index:7;background:linear-gradient(var(--fill),var(--fill)),var(--bg);box-shadow:0 0 0 10px var(--bg)}}
-@media print{#view .khd-muc{position:static}}
+@media (max-width:899px){#view .khd-muc,#view .tn-tim{position:sticky;top:var(--gd-day,0px);z-index:7;background:linear-gradient(var(--fill),var(--fill)),var(--bg);box-shadow:0 0 0 10px var(--bg)}#view .tn-tim{background:var(--bg);box-shadow:0 0 0 8px var(--bg)}}
+@media print{#view .khd-muc,#view .tn-tim{position:static}}
+
+/* ===== Bản 1.1.137 (GY_1226_1318, 1319) ===== */
+.sheet .lk-mo{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:400 16px/1.25 var(--font);text-align:left;cursor:pointer}
+.sheet .lk-mo b{font-weight:400;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sheet .lk-mo svg{flex:none;width:18px;height:18px;color:var(--muted)}
+.sheet .lk-mo.co{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));color:var(--accent)}
+.chon-ds .cd-ten{flex:1;align-self:center;padding-left:6px;font-size:18px;font-weight:600}.chon-ds .m2o-it[hidden]{display:none}.chon-ds .m2o-it.cur b::after{content:"✓";float:right}
+@media (min-width:900px){.chon-ds{inset:auto;left:50%;top:50%;width:min(460px,92vw);height:min(620px,86vh);transform:translate(-50%,-50%);padding:12px 12px 0;border-radius:16px;box-shadow:0 12px 48px rgba(0,0,0,.28),0 0 0 100vmax rgba(0,0,0,.25)}}

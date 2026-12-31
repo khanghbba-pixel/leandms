@@ -7,16 +7,32 @@
     host.innerHTML = `<button type="button" class="db-loc" aria-label="${esc(tieuDe)}"><span><b>${nhom.filter(g => !g.an).map(g => esc(String(ten(g)).replace(/ \(.*\)$/, ''))).join(' · ')}</b>${phu ? `<small>${esc(phu)}</small>` : ''}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7.500V18l-4 2v-7.500z"/></svg></button>`;
     $('button', host).onclick = () => D.moLoc({ tieuDe, nhom, chon, xong });
   };
+  // GY_1226_1318: danh sách chọn mở ra cả màn hình, đứng yên, chạm một dòng là xong; dài thì có ô tìm
+  D.chonDs = ({ ten, ds, cur = '', xong }) => {
+    const b = document.createElement('div'); b.className = 'm2o-bang chon-ds'; b.setAttribute('role', 'dialog'); b.setAttribute('aria-label', ten);
+    b.innerHTML = `<div class="m2o-bang-dau">${ds.length > 8 ? `<input type="search" autocomplete="off" aria-label="Tìm" placeholder="Tìm ${esc(ten.toLowerCase())}">` : `<b class="cd-ten">${esc(ten)}</b>`}<button type="button" class="btn">Đóng</button></div>
+      <ul class="m2o-menu" role="listbox">${ds.map(([x, t], i) => `<li role="option" class="m2o-it${String(x) === String(cur) ? ' cur' : ''}" aria-selected="${String(x) === String(cur)}" data-i="${i}" data-tk="${esc(D.norm(t))}"><b>${esc(t)}</b></li>`).join('')}<li class="m2o-it m2o-none" hidden>Không tìm thấy</li></ul>`;
+    document.body.append(b);
+    const phim = e => { if (e.key === 'Escape') { e.stopPropagation(); dong(); } }, dong = () => { b.remove(); document.removeEventListener('keydown', phim, true); window.removeEventListener('hashchange', dong); };
+    document.addEventListener('keydown', phim, true); window.addEventListener('hashchange', dong);
+    $('button', b).onclick = dong;
+    $('ul', b).onclick = e => { const l = e.target.closest('[data-i]'); if (l) { dong(); xong(ds[l.dataset.i][0]); } };
+    const q = $('input', b); if (q) q.oninput = () => { const w = D.norm(q.value).trim().split(/\s+/).filter(Boolean); let n = 0; $$('[data-i]', b).forEach(l => { l.hidden = !w.every(k => l.dataset.tk.includes(k)); if (!l.hidden) n++; }); $('.m2o-none', b).hidden = !!n; };
+    $('.cur', b)?.scrollIntoView({ block: 'center' });
+  };
   // Bảng chọn của bộ lọc. Có `goc` (giá trị lúc chưa lọc) thì thêm nút Bỏ lọc
   D.moLoc = ({ tieuDe = 'Bộ lọc', nhom, chon, xong, goc = null }) => {
     const c = { ...chon }, dangLoc = goc && nhom.some(g => String(c[g.k] ?? '') !== String(goc[g.k] ?? ''));
     D.sheet({
       title: tieuDe, submit: 'Xem', danger: dangLoc ? { label: 'Bỏ lọc', run: () => { setTimeout(() => xong({ ...c, ...goc })); return true; } } : null,
-      body: nhom.map(g => (g.dai ? `<label class="field lk-nhom"><span>${esc(g.ten)}</span><select data-s="${g.k}">${g.ds.map(([x, t]) => `<option value="${esc(x)}" ${String(c[g.k] ?? '') === String(x) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`
+      body: nhom.map(g => (g.dai ? `<div class="field lk-nhom"><span>${esc(g.ten)}</span><button type="button" class="lk-mo" data-s="${g.k}" aria-haspopup="listbox"><b></b>${D.icon('down')}</button></div>`
         : `<div class="lk-nhom"><span>${esc(g.ten)}</span><div>${g.ds.map(([x, t]) => `<button type="button" data-k="${g.k}" data-x="${esc(x)}" aria-pressed="${String(c[g.k] ?? '') === String(x)}">${esc(t)}</button>`).join('')}</div></div>`)).join(''),
       onOpen: f => {
         $$('[data-k]', f).forEach(b => { b.onclick = () => { c[b.dataset.k] = b.dataset.x; $$(`[data-k="${b.dataset.k}"]`, f).forEach(z => z.setAttribute('aria-pressed', String(z === b))); }; });
-        $$('[data-s]', f).forEach(s => { s.onchange = () => { c[s.dataset.s] = s.value; }; });
+        $$('[data-s]', f).forEach(s => {
+          const g = nhom.find(z => z.k === s.dataset.s), ve = () => { const x = g.ds.find(([z]) => String(z) === String(c[g.k] ?? '')) || g.ds[0]; $('b', s).textContent = x[1]; s.classList.toggle('co', !!x[0]); s.setAttribute('aria-label', `${g.ten}: ${x[1]}`); };
+          s.onclick = () => D.chonDs({ ten: g.ten, ds: g.ds, cur: c[g.k] ?? '', xong: x => { c[g.k] = x; ve(); } }); ve();
+        });
       },
       onSubmit: () => { setTimeout(() => xong(c)); return true; }
     });
