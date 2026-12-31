@@ -30,7 +30,7 @@
   D.hangThieu = items => {
     const can = new Map();
     (items || []).forEach(i => { if (i.product_id) can.set(i.product_id, (can.get(i.product_id) || 0) + Number(i.qty || 0)); });
-    return [...can].map(([id, sl]) => ({ id, sl, ton: D.calc.qty(id), ten: S.products.find(p => p.id === id)?.name || '' })).filter(x => x.ton < x.sl);
+    return [...can].filter(([id]) => { const p = S.products.find(x => x.id === id); return !p || D.isGoods(p); }).map(([id, sl]) => ({ id, sl, ton: D.calc.qty(id), ten: S.products.find(p => p.id === id)?.name || '' })).filter(x => x.ton < x.sl);
   };
   // Đơn mua đang về có ngày dự kiến thì lấy ngày đó, chưa có thì tính theo số ngày hàng về đang chọn ở Gợi ý đặt hàng
   D.ngayHangVe = thieu => {
@@ -45,30 +45,38 @@
   };
   D.datTruoc = o => { if (!o || !['moi', 'da_xac_nhan'].includes(o.status)) return null; const h = D.henGiao(o.id); return h ? { h, du: !D.hangThieu(o.items).length } : null; };
   D.datTruocChu = o => { const x = D.datTruoc(o); return x ? (x.du ? 'Đủ hàng, giao được' : `Đặt trước · giao ${fmtDate(x.h.due_date).slice(0, 5)}`) : ''; };
-  D.luuHenGiao = async (o, ngay, thieu, nguoi) => {
-    const h = D.henGiao(o.id), note = thieu.map(x => `${x.ten}: cần ${num(x.sl)}, tồn ${num(x.ton)}`).join('; ');
+  D.luuHenGiao = async (o, ngay, thieu, nguoi, ghi = '') => {
+    const h = D.henGiao(o.id), note = thieu.map(x => `${x.ten}: cần ${num(x.sl)}, tồn ${num(x.ton)}`).join('; ') + (ghi ? `. Ghi chú: ${ghi}` : '');
     if (h && h.due_date === ngay && h.note === note) return;
     await D.Store.saveActivity({ ...(h ? { id: h.id } : {}), model: 'order', res_id: o.id, type: 'todo', summary: 'Hẹn giao hàng đặt trước', note, due_date: ngay, user_id: nguoi || S.me.id });
   };
   D.xongHenGiao = async oid => { const h = D.henGiao(oid); if (h) try { await D.Store.doneActivity(h.id, 'Đã xuất kho'); } catch (_) { /* việc của người khác thì họ tự đóng */ } };
-  // Khung đặt trước nằm trong thẻ Dòng hàng, chỉ hiện khi thiếu hàng
-  D.khungDatTruoc = (box, thieu, o, sua) => {
-    if (!thieu.length) { box.hidden = true; return; }
-    const h = o.id ? D.henGiao(o.id) : null, ve = D.ngayHangVe(thieu);
-    const cu = $('input', box);
-    if (!cu) {
-      box.innerHTML = `<div class="dt-t"><b>Hàng đặt trước</b><span></span></div>
-        <div class="dt-n"><input type="date" name="hen_giao" aria-label="Ngày hẹn giao" min="${D.today()}" value="${esc(h?.due_date || ve.ngay)}" ${sua ? '' : 'disabled'}>${sua ? [3, 7, 15].map(n => `<button type="button" data-dn="${n}">${n} ngày</button>`).join('') : ''}</div>
-        ${sua && D.isMgr() && !ve.tuDon ? '<button type="button" class="dt-mua" data-mua>Đặt mua số thiếu</button>' : ''}`;
-      const o1 = $('input', box), sang = () => $$('[data-dn]', box).forEach(b => b.setAttribute('aria-pressed', String(congNgay(D.today(), Number(b.dataset.dn)) === o1.value)));
-      $$('[data-dn]', box).forEach(b => { b.onclick = () => { o1.value = congNgay(D.today(), Number(b.dataset.dn)); o1.dispatchEvent(new Event('input', { bubbles: true })); }; });
-      o1.addEventListener('input', sang); sang();
-      const mua = $('[data-mua]', box); if (mua) mua.onclick = () => D.datMuaThieu(box._thieu, ma => { mua.textContent = `Đã tạo đơn mua ${ma}`; mua.disabled = true; });
-      $('input', box).addEventListener('input', () => { box.dataset.tay = '1'; });
-    } else if (!h && !box.dataset.tay) cu.value = ve.ngay;
-    box._thieu = thieu;
-    $('.dt-t span', box).textContent = `${thieu.map(x => `${x.ten} thiếu ${num(x.sl - Math.max(0, x.ton))}`).join(', ')}${ve.tuDon ? `. Hàng về theo đơn mua ${ve.tuDon}` : ''}`;
-    box.hidden = false;
+  // GY_1226_1315, 1316: không còn khung hiện sẵn. Dòng nào thiếu hàng thì có nút Đặt trước, chạm mới mở phiếu này
+  D.docHen = oid => { const h = oid ? D.henGiao(oid) : null; return h ? { ngay: h.due_date, ghi: String(h.note || '').split('. Ghi chú: ')[1] || '' } : null; };
+  D.nutDatTruoc = hen => `<button type="button" class="dt-nut${hen?.ngay ? ' co' : ''}" data-dat-truoc><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.500" width="16" height="14.500" rx="3"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4M12 12.800v4.400M9.800 15h4.400"/></svg>${hen?.ngay ? `Giao ${fmtDate(hen.ngay).slice(0, 5)}` : 'Đặt trước'}</button>`;
+  D.phieuDatTruoc = ({ thieu, hen, sua, xong }) => {
+    const ve = D.ngayHangVe(thieu), t = D.today();
+    const s = D.sheet({
+      title: 'Hàng đặt trước', sub: ve.tuDon ? `Hàng về theo đơn mua ${esc(ve.tuDon)}, dự kiến ${fmtDate(ve.ngay)}` : 'Kho hết hàng, hẹn khách ngày giao.', submit: sua ? 'Lưu hẹn' : 'Đóng',
+      body: `<div class="dt-ds">${thieu.map(x => `<div><b>${esc(x.ten)}</b><span>Khách đặt ${num(x.sl)} · tồn ${num(x.ton)} · <em>thiếu ${num(x.sl - Math.max(0, x.ton))}</em></span></div>`).join('')}</div>
+        <label class="field"><span>Ngày hẹn giao</span><input type="date" name="ngay" min="${hen?.ngay && hen.ngay < t ? hen.ngay : t}" value="${esc(hen?.ngay || ve.ngay)}" ${sua ? '' : 'disabled'}></label>
+        ${sua ? `<div class="dt-nhanh">${[3, 7, 15].map(n => `<button type="button" data-dn="${n}">${n} ngày</button>`).join('')}</div>` : ''}
+        <label class="field"><span>Ghi chú</span><input name="ghi" maxlength="200" value="${esc(hen?.ghi || '')}" placeholder="Khách nhận trước một phần, đổi màu..." ${sua ? '' : 'disabled'}></label>
+        ${sua && D.isMgr() && !ve.tuDon ? '<button type="button" class="dt-mua" data-mua>Đặt mua số thiếu</button>' : ''}`,
+      onOpen: f => {
+        const sang = () => $$('[data-dn]', f).forEach(b => b.setAttribute('aria-pressed', String(congNgay(t, Number(b.dataset.dn)) === f.ngay.value)));
+        $$('[data-dn]', f).forEach(b => { b.onclick = () => { f.ngay.value = congNgay(t, Number(b.dataset.dn)); sang(); }; });
+        f.ngay.addEventListener('input', sang); sang();
+        // Ghi ngày hẹn đang chọn rồi mới sang phiếu đặt mua, để không mất ngày vừa chọn
+        const mua = $('[data-mua]', f); if (mua) mua.onclick = async () => { if (await luu(f)) D.datMuaThieu(thieu, ma => D.toast(`Đã tạo đơn mua ${ma}`, 'good')); };
+      },
+      onSubmit: f => (sua ? luu(f) : true)
+    });
+    const luu = async f => {
+      if (!f.ngay.value || f.ngay.value < t) { D.toast('Chọn ngày hẹn giao từ hôm nay trở đi', 'bad'); return false; }
+      return (await xong({ ngay: f.ngay.value, ghi: f.ghi.value.trim() })) !== false;
+    };
+    return s;
   };
 
   // Tạo đơn mua nháp cho số đang thiếu, không rời đơn bán đang lập

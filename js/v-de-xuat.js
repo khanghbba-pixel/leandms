@@ -261,21 +261,34 @@
   }
   function thuNo(v) {
     D.nav = 'thu-no';
-    const st = D.filter('dx-thuno', { loc: '', q: '', sp: '', dv: '' }), t = D.today(), tuan = congNgay(t, 7);
+    const st = D.filter('dx-thuno', { loc: '', q: '', sp: '', dv: '', kh: '', nk: '', ti: '', muc: '' }), t = D.today(), tuan = congNgay(t, 7);
     // GY_1226_1296: lọc theo sales, công ty; tìm theo tên khách, số điện thoại hoặc tên sales
-    const hop = c => (!st.sp || (st.sp === '-' ? !c.salesperson_id : c.salesperson_id === st.sp)) && (!st.dv || D.dvOf(c) === st.dv);
-    const goc = D.dsThuNo(), all = goc.filter(x => hop(x.c)), ve = () => thuNo(v);
+    const hop = c => (!st.sp || (st.sp === '-' ? !c.salesperson_id : c.salesperson_id === st.sp)) && (!st.dv || D.dvOf(c) === st.dv) && (!st.kh || String(c.id) === String(st.kh)) && (!st.nk || (c.cust_group || '') === st.nk) && (!st.ti || (c.province || '') === st.ti);
+    const MUC = [['', 'Tất cả'], ['1', 'Dưới 10 triệu', 0, 1e7], ['2', '10 tới 50 triệu', 1e7, 5e7], ['3', 'Từ 50 triệu', 5e7, Infinity]], hopNo = x => { const m = MUC.find(z => z[0] === String(st.muc)); return !m?.[0] || (x.no >= m[2] && x.no < m[3]); };
+    const goc = D.dsThuNo(), all = goc.filter(x => hop(x.c) && hopNo(x)), ve = () => thuNo(v);
     const dsSales = [...new Set(goc.map(x => x.c.salesperson_id || '-'))].map(id => [id, id === '-' ? 'Chưa giao' : D.nameOf(id)]).sort((a, b) => a[1].localeCompare(b[1], 'vi'));
+    // GY_1226_1313: phễu bên phải ô tìm, chọn theo nhân viên, khách, công ty, mức nợ, nhóm khách, tỉnh
+    const dem1 = lay => [...new Set(goc.map(x => lay(x.c)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi')).map(x => [x, x]);
+    const nhomK = dem1(c => c.cust_group), tinh = dem1(c => c.province), GOC = { sp: '', kh: '', dv: '', muc: '', nk: '', ti: '' };
+    const nhom = [...(D.isMgr() ? [{ k: 'sp', ten: 'Nhân viên', dai: true, ds: [['', 'Tất cả nhân viên'], ...dsSales] }] : []),
+      { k: 'kh', ten: 'Khách hàng', dai: true, ds: [['', 'Tất cả khách hàng'], ...goc.map(x => [String(x.c.id), x.c.name]).sort((a, b) => a[1].localeCompare(b[1], 'vi'))] },
+      ...(D.coDonVi?.() ? [{ k: 'dv', ten: 'Công ty', ds: [['', 'Cả hai'], ['TK', 'TK'], ['TPT', 'TPT']] }] : []),
+      { k: 'muc', ten: 'Số tiền nợ', ds: MUC },
+      ...(nhomK.length > 1 ? [{ k: 'nk', ten: 'Nhóm khách', dai: true, ds: [['', 'Tất cả nhóm'], ...nhomK] }] : []),
+      ...(tinh.length > 1 ? [{ k: 'ti', ten: 'Tỉnh thành', dai: true, ds: [['', 'Tất cả tỉnh'], ...tinh] }] : [])];
+    nhom.forEach(g => { if (!g.ds.some(([x]) => x === String(st[g.k]))) g.ds.push([String(st[g.k]), g.k === 'sp' ? D.nameOf(st.sp) : g.k === 'kh' ? S.customers.find(c => String(c.id) === String(st.kh))?.name || 'Khách đã hết nợ' : String(st[g.k])]); });
+    const dangLoc = nhom.filter(g => st[g.k]);
     const coHen = all.filter(x => x.h && x.h.due_date <= tuan);
     const tienHen = sum(coHen, x => D.parseMoney(String(x.h.summary).replace(/^Hẹn trả( nợ)?/, '')) || 0);
     const sap = all.filter(x => x.sap != null), ds = st.loc === 'sap' ? sap : st.loc === 'qh' ? all.filter(x => x.qh > 0) : st.loc === 'hen' ? coHen : st.loc === 'chua' ? all.filter(x => !x.h) : all;
     // GY_1226_1275, 1276: đầu trang nói đã thu được bao nhiêu trong tháng, mỗi khách một thẻ, nút có màu theo việc
-    const dau1 = t.slice(0, 7) + '-01', cua = new Set(khachXem().filter(hop).map(c => c.id));
+    const dau1 = t.slice(0, 7) + '-01', cua = new Set((st.muc ? all.map(x => x.c) : khachXem().filter(hop)).map(c => c.id));
     const daThu = sum((S.payments || []).filter(p => p.direction === 'thu' && cua.has(p.customer_id) && String(p.pay_date).slice(0, 10) >= dau1 && String(p.pay_date).slice(0, 10) <= t), p => Number(p.amount));
     const tongNo = sum(all, x => x.no), pt = daThu + tongNo > 0 ? Math.round(daThu / (daThu + tongNo) * 100) : 0;
     v.innerHTML = `${dau('Thu nợ', '')}
       <section class="tn-dau"><div class="tn-vong" style="--p:${pt}%"><span><b>${pt}%</b></span></div><p><small>Đã thu tháng này</small><b class="num">${money(daThu)}</b></p><p><small>Còn phải thu</small><b class="num">${money(tongNo)}</b></p></section>
-      <div class="tn-tim">${D.searchBox('tnq', 'Tìm khách, số điện thoại, sales', st.q)}${D.isMgr() ? `<div class="dx-loc">${chon('sp', [['', 'Tất cả sales'], ...dsSales], st.sp, 'Lọc theo sales')}${D.coDonVi?.() ? chon('dv', [['', 'Cả hai công ty'], ['TK', 'TK'], ['TPT', 'TPT']], st.dv, 'Lọc theo công ty') : ''}</div>` : ''}</div>
+      <div class="tn-tim">${D.searchBox('tnq', 'Tìm khách, số điện thoại, sales', st.q)}<button type="button" class="tn-pheu${dangLoc.length ? ' co' : ''}" data-pheu aria-label="Bộ lọc${dangLoc.length ? `, đang lọc ${dangLoc.length} mục` : ''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7.500V18l-4 2v-7.500z"/></svg>${dangLoc.length ? `<i>${dangLoc.length}</i>` : ''}</button>
+        ${dangLoc.length ? `<div class="tn-dang">${dangLoc.map(g => `<button type="button" data-bo="${g.k}" aria-label="Bỏ lọc ${esc(g.ten)}"><span>${esc(g.ds.find(([x]) => x === String(st[g.k]))[1])}</span><b aria-hidden="true">×</b></button>`).join('')}</div>` : ''}</div>
       <div class="tn-loc" role="group" aria-label="Lọc">${[['', 'Tất cả', num(all.length)], ['qh', 'Quá hạn', num(all.filter(x => x.qh > 0).length)], ['sap', 'Sắp hạn', num(sap.length)], ['hen', 'Có hẹn', num(coHen.length)], ['chua', 'Chưa hẹn', num(all.filter(x => !x.h).length)]].map(([k, n, s2]) => `<button type="button" data-loc="${k}" aria-pressed="${st.loc === k}"><b>${s2}</b>${n}</button>`).join('')}</div>
       ${sap.length && st.loc !== 'sap' ? `<button type="button" class="tn-sap" data-loc="sap"><b>${num(sap.length)} khách còn dưới 3 ngày tới hạn</b><span>Nhắc ngay</span></button>` : ''}
       ${st.loc === 'hen' && tienHen ? `<p class="tn-hen">Khách hẹn trả <b class="num">${money(tienHen)}</b> trong 7 ngày tới</p>` : ''}
@@ -285,7 +298,8 @@
     // Tìm thì ẩn hiện thẻ tại chỗ, không vẽ lại trang nên bàn phím không bị đóng
     const timKh = () => { const w = D.norm(st.q).trim().split(/\s+/).filter(Boolean); let n = 0; $$('[data-tk]', v).forEach(e => { e.hidden = !w.every(k => e.dataset.tk.includes(k)); if (!e.hidden) n++; }); $('.tn-ko', v).hidden = !!n || !ds.length; };
     $('#tnq', v).oninput = e => { st.q = e.target.value; timKh(); };
-    $$('[data-sp],[data-dv]', v).forEach(s => { s.onchange = () => { st[s.dataset.sp !== undefined ? 'sp' : 'dv'] = s.value; ve(); }; });
+    $('[data-pheu]', v).onclick = () => D.moLoc({ tieuDe: 'Lọc khách nợ', nhom, chon: st, goc: GOC, xong: c => { Object.keys(GOC).forEach(k => { st[k] = c[k] || ''; }); ve(); } });
+    $$('[data-bo]', v).forEach(b => { b.onclick = () => { st[b.dataset.bo] = ''; ve(); }; });
     timKh();
     $$('[data-loc]', v).forEach(b => { b.onclick = () => { st.loc = st.loc === b.dataset.loc ? '' : b.dataset.loc; ve(); }; });
     $$('[data-tin]', v).forEach(b => { b.onclick = () => tinSheet(tim(b.dataset.tin), ve); });

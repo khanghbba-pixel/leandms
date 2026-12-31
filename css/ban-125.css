@@ -161,9 +161,6 @@ select.oc-an{display:none!important}
   #view #lines .li.ck.sale-line>:is(.cap-p,.pr){justify-self:stretch;margin-left:10px;width:auto;text-align:center}
 }
 /* Hàng đặt trước (1266) */
-.dat-truoc{display:flex;align-items:center;gap:12px;margin-top:10px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--orange) 11%,var(--surface));border:1px solid color-mix(in srgb,var(--orange) 34%,transparent)}
-.dat-truoc[hidden]{display:none}.dat-truoc .dt-t{flex:1;min-width:0;display:grid;gap:2px}.dat-truoc .dt-t b{font-size:15px}.dat-truoc .dt-t span{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
-.dat-truoc label{flex:none;display:grid;gap:3px;font-size:12px;color:var(--muted)}.dat-truoc input{width:148px;min-height:42px;padding:0 8px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-size:16px}
 /* Chương trình trong bảng Giảm tiền (1267) */
 .gt-km{display:grid;gap:8px;margin-bottom:14px}.gt-km p{margin:0;font-size:13px;color:var(--muted)}
 .gt-km button{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:13px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
@@ -263,14 +260,9 @@ select.oc-an{display:none!important}
 #view .cl-nut :is(a,button){display:grid;place-items:center;min-height:36px;padding:0 14px;border:0;border-radius:10px;background:var(--surface);box-shadow:0 0 0 .5px var(--line);color:var(--m);font:500 14px/1 var(--font);text-decoration:none;cursor:pointer}#view .cl-nut a::after{display:none}
 .db-the .db-cl+.db-boc{margin-top:12px}
 /* Hàng đặt trước gọn, chọn nhanh ngày, đặt mua số thiếu (1292) */
-.dat-truoc{display:grid;gap:8px;padding:9px 11px}
-.dat-truoc .dt-t b{font-size:14.5px}.dt-n{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));gap:6px}
-.dt-n input{width:100%!important;min-width:0;min-height:38px!important;font-size:16px}
-.dt-n button,.dt-mua{min-height:38px;padding:0 4px;border:0;border-radius:10px;background:var(--surface);box-shadow:0 0 0 .5px var(--line);color:var(--ink);font:500 13.5px/1 var(--font);cursor:pointer}
-.dt-n button[aria-pressed=true]{box-shadow:0 0 0 1.5px var(--orange);color:color-mix(in srgb,var(--orange) 72%,var(--ink))}
+.dt-mua{min-height:38px;padding:0 4px;border:0;border-radius:10px;background:var(--surface);box-shadow:0 0 0 .5px var(--line);color:var(--ink);font:500 13.5px/1 var(--font);cursor:pointer}
 .dt-mua{color:var(--accent)}.dt-mua:disabled{color:var(--good)}
 .dt-sl{display:grid;grid-template-columns:minmax(0,1fr) 90px;align-items:center;gap:10px;margin-top:10px;font-size:14.5px}.dt-sl input{min-height:42px;padding:0 10px;border:1px solid var(--line);border-radius:10px;font-size:16px;text-align:right}
-.dt-n{grid-template-columns:minmax(136px,1.6fr) repeat(3,minmax(0,1fr));gap:5px}.dt-n button{font-size:12.5px;white-space:nowrap}
 
 /* ===== Bản 1.1.129 (GY_1226_1303..1312) ===== */
 /* Thu nợ: đầu trang một hàng gọn, đủ ba số (1306); thêm Sắp hạn */
@@ -321,3 +313,26 @@ select.oc-an{display:none!important}
 .sheet:has(.bm-ds){padding-bottom:0}.sheet:has(.bm-ds) .foot{position:sticky;bottom:0;z-index:5;margin:12px -18px 0;padding:10px 18px calc(12px + env(safe-area-inset-bottom));background:var(--surface);box-shadow:0 -1px 0 var(--line)}
 
 #modal .sheet:has(.sp-form,.bm-ds){padding-bottom:0}.pq-kho-ds button:disabled{opacity:.45}
+
+/* ===== Bản 1.1.134 (GY_1226_1313..1316) ===== */
+/* Phễu lọc bên phải ô tìm ở Thu nợ */
+.tn-tim{grid-template-columns:minmax(0,1fr) 46px}.tn-tim .tn-dang{grid-column:1/-1}
+.tn-pheu{position:relative;display:grid;place-items:center;width:46px;min-height:44px;padding:0;border:0;border-radius:12px;background:var(--surface);box-shadow:0 0 0 .5px var(--line);color:var(--accent);cursor:pointer}
+.tn-pheu svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}.tn-pheu.co svg{fill:color-mix(in srgb,var(--accent) 22%,transparent)}
+.tn-pheu i{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--accent);color:#fff;font:600 12px/19px var(--font);text-align:center}
+.tn-dang{display:flex;flex-wrap:wrap;gap:6px}.tn-dang button{display:flex;align-items:center;gap:6px;max-width:100%;min-height:34px;padding:0 10px 0 12px;border:0;border-radius:17px;background:color-mix(in srgb,var(--accent) 11%,var(--surface));color:var(--accent);font:500 13.5px/1.2 var(--font);cursor:pointer}
+.tn-dang span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tn-dang b{font-weight:500;font-size:17px}
+/* Bảng chọn khách: đủ danh sách, có dòng đếm */
+.m2o-bang-so{display:flex;justify-content:space-between;align-items:center;min-height:36px;padding:0 4px 6px;color:var(--muted);font-size:13.5px}
+.m2o-bang-so button{min-height:34px;padding:0 12px;border:0;border-radius:17px;background:var(--surface);box-shadow:0 0 0 .5px var(--line);color:var(--accent);font:500 14px/1 var(--font);cursor:pointer}
+/* Nút Đặt trước trên dòng thiếu hàng và phiếu hẹn giao */
+#view .dt-nut{display:inline-flex;align-items:center;gap:5px;min-height:34px;margin:4px 0 2px;padding:0 11px 0 8px;border:0;border-radius:17px;background:color-mix(in srgb,var(--orange) 13%,var(--surface));color:color-mix(in srgb,var(--orange) 70%,var(--ink));font:500 13.5px/1 var(--font);vertical-align:middle;cursor:pointer}
+#view .dt-nut svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+#view .dt-nut.co{background:color-mix(in srgb,var(--good) 12%,var(--surface));color:color-mix(in srgb,var(--good) 78%,var(--ink))}
+.sheet .dt-ds{display:grid;gap:1px;margin-bottom:14px;border-radius:12px;overflow:hidden;background:var(--line)}.sheet .dt-ds>div{display:grid;gap:3px;padding:10px 12px;background:var(--surface-2)}
+.sheet .dt-ds b{font-weight:500;font-size:15px;overflow-wrap:anywhere}.sheet .dt-ds span{font-size:13.5px;color:var(--muted)}.sheet .dt-ds em{font-style:normal;color:var(--bad)}
+.sheet .dt-nhanh{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 14px}.sheet .dt-nhanh button{min-height:40px;border:0;border-radius:10px;background:var(--surface-2);color:var(--ink);font:500 14.5px/1 var(--font);cursor:pointer}
+.sheet .dt-nhanh button[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--accent)}
+.sheet .dt-mua{width:100%;min-height:42px;margin-top:12px;font-size:14.5px}
+#view .dt-dong{display:block;margin-top:6px}
+@media (max-width:640px){#view .savebar .undo-btn:not([hidden]),.savebar .undo-btn:not([hidden]){font-size:0!important;line-height:0;gap:0;display:inline-flex;align-items:center;justify-content:center}.savebar .undo-btn svg{width:19px;height:19px;flex:none}}

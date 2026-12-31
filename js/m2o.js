@@ -123,7 +123,7 @@
       if (bang) return;
       bang = document.createElement('div');
       bang.className = 'm2o-bang';
-      bang.innerHTML = `<div class="m2o-bang-dau"><input type="text" autocomplete="off" aria-label="Tìm" placeholder="${esc(input.placeholder)}"><button type="button" class="btn">Đóng</button></div>`;
+      bang.innerHTML = `<div class="m2o-bang-dau"><input type="text" autocomplete="off" aria-label="Tìm" placeholder="${esc(input.placeholder)}"><button type="button" class="btn">Đóng</button></div>${o.demTen ? `<div class="m2o-bang-so"><span data-so></span>${o.createEdit ? '<button type="button" data-moi>Thêm mới</button>' : ''}</div>` : ''}`;
       document.body.append(bang);
       const q = $('input', bang);
       q.value = cur ? '' : input.value;
@@ -136,6 +136,8 @@
         else if (e.key === 'Escape') { e.stopPropagation(); close(); settle(); }
       });
       $('button', bang).onclick = () => { close(); settle(); };
+      const moi = $('[data-moi]', bang); if (moi) moi.onclick = () => { const t = q.value.trim(); close(); createEdit(t); };
+      $('.m2o-it.cur', menu)?.scrollIntoView({ block: 'center' });
     };
     const pick = r => {
       cur = r; input.value = r ? label(r) : ''; syncLink(); close();
@@ -152,9 +154,11 @@
       const qt = input.value.trim();
       const exact = qt && list.some(r => norm(label(r)) === norm(qt));
       opts = shown.map(r => ({ kind: 'rec', r }));
-      if (list.length > toiDa || (o.list && list.length)) opts.push({ kind: 'more', q });
+      const du = bang && o.demTen;   // GY_1226_1314: bảng đã hiện đủ, có dòng đếm và nút Thêm mới ở trên
+      if (du) $('[data-so]', bang).textContent = q ? `${list.length} kết quả` : `Tất cả ${list.length} ${o.demTen}`;
+      if (list.length > toiDa || (o.list && list.length && !du)) opts.push({ kind: 'more', q });
       if (o.create && qt && !exact) opts.push({ kind: 'create', q: qt });
-      if (o.createEdit) opts.push({ kind: 'edit', q: qt });
+      if (o.createEdit && !du) opts.push({ kind: 'edit', q: qt });
       if (!opts.length) opts.push({ kind: 'none' });
       active = opts.findIndex(x => x.kind !== 'none');
       if (cur && !all) { const k = opts.findIndex(x => x.r === cur); if (k >= 0 && !qt) active = k; }
@@ -351,6 +355,8 @@
       sub: p => [p.phone, p.address].filter(Boolean).join(' · '),
       matchExact: (p, q) => p.phone && norm(q).replace(/\D/g, '') === String(p.phone).replace(/\D/g, ''),
       href: p => `#/${route}/${p.id}`, list, coDinh: true,
+      // GY_1226_1314: chạm là thấy toàn bộ danh sách theo tên, chạm ô tìm mới bật bàn phím
+      xemDs: true, toiDa: 2000, demTen: kind === 'customer' ? 'khách hàng' : 'nhà cung cấp', uuTien: (a, b) => a.name.localeCompare(b.name, 'vi'),
       searchTitle: kind === 'customer' ? 'Tìm khách hàng' : 'Tìm nhà cung cấp',
       create: name => save({ name }),
       createEdit: { title: kind === 'customer' ? 'Tạo khách hàng' : 'Tạo nhà cung cấp', fields, defaults: q => (/^[\d\s+.]{8,}$/.test(q) ? { phone: q.replace(/\s/g, '') } : { name: q }), save },

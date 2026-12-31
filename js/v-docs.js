@@ -380,7 +380,6 @@
             <div class="li-head ck${thu ? ' sale-line' : ''}"><span>Sản phẩm</span><span>SL</span><span>${thu ? 'Đơn giá' : 'Giá nhập'}</span><span>% CK</span>${thu ? '<span>Ghi chú</span>' : ''}<span style="text-align:right">Thành tiền</span><span></span></div>
             <div id="lines"></div>
             ${editable ? '<button type="button" class="btn tint sm" id="addline" style="margin-top:10px">+ Thêm dòng</button>' : ''}
-            ${thu ? '<div class="dat-truoc" id="dattruoc" hidden></div>' : ''}
             <div class="doc-foot">
               <div class="form-grid" style="grid-template-columns:1fr 1fr;align-content:start">
                 <label class="field"><span>Phí ship</span><input name="shipping_fee" class="money" inputmode="numeric" value="${fmtMoneyInput(o.shipping_fee)}" placeholder="0" ${priceDis}></label>
@@ -815,9 +814,22 @@
       box._warningHtml = html;
       if (wasOpen && html) $('details', box).open = true;
     }
+    // GY_1226_1315: ngày hẹn giao của hàng thiếu, sửa ở phiếu mở từ nút Đặt trước trên dòng hàng
+    let hen = thu && !isNew ? D.docHen(id) : null;
+    const conGiu = isNew || ['moi', 'da_xac_nhan'].includes(o.status), henDuoc = editable || (!isNew && D.canEditDoc(cfg, o));
+    if (thu) lines.addEventListener('click', e => {
+      if (!e.target.closest('[data-dat-truoc]')) return;
+      const thieu = D.hangThieu(draft().items); if (!thieu.length) return;
+      D.phieuDatTruoc({ thieu, hen, sua: henDuoc, xong: async h => {
+        if (editable) { hen = h; markDirty(); calc(); return true; }
+        const ok = await D.attempt(async () => { await D.luuHenGiao({ id }, h.ngay, thieu, o.salesperson_id, h.ghi); return true; }, 'Đã lưu ngày hẹn giao');
+        if (ok) { hen = h; await D.refresh(true); } return !!ok;
+      } });
+    });
     function calc() {
       ctkm?.sync();
       let list = 0;
+      const thieuDs = new Set(thu && conGiu ? D.hangThieu(draft().items).map(x => x.id) : []);
       $$('.li', lines).forEach(r => {
         const i = readRow(r), dealer = dealerLine(r);
         const ck = $('input.ck', r);
@@ -834,7 +846,7 @@
         const promo = thu && p && partnerId && i.price > 0 ? D.promoFor(partnerId, pid, i.qty, f.order_date.value || today()) : null;
         const gotFree = promo ? sum($$('.li', lines).filter(x => Number(x.dataset.pid) === pid && parseMoney($('.pr', x).value) === 0), x => parseQty($('.qty', x).value)) : 0;
         const promoTxt = promo && promo.free > 0 ? ` · <span class="pos">${esc(promo.name)}: được tặng ${num(promo.free)}</span>${editable && gotFree < promo.free ? ` <button type="button" class="linkbtn" data-free="${promo.free - gotFree}" data-promo="${esc(promo.name)}">Thêm ${num(promo.free - gotFree)} hàng tặng</button>` : gotFree >= promo.free ? ' (đã thêm)' : ''}` : promo ? ` · <span class="muted">${esc(promo.name)}</span>` : '';
-        $('.hint', r).innerHTML = p ? `${esc(p.sku)}${D.brandOf(p) ? ' · ' + esc(D.brandOf(p).name) : ''}${p.categ_id ? ' · ' + esc(D.categName(p)) : ''} · tồn ${num(D.calc.qty(pid))} ${esc(p.unit)}${thu && D.canSeeMargin() ? ` · giá vốn ${money(p.cost)}` : ''}${lastTxt}${thu && editable && i.qty > D.calc.qty(pid) ? ' · <b class="owe">không đủ hàng</b>' : ''}${ruleTxt}${promoTxt}${thu && editable && !r.dataset.gift && i.price > 0 ? ' · <button type="button" class="linkbtn" data-off>Giảm tiền</button> · <button type="button" class="linkbtn" data-gk>Tặng kèm</button>' : ''}`
+        $('.hint', r).innerHTML = p ? `${esc(p.sku)}${D.brandOf(p) ? ' · ' + esc(D.brandOf(p).name) : ''}${p.categ_id ? ' · ' + esc(D.categName(p)) : ''} · tồn ${num(D.calc.qty(pid))} ${esc(p.unit)}${thu && D.canSeeMargin() ? ` · giá vốn ${money(p.cost)}` : ''}${lastTxt}${thieuDs.has(pid) ? ` · <b class="owe">không đủ hàng</b>` : ''}${ruleTxt}${promoTxt}${thu && editable && !r.dataset.gift && i.price > 0 ? ' · <button type="button" class="linkbtn" data-off>Giảm tiền</button> · <button type="button" class="linkbtn" data-gk>Tặng kèm</button>' : ''}${thieuDs.has(pid) && (henDuoc || hen) ? `<span class="dt-dong">${D.nutDatTruoc(hen)}</span>` : ''}`
           : $('.nm', r).value.trim() ? 'Sản phẩm ngoài danh mục, không theo dõi tồn kho' + ruleTxt : '';
       });
       const d0 = draft();
@@ -850,9 +862,8 @@
         const banner = debt.firstElementChild;
         const shortages = (isNew || ['moi', 'da_xac_nhan'].includes(o.status)) ? stockShortages(d.items) : [];
         const no = banner && D.debtGon(S.customers.find(x => x.id === partnerId), d.total, o.id);
-        D.khungDatTruoc($('#dattruoc', v), (isNew || ['moi', 'da_xac_nhan'].includes(o.status)) ? D.hangThieu(d.items) : [], o, editable);
         setWarning(dbx, [...(no ? [['Công nợ', no, banner.classList.contains('bad') ? 'bad' : 'warn']] : []),
-          ...(shortages.length ? [['Hàng đặt trước', `${esc(shortages.join('; '))}. Vẫn lưu được, đơn chờ hàng về. Ngày hẹn giao ở thẻ Dòng hàng.`, 'warn']] : [])]);
+          ...(shortages.length ? [['Thiếu hàng', `${esc(shortages.join('; '))}. Vẫn lưu được. Chạm Đặt trước ở dòng hàng để hẹn ngày giao.`, 'warn']] : [])]);
       }
       $('#dhint', v).innerHTML = or && !discTouched ? `Theo "${esc(or.name)}"` : f.dunit.value === 'pct' && d.discount ? `= ${money(d.discount)}` : '';
       const lineDisc = Math.round(list - d.subtotal);
@@ -990,8 +1001,10 @@
           catch (x) { D.toast('Đã lưu đơn nhưng chưa lưu được thông tin xuất hoá đơn: ' + D.Store.viErr(x), 'bad'); }
         }
         // GY_1226_1266: thiếu hàng thì đơn là hàng đặt trước, lưu ngày hẹn giao thành việc nhắc
-        if (thu && saved?.id && f.hen_giao?.value && !$('#dattruoc', v).hidden) {
-          try { await D.luuHenGiao({ id: saved.id }, f.hen_giao.value, D.hangThieu(d.items), head.salesperson_id || o.salesperson_id); }
+        const thieu = thu && saved?.id && conGiu ? D.hangThieu(d.items) : [];
+        if (thieu.length && !hen && isNew) D.toast('Đơn có hàng thiếu, chưa hẹn ngày giao');
+        if (thieu.length && hen) {
+          try { await D.luuHenGiao({ id: saved.id }, hen.ngay, thieu, head.salesperson_id || o.salesperson_id, hen.ghi); }
           catch (x) { D.toast('Đã lưu đơn nhưng chưa lưu được ngày hẹn giao: ' + D.Store.viErr(x), 'bad'); }
         }
         // Bản 1.1.27 (GY-1226-508): thông tin mới gõ trong đơn mà hồ sơ khách còn trống thì tự bổ sung vào hồ sơ (không ghi đè ô hồ sơ đã có)
