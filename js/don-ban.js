@@ -48,12 +48,8 @@
   // ================= Từng bước của đơn =================
   const laQl = id => ['quan_ly', 'admin'].includes(S.profiles.find(p => p.id === id)?.role);
   const chuDon = oid => (S.messages || []).filter(m => m.model === 'order' && m.res_id === oid).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
-  // Đã có người quyết công nợ: Quản lý ghi "Đồng ý cho nợ", hoặc đề xuất công nợ đã được xử lý xong
-  const daQuyetNo = o => {
-    const ms = chuDon(o.id); let hoi = false, xong = false;
-    ms.forEach(m => { const b = String(m.body || ''); if (/^Đồng ý cho nợ/.test(b) && laQl(m.author_id)) xong = true; if (/^Cần hỗ trợ.*(công nợ|cong_no)/i.test(b)) { hoi = true; xong = false; } else if (hoi && /^Đã hỗ trợ xong/.test(b)) { xong = true; hoi = false; } });
-    return xong;
-  };
+  // Chỉ tính lời đồng ý do Quản lý ghi, đúng khách đó và đơn không lớn hơn số đã đồng ý. Đổi khách hoặc tăng tiền thì phải hỏi lại
+  const daQuyetNo = o => chuDon(o.id).some(m => { const x = m.values || {}; return x.cho_no === true && laQl(m.author_id) && Number(x.partner_id) === Number(o.partner_id) && Number(o.total || 0) <= Number(x.total) + 0.5; });
   // Đơn nháp còn vướng công nợ: khách vượt hạn mức hoặc nợ quá hạn mà chưa ai quyết
   D.vuongNo = o => !!(o && o.status === 'moi' && o.partner_id && !daQuyetNo(o) && D.debtCheck(S.customers.find(c => c.id === o.partner_id), Number(o.total) || 0, o.id)?.bad);
   // Phiếu ký có thể nằm ở đơn, hoặc kho đã đính vào phiếu xuất lúc xác nhận
@@ -67,7 +63,7 @@
     ds.push({ t: 'Lập báo giá', x: true });
     if (st === 'moi') {
       const vuong = D.vuongNo(o);
-      if (hr === 'cong_no') ds.push({ t: 'Công nợ, bảo lãnh', p: cho, n: xuLy });
+      if (hr === 'cong_no') ds.push({ t: 'Công nợ, bảo lãnh', p: cho, n: mgr ? nut('Đồng ý cho nợ', 'data-cho-no') : xuLy });
       else if (vuong) ds.push({ t: 'Công nợ, bảo lãnh', p: 'Khách vượt hạn nợ', n: mgr ? nut('Đồng ý cho nợ', 'data-cho-no') : canEdit ? nut('Đề xuất', 'data-de-xuat-no') : '' });
       else if (daQuyetNo(o)) ds.push({ t: 'Công nợ, bảo lãnh', x: true });
       if (hr && hr !== 'cong_no') ds.push({ t: `Đề xuất: ${D.HELP[hr] || hr}`, p: cho, n: xuLy });
@@ -99,7 +95,10 @@
           <label class="field wide"><span>Ghi chú</span><input name="note" maxlength="200" placeholder="Không bắt buộc"></label></div>`,
         onSubmit: async f => {
           const chu = ['Đồng ý cho nợ', f.ngay.value && `khách hẹn trả ${fmtDate(f.ngay.value)}`, f.bl.value && `bảo lãnh: ${f.bl.value}`, f.note.value.trim()].filter(Boolean).join(' · ');
-          const ok = await D.attempt(() => D.Store.postMessage({ model: 'order', res_id: d.id, kind: 'note', body: chu, values: {} }), 'Đã ghi, chuyển sang bước ghi số');
+          const ok = await D.attempt(async () => {
+            await D.Store.postMessage({ model: 'order', res_id: d.id, kind: 'note', body: chu, values: { cho_no: true, partner_id: d.partner_id, total: Number(d.total) || 0 } });
+            if (d.help_reason === 'cong_no') await D.Store.resolveHelp(d.id, chu);
+          }, 'Đã ghi, chuyển sang bước ghi số');
           if (ok !== false) { await D.refresh(true); D.route(); }
           return ok;
         }
@@ -110,6 +109,7 @@
   };
 
   // ================= Phiếu giao đã ký =================
+  const ngayDung = x => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
   D.phieuKyCard = async (v, o) => {
     const anchor = $('#chat', v); if (!anchor) return;
     const box = document.createElement('div'); box.className = 'card ky-card';
@@ -120,7 +120,7 @@
       const ms = (await D.Store.phieuKy([o.id])).slice().reverse(), tong = D.tepKy(ms).length;
       box.innerHTML = `<div class="ky-dau"><h2>Phiếu giao đã ký</h2><span class="ky-tt ${tong ? 'co' : ''}">${tong ? `Đã có ${num(tong)} tệp` : 'Chưa có'}</span></div>
         ${duoc ? `<div class="ky-nut"><label>${may}<b>Chụp phiếu</b><input type="file" accept="image/*" capture="environment"></label><label>${tep}<b>Chọn ảnh, PDF</b><input type="file" accept="image/*,application/pdf" multiple></label></div>` : ''}
-        ${ms.map((m, i) => { const x = m.values || {}; return `<div class="ky-lan"><p><b>${x.nguoi ? esc(x.nguoi) : 'Người nhận chưa ghi'}</b><span>${fmtDate(x.ngay || D.ymd(new Date(m.created_at)))}</span>${x.tinh_trang ? `<em class="${x.tinh_trang === 'du' ? 'du' : 'thieu'}">${x.tinh_trang === 'du' ? 'Đủ hàng' : 'Thiếu hoặc hư'}</em>` : ''}</p>${x.ghi_chu ? `<p class="ky-gc">${esc(x.ghi_chu)}</p>` : ''}${D.chatFiles.html(D.tepKy([m]), 'ky' + i)}</div>`; }).join('') || '<p class="ky-nhac">Phiếu cần đủ: chữ ký khách, ngày nhận, số lượng thực nhận.</p>'}`;
+        ${ms.map((m, i) => { const x = m.values || {}; return `<div class="ky-lan"><p><b>${x.nguoi ? esc(String(x.nguoi)) : 'Người nhận chưa ghi'}</b><span>${esc(fmtDate(ngayDung(x.ngay) ? x.ngay : D.ymd(new Date(m.created_at))))}</span>${x.tinh_trang ? `<em class="${x.tinh_trang === 'du' ? 'du' : 'thieu'}">${x.tinh_trang === 'du' ? 'Đủ hàng' : 'Thiếu hoặc hư'}</em>` : ''}</p>${x.ghi_chu ? `<p class="ky-gc">${esc(String(x.ghi_chu))}</p>` : ''}${D.chatFiles.html(D.tepKy([m]), 'ky' + i)}</div>`; }).join('') || '<p class="ky-nhac">Phiếu cần đủ: chữ ký khách, ngày nhận, số lượng thực nhận.</p>'}`;
       D.chatFiles.bind(box, k => { const [a, b] = k.split(':'); return D.tepKy([ms[Number(a.slice(2))]])[Number(b)]; });
       $$('input[type=file]', box).forEach(inp => { inp.onchange = () => { const ds = [...inp.files]; inp.value = ''; if (ds.length) ghi(ds); }; });
     };
