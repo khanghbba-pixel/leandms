@@ -1,0 +1,47 @@
+// Kiểm SQL bản 1.1.136 (supabase/51-chi-tieu-nhom-hang.sql) trên PGlite. Chạy: node kich-ban-1.1.136.mjs
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { BOOT } from './harness.mjs';
+const dir = fileURLToPath(new URL('../../supabase', import.meta.url));
+const db = new PGlite();
+await db.exec(BOOT);
+const run = f => db.exec(readFileSync(dir + '/' + f, 'utf8'));
+for (const f of readdirSync(dir).filter(f => /^\d\d-.*\.sql$/.test(f) && f < '51' && !/^3[237]/.test(f)).sort()) await run(f);
+let pass = 0, fail = 0;
+const ok = (c, n, x = '') => { if (c) { pass++; console.log('  ĐẠT  ' + n); } else { fail++; console.log('  HỎNG ' + n + ' ' + JSON.stringify(x)); } };
+const q = async (s, a) => (await db.query(s, a)).rows;
+const loi = async (s, a) => { try { await db.query(s, a); return ''; } catch (e) { return e.message; } };
+const [QL, NV1, NV2] = [1, 2, 3].map(i => `00000000-0000-4000-8000-00000000000${i}`);
+for (const [id, r] of [[QL, 'quan_ly'], [NV1, 'nhan_vien'], [NV2, 'nhan_vien']]) {
+  await db.query('insert into auth.users (id, email) values ($1, $2) on conflict do nothing', [id, r + id.slice(-1) + '@thu.vn']);
+  await db.query('insert into profiles (id, full_name, role, active) values ($1, $2, $3, true) on conflict (id) do update set role = excluded.role, active = true', [id, 'Người ' + id.slice(-1), r]);
+}
+const la = async (id, rls = false) => { await db.exec('reset role'); await db.query("select set_config('request.jwt.claims', $1, false), set_config('request.jwt.claim.sub', $2, false)", [JSON.stringify({ sub: id, role: 'authenticated' }), id]); if (rls) await db.exec('set role authenticated'); };
+await la(QL);
+const them = (o, a = []) => loi(`insert into sales_goals (period_type,date_from,date_to,scope,profile_id,dim,nhom_sp,revenue_target${o.p ? ',product_id' : ''}) values ('nam','2027-01-01','2027-12-31','${o.s || 'nhan_vien'}',${o.ai ? `'${o.ai}'` : 'null'},'${o.d || 'nhom_sp'}','${o.n ?? 'Máy khoan pin'}',1000${o.p ? ',' + o.p : ''})`);
+const sp = (await q("insert into products (sku,name,unit,price) values ('T1','Máy','cái',1000) returning id"))[0].id;
+await q("insert into sales_goals (period_type,date_from,date_to,scope,dim,product_id,revenue_target) values ('nam','2027-01-01','2027-12-31','cong_ty','product',$1,1000)", [sp]);
+const truoc = (await q('select count(*)::int n, sum(revenue_target)::int t from sales_goals'))[0];
+await run('51-chi-tieu-nhom-hang.sql'); await run('51-chi-tieu-nhom-hang.sql');
+ok(JSON.stringify(truoc) === JSON.stringify((await q('select count(*)::int n, sum(revenue_target)::int t from sales_goals'))[0]), 'chạy hai lần, chỉ tiêu cũ giữ nguyên');
+ok((await q("select count(*)::int n from pg_constraint where conrelid='public.sales_goals'::regclass and contype='c' and pg_get_constraintdef(oid) ~ 'nhom_sp'"))[0].n === 2, 'đúng hai ràng buộc về loại chỉ tiêu');
+ok((await q('select nhom_sp from products where id=$1', [sp]))[0].nhom_sp === '', 'sản phẩm cũ có nhóm trống');
+await la(QL, true);
+ok(!(await them({ s: 'cong_ty' })), 'Quản lý đặt chỉ tiêu nhóm hàng cho công ty');
+ok(/check/.test(await them({ s: 'cong_ty', n: '' })), 'chỉ tiêu nhóm hàng mà bỏ trống tên nhóm thì bị chặn');
+ok(/check/.test(await them({ s: 'cong_ty', d: 'product', n: '' })), 'chỉ tiêu sản phẩm thiếu sản phẩm vẫn bị chặn như cũ');
+ok(/check/.test(await them({ s: 'cong_ty', d: 'linh_tinh' })), 'loại lạ vẫn bị chặn');
+ok(!(await them({ ai: NV1, n: 'Quản lý giao' })), 'Quản lý giao nhóm hàng cho nhân viên');
+await la(NV1, true);
+ok(!(await them({ ai: NV1 })), 'nhân viên tự đặt nhóm hàng của mình');
+ok(/policy/.test(await them({ ai: NV2 })), 'nhân viên không đặt được cho người khác');
+ok(/policy/.test(await them({ s: 'cong_ty' })), 'nhân viên không đặt được cho công ty');
+const sua = async (w, s = 'update sales_goals set revenue_target=9 where ') => (await db.query(s + w)).affectedRows;
+ok(await sua("nhom_sp='Máy khoan pin' and scope='nhan_vien'") === 1, 'nhân viên sửa được số mình đặt');
+ok(await sua("nhom_sp='Quản lý giao'") === 0, 'nhân viên không sửa được số Quản lý giao');
+ok(await sua("nhom_sp='Quản lý giao'", 'delete from sales_goals where ') === 0, 'nhân viên không xoá được số Quản lý giao');
+ok(await sua("nhom_sp='Máy khoan pin' and scope='nhan_vien'", 'delete from sales_goals where ') === 1, 'nhân viên xoá được số mình đặt');
+await db.query('update products set nhom_sp=$1 where id=$2', ['Hack', sp]).catch(() => {}); await la(QL);
+ok((await q('select nhom_sp from products where id=$1', [sp]))[0].nhom_sp === '', 'nhân viên không đổi được nhóm của sản phẩm');
+console.log(`\n${pass} đạt, ${fail} hỏng`); process.exit(fail ? 1 : 0);

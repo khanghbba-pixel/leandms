@@ -902,7 +902,7 @@
         ...S.brands.map(b => ({ key: 'br:' + b.id, group: 'Brand', label: b.name, fn: p => p.brand_id === b.id })),
         { key: 'noimg', group: 'Thiếu thông tin', label: 'Chưa có ảnh', fn: p => !p.image }, { key: 'nobr', group: 'Thiếu thông tin', label: 'Chưa gắn brand', fn: p => !p.brand_id }, { key: 'nocg', group: 'Thiếu thông tin', label: 'Chưa có danh mục', fn: p => !p.categ_id }
       ],
-      groupBys: [{ key: 'kind', label: 'Loại', get: p => D.PKIND[p.kind] || 'Hàng hoá' }, { key: 'brand', label: 'Brand', get: p => D.brandOf(p)?.name || 'Chưa gắn brand' }, { key: 'cgr', label: 'Danh mục cha', get: p => D.categRootName(p) || 'Chưa có danh mục' }, { key: 'cat', label: 'Danh mục', get: p => D.categName(p) || 'Chưa có danh mục' }, { key: 'state', label: 'Tình trạng tồn', get: p => stockState(p).label }, { key: 'unit', label: 'Đơn vị', get: p => p.unit }, { key: 'active', label: 'Đang bán', get: p => (p.active ? 'Đang bán' : 'Ngừng bán') }],
+      groupBys: [...(D.nhomSp().length ? [{ key: 'nhom', label: 'Nhóm kế hoạch', get: p => D.nhomCua(p) || 'Chưa có nhóm' }] : []), { key: 'kind', label: 'Loại', get: p => D.PKIND[p.kind] || 'Hàng hoá' }, { key: 'brand', label: 'Brand', get: p => D.brandOf(p)?.name || 'Chưa gắn brand' }, { key: 'cgr', label: 'Danh mục cha', get: p => D.categRootName(p) || 'Chưa có danh mục' }, { key: 'cat', label: 'Danh mục', get: p => D.categName(p) || 'Chưa có danh mục' }, { key: 'state', label: 'Tình trạng tồn', get: p => stockState(p).label }, { key: 'unit', label: 'Đơn vị', get: p => p.unit }, { key: 'active', label: 'Đang bán', get: p => (p.active ? 'Đang bán' : 'Ngừng bán') }],
       pivotRow: 'state', pivotMeasure: 'value'
     });
     D.lvDau?.(v, {
@@ -1013,6 +1013,7 @@
         { key: 'sku', label: 'Mã sản phẩm', placeholder: 'SP011' }, { key: 'unit', label: 'Đơn vị tính' },
         { key: 'brand_id', label: 'Brand', type: 'select', num: true, options: [['', 'Chưa gắn brand'], ...S.brands.filter(b => b.active !== false || b.id === p?.brand_id).map(b => [b.id, b.name])] },
         { key: 'categ_id', label: 'Danh mục', type: 'select', num: true, options: [['', 'Chưa có danh mục'], ...D.categOptions()] },
+        ...(Array.isArray(S.settings?.nhom_sp) ? [{ key: 'nhom_sp', label: 'Nhóm kế hoạch', type: 'select', options: [['', 'Chưa có nhóm'], ...[...new Set([...D.nhomSp().map(x => x.ten), p?.nhom_sp].filter(Boolean))].map(x => [x, x])] }] : []),
         { key: 'price', label: 'Giá bán', type: 'money' },
         ...(D.canSeeMargin() ? [{ key: 'cost', label: used ? 'Giá vốn (tự tính)' : 'Giá vốn', type: 'money' }] : []),
         { key: 'active', label: 'Trạng thái', type: 'check', checkLabel: 'Đang bán' },

@@ -40,10 +40,10 @@
     program_joins: ['program_id', 'customer_id', 'order_id', 'profile_id', 'join_date', 'sales_amount', 'reward_value', 'note'],
     sales_teams: ['name', 'leader_id', 'active', 'note'],
     sales_team_members: ['team_id', 'profile_id'],
-    sales_goals: ['period_type', 'date_from', 'date_to', 'parent_id', 'scope', 'team_id', 'profile_id', 'dim', 'brand_id', 'categ_id', 'product_id', 'province', 'customer_id',
+    sales_goals: ['period_type', 'date_from', 'date_to', 'parent_id', 'scope', 'team_id', 'profile_id', 'dim', 'nhom_sp', 'brand_id', 'categ_id', 'product_id', 'province', 'customer_id',
       'revenue_target', 'qty_target', 'orders_target', 'new_customers', 'note', 'cust_seg', 'don_vi'],
     suppliers: ['name', 'phone', 'email', 'address', 'tax_code', 'note'],
-    products: ['sku', 'name', 'unit', 'price', 'cost', 'min_qty', 'active', 'tracking', 'brand_id', 'categ_id', 'image', 'invoice_name', 'category', 'warranty_months', 'kind'],
+    products: ['sku', 'name', 'unit', 'price', 'cost', 'min_qty', 'active', 'tracking', 'brand_id', 'categ_id', 'image', 'invoice_name', 'category', 'warranty_months', 'kind', 'nhom_sp'],
     product_categories: ['name', 'parent_id', 'note'],
     sales_visits: ['profile_id', 'customer_id', 'partner_name', 'visit_date', 'check_in_at', 'in_lat', 'in_lng', 'in_acc', 'photo', 'check_out_at', 'out_lat', 'out_lng', 'result', 'note', 'dist_m'],
     sales_targets: ['profile_id', 'month', 'revenue_target', 'base_salary', 'allowance', 'work_days', 'update_score', 'adjust', 'note'],
@@ -1188,7 +1188,7 @@
       if (t === 'sales_goals') {
         const cur = row.id ? db.sales_goals.find(x => x.id === row.id) : null, g = { scope: 'cong_ty', dim: 'tong', ...(cur || {}), ...r };
         const okScope = (g.scope === 'cong_ty' && !g.team_id && !g.profile_id) || (g.scope === 'nhom' && g.team_id && !g.profile_id) || (g.scope === 'nhan_vien' && g.profile_id);
-        const okDim = g.dim === 'tong' || (g.dim === 'brand' && g.brand_id) || (g.dim === 'categ' && g.categ_id) || (g.dim === 'product' && g.product_id) || (g.dim === 'tinh' && g.province) || (g.dim === 'khach' && g.customer_id);
+        const okDim = g.dim === 'tong' || (g.dim === 'brand' && g.brand_id) || (g.dim === 'categ' && g.categ_id) || (g.dim === 'product' && g.product_id) || (g.dim === 'tinh' && g.province) || (g.dim === 'khach' && g.customer_id) || (g.dim === 'nhom_sp' && g.nhom_sp);
         if (!okScope || !okDim || !g.date_from || !g.date_to || g.date_to < g.date_from || !['nam', 'quy', 'thang', 'tuan'].includes(g.period_type)) throw new Error('Chỉ tiêu thiếu thông tin: chọn đúng đội / nhân viên và nhóm sản phẩm / tỉnh / khách theo loại chỉ tiêu');
         if (Number(g.revenue_target || 0) < 0) throw new Error('Doanh số không âm');
         if (!cur) { r.scope ||= 'cong_ty'; r.dim ||= 'tong'; r.province ||= ''; r.cust_seg ||= ''; r.revenue_target ??= 0; }

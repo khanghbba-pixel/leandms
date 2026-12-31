@@ -13,7 +13,7 @@
   const SEG = { dai_ly: 'Đại lý', du_an: 'Dự án' };
   const custSeg = c => { const g = String(c?.cust_group || '').trim().toUpperCase(); return g.startsWith('DL') ? 'dai_ly' : g.startsWith('DA') ? 'du_an' : ''; };
   D.custSeg = custSeg;
-  const DIM = { tong: 'Tổng doanh số', brand: 'Theo brand', categ: 'Theo danh mục sản phẩm', product: 'Theo sản phẩm', tinh: 'Theo tỉnh / thành', khach: 'Theo khách hàng' };
+  const DIM = { tong: 'Tổng doanh số', brand: 'Theo brand', categ: 'Theo danh mục sản phẩm', product: 'Theo sản phẩm', nhom_sp: 'Theo nhóm hàng', tinh: 'Theo tỉnh / thành', khach: 'Theo khách hàng' };
 
   // ---------- Ngày ----------
   const dt = s => new Date(s + 'T12:00:00');
@@ -70,13 +70,13 @@
     return S.orders.filter(o => counted().includes(o.status) && o.order_date >= from && o.order_date <= to
       && (g.scope === 'cong_ty' ? g.dim === 'khach' || D.dvOf(o) === D.dvOf(g) : (g.scope === 'nhom' ? team.has(D.salesOf(o)) : D.salesOf(o) === g.profile_id)));
   };
-  const lineHit = g => i => { const p = prodOf(i.product_id); return g.dim === 'product' ? i.product_id === g.product_id : g.dim === 'brand' ? p?.brand_id === g.brand_id : !!(p && D.inCateg(p, g.categ_id)); };
+  const lineHit = g => i => { const p = prodOf(i.product_id); return g.dim === 'product' ? i.product_id === g.product_id : g.dim === 'nhom_sp' ? !!g.nhom_sp && D.nhomCua(p) === g.nhom_sp : g.dim === 'brand' ? p?.brand_id === g.brand_id : !!(p && D.inCateg(p, g.categ_id)); };
   // { rev, qty, orders, newc } của 1 chỉ tiêu trên khoảng ngày (mặc định đúng kỳ của nó)
   const actualOf = (g, from = g.date_from, to = g.date_to) => {
     let os = ordersFor(g, from, to);
     if (g.cust_seg) os = os.filter(o => custSeg(custOf(o.partner_id)) === g.cust_seg);
     let rev = 0, qty = 0;
-    if (['brand', 'categ', 'product'].includes(g.dim)) {
+    if (['brand', 'categ', 'product', 'nhom_sp'].includes(g.dim)) {
       const hit = lineHit(g);
       os = os.filter(o => (o.items || []).some(hit));
       os.forEach(o => (o.items || []).filter(hit).forEach(i => { rev += D.lineAmt(i); qty += Number(i.qty || 0); }));
@@ -98,6 +98,7 @@
     if (g.dim === 'brand') return 'Brand ' + ((S.brands || []).find(b => b.id === g.brand_id)?.name || '?');
     if (g.dim === 'categ') return 'Danh mục ' + (g.categ_id ? D.categFull(g.categ_id) : '?');
     if (g.dim === 'product') return 'Sản phẩm ' + (prodOf(g.product_id)?.name || '?');
+    if (g.dim === 'nhom_sp') return 'Nhóm hàng ' + (g.nhom_sp || '?');
     if (g.dim === 'tinh') return 'Tỉnh ' + g.province;
     return 'Khách ' + (custOf(g.customer_id)?.name || '?');
   };
@@ -267,8 +268,9 @@
         ${m2o('team_id', 'Đội', 'sales_teams', r.team_id)}${m2o('profile_id', 'Nhân viên', 'profiles', r.profile_id)}
       </div>
       <div class="g2f">
-        <label class="field"><span>Chỉ tiêu</span>${sel('dim', Object.entries({ tong: 'Tổng', brand: 'Brand', categ: 'Danh mục', product: 'Sản phẩm', tinh: 'Tỉnh', khach: 'Khách' }), r.dim, child)}</label>
+        <label class="field"><span>Chỉ tiêu</span>${sel('dim', Object.entries({ tong: 'Tổng', brand: 'Brand', categ: 'Danh mục', ...(D.nhomSp().length || r.nhom_sp ? { nhom_sp: 'Nhóm hàng' } : {}), product: 'Sản phẩm', tinh: 'Tỉnh', khach: 'Khách' }), r.dim, child)}</label>
         <label class="field" data-show="seg" ${D.cap19 === false ? 'hidden' : ''}><span>Nhóm khách</span>${sel('cust_seg', [['', 'Mọi khách'], ['dai_ly', 'Đại lý'], ['du_an', 'Dự án']], r.cust_seg || '', child)}</label>
+        <label class="field" data-show="nhom_sp"><span>Nhóm hàng</span>${sel('nhom_sp', [['', 'Chọn nhóm hàng'], ...[...new Set([...D.nhomSp().map(x => x.ten), r.nhom_sp].filter(Boolean))].map(x => [x, x])], r.nhom_sp || '', child)}</label>
         ${m2o('brand_id', 'Brand', 'brands', r.brand_id)}${m2o('categ_id', 'Danh mục sản phẩm', 'product_categories', r.categ_id)}${m2o('product_id', 'Sản phẩm', 'products', r.product_id)}${m2o('province', 'Tỉnh / thành', 'provinces', r.province)}${m2o('customer_id', 'Khách hàng', 'customers', r.customer_id)}
         <p class="small muted sp-kh" data-show="customer_id"></p>
       </div>
@@ -299,14 +301,14 @@
         nhacKh();
         const sync = () => {
           const pt = f.period_type.value, sc = f.scope.value, dim = f.dim.value;
-          const show = { q: pt === 'quy', m: pt === 'thang', dv: sc === 'cong_ty' || (dim === 'khach' && !!theoCty && !child), team_id: sc === 'nhom', profile_id: sc === 'nhan_vien', brand_id: dim === 'brand', categ_id: dim === 'categ', product_id: dim === 'product', province: dim === 'tinh', customer_id: dim === 'khach', seg: dim !== 'khach' };
+          const show = { q: pt === 'quy', m: pt === 'thang', dv: sc === 'cong_ty' || (dim === 'khach' && !!theoCty && !child), team_id: sc === 'nhom', profile_id: sc === 'nhan_vien', brand_id: dim === 'brand', categ_id: dim === 'categ', product_id: dim === 'product', nhom_sp: dim === 'nhom_sp', province: dim === 'tinh', customer_id: dim === 'khach', seg: dim !== 'khach' };
           if (D.cap19 === false) show.seg = false;   // bản 1.1.16: chưa chạy SQL 19 thì không chia nhóm khách
           $$('[data-show]', f).forEach(el => { el.hidden = !show[el.dataset.show]; });
           if (child || lock) { ['team_id', 'profile_id', 'brand_id', 'categ_id', 'product_id', 'province', 'customer_id'].forEach(k => { const t = $(`[data-m2o-for="${k}"]`, f); if (t) t.disabled = !!child; }); }
         };
         ['period_type', 'scope', 'dim'].forEach(k => f[k].addEventListener('change', sync)); sync();
         // GY_1226_1309: giao năm theo khách hoặc sản phẩm thì mở bảng có sẵn cả danh sách để nhập một lần
-        const moBang = () => { if (isNew && f.period_type.value === 'nam' && ['khach', 'product'].includes(f.dim.value) && f.scope.value !== 'nhom') D.bangMuc(f.dim.value, { y: Number(f.year.value), nv: f.scope.value === 'nhan_vien' ? f.profile_id.value : '', dv: f.scope.value === 'cong_ty' ? f.don_vi.value : '' }); };
+        const moBang = () => { if (isNew && f.period_type.value === 'nam' && ['khach', 'product', 'nhom_sp'].includes(f.dim.value) && f.scope.value !== 'nhom') D.bangMuc(f.dim.value, { y: Number(f.year.value), nv: f.scope.value === 'nhan_vien' ? f.profile_id.value : '', dv: f.scope.value === 'cong_ty' ? f.don_vi.value : '' }); };
         f.dim.addEventListener('change', moBang); if (isNew && !g) setTimeout(moBang);
         D.moneyBlur(f);
       },
@@ -323,7 +325,7 @@
           const sc = f.scope.value, dim = f.dim.value, v = k => f[k].value || null;
           Object.assign(row, { don_vi: sc === 'cong_ty' ? f.don_vi.value : '', scope: sc, team_id: sc === 'nhom' ? Number(v('team_id')) || null : null, profile_id: sc === 'nhan_vien' ? v('profile_id') : null,
             dim, brand_id: dim === 'brand' ? Number(v('brand_id')) || null : null, categ_id: dim === 'categ' ? Number(v('categ_id')) || null : null, product_id: dim === 'product' ? Number(v('product_id')) || null : null,
-            province: dim === 'tinh' ? f.province.value : '', customer_id: dim === 'khach' ? Number(v('customer_id')) || null : null });
+            province: dim === 'tinh' ? f.province.value : '', customer_id: dim === 'khach' ? Number(v('customer_id')) || null : null, ...(dim === 'nhom_sp' || g?.nhom_sp ? { nhom_sp: dim === 'nhom_sp' ? f.nhom_sp.value : '' } : {}) });
           // Chỉ gửi nhóm khách khi có chọn (hoặc đang sửa chỉ tiêu đã có nhóm), để máy chủ chưa chạy SQL 19 vẫn giao chỉ tiêu thường được
           const seg = dim === 'khach' ? '' : f.cust_seg.value;
           if (seg || g?.cust_seg) row.cust_seg = seg;
@@ -333,10 +335,10 @@
           }
           if (sc === 'nhom' && !row.team_id) { D.toast('Chọn đội', 'bad'); return false; }
           if (sc === 'nhan_vien' && !row.profile_id) { D.toast('Chọn nhân viên', 'bad'); return false; }
-          if (dim !== 'tong' && !row[{ brand: 'brand_id', categ: 'categ_id', product: 'product_id', tinh: 'province', khach: 'customer_id' }[dim]]) { D.toast('Chọn ' + DIM[dim].replace('Theo ', ''), 'bad'); return false; }
+          if (dim !== 'tong' && !row[{ brand: 'brand_id', categ: 'categ_id', product: 'product_id', tinh: 'province', khach: 'customer_id', nhom_sp: 'nhom_sp' }[dim]]) { D.toast('Chọn ' + DIM[dim].replace('Theo ', ''), 'bad'); return false; }
         }
         if (!(row.revenue_target > 0) && !row.qty_target && !row.orders_target && !row.new_customers) { D.toast('Nhập doanh số hoặc ít nhất 1 chỉ tiêu', 'bad'); return false; }
-        if (isNew && (S.sales_goals || []).some(x => !x.parent_id && x.period_type === row.period_type && x.date_from === row.date_from && x.scope === row.scope && x.team_id === row.team_id && x.profile_id === row.profile_id && x.dim === row.dim && x.brand_id === row.brand_id && x.categ_id === row.categ_id && x.product_id === row.product_id && (x.province || '') === row.province && x.customer_id === row.customer_id && (x.cust_seg || '') === (row.cust_seg || '') && (x.scope !== 'cong_ty' || D.dvOf(x) === D.dvOf(row)))) { D.toast('Kỳ này đã giao chỉ tiêu giống vậy, bấm Sửa ở dòng đó', 'bad'); return false; }
+        if (isNew && (S.sales_goals || []).some(x => !x.parent_id && x.period_type === row.period_type && x.date_from === row.date_from && x.scope === row.scope && x.team_id === row.team_id && x.profile_id === row.profile_id && x.dim === row.dim && x.brand_id === row.brand_id && x.categ_id === row.categ_id && x.product_id === row.product_id && (x.province || '') === row.province && (x.nhom_sp || '') === (row.nhom_sp || '') && x.customer_id === row.customer_id && (x.cust_seg || '') === (row.cust_seg || '') && (x.scope !== 'cong_ty' || D.dvOf(x) === D.dvOf(row)))) { D.toast('Kỳ này đã giao chỉ tiêu giống vậy, bấm Sửa ở dòng đó', 'bad'); return false; }
         const ok = await D.attempt(async () => {
           await D.Store.saveRow('sales_goals', row);
           if (!isNew && row.scope === 'cong_ty' && D.dvOf(row) !== D.dvOf(g)) {
@@ -428,7 +430,7 @@
           for (const x of exist) await D.Store.deleteRow('sales_goals', x.id);
           for (const x of p) {
             await D.Store.saveRow('sales_goals', { period_type: lv, date_from: x.date_from, date_to: x.date_to, parent_id: g.id, scope: g.scope, team_id: g.team_id || null, profile_id: g.profile_id || null,
-              dim: g.dim, brand_id: g.brand_id || null, categ_id: g.categ_id || null, product_id: g.product_id || null, province: g.province || '', customer_id: g.customer_id || null, ...(g.cust_seg ? { cust_seg: g.cust_seg } : {}), ...(g.don_vi ? { don_vi: g.don_vi } : {}),
+              dim: g.dim, brand_id: g.brand_id || null, categ_id: g.categ_id || null, product_id: g.product_id || null, province: g.province || '', customer_id: g.customer_id || null, ...(g.nhom_sp ? { nhom_sp: g.nhom_sp } : {}), ...(g.cust_seg ? { cust_seg: g.cust_seg } : {}), ...(g.don_vi ? { don_vi: g.don_vi } : {}),
               revenue_target: x.revenue_target, qty_target: x.qty_target, orders_target: x.orders_target, new_customers: x.new_customers, note: '' });
           }
         }, `Đã chia thành ${num(p.length)} ${PER[lv].toLowerCase()}`);
@@ -654,6 +656,15 @@
         : empty(`Chưa có sản phẩm mục tiêu cho ${perTxt}.`)),
       seg ? '' : nutDat('product', pk), [...pk.flatMap(x => x.gs), ...pn.map(g => g.goc)]);
 
+    // 3b. Nhóm hàng: xếp theo thứ tự ưu tiên trong danh mục kế hoạch
+    const NH = D.nhomSp(), thuTu = new Map(NH.map((x, i) => [x.ten, i])), dcCua = new Map(NH.map(x => [x.ten, x.dc])), datNh = new Map(), slNh = new Map();
+    if (NH.length) os.forEach(o => (o.items || []).forEach(i => { const k = i.product_id && D.nhomCua(prodOf(i.product_id)); if (!k) return; datNh.set(k, (datNh.get(k) || 0) + D.lineAmt(i)); slNh.set(k, (slNh.get(k) || 0) + Number(i.qty || 0)); }));
+    const ng = seg ? [] : D.gopMuc('nhom_sp', a, b, { nv, dv }).filter(x => x.id).map(x => ({ ...x, act: datNh.get(x.id) || 0, sl: slNh.get(x.id) || 0 })).sort((x, z) => (thuTu.get(x.id) ?? 999) - (thuTu.get(z.id) ?? 999));
+    const sec3b = !NH.length ? '' : card('Mục tiêu theo nhóm hàng', seg ? 'Mục tiêu nhóm hàng tính cho mọi nhóm khách. Chọn Tất cả nhóm ở bộ lọc để xem.' : nv ? `Xếp theo thứ tự ưu tiên, ${perTxt}.` : `Cộng từ kế hoạch của từng sales, ${perTxt}.`,
+      tongMuc(ng) + (ng.length ? `<div class="khd-list">${ng.map(x => `<div class="khd-row"><div class="khd-n"><b>${esc(x.id)}</b><span class="small muted">${[dcCua.get(x.id), `Đã bán ${num(x.sl)}`, nv ? '' : aiTxt(x)].filter(Boolean).map(esc).join(' · ')}</span></div>${thanh(x.m, x.act)}<div class="khd-a">${chiaBtn(x)}</div></div>`).join('')}</div>`
+        : empty(`Chưa đặt mục tiêu nhóm hàng cho ${perTxt}.`)),
+      seg ? '' : nutDat('nhom_sp', ng), ng.flatMap(x => x.gs));
+
     // 4. Tỉnh / thành: GY_1226_1310, tự cộng từ các khách đã đặt mục tiêu, không nhập tay
     const theoTinh = new Map(); kg.forEach(x => { const k = x.c.province || ''; const r = theoTinh.get(k) || { ten: k, m: 0, act: 0, n: 0, mua: 0 }; r.m += x.m; r.act += x.act; r.n += 1; r.mua += x.act > 0 ? 1 : 0; theoTinh.set(k, r); });
     const tgv = [...theoTinh.values()].sort(cham);
@@ -662,7 +673,7 @@
         : empty('Chọn khách mục tiêu xong, tỉnh tự hiện ở đây.')), '');
 
     const muc = st.muc || 'khach';
-    const MUC = [['khach', 'Khách', kg.length, sec2], ['sp', 'Sản phẩm', pg.length, sec3], ['tinh', 'Tỉnh', tgv.length, sec4]];
+    const MUC = [['khach', 'Khách', kg.length, sec2], ...(NH.length ? [['nh', 'Nhóm hàng', ng.length, sec3b]] : []), ['sp', 'Sản phẩm', pg.length, sec3], ['tinh', 'Tỉnh', tgv.length, sec4]];
     const chonTxt = `${nv && mgr ? D.nameOf(nv) + ' · ' : ''}${dv || 'Cả hai công ty'}${SEG[seg] ? ' · ' + SEG[seg] : ''} · ${perTxt.replace(/^./, c => c.toUpperCase())}`;
     v.innerHTML = `<div class="page-head"><div><h1>Kế hoạch doanh thu thuần</h1></div>
         <div class="acts khd-gop" role="group" aria-label="Chọn kế hoạch"><a href="#/giao-doanh-so">Giao doanh số</a><button type="button" data-khhd>KH Hành động</button></div></div>
@@ -687,7 +698,7 @@
     $$('[data-bm]', v).forEach(x => { x.onclick = () => moBm(x.dataset.bm); });
     $$('[data-chia]', v).forEach(x => { x.onclick = () => splitSheet((S.sales_goals || []).find(g => g.id === Number(x.dataset.chia))); });
     $$('[data-sua]', v).forEach(x => { x.onclick = () => goalSheet((S.sales_goals || []).find(g => g.id === Number(x.dataset.sua))); });
-    $$('[data-bk]', v).forEach(x => { x.onclick = () => { const k = x.dataset.bk; if (k === 'sales') return giaoNhanh({ pt: 'nam', y }); if (k === 'khach' || k === 'product') return moBm(k); if (k === 'ky') st.per = 'thang'; else { st.muc = 'tinh'; } planAction(v); $('.khd-muc', v)?.scrollIntoView({ block: 'center' }); }; });
+    $$('[data-bk]', v).forEach(x => { x.onclick = () => { const k = x.dataset.bk; if (k === 'sales') return giaoNhanh({ pt: 'nam', y }); if (['khach', 'product', 'nhom_sp'].includes(k)) return moBm(k); if (k === 'ky') st.per = 'thang'; else { st.muc = 'tinh'; } planAction(v); $('.khd-muc', v)?.scrollIntoView({ block: 'center' }); }; });
     $$('[data-lsm]', v).forEach(x => { x.onclick = () => lichSu(dsMuc[x.dataset.lsm]); });
     $('[data-loc]', v).onclick = () => {
       const chon = { dv, seg, per: st.per, y, th: m, quy: q, nv, tuan: iT };
@@ -719,12 +730,12 @@
     }; });
     $('.khd-ds', v).ontoggle = e => { st.ds = e.target.open; };
     if (gs.length) {
-      const LOAI = { tong: 'Doanh số', khach: 'Khách hàng', product: 'Sản phẩm', brand: 'Brand', categ: 'Danh mục', tinh: 'Tỉnh / thành' };
+      const LOAI = { tong: 'Doanh số', khach: 'Khách hàng', product: 'Sản phẩm', nhom_sp: 'Nhóm hàng', brand: 'Brand', categ: 'Danh mục', tinh: 'Tỉnh / thành' };
       D.listView($('#khd-lv', v), {
         key: 'khd-ds', title: 'Danh sách đã lập', hideTitle: true, rows: () => gs,
         onRow: g => { if (mgr) goalSheet(g.goc || g); },
         columns: [
-          { key: 'ten', label: 'Đối tượng', get: g => (g.dim === 'tong' ? 'Tổng doanh số' : dimText0(g).replace(/^(Sản phẩm|Brand|Danh mục|Tỉnh|Khách) /, '')), required: true },
+          { key: 'ten', label: 'Đối tượng', get: g => (g.dim === 'tong' ? 'Tổng doanh số' : dimText0(g).replace(/^(Sản phẩm|Nhóm hàng|Brand|Danh mục|Tỉnh|Khách) /, '')), required: true },
           { key: 'loai', label: 'Loại', get: g => LOAI[g.dim] },
           { key: 'ai', label: 'Người phụ trách', get: g => whoText(g) },
           { key: 'ct', label: 'Chỉ tiêu', get: g => Number(g.revenue_target), align: 'r', fmt: money, sum: true },
