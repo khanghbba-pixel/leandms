@@ -150,7 +150,7 @@
     const so = (m, t) => `${D.short(m)}${t ? ` / ${D.short(t)}` : ''}`, tk = sum(kh, x => x.m), ts = sum(sp, x => x.m), tn = sum(nh, x => x.m), nut = (k, t) => (D.lapDuoc(nv) ? `<button type="button" data-bk="${k}">${t}</button>` : '');
     const ds = [
       ...(nv && !mgr ? [] : [
-        { t: 'Tổng mục tiêu năm', p: `TK ${cty.TK ? D.short(cty.TK) : 'chưa đặt'} · TPT ${cty.TPT ? D.short(cty.TPT) : 'chưa đặt'}`, x: cty.TK > 0 && cty.TPT > 0, n: mgr ? nut('sales', cty.TK && cty.TPT ? 'Sửa' : 'Đặt') : '' },
+        { t: 'Tổng mục tiêu DS năm', p: `TK ${cty.TK ? D.short(cty.TK) : 'chưa đặt'} · TPT ${cty.TPT ? D.short(cty.TPT) : 'chưa đặt'}`, x: cty.TK > 0 && cty.TPT > 0, n: mgr ? nut('sales', cty.TK && cty.TPT ? 'Sửa' : 'Đặt') : '' },
         { t: 'Chỉ tiêu giao Sales', p: `${num(co.length)}/${num(sales.length)} sales, ${so(tongNv, tongCty)}`, x: !!sales.length && co.length === sales.length, n: mgr ? nut('sales', co.length ? 'Sửa' : 'Giao') : '' }]),
       { t: nv ? 'KH mục tiêu' : 'KH mục tiêu (Sales)', p: `${num(kh.length)} khách, ${so(tk, dich)}`, x: dich > 0 && tk >= dich * 0.99, n: nut('khach', kh.length ? 'Sửa' : 'Chọn') },
       // GY_1226_1325: đã có mục tiêu theo nhóm thì bỏ bước chọn từng sản phẩm
