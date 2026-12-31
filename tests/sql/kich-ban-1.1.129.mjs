@@ -69,7 +69,12 @@ await la(NV1); ok(/Quản lý sửa số lượng/.test(await luuDong(d, [{ prod
 const nguyen = await luuDong(d, [{ product_id: String(sp), product_name: 'Máy thử', unit: 'cái', qty: 3, price: 100000, discount: 0 }, { product_id: sp, product_name: 'Máy thử', unit: 'cái', qty: 1, price: 50000, discount: 0 }]);
 ok(!nguyen, 'lưu lại y nguyên các dòng thì được', nguyen);
 const dao = await luuDong(d, [{ product_id: sp, product_name: 'Máy thử', unit: 'cái', qty: 1, price: 50000, discount: 0 }, { product_id: sp, product_name: 'Máy thử', unit: 'cái', qty: 3, price: 100000, discount: 0 }]);
-ok(!dao || /giá, chiết khấu chỉ Quản lý/.test(dao), 'đảo thứ tự dòng: luật mới không chặn (luật giá có từ trước thì có)', dao); if (dao) console.log('       ' + dao);
+ok(!dao, 'đảo thứ tự dòng thì vẫn lưu được', dao);
+const gop = await luuDong(d, [{ product_id: null, product_name: `${sp}:100000:0.000000,p${sp}`, unit: 'cái', qty: 4, price: 50000, discount: 0 }]);
+ok(!!gop, 'tên hàng chứa dấu ngăn cách không giả được hai dòng', gop);
+const so0 = await luuDong(d, [{ product_id: '00' + sp, product_name: ' Máy thử ', unit: 'cái', qty: 3, price: 100000, discount: 0 }, { product_id: ' ' + sp, product_name: 'Máy thử', unit: 'cái', qty: 1, price: 50000, discount: 0 }]);
+ok(!so0 && (await q('select count(*) n from order_items where doc_id=$1 and unit_cost > 0', [d]))[0].n == 2, 'mã viết kiểu 00x được chuẩn hoá, giá vốn đã ghi không mất', so0);
+const d2 = await don(2); await la(NV1); ok(/giá, chiết khấu chỉ Quản lý/.test(await luuDong(d2, [{ product_id: sp, product_name: 'Máy thử', unit: 'cái', qty: 2, price: 90000, discount: 0 }])), 'đơn đã chốt: người bán vẫn không đổi được giá');
 d = await don(3); await la(KHO); await q('select deliver_partial($1,$2::jsonb)', [await px(d), JSON.stringify([{ product_id: sp, qty: 1 }])]); t0 = await ton();
 await la(NV1); ok(/Quản lý sửa số lượng/.test(await luu(d, 1)) && await ton() === t0, 'giao một phần: người bán không sửa số lượng');
 await la(QL); ok(!(await luu(d, 2)), 'Quản lý sửa số lượng được');
@@ -79,6 +84,22 @@ d = await nhap(); ok(/chữ ký/.test(await loi("select set_doc_status('order',$
 await la(NV1); ok(!!(await loi("select set_doc_status('order',$1,'dang_giao')", [d])) && !!(await loi("select set_doc_status('order',$1,'hoan_tat')", [d])), 'người bán không nhảy cóc từ báo giá');
 await la(KHO); ok(!!(await loi("select set_doc_status('order',$1,'dang_giao')", [d])) && !!(await loi("select set_doc_status('order',$1,'hoan_tat')", [d])) && await st(d) === 'moi', 'người kho không xuất đơn chưa ghi số');
 await la(QL); await q("select set_doc_status('order',$1,'huy')", [d]); await la(KHO); ok(!!(await loi("select set_doc_status('order',$1,'dang_giao')", [d])) && await st(d) === 'huy', 'người kho không mở lại đơn đã huỷ');
+// Hàm lưu đơn viết lại: các việc cũ vẫn chạy đúng
+await la(NV1);
+const ban = async (head, ds) => (await q("select save_doc('order', $1::jsonb, $2::jsonb) d", [JSON.stringify({ order_date: '2026-12-31', partner_id: k1, partner_name: 'Khách 1', phone: '1', address: 'a', shipping_fee: 0, discount: 0, note: '', ...head }), JSON.stringify(ds)]))[0].d;
+let m = await ban({ shipping_fee: 20000, discount: 10000 }, [{ product_id: sp, product_name: 'Máy thử', unit: 'cái', qty: 2, price: 100000, discount: 10, note: 'giao sáng' }, { product_id: null, product_name: ' Công lắp ', unit: 'lần', qty: 1, price: 50000, discount: 0 }]);
+let dg = await q('select product_id, product_name, qty, unit_cost, note from order_items where doc_id=$1 order by line_no', [m.id]);
+ok(Number(m.total) === 240000 && dg.length === 2 && dg[0].note === 'giao sáng' && Number(dg[0].unit_cost) === 60000 && dg[1].product_id === null && dg[1].product_name === 'Công lắp', 'đơn mới: tổng tiền, ghi chú dòng, giá vốn, dòng tự gõ đều đúng', [m.total, dg]);
+m = await ban({ id: m.id }, [{ product_id: String(sp), product_name: 'Máy thử', unit: 'cái', qty: 5, price: 100000, discount: 0 }]);
+dg = await q('select qty, note from order_items where doc_id=$1', [m.id]);
+ok(Number(m.total) === 500000 && dg.length === 1 && Number(dg[0].qty) === 5 && dg[0].note === 'giao sáng', 'sửa báo giá: đổi dòng được, thiếu ghi chú gửi lên thì giữ ghi chú cũ', [m.total, dg]);
+for (const [x, ten] of [[[], 'không dòng'], [[{ product_id: sp, product_name: 'x', qty: 0, price: 1 }], 'số lượng 0'], [[{ product_id: sp, product_name: 'x', qty: 1, price: -1 }], 'giá âm'], [[{ product_id: null, product_name: '  ', qty: 1, price: 1 }], 'thiếu tên'], [[{ product_id: sp, product_name: 'x', qty: 1, price: 1, discount: 101 }], 'chiết khấu quá 100']]) ok(!!(await luuDong(m.id, x)), 'vẫn từ chối: ' + ten);
+await la(QL); const ncc = (await q("insert into suppliers (name) values ('NCC thử') returning id"))[0].id;
+const mua = (await (async () => { await la(NV1); return q("select save_doc('purchase', $1::jsonb, $2::jsonb) d", [JSON.stringify({ order_date: '2026-12-31', partner_id: ncc, partner_name: 'NCC thử', shipping_fee: 0, discount: 0 }), JSON.stringify([{ product_id: sp, product_name: 'Máy thử', unit: 'cái', qty: 10, price: 60000, discount: 0 }])]); })())[0].d;
+await la(QL); await q("select set_doc_status('purchase',$1,'da_dat')", [mua.id]);
+const suaMua = (gia, sl) => loi("select save_doc('purchase', $1::jsonb, $2::jsonb)", [JSON.stringify({ id: mua.id, order_date: '2026-12-31', partner_id: ncc, partner_name: 'NCC thử', shipping_fee: 0, discount: 0 }), JSON.stringify([{ product_id: sp, product_name: 'Máy thử', unit: 'cái', qty: sl, price: gia, discount: 0 }])]);
+await la(NV1); ok(/chỉ Quản lý sửa/.test(await suaMua(50000, 10)), 'đơn mua đã đặt: nhân viên không đổi được giá'); const sm = await suaMua(60000, 12); ok(!sm, 'đơn mua đã đặt: nhân viên đổi số lượng được như cũ', sm);
+await la(QL); ok(!(await suaMua(55000, 12)), 'Quản lý đổi giá mua được');
 // Kế hoạch của nhân viên, thử bằng vai authenticated để luật dòng có tác dụng
 const nv = async (id, s, a) => { await la(id); await db.exec('set role authenticated'); const e = await loi(s, a); await db.exec('reset role'); return e; };
 const them = (scope, prof, dim, kh, pr = null, par = null) => [`insert into sales_goals (period_type,date_from,date_to,scope,profile_id,dim,customer_id,product_id,parent_id,revenue_target) values ('nam','2027-01-01','2027-12-31',$1,$2,$3,$4,$5,$6,1000000)`, [scope, prof, dim, kh, pr, par]];

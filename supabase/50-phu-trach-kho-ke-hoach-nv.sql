@@ -19,10 +19,18 @@ end $$;
 create or replace function public.don_da_xuat(p_order bigint) returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from orders o where o.id = p_order and o.status in ('dang_giao','hoan_tat'))
       or exists (select 1 from pickings k where k.src_type = 'order' and k.src_id = p_order and k.type = 'xuat' and k.status = 'hoan_tat') $$;
+-- Chữ ký các dòng hàng để so hai bản của một đơn: so theo cấu trúc, không ghép chữ, không phụ thuộc thứ tự dòng.
+-- p_sl = true: so cả tổng số lượng; false: chỉ so sản phẩm, giá, chiết khấu của từng dòng
+create or replace function public.ky_dong(p jsonb, p_sl boolean) returns jsonb language sql immutable set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_array(pid, nm, gia, ck, case when p_sl then sl else n end) order by pid nulls last, nm, gia, ck), '[]'::jsonb)
+    from (select pid, nm, gia, ck, sum(q) sl, count(*) n
+            from (select nullif(i->>'product_id', '')::bigint pid, case when nullif(i->>'product_id', '') is null then btrim(coalesce(i->>'product_name', '')) end nm,
+                         round(coalesce(nullif(i->>'price', '')::numeric, 0)) gia, round(coalesce(nullif(i->>'discount', '')::numeric, 0), 6) ck, coalesce(nullif(i->>'qty', '')::numeric, 0) q
+                    from jsonb_array_elements(coalesce(p, '[]'::jsonb)) i) a group by 1, 2, 3, 4) b $$;
 create or replace function public.co_phieu_ky(p_order bigint) returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from messages m where m.model = 'order' and m.res_id = p_order and jsonb_typeof(m.values) = 'object' and m.values ? 'phieu_ky') $$;
 do $$ declare f text; begin
-  foreach f in array array['co_nguoi_kho()','la_kho()','kiem_quyen_kho(text,bigint)','co_phieu_ky(bigint)','don_da_xuat(bigint)'] loop
+  foreach f in array array['co_nguoi_kho()','la_kho()','kiem_quyen_kho(text,bigint)','co_phieu_ky(bigint)','don_da_xuat(bigint)','ky_dong(jsonb,boolean)'] loop
     execute format('revoke execute on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated', f);
   end loop;
@@ -285,6 +293,9 @@ begin
   if not public.is_member() then raise exception 'Bạn không có quyền thực hiện thao tác này'; end if;
   if p_type not in ('order','purchase') then raise exception 'Loại chứng từ không hợp lệ'; end if;
   if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then raise exception 'Chứng từ cần ít nhất 1 dòng hàng'; end if;
+  -- 1.1.134: chuẩn hoá mã hàng và tên ngay từ đầu, mọi bước sau dùng cùng một giá trị
+  select jsonb_agg(i || jsonb_build_object('product_id', nullif(btrim(i->>'product_id'), '')::bigint, 'product_name', btrim(coalesce(i->>'product_name', ''))) order by ord)
+    into p_items from jsonb_array_elements(p_items) with ordinality t(i, ord);
   if exists (select 1 from jsonb_array_elements(p_items) i where coalesce(nullif(i->>'qty', '')::numeric, 0) <= 0) then raise exception 'Số lượng phải lớn hơn 0'; end if;
   if exists (select 1 from jsonb_array_elements(p_items) i where coalesce(nullif(i->>'price', '')::numeric, 0) < 0) then raise exception 'Đơn giá không được âm'; end if;
   if exists (select 1 from jsonb_array_elements(p_items) i where coalesce(nullif(i->>'discount', '')::numeric, 0) not between 0 and 100) then raise exception 'Chiết khấu dòng phải từ 0 đến 100%%'; end if;
@@ -335,11 +346,7 @@ begin
     end if;
     -- Đơn mua đã đặt: giá, chiết khấu, phí ship chỉ Quản lý sửa (ảnh hưởng giá vốn)
     if p_type = 'purchase' and not public.is_manager() and v_status <> 'nhap' then
-      if (select string_agg(coalesce('p' || product_id, 'n' || trim(product_name)) || ':' || round(price) || ':' || round(discount, 6), ',' order by 1) from
-            (select product_id, product_name, price, discount from purchase_items where doc_id = v_id) a)
-         is distinct from
-         (select string_agg(coalesce('p' || nullif(i->>'product_id', '')::bigint, 'n' || trim(i->>'product_name')) || ':' || round(coalesce(nullif(i->>'price','')::numeric, 0)) || ':' || round(coalesce(nullif(i->>'discount','')::numeric, 0), 6), ',' order by 1)
-            from jsonb_array_elements(p_items) i)
+      if public.ky_dong((select jsonb_agg(to_jsonb(d)) from purchase_items d where d.doc_id = v_id), false) is distinct from public.ky_dong(p_items, false)
          or (v_old->>'shipping_fee')::numeric <> v_ship or (v_old->>'discount')::numeric <> v_disc
          -- VAT cũng vào giá vốn (khi vat_in_cost bật) nên khoá như giá
          or round(coalesce(nullif(v_old->>'vat_amount', '')::numeric, 0)) <> v_vat
@@ -349,18 +356,12 @@ begin
     end if;
     -- 1.1.132: hàng đã rời kho mà đổi số lượng là đổi tồn kho. Có người phụ trách kho rồi thì chỉ Quản lý sửa số lượng
     if p_type = 'order' and public.co_nguoi_kho() and not public.is_manager() and public.don_da_xuat(v_id)
-       and (select coalesce(jsonb_object_agg(k, q), '{}'::jsonb) from (select case when product_id is not null then 'p:' || product_id else 'n:' || trim(product_name) end || '|' || round(price) || '|' || round(discount, 6) k, sum(qty) q from order_items where doc_id = v_id group by 1) x)
-           is distinct from
-           (select coalesce(jsonb_object_agg(k, q), '{}'::jsonb) from (select case when nullif(i->>'product_id', '') is not null then 'p:' || (i->>'product_id')::bigint else 'n:' || trim(i->>'product_name') end || '|' || round(coalesce(nullif(i->>'price','')::numeric, 0)) || '|' || round(coalesce(nullif(i->>'discount','')::numeric, 0), 6) k, sum((i->>'qty')::numeric) q from jsonb_array_elements(p_items) i group by 1) y) then
+       and public.ky_dong((select jsonb_agg(to_jsonb(d)) from order_items d where d.doc_id = v_id), true) is distinct from public.ky_dong(p_items, true) then
       raise exception 'Hàng đã xuất kho, nhờ Quản lý sửa số lượng.';
     end if;
     -- Đơn bán đã chốt: giá, chiết khấu chỉ Quản lý sửa (duyệt giá chỉ chạy lúc còn Báo giá, chốt rồi mới tăng chiết khấu là lách duyệt giá)
     if p_type = 'order' and not public.is_manager() and v_status <> 'moi' then
-      if (select string_agg(coalesce('p' || product_id, 'n' || trim(product_name)) || ':' || round(price) || ':' || round(discount, 6), ',' order by 1) from
-            (select product_id, product_name, price, discount from order_items where doc_id = v_id) a)
-         is distinct from
-         (select string_agg(coalesce('p' || nullif(i->>'product_id', '')::bigint, 'n' || trim(i->>'product_name')) || ':' || round(coalesce(nullif(i->>'price','')::numeric, 0)) || ':' || round(coalesce(nullif(i->>'discount','')::numeric, 0), 6), ',' order by 1)
-            from jsonb_array_elements(p_items) i)
+      if public.ky_dong((select jsonb_agg(to_jsonb(d)) from order_items d where d.doc_id = v_id), false) is distinct from public.ky_dong(p_items, false)
          or (v_old->>'discount')::numeric <> v_disc then
         raise exception 'Đơn đã chốt: giá, chiết khấu chỉ Quản lý sửa được. Cần đổi thì nhờ Quản lý hoặc huỷ đơn rồi lập lại.';
       end if;
