@@ -22,7 +22,7 @@ await run('50-phu-trach-kho-ke-hoach-nv.sql'); await run('50-phu-trach-kho-ke-ho
 await la(QL);
 const sp = (await q("insert into products (sku, name, unit, price, cost, active) values ('T1','Máy thử','cái',100000,60000,true) returning id"))[0].id;
 const [k1, k2] = (await q('insert into customers (name, salesperson_id) values ($1,$2),($3,$4) returning id', ['Khách 1', NV1, 'Khách 2', NV2])).map(x => x.id);
-const don = async () => { await la(NV1); const d = (await q("select save_doc('order', $1::jsonb, $2::jsonb) d", [JSON.stringify({ order_date: '2026-12-31', partner_id: k1, partner_name: 'Khách 1', phone: '1', address: 'a', shipping_fee: 0, discount: 0, note: '' }), JSON.stringify([{ product_id: sp, product_name: 'Máy thử', unit: 'cái', qty: 1, price: 100000, discount: 0 }])]))[0].d; const id = typeof d === 'object' ? d.id : d; await la(QL); await q("select set_doc_status('order',$1,'da_xac_nhan')", [id]); return id; };
+const don = async (sl = 1) => { await la(NV1); const d = (await q("select save_doc('order', $1::jsonb, $2::jsonb) d", [JSON.stringify({ order_date: '2026-12-31', partner_id: k1, partner_name: 'Khách 1', phone: '1', address: 'a', shipping_fee: 0, discount: 0, note: '' }), JSON.stringify([{ product_id: sp, product_name: 'Máy thử', unit: 'cái', qty: sl, price: 100000, discount: 0 }])]))[0].d; const id = typeof d === 'object' ? d.id : d; await la(QL); await q("select set_doc_status('order',$1,'da_xac_nhan')", [id]); return id; };
 const px = async id => (await q("select id from pickings where src_type='order' and src_id=$1 and status='san_sang'", [id]))[0].id;
 const st = async id => (await q('select status from orders where id=$1', [id]))[0].status;
 const anh = async (id, ai) => { await la(ai); return loi("insert into messages (model,res_id,res_name,kind,body,author_id,values) values ('order',$1,'x','note','Phiếu giao đã ký',$2,$3::jsonb)", [id, ai, JSON.stringify({ phieu_ky: true, files: [{ path: ai + '/a.jpg', name: 'a.jpg', size: 1 }] })]); };
@@ -52,6 +52,10 @@ await la(NV1); ok(/Quản lý huỷ/.test(await loi("select set_doc_status('orde
 await la(KHO); await q("insert into messages (model,res_id,res_name,kind,body,author_id,values) values ('picking',(select id from pickings where src_id=$1 limit 1),'x','note','ảnh',$2,'{\"files\":[{\"path\":\"x\"}]}'::jsonb)", [d, KHO]);
 ok(/chữ ký/.test(await loi("select set_doc_status('order',$1,'hoan_tat')", [d])), 'tệp bất kỳ ở phiếu kho không tính là phiếu ký');
 await la(QL); ok(!(await loi("select set_doc_status('order',$1,'huy')", [d])) && await st(d) === 'huy', 'Quản lý vẫn huỷ được');
+d = await don(3); await la(KHO); const gp = await loi("select deliver_partial($1,$2::jsonb)", [await px(d), JSON.stringify([{ product_id: sp, qty: 1 }])]);
+ok(!gp && await st(d) === 'da_xac_nhan', 'người kho giao một phần, đơn vẫn Đã chốt', gp);
+await la(NV1); ok(/Quản lý huỷ/.test(await loi("select set_doc_status('order',$1,'huy')", [d])) && await st(d) === 'da_xac_nhan', 'đã giao một phần thì người bán không huỷ được');
+d = await don(); await la(NV1); ok(!(await loi("select set_doc_status('order',$1,'huy')", [d])) && await st(d) === 'huy', 'chưa xuất gì thì người bán vẫn huỷ được');
 // Nhảy cóc từ báo giá, đơn huỷ: vẫn phải qua đủ luật
 const nhap = async () => { const id = await don(); await q("select set_doc_status('order',$1,'moi')", [id]); return id; };
 d = await nhap(); ok(/chữ ký/.test(await loi("select set_doc_status('order',$1,'hoan_tat')", [d])) && await st(d) === 'moi', 'Quản lý nhảy từ báo giá sang hoàn tất cũng cần ảnh');

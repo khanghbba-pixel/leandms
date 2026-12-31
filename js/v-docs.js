@@ -307,7 +307,7 @@
     const recordingActions = thu && mgr && o.status === 'moi' && canEdit && !recordingDeclined && !vuongNo ? `
       <button type="button" class="btn" ${awaitingApproval ? 'id="apv"' : 'data-to="da_xac_nhan"'}>Đồng ý ghi số</button>
       ${mgr && awaitingApproval ? '<button type="button" class="btn" id="rej">Từ chối ghi số</button><button type="button" class="btn" id="revise">Sửa lại đơn ghi số</button>' : ''}` : '';
-    const lifecycleActions = `${canEdit && !isFinal && !(thu && !mgr && o.status === 'dang_giao' && D.nguoiKho().length) ? '<button class="btn danger" data-to="huy">Huỷ</button>' : ''}
+    const lifecycleActions = `${canEdit && !isFinal && !(thu && !mgr && D.nguoiKho().length && (o.status === 'dang_giao' || picks.some(k => k.type === 'xuat' && k.status === 'hoan_tat'))) ? '<button class="btn danger" data-to="huy">Huỷ</button>' : ''}
       ${mgr && isFinal ? `<button class="btn" data-to="${cfg.flow[0]}">Mở lại</button>` : ''}`;
     const deleteAction = mgr ? `<button class="btn${thu ? ' danger' : ''}" id="del">Xoá</button>` : '';
     const printAction = '<button type="button" class="btn" id="print">In</button>';

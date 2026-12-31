@@ -157,7 +157,9 @@ begin
   if p_type = 'order' and p_status in ('dang_giao','hoan_tat') then perform public.kiem_quyen_kho('order', p_id);
   elsif not public.can_edit_doc(p_type, p_id) then raise exception 'Bạn không có quyền thực hiện thao tác này'; end if;
   -- Hàng đã rời kho thì huỷ đơn là đổi tồn kho: có người phụ trách kho rồi thì chỉ Quản lý huỷ
-  if p_type = 'order' and v_old = 'dang_giao' and p_status = 'huy' and public.co_nguoi_kho() and not public.is_manager() then
+  -- (giao một phần thì đơn vẫn ở Đã chốt, nên xét cả phiếu xuất đã hoàn tất)
+  if p_type = 'order' and p_status = 'huy' and public.co_nguoi_kho() and not public.is_manager()
+     and (v_old = 'dang_giao' or exists (select 1 from pickings k where k.src_type = 'order' and k.src_id = p_id and k.type = 'xuat' and k.status = 'hoan_tat')) then
     raise exception 'Hàng đã xuất kho, nhờ Quản lý huỷ đơn.';
   end if;
   if p_type = 'order' and p_status = 'hoan_tat' and v_old is distinct from 'hoan_tat' and not public.co_phieu_ky(p_id) then
