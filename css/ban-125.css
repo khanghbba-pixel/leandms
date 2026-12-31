@@ -336,3 +336,8 @@ select.oc-an{display:none!important}
 .sheet .dt-mua{width:100%;min-height:42px;margin-top:12px;font-size:14.5px}
 #view .dt-dong{display:block;margin-top:6px}
 @media (max-width:640px){#view .savebar .undo-btn:not([hidden]),.savebar .undo-btn:not([hidden]){font-size:0!important;line-height:0;gap:0;display:inline-flex;align-items:center;justify-content:center}.savebar .undo-btn svg{width:19px;height:19px;flex:none}}
+
+/* ===== Bản 1.1.135 (GY_1226_1317) ===== */
+/* Kế hoạch: hàng Khách, Sản phẩm, Tỉnh đứng yên ngay dưới tên trang khi lướt; nền liền để chữ không lọt qua mép */
+@media (max-width:899px){#view .khd-muc{position:sticky;top:var(--gd-day,0px);z-index:7;background:linear-gradient(var(--fill),var(--fill)),var(--bg);box-shadow:0 0 0 10px var(--bg)}}
+@media print{#view .khd-muc{position:static}}

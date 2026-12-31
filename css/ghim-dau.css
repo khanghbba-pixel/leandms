@@ -11,7 +11,7 @@
   body.at-home #view,body.at-home .msub:not([hidden])+#view{padding-top:0}
   .gd-nen:not([hidden]){display:block;position:fixed;top:0;left:0;right:0;z-index:8;background:var(--bg);pointer-events:none}
   #view .gd.gd.gd{position:sticky!important;top:var(--gd-t)!important;z-index:var(--gd-z,10)!important}
-  #view.gd-do :is(.gd,.bc,.page-head,.actbar,.ftabs,.cp,.dinh-dau,.tk-dau,.kh-me).gd,#view.gd-do .gd.gd.gd{position:relative!important;top:auto!important}
+  #view.gd-do :is(.gd,.bc,.page-head,.actbar,.ftabs,.cp,.dinh-dau,.tk-dau,.kh-me).gd,#view.gd-do .gd.gd.gd,#view.gd-do .gd-d.gd-d.gd-d{position:relative!important;top:auto!important}
   #view .ftabs:not(.gd):not(.gd *),#view .lv>.cp:not(.gd){top:var(--gd-day,0px)!important}
   /* bàn phím đang mở trong form: thả các hàng ra cho đủ chỗ gõ */
   body.kb-open.in-form #view .gd.gd.gd{position:relative!important;top:auto!important}

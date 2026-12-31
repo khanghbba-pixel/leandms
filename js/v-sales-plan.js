@@ -704,7 +704,19 @@
         onSubmit: () => { Object.assign(st, { dv: chon.dv, seg: chon.seg, per: chon.per, y: Number(chon.y), th: Number(chon.th), quy: Number(chon.quy), nv: chon.nv, tuan: Number(chon.tuan) || 0 }); planAction(v); return true; }
       });
     };
-    $$('[data-muc]', v).forEach(x => { x.onclick = () => { st.muc = x.dataset.muc; planAction(v); }; });
+    // GY_1226_1317: hàng này ghim khi lướt; đổi mục thì hàng nút đứng yên tại chỗ, không nhảy trang
+    $$('[data-muc]', v).forEach(x => { x.onclick = () => {
+      const cho = () => $('.khd-muc', v).getBoundingClientRect(), cu = cho().top;
+      const ghim = cho().bottom > $('.khd-mot', v).getBoundingClientRect().top + 1;   // đang ghim: danh sách đã trượt xuống dưới hàng nút
+      st.muc = x.dataset.muc; planAction(v);
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        const m = $('.khd-mot', v); if (!m) return;
+        const lech = () => (ghim ? m.getBoundingClientRect().top - cu - cho().height - 8 : cho().top - cu), l = lech(); if (Math.abs(l) <= 1) return;
+        // mục mới ngắn quá thì chừa thêm chỗ ở cuối trang cho đủ cuộn
+        const thieu = window.scrollY + l + window.innerHeight - document.documentElement.scrollHeight; if (thieu > 0) $('.khd-ds', v).style.marginBottom = Math.ceil(thieu) + 'px';
+        window.scrollBy(0, l);
+      }));
+    }; });
     $('.khd-ds', v).ontoggle = e => { st.ds = e.target.open; };
     if (gs.length) {
       const LOAI = { tong: 'Doanh số', khach: 'Khách hàng', product: 'Sản phẩm', brand: 'Brand', categ: 'Danh mục', tinh: 'Tỉnh / thành' };

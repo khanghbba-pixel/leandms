@@ -25,7 +25,8 @@
     const cl = document.body.classList;
     const ds = [];
     if (mq.matches && !cl.contains('at-home') && !cl.contains('print-page')) tim(v, ds);
-    v.classList.add('gd-do');
+    // Trang vẽ lại lúc đang lướt: hàng mới có sẵn sticky của trang, phải thả ra hết rồi mới đo chỗ đứng thật (GY_1226_1317)
+    ds.forEach(e => e.classList.add('gd-d')); v.classList.add('gd-do');
     dangGhim.filter(e => !ds.includes(e)).forEach(e => { e.classList.remove('gd'); e.style.removeProperty('--gd-t'); e.style.removeProperty('--gd-z'); });
     // GY_1226_1238: tên trên đầu hồ sơ dài thì giảm cỡ chữ, còn dài nữa mới xuống hai dòng
     const ten = v.querySelector(':scope .bc:not(:has(.bc-kh:not(:empty)))>b');
@@ -37,7 +38,7 @@
     for (const [e, tren, duoi] of do_) { if (duoi > tran) break; moi.push([e, tren]); day = duoi; }
     ds.filter(e => !moi.some(x => x[0] === e)).forEach(e => { e.classList.remove('gd'); });
     moi.forEach(([e, tren], i) => { e.classList.add('gd'); e.style.setProperty('--gd-t', tren + 'px'); e.style.setProperty('--gd-z', String(20 - i)); });
-    v.classList.remove('gd-do');
+    v.classList.remove('gd-do'); ds.forEach(e => e.classList.remove('gd-d'));
     nen.style.height = day + 'px';
     document.documentElement.style.setProperty('--gd-day', day + 'px');
     nen.hidden = !mq.matches || cl.contains('at-home');
