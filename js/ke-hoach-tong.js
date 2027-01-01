@@ -90,6 +90,58 @@
     ].filter(x => x[1].length));
   };
 
+  // ---------- Tổng hợp sales để chốt số cho 2 công ty (GY_0127_512) ----------
+  // Chỉ người giao chỉ tiêu công ty dùng. Cộng đúng kế hoạch từng tháng của mọi sales, chia cho TK và TPT, rồi ghi thành chỉ tiêu năm và 12 tháng của từng công ty
+  const DV = ['TK', 'TPT'];
+  D.tongHopSales = (y, giuTk) => {
+    if (!D.giaoCty()) return D.toast(`${D.chuCty()} tổng chỉ tiêu công ty`, 'bad');
+    const th = Array.from({ length: 12 }, (_, i) => thangCua(y, i)), ds = doiSales('').map(p => ({ p, m: th.map(([a, b]) => cuaNv(a, b, p.id)) })).filter(x => sum(x.m, v => v) > 0), tong = th.map((_, i) => sum(ds, x => x.m[i])), nam = Math.round(sum(tong, v => v) / 1000) * 1000;
+    const a = `${y}-01-01`, b = `${y}-12-31`, cu = Object.fromEntries(DV.map(k => [k, (S.sales_goals || []).find(g => !g.parent_id && g.scope === 'cong_ty' && g.dim === 'tong' && !g.cust_seg && g.period_type === 'nam' && g.date_from === a && D.dvOf(g) === k)])), dang = Object.fromEntries(DV.map(k => [k, Number(cu[k]?.revenue_target) || 0]));
+    // Tỷ lệ gợi ý: theo mục tiêu khách của từng công ty; chưa đặt khách thì theo chỉ tiêu công ty đang giao
+    const kh = Object.fromEntries(DV.map(k => [k, cong('khach', a, b, { dv: k })])), du = kh.TK + kh.TPT >= nam * 0.8 && nam > 0, goc = du ? kh : dang.TK + dang.TPT > 0 ? dang : { TK: 1, TPT: 1 };
+    let tk = giuTk ?? Math.round(goc.TK / (goc.TK + goc.TPT) * 1000) / 10, ky = 'quy';
+    const chia = () => { const TK = Math.round(nam * tk / 100 / 1000) * 1000; return { TK, TPT: nam - TK }; };
+    const nhom = () => (ky === 'thang' ? th.map((_, i) => ['Tháng ' + (i + 1), [i]]) : ky === 'quy' ? [1, 2, 3, 4].map(q => ['Quý ' + q, [q * 3 - 3, q * 3 - 2, q * 3 - 1]]) : [['Cả năm', th.map((_, i) => i)]]);
+    D.sheet({
+      title: `Tổng hợp sales năm ${y}`, sub: ds.length ? `Cộng kế hoạch của ${num(ds.length)} sales để chốt số cho 2 công ty.` : 'Chưa giao chỉ tiêu cho sales nào trong năm này.', submit: 'Chốt số cho 2 công ty', wide: true,
+      body: `<div class="ts-tong"><span>Tổng kế hoạch của sales</span><b class="num">${D.money(nam)}</b></div>
+        <div class="ts-chia"><p>Chia cho 2 công ty <small>${du ? 'gợi ý theo mục tiêu khách đã đặt' : dang.TK + dang.TPT > 0 ? 'gợi ý theo chỉ tiêu đang giao' : 'chưa có căn cứ, tạm chia đôi'}</small></p><div>${DV.map(k => `<label><span>${k}</span><input data-tl="${k}" inputmode="decimal" aria-label="Phần trăm của ${k}"><i>%</i></label>`).join('')}</div></div>
+        <div class="ts-so" data-so></div>
+        <div class="seg ts-ky" role="group" aria-label="Xem theo">${[['thang', 'Tháng'], ['quy', 'Quý'], ['nam', 'Năm']].map(([k, t]) => `<button type="button" data-ky="${k}" aria-pressed="${k === ky}">${t}</button>`).join('')}</div>
+        <div data-bang></div>`,
+      onOpen: f => {
+        const ve = tru => {
+          const c = chia(); DV.forEach(k => { const o = $(`[data-tl="${k}"]`, f); if (o !== tru) o.value = D.pctTxt(Math.round((k === 'TK' ? tk : 100 - tk) * 10) / 10); });
+          $('[data-so]', f).innerHTML = DV.map(k => { const l = c[k] - dang[k]; return `<div><span>${k}</span><b class="num">${D.short(c[k])}</b><small>${!dang[k] ? 'chưa giao' : Math.abs(l) < 1e6 ? 'bằng số đang giao' : `${l > 0 ? 'tăng' : 'giảm'} ${D.short(Math.abs(l))} so với đang giao`}</small></div>`; }).join('');
+          const o = v => `<td class="num">${v ? D.short(v) : '-'}</td>`;
+          $('[data-bang]', f).innerHTML = `<div class="kt-cuon"><table class="kt-b"><thead><tr><th>Kỳ</th><th>Tổng</th><th>TK</th><th>TPT</th>${ds.map(x => `<th>${esc(x.p.full_name.trim().split(/\s+/).pop())}</th>`).join('')}</tr></thead><tbody>${nhom().map(([t, i]) => { const s = sum(i, k => tong[k]); return `<tr><th>${t}</th><td class="num"><b>${D.short(s)}</b></td>${o(s * tk / 100)}${o(s * (100 - tk) / 100)}${ds.map(x => o(sum(i, k => x.m[k]))).join('')}</tr>`; }).join('')}</tbody></table></div>`;
+        };
+        $$('[data-tl]', f).forEach(o => { o.oninput = () => { const v = Math.max(0, Math.min(100, D.parseQty(o.value) || 0)); tk = o.dataset.tl === 'TK' ? v : 100 - v; ve(o); }; o.onblur = () => ve(); });
+        $$('[data-ky]', f).forEach(x => { x.onclick = () => { ky = x.dataset.ky; $$('[data-ky]', f).forEach(z => z.setAttribute('aria-pressed', String(z === x))); ve(); }; });
+        ve(); if (!ds.length) $('button[type=submit]', f).disabled = true;
+      },
+      onSubmit: async () => {
+        const c = chia(), con = k => (cu[k] ? (S.sales_goals || []).filter(g => g.parent_id === cu[k].id) : []), daChia = DV.filter(k => con(k).length);
+        if (!(await D.confirm('Chốt số cho 2 công ty?', `TK ${D.money(c.TK)}, TPT ${D.money(c.TPT)}, chia sẵn 12 tháng theo đúng kế hoạch của sales.${daChia.length ? ` Các kỳ nhỏ đang có của ${daChia.join(' và ')} được thay bằng số mới.` : ''}`, 'Chốt số', false))) { setTimeout(() => D.tongHopSales(y, tk)); return false; }
+        const ok = await D.attempt(async () => {
+          for (const k of DV) {
+            if (!(c[k] > 0)) continue;
+            // Ghi kỳ nhỏ mới xong mới bỏ kỳ nhỏ cũ, lỡ rớt mạng giữa chừng thì không mất số
+            const bo = con(k), chung = { scope: 'cong_ty', don_vi: k, team_id: null, profile_id: null, dim: 'tong', brand_id: null, categ_id: null, product_id: null, province: '', customer_id: null, qty_target: null, orders_target: null, new_customers: null };
+            const g = cu[k] ? (await D.Store.saveRow('sales_goals', { id: cu[k].id, revenue_target: c[k], note: 'Chốt từ tổng hợp sales' }), cu[k]) : await D.Store.saveRow('sales_goals', { ...chung, period_type: 'nam', date_from: a, date_to: b, revenue_target: c[k], note: 'Chốt từ tổng hợp sales' });
+            const m = tong.map(v => Math.round(c[k] * v / nam / 1000) * 1000); let cuoi2 = 11; while (cuoi2 > 0 && !(m[cuoi2] > 0)) cuoi2--; m[cuoi2] += c[k] - sum(m, v => v);
+            const moi = []; for (let i = 0; i < 12; i++) moi.push(await D.Store.saveRow('sales_goals', { ...chung, period_type: 'thang', date_from: th[i][0], date_to: th[i][1], parent_id: g.id, revenue_target: m[i], note: '' }));
+            for (const x of bo) await D.Store.deleteRow('sales_goals', x.id);
+          }
+        }, 'Đã chốt số cho 2 công ty');
+        await D.refresh(true); D.route(); return ok !== false;
+      }
+    });
+  };
+  // Thẻ nhắc ở Giao doanh số: tổng của sales so với tổng hai công ty
+  D.theTongHop = y => { if (!D.giaoCty()) return ''; const a = `${y}-01-01`, b = `${y}-12-31`, s = sum(doiSales(''), p => cuaNv(a, b, p.id)), c = cty(a, b, ''), l = s - c;
+    return s ? `<button type="button" class="ts-the" data-tong-hop><span><b>Tổng hợp sales</b><small>Sales ${D.short(s)} · 2 công ty ${D.short(c)}${Math.abs(l) >= 1e6 ? ` · ${l > 0 ? 'sales cao hơn' : 'sales thấp hơn'} ${D.short(Math.abs(l))}` : ' · đã khớp'}</small></span><em>Xem và chốt</em></button>` : ''; };
+
   D.MUC_TONG = [['doi', 'Đội sales', mucDoi], ['mua', 'Thời vụ', mucMua], ['tong', 'Tổng hợp', mucTongHop]];
   D.ganMucTong = (v, c, giao) => {
     $$('[data-kt-bm]', v).forEach(b => { b.onclick = () => D.bangMuc(b.dataset.ktBm === 'nhom_sp' && !D.nhomSp().length ? 'product' : b.dataset.ktBm, { y: c.y, nv: b.dataset.nv, dv: c.dv }); });

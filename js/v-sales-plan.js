@@ -148,7 +148,7 @@
     };
     v.innerHTML = `<div class="page-head"><div><h1>Giao doanh số</h1><p class="sub">Giao chỉ tiêu năm cho công ty, đội hoặc từng nhân viên, rồi chia xuống quý, tháng, tuần. Thực đạt tính theo đơn bán đã chốt, không tính phí ship. Chỉ tiêu tháng tổng của nhân viên tự chép sang trang KPI lương nếu tháng đó chưa chốt lương.</p></div>
         ${D.isMgr() ? '<div class="acts"><button type="button" class="btn primary" data-nhanh>Giao nhanh cả đội</button><button type="button" class="btn" data-new>+ Giao chỉ tiêu chi tiết</button></div>' : ''}</div>
-      <div id="gdloc"></div>
+      <div id="gdloc"></div>${D.theTongHop(Number(st.y))}
       ${roots.length ? `<div class="gd-ds">${roots.map(g => row(g, 0)).join('')}</div>`
         : `<div class="card">${D.empty(`Năm ${st.y} chưa có chỉ tiêu${st.sc ? ' cho ' + (scDv ? 'CTY ' + scDv : SCOPE[sc0].toLowerCase()) : ''}`, mgr ? 'Bấm Giao nhanh cả đội để bắt đầu.' : '')}</div>`}
       ${khac ? `<a class="gd-sang" href="#/ke-hoach-hanh-dong"><span>${num(khac)} mục tiêu khách, sản phẩm năm ${st.y}</span><b>Xem ở Kế hoạch</b></a>` : ''}`;
@@ -165,6 +165,7 @@
       const c = $('.gd-chia:not([data-lsk])', sh.form); if (c) c.onclick = () => { sh.close(); splitSheet(g); };
     }; });
     $$('[data-tg]', v).forEach(b => { b.onclick = () => { const id = Number(b.dataset.tg); st.open = open.has(id) ? st.open.filter(x => x !== id) : [...st.open, id]; goals(v); }; });
+    $('[data-tong-hop]', v)?.addEventListener('click', () => D.tongHopSales(Number(st.y)));
     const nb = $('[data-new]', v); if (nb) nb.onclick = () => goalSheet(null, { y: st.y, chiTong: true });
     $('[data-nhanh]', v)?.addEventListener('click', () => giaoNhanh({ y: Math.max(Number(st.y), Number(t.slice(0, 4))), ...(Number(st.y) > Number(t.slice(0, 4)) ? { pt: 'nam' } : {}) }));
     $$('[data-edit]', v).forEach(b => { b.onclick = () => goalSheet(S.sales_goals.find(g => g.id === Number(b.dataset.edit))); });
@@ -403,19 +404,18 @@
     D.sheet({
       title: 'Chia xuống kỳ nhỏ', sub: esc(`${perLabel(g)} · ${whoText(g)} · ${dimText(g)} · ${money(g.revenue_target)}`),
       submit: 'Chia',
-      body: `<div class="seg chia-kieu" role="group" aria-label="Cách chia">${[['chia', 'Chia số'], ...(D.isMgr() ? [['sales', 'Tổng hợp sales']] : []), ['khong', 'Không chia']].map(([k, t]) => `<button type="button" data-kieu="${k}" aria-pressed="${k === 'chia'}">${t}</button>`).join('')}</div>
+      body: `<div class="seg chia-kieu" role="group" aria-label="Cách chia">${[['chia', 'Chia số'], ...(g.scope === 'cong_ty' && g.dim === 'tong' && !g.cust_seg && g.period_type === 'nam' && D.giaoCty() ? [['sales', 'Tổng hợp sales']] : []), ['khong', 'Không chia']].map(([k, t]) => `<button type="button" data-kieu="${k}" aria-pressed="${k === 'chia'}">${t}</button>`).join('')}</div>
         <div class="chia-khong" data-khong hidden><b>${money(g.revenue_target)}</b><p>Giữ một chỉ tiêu cho cả ${esc(perLabel(g).toLowerCase())}, không tách xuống kỳ nhỏ.${exist.length ? ` ${num(exist.length)} kỳ nhỏ đã chia sẽ bị xoá khi bấm Lưu.` : ''}</p></div><div data-chia>
         <label class="field"><span>Chia thành</span><select name="lv">${lower.map(l => `<option value="${l}" ${l === (g.period_type === 'nam' ? 'thang' : lower[0]) ? 'selected' : ''}>${PER[l]}</option>`).join('')}</select></label>
         <div data-cach><label class="field"><span>Cách chia</span><select name="how"><option value="deu">Chia đều</option><option value="mua">Thời vụ</option><option value="ly">Năm trước</option><option value="tay">Tự nhập</option></select></label>
           <p class="small muted chia-gt" data-gt></p>
           <label class="chia-tang" data-tang hidden>Tăng so với năm trước <input name="tang" class="sp-tang" inputmode="decimal" value="30" aria-label="Phần trăm tăng so với cùng kỳ năm trước"> %</label></div>
-        <div data-sales hidden></div>
         <div class="sp-tay" data-tay></div>
         ${exist.length ? `<p class="banner warn small">${D.icon('alert')}<span>Đã có ${num(exist.length)} kỳ con. Chia lại sẽ xoá các kỳ con cũ (kể cả kỳ nhỏ hơn bên dưới) rồi tạo mới.</span></p>` : ''}</div>`,
       onOpen: f => {
         D.oChon(f.lv, 'ba'); D.oChon(f.how, 'hai');
         // GY_0127_503: bảng chia luôn hiện đủ mọi kỳ. Gõ thẳng vào ô nào thì tự chuyển sang Tự nhập
-        let kieu = 'chia'; const cach = () => (kieu === 'sales' ? 'sales' : f.how.value);
+        let kieu = 'chia'; const cach = () => f.how.value;
         const box = $('[data-tay]', f), T = Number(g.revenue_target) || 0, hangT = () => $$('tr[data-w]', box), tayW = () => hangT().map(r => Number(r.dataset.w) || 0), tot = () => Math.round(sum(tayW(), x => x) * 100) / 100;
         const gan = (r, w, tru) => { r.dataset.w = w; if (tru !== 'p') $('[data-p]', r).value = w ? D.pctTxt(Math.round(w * 100) / 100) : ''; if (tru !== 't') $('[data-t]', r).value = w && T ? D.fmtMoneyInput(Math.round(T * w / 100)) : ''; };
         const nhan = (a, b) => (f.lv.value === 'thang' ? 'Tháng ' + Number(a.slice(5, 7)) : f.lv.value === 'quy' ? 'Quý ' + (Math.floor((Number(a.slice(5, 7)) - 1) / 3) + 1) : `${a.slice(8, 10)}/${a.slice(5, 7)} - ${b.slice(8, 10)}/${b.slice(5, 7)}`);
@@ -430,27 +430,19 @@
           const h = f.how.value, le = D.leTrong(g.date_from, g.date_to); $('[data-tang]', f).hidden = h !== 'ly';
           $('[data-gt]', f).innerHTML = h === 'deu' ? `Theo ngày làm việc, không tính thứ 7, chủ nhật và ${num(le.length)} ngày lễ.` : h === 'mua' ? (D.thoiVu() ? 'Tháng bán mạnh nhận nhiều hơn, theo mức đã đặt ở mục Thời vụ.' : 'Đang dùng mức gợi ý của app. Sửa ở Kế hoạch doanh thu thuần, mục Thời vụ.') : h === 'ly' ? 'Mỗi kỳ bằng số năm trước cộng thêm phần trăm dưới đây.' : 'Gõ phần trăm hoặc số tiền, tổng phải đủ 100%.';
         };
-        const veSales = ps => {
-          const d = tongSales(g, ps), ai = d[0]?.nguoi || [];
-          $('[data-sales]', f).innerHTML = ai.length ? `<p class="small muted chia-gt">Cộng chỉ tiêu ${num(ai.length)} sales theo từng kỳ, rồi chia ${money(T)} theo đúng tỷ lệ đó.</p>
-            <div class="kt-cuon"><table class="kt-b"><thead><tr><th>Kỳ</th><th>Cộng</th>${ai.map(x => `<th>${esc(String(D.nameOf(x.id)).trim().split(/\s+/).pop())}</th>`).join('')}</tr></thead><tbody>${ps.map(([a, b], i) => `<tr><th>${nhan(a, b)}</th><td class="num"><b>${D.short(d[i].tong)}</b></td>${d[i].nguoi.map(x => `<td class="num">${D.short(x.m)}</td>`).join('')}</tr>`).join('')}<tr><th>Tổng</th><td class="num"><b>${D.short(sum(d, x => x.tong))}</b></td>${ai.map((x, k) => `<td class="num">${D.short(sum(d, y => y.nguoi[k].m))}</td>`).join('')}</tr></tbody></table></div>`
-            : '<p class="banner warn small"><span>Chưa giao chỉ tiêu cho sales nào trong kỳ này, app tạm chia đều theo ngày làm việc.</span></p>';
-        };
         const tinh = () => {
           const h = cach(), lv = f.lv.value, doiKy = box.dataset.lv !== lv, { ps } = weights(g, lv, 'deu');
-          $('[data-cach]', f).hidden = kieu === 'sales'; $('[data-sales]', f).hidden = kieu !== 'sales';
-          if (doiKy || !hangT().length) { veBang(ps); box.dataset.lv = lv; }
-          if (kieu === 'sales') veSales(ps);
+                    if (doiKy || !hangT().length) { veBang(ps); box.dataset.lv = lv; }
           if (h !== 'tay' || doiKy) { const p = plan(g, lv, h === 'tay' ? 'deu' : h, null, tang(f)), w = T ? p.map(x => Number(x.revenue_target) / T * 100) : (() => { const r = weights(g, lv, h).w, W = sum(r, x => x) || 1; return r.map(x => x / W * 100); })(); hangT().forEach((r, i) => gan(r, w[i])); if (h === 'ly' && p.fallback) $('[data-gt]', f).innerHTML = 'Năm trước chưa có doanh số, app tạm chia đều theo ngày làm việc.'; }
           cuoiBang();
         };
         // GY_1226_1256, 1258; GY_0127_502: ba cách: chia số, theo tổng hợp sales, không chia
-        $$('[data-kieu]', f).forEach(b => { b.onclick = () => { kieu = b.dataset.kieu; f._khong = kieu === 'khong'; $$('[data-kieu]', f).forEach(x => x.setAttribute('aria-pressed', String(x === b))); $('[data-khong]', f).hidden = !f._khong; $('[data-chia]', f).hidden = f._khong; const luu = $('button[type=submit]', f); if (luu) luu.textContent = f._khong ? 'Lưu' : 'Chia'; if (!f._khong) { chu(); tinh(); } }; });
+        $$('[data-kieu]', f).forEach(b => { b.onclick = () => { if (b.dataset.kieu === 'sales') { $('#modal').innerHTML = ''; return D.tongHopSales(Number(g.date_from.slice(0, 4))); } kieu = b.dataset.kieu; f._khong = kieu === 'khong'; $$('[data-kieu]', f).forEach(x => x.setAttribute('aria-pressed', String(x === b))); $('[data-khong]', f).hidden = !f._khong; $('[data-chia]', f).hidden = f._khong; const luu = $('button[type=submit]', f); if (luu) luu.textContent = f._khong ? 'Lưu' : 'Chia'; if (!f._khong) { chu(); tinh(); } }; });
         f.lv.addEventListener('change', tinh); f.how.addEventListener('change', () => { chu(); tinh(); }); f.tang.addEventListener('input', tinh);
-        box.oninput = e => { const r = e.target.closest('tr[data-w]'); if (!r) return; f._sua = true; sangTay(); if ('p' in e.target.dataset) gan(r, D.parseQty(e.target.value) || 0, 'p'); else gan(r, T ? D.parseMoney(e.target.value) / T * 100 : 0, 't'); cuoiBang(); };
+        box.oninput = e => { const r = e.target.closest('tr[data-w]'); if (!r) return; sangTay(); if ('p' in e.target.dataset) gan(r, D.parseQty(e.target.value) || 0, 'p'); else gan(r, T ? D.parseMoney(e.target.value) / T * 100 : 0, 't'); cuoiBang(); };
         box.onfocusout = e => { const r = e.target.closest('tr[data-w]'); if (r) gan(r, Number(r.dataset.w)); };
         chu(); tinh();
-        f._cach = () => (kieu === 'sales' && f._sua ? 'tay' : cach()); f._tay = () => (f._cach() === 'tay' ? { w: tayW(), t: tot() } : null);
+        f._cach = cach; f._tay = () => (f._cach() === 'tay' ? { w: tayW(), t: tot() } : null);
       },
       onSubmit: async f => {
         if (f._khong) {
@@ -500,16 +492,7 @@
       const ly = ps.map(([a, b]) => actualOf(g, back(a), back(b)).rev);
       if (sum(ly, x => x) > 0) w = ly; else fallback = true;
     }
-    // GY_0127_502: theo tổng của các sales khác cùng kỳ (chỉ tiêu tổng đã giao, kỳ nào chia rồi lấy đúng số đã chia)
-    if (how === 'sales') { const t = tongSales(g, ps).map(x => x.tong); if (sum(t, x => x) > 0) w = t; else fallback = true; }
     return { ps, w, fallback };
-  }
-  function tongSales(g, ps) {
-    const a = ps[0][0], b = ps[ps.length - 1][1], ids = g.scope === 'nhom' ? membersOf(g.team_id) : null;
-    if (!D.isMgr()) return ps.map(() => ({ nguoi: [], tong: 0 }));   // chỉ tiêu của người khác chỉ Quản lý xem
-    const gs = D.mucGoc(x => canSee(x) && x.dim === 'tong' && !x.cust_seg && x.scope === 'nhan_vien' && x.id !== g.id && x.profile_id !== (g.scope === 'nhan_vien' ? g.profile_id : '') && (!ids || ids.includes(x.profile_id)), a, b), nam = new Set(gs.filter(x => x.period_type === 'nam').map(x => x.profile_id)), dung = gs.filter(x => x.period_type === 'nam' || !nam.has(x.profile_id));
-    const ai = [...new Set(dung.map(x => x.profile_id))];
-    return ps.map(([p, q]) => { const nguoi = ai.map(id => ({ id, m: sum(dung.filter(x => x.profile_id === id && x.date_from <= q && x.date_to >= p), x => D.mucKy(x, x.date_from > p ? x.date_from : p, x.date_to < q ? x.date_to : q).m) })); return { nguoi, tong: sum(nguoi, x => x.m) }; });
   }
   // tayW: tỷ trọng % tự nhập (GY-1226-015), cùng thứ tự với các kỳ con
   // GY_1226_1217: theo cùng kỳ năm trước thì mỗi kỳ = số năm trước cộng thêm phan %; kỳ năm trước chưa bán thì chia nhau phần còn lại
