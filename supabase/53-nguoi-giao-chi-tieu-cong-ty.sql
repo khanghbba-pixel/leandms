@@ -24,7 +24,8 @@ create policy sales_goals_cty_xoa on public.sales_goals as restrictive for delet
 create or replace function public.khoa_giao_cty() returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if auth.uid() is not null and ((tg_op <> 'INSERT' and old.key = 'giao_cty') or (tg_op <> 'DELETE' and new.key = 'giao_cty'))
-     and not (public.duoc_giao_cty() or exists (select 1 from profiles p where p.id = auth.uid() and p.role = 'admin' and p.active)) then
+     and (coalesce((select p.no_settings from profiles p where p.id = auth.uid()), false)   -- Quản lý bị tắt quyền Cài đặt thì cũng không đổi được mục này
+          or not (public.duoc_giao_cty() or exists (select 1 from profiles p where p.id = auth.uid() and p.role = 'admin' and p.active))) then
     raise exception 'Chỉ người đang giao chỉ tiêu công ty mới đổi được mục này';
   end if;
   return case when tg_op = 'DELETE' then old else new end;
@@ -32,5 +33,18 @@ end $$;
 revoke execute on function public.khoa_giao_cty() from public, anon, authenticated;
 drop trigger if exists app_settings_khoa_giao_cty on public.app_settings;
 create trigger app_settings_khoa_giao_cty before insert or update or delete on public.app_settings for each row execute function public.khoa_giao_cty();
+
+-- Vai trò quản trị: chỉ quản trị đang hoạt động mới trao hoặc gỡ. Trước đây Quản lý nào cũng tự đổi mình thành quản trị được, lách qua mọi khoá dựa trên vai trò này
+create or replace function public.khoa_vai_quan_tri() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null and new.role is distinct from old.role and 'admin' in (new.role, old.role)
+     and not exists (select 1 from profiles p where p.id = auth.uid() and p.role = 'admin' and p.active) then
+    raise exception 'Chỉ tài khoản quản trị mới trao hoặc gỡ vai trò quản trị';
+  end if;
+  return new;
+end $$;
+revoke execute on function public.khoa_vai_quan_tri() from public, anon, authenticated;
+drop trigger if exists profiles_khoa_quan_tri on public.profiles;
+create trigger profiles_khoa_quan_tri before update on public.profiles for each row execute function public.khoa_vai_quan_tri();
 
 select public.trial_setup();

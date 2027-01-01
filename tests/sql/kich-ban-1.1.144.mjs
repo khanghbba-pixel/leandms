@@ -36,6 +36,17 @@ ok((await q("select count(*)::int n from sales_goals where note in ('cty','thang
 ok(/Chỉ người đang giao/.test(await loi("update app_settings set value=$1::jsonb where key='giao_cty'", [JSON.stringify([QL2])])), 'Quản lý khác không tự thêm mình vào danh sách');
 ok(/Chỉ người đang giao/.test(await loi("delete from app_settings where key='giao_cty'")), 'Quản lý khác không xoá được danh sách'); ok(/Chỉ người đang giao/.test(await loi("update app_settings set key='cu' where key='giao_cty'")), 'Quản lý khác không đổi tên mục để lách');
 ok(!(await loi("insert into app_settings (key,value) values ('muc_khac','1'::jsonb)")), 'cài đặt khác vẫn ghi bình thường');
+// Các cách lách qua vai trò, quyền Cài đặt
+await la(QL2);
+ok(/quản trị/.test(await loi("update profiles set role='admin' where id=$1", [QL2])), 'Quản lý không tự nâng mình thành quản trị');
+ok(/quản trị/.test(await loi("update profiles set role='admin' where id=$1", [NV])), 'Quản lý không nâng người khác thành quản trị');
+ok(/quản trị/.test(await loi("update profiles set role='nhan_vien' where id=$1", [AD])), 'Quản lý không gỡ được vai trò quản trị');
+ok(/Chỉ người đang giao/.test(await loi("update app_settings set value=$1::jsonb where key='giao_cty'", [JSON.stringify([QL2])])), 'sau đó vẫn không tự thêm mình vào danh sách');
+ok(await so(`update profiles set role='quan_ly' where id='${NV}'`) === 1 && await so(`update profiles set role='nhan_vien' where id='${NV}'`) === 1, 'Quản lý vẫn đổi được nhân viên và quản lý như cũ');
+ok(await so(`update profiles set full_name='Quản trị' where id='${AD}'`) === 1, 'sửa tên tài khoản quản trị không bị chặn nhầm');
+await la(null, false); await q('update profiles set no_settings=true where id=$1', [CHU]); await la(CHU);
+ok(/Chỉ người đang giao/.test(await loi("update app_settings set value='[]'::jsonb where key='giao_cty'")), 'bị tắt quyền Cài đặt thì không đổi được danh sách'); ok(await so("update sales_goals set revenue_target=2000 where note='cty'") === 1, 'nhưng vẫn giao được chỉ tiêu công ty');
+await la(null, false); await q('update profiles set no_settings=false where id=$1', [CHU]);
 await la(NV); ok((await q("select count(*)::int n from sales_goals where note='cty'"))[0].n === 1 && await so("update sales_goals set revenue_target=1 where note='cty'") === 0, 'nhân viên xem được, không sửa được');
 await la(AD); ok(await so("update sales_goals set revenue_target=1 where note='cty'") === 0, 'quản trị không sửa chỉ tiêu'); ok(!(await loi("update app_settings set value=$1::jsonb where key='giao_cty'", [JSON.stringify([CHU, QL2])])), 'quản trị đổi được người giao khi cần');
 await la(QL2); ok(await so("update sales_goals set revenue_target=3000 where note='cty'") === 1, 'được thêm vào danh sách thì sửa được');
