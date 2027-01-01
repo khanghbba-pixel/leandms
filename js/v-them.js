@@ -279,7 +279,7 @@
       ${mgr && mt && mt[O[t.kq].k] && !an(t.kq) ? `<div class="db-thanh"><i class="${mau(pt(t.kq))}" style="width:${Math.min(100, pt(t.kq))}%"></i></div>` : ''}
       ${t.tin.map(dong).join('')}
       ${viec ? `<div class="db-viec"><b>Việc sẽ làm</b><p>${esc(viec)}</p></div>` : ''}
-      <details class="db-cl" ${st.cl?.[t.v] === false ? '' : 'open'} data-cl="${t.v}"><summary>Chiến lược cho đòn bẩy</summary>${D.chienLuocMuc(clMuc(t), t.v)}</details>${t.v === 'ln' ? boc() : ''}</div></section>`; };
+      <details class="db-cl" ${st.cl?.[t.v] === false ? '' : 'open'} data-cl="${t.v}"><summary>Chiến lược cho đòn bẩy</summary>${D.chienLuocMuc(clMuc(t), t.v)}${D.huongDanCl(t.v)}</details>${t.v === 'ln' ? boc() : ''}</div></section>`; };
     const kyTruoc = [0, -1, -2, -3, -4, -5].map(i => { const q = khung(st.ky, st.lech + i); return { ten: q.ten, ...D.donBay(q.a, q.b, st.dv, nguoi) }; });
     // GY_1226_1176: mỗi chỉ số một dòng, mỗi kỳ một cột cho dễ so
     const le6 = x => O[4].f(x).replace(' lần', ''), KQ = new Set(['gd', 'dt', 'ln']), tenNgan = t => String(t).replace(/^Tháng /, 'T').replace(/^Quý /, 'Q').replace(new RegExp('/' + D.today().slice(0, 4) + '$'), '');
@@ -319,7 +319,7 @@
       onSubmit: f => { Object.assign(st, { ky: f.ky.value, lech: Number(f.lech.value), dv: f.dv.value, nv: f.nv?.value || '' }); donBayPage(v); return true; }
     });
     $('[data-xuat]', v).onclick = () => D.writeBook(`ke-hoach-hanh-dong-${st.ky}-${D.today()}${st.nv ? '-' + D.nameOf(st.nv) : ''}`, [['Ke hoach', kyTruoc.map(r => Object.fromEntries([['Kỳ', r.ten], ...cot.map(x => [x.t, Math.round(r[x.k] * 10) / 10])]))]]);
-    $$('[data-cl]', v).forEach(x => x.addEventListener('toggle', () => { st.cl = { ...(st.cl || {}), [x.dataset.cl]: x.open }; }));
+    $$('[data-cl]', v).forEach(x => x.addEventListener('toggle', e => { if (e.target !== x) return; st.cl = { ...(st.cl || {}), [x.dataset.cl]: x.open }; }));
     $$('[data-cl-giao]', v).forEach(x => { x.onclick = () => { const [k2, i] = x.dataset.clGiao.split(':'); D.chienLuocGiao(clMuc(THE.find(t => t.v === k2))[Number(i)], nguoi); }; });
     $$('[data-cl-nv]', v).forEach(x => { x.onclick = () => { st.nv = x.dataset.clNv; donBayPage(v); window.scrollTo(0, 0); }; });
     const nut = $('[data-mt]', v);
