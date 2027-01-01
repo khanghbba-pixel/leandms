@@ -51,6 +51,11 @@
   // Mục tiêu gốc (chưa có cha) phủ khoảng [a, b]; ưu tiên kỳ sát nhất
   D.mucGoc = (loc, a, b) => goals().filter(g => !g.parent_id && loc(g) && g.date_from <= b && g.date_to >= a);
 
+  // GY_0127_514: mỗi người một màu cố định, dùng chung ở mọi trang kế hoạch. Xếp theo ngày vào để thêm người mới không làm đổi màu người cũ
+  const MAU = ['#3b6fd4', '#1f8f6b', '#c2681a', '#8a4fc9', '#c23f6e', '#0f8a9d', '#7c7a12', '#5a5fd0', '#a8522f', '#3f8f35'], MAU_CTY = { TK: '#1d4f91', TPT: '#2b7a3d' };
+  D.mauNguoi = id => { const i = S.profiles.filter(p => p.role !== 'admin').sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')) || String(a.id).localeCompare(String(b.id))).findIndex(p => p.id === id); return MAU[(i < 0 ? 0 : i) % MAU.length]; };
+  D.mauMuc = g => (g.scope === 'nhan_vien' ? D.mauNguoi(g.profile_id) : g.scope === 'cong_ty' ? MAU_CTY[D.dvOf(g)] || MAU_CTY.TK : '#6b7280');
+
   // GY_0127_510: tổng chỉ tiêu công ty chỉ người được chọn ở Phân quyền thao tác, người khác xem (máy chủ chặn bằng SQL 53)
   D.nguoiCty = () => (Array.isArray(S.settings?.giao_cty) ? S.settings.giao_cty : []);
   D.giaoCty = () => D.isMgr() && (!D.nguoiCty().length || D.nguoiCty().includes(S.me.id));

@@ -33,7 +33,7 @@
     const s = soLieu(c), lap = p => D.lapDuoc(p.id);
     return `<section class="card khd-card"><div class="khd-h"><div><h2>Đội sales</h2><p class="small muted">Chỉ tiêu được giao, phần đã phân vào khách và sản phẩm, ${esc(c.perTxt)}.</p></div>${c.mgr ? '<button type="button" class="btn sm" data-kt-giao>Giao chỉ tiêu</button>' : ''}</div>
       ${!c.nv && s.cty ? `<p class="khd-cong"><span>Đã giao cho sales</span><b class="num">${D.short(s.sales)} / ${D.short(s.cty)}</b></p>` : ''}
-      ${s.nguoi.length ? s.nguoi.map(x => `<div class="kt-ng"><p><b>${esc(x.p.full_name)}</b><span class="num">${D.short(x.dat)} / ${x.m ? D.short(x.m) : 'chưa giao'}</span><em>${ptTxt(pt(x.dat, x.m))}</em></p>${vach(pt(x.dat, x.m))}
+      ${s.nguoi.length ? s.nguoi.map(x => `<div class="kt-ng" style="--m:${D.mauNguoi(x.p.id)}"><p><i class="gd-av" aria-hidden="true">${esc(D.initials(x.p.full_name))}</i><b>${esc(x.p.full_name)}</b><span class="num">${D.short(x.dat)} / ${x.m ? D.short(x.m) : 'chưa giao'}</span><em>${ptTxt(pt(x.dat, x.m))}</em></p>${vach(pt(x.dat, x.m))}
         ${[['khach', 'Khách', x.kh], ['nhom_sp', 'Sản phẩm', x.sp]].map(([k, t, v]) => `<div class="kt-ph"><span>${t}</span><b class="num">${D.short(v)}</b><small class="${x.m && v < x.m * 0.99 ? 'thieu' : ''}">${phu(v, x.m)}</small>${lap(x.p) ? `<button type="button" class="btn sm" data-kt-bm="${k}" data-nv="${esc(x.p.id)}">${v ? 'Sửa' : 'Đặt'}</button>` : ''}</div>`).join('')}</div>`).join('') : '<p class="khd-empty small muted">Chưa có sales nào phụ trách khách.</p>'}</section>`;
   };
 

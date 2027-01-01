@@ -113,7 +113,7 @@
     D.nav = 'giao-doanh-so';
     const st = D.filter('sp-goals', { y: D.today().slice(0, 4), sc: '', open: null });
     // GY_0127_509: trang này chỉ giao tổng doanh số; mục tiêu khách, sản phẩm, tỉnh nằm ở Kế hoạch doanh thu thuần
-    const xemDuoc = (S.sales_goals || []).filter(canSee), all = xemDuoc.filter(g => g.dim === 'tong'), khac = xemDuoc.filter(g => g.dim !== 'tong' && !g.parent_id && g.date_from.slice(0, 4) === st.y).length;
+    const xemDuoc = (S.sales_goals || []).filter(canSee), all = xemDuoc.filter(g => g.dim === 'tong'), khacDs = xemDuoc.filter(g => g.dim !== 'tong' && !g.parent_id && g.date_from.slice(0, 4) === st.y), khac = khacDs.length;
     const years = [...new Set([...all.map(g => g.date_from.slice(0, 4)), String(Number(D.today().slice(0, 4)) - 1), D.today().slice(0, 4), ...[1, 2, 3, 4, 5].map(i => String(Number(D.today().slice(0, 4)) + i))])].sort();
     if (st.sc === 'cong_ty') st.sc = '';
     const [sc0, scDv] = String(st.sc).split(':');
@@ -140,7 +140,7 @@
       const tongCon = sum(ch, x => Number(x.revenue_target)), lc = tongCon - Number(g.revenue_target);
       const lech = ch.length && Math.abs(lc) > Math.max(1000 * ch.length, Number(g.revenue_target) * 0.001) ? `<p class="gd-lech">Cộng ${num(ch.length)} ${PER[ch[0].period_type].toLowerCase()} được ${D.short(tongCon)}, ${lc > 0 ? 'nhiều hơn' : 'ít hơn'} chỉ tiêu ${D.short(Math.abs(lc))}.</p>` : '';
       const thieu = Number(g.revenue_target) - a.rev, con2 = t > g.date_to ? 0 : Math.max(1, Math.round(days(t < g.date_from ? g.date_from : t, g.date_to) / 30));
-      return `<section class="card gd-the"><header><div><b>${esc(whoText(g))}</b><small>${esc(perLabel(g))}${g.dim === 'tong' && !g.cust_seg ? '' : ' · ' + esc(dimText(g))}</small></div><em class="${tn}">${p == null ? '-' : p + '%'}</em></header>
+      return `<section class="card gd-the mau" style="--m:${D.mauMuc(g)}"><header><span class="gd-av" aria-hidden="true">${esc(g.scope === 'cong_ty' ? D.dvOf(g) : D.initials(whoText(g)))}</span><div><b>${esc(whoText(g))}</b><small>${esc(perLabel(g))}${g.dim === 'tong' && !g.cust_seg ? '' : ' · ' + esc(dimText(g))}</small></div><em class="${tn}">${p == null ? '-' : p + '%'}</em></header>
         ${bar(p, tn)}
         <div class="gd-so"><div><span>Chỉ tiêu</span><b class="num">${money(g.revenue_target)}</b></div><div><span>Thực đạt</span><b class="num">${money(a.rev)}</b></div></div>
         <p class="gd-chu">${p == null ? 'Chưa có số chỉ tiêu.' : thieu <= 0 ? 'Đã đạt chỉ tiêu.' : t > g.date_to ? `Hết kỳ, thiếu ${D.short(thieu)}.` : `Còn thiếu ${D.short(thieu)}${con2 > 1 ? `, mỗi tháng cần khoảng ${D.short(thieu / con2)}` : ''}.`}${extra ? ` ${esc(extra)}.` : ''}${tuan ? ` ${tuan}.` : ''}</p>${lech}${quy ? `<div class="gd-quy">${quy}</div>` : ''}
@@ -151,7 +151,7 @@
       <div id="gdloc"></div>${D.theTongHop(Number(st.y))}
       ${roots.length ? `<div class="gd-ds">${roots.map(g => row(g, 0)).join('')}</div>`
         : `<div class="card">${D.empty(`Năm ${st.y} chưa có chỉ tiêu${st.sc ? ' cho ' + (scDv ? 'CTY ' + scDv : SCOPE[sc0].toLowerCase()) : ''}`, mgr ? 'Bấm Giao nhanh cả đội để bắt đầu.' : '')}</div>`}
-      ${khac ? `<a class="gd-sang" href="#/ke-hoach-hanh-dong"><span>${num(khac)} mục tiêu khách, sản phẩm năm ${st.y}</span><b>Xem ở Kế hoạch</b></a>` : ''}`;
+      ${khac ? `<a class="card gd-sang" href="#/ke-hoach-hanh-dong"><h2>Mục tiêu khách và sản phẩm năm ${st.y}</h2><div>${[['Khách', ['khach']], ['Sản phẩm', ['product', 'nhom_sp', 'brand', 'categ']], ['Tỉnh', ['tinh']]].map(([t, k]) => [t, khacDs.filter(g => k.includes(g.dim))]).filter(([t, d]) => d.length || t !== 'Tỉnh').map(([t, d]) => `<p><span>${t}</span><b class="num">${d.length ? D.short(sum(d, g => Number(g.revenue_target))) : 'Chưa đặt'}</b><small>${d.length ? `${num(d.length)} mục tiêu` : ''}</small></p>`).join('')}</div><em>Xem và sửa ở Kế hoạch doanh thu thuần ${D.icon('chev')}</em></a>` : ''}`;
     $('.gd-sang', v)?.addEventListener('click', () => { D.filter('kh-hd', {}).y = Number(st.y); });
     D.boLoc($('#gdloc', v), { tieuDe: 'Xem chỉ tiêu nào', phu: `${num(inY.length)} chỉ tiêu`, chon: { sc: st.sc, y: st.y },
       nhom: [{ k: 'sc', ten: 'Xem theo', ds: [['', 'Tất cả'], ['cong_ty:TPT', 'TPT'], ['cong_ty:TK', 'TK'], ['nhom', SCOPE.nhom], ['nhan_vien', SCOPE.nhan_vien]] }, { k: 'y', ten: 'Năm', ds: years.map(x => [x, 'Năm ' + x]) }],
