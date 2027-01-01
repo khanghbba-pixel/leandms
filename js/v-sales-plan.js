@@ -397,7 +397,7 @@
     D.sheet({
       title: 'Chia xuống kỳ nhỏ', sub: esc(`${perLabel(g)} · ${whoText(g)} · ${dimText(g)} · ${money(g.revenue_target)}`),
       submit: 'Chia',
-      body: `<div class="seg chia-kieu" role="group" aria-label="Cách chia">${[['chia', 'Chia số'], ['sales', 'Tổng hợp sales'], ['khong', 'Không chia']].map(([k, t]) => `<button type="button" data-kieu="${k}" aria-pressed="${k === 'chia'}">${t}</button>`).join('')}</div>
+      body: `<div class="seg chia-kieu" role="group" aria-label="Cách chia">${[['chia', 'Chia số'], ...(D.isMgr() ? [['sales', 'Tổng hợp sales']] : []), ['khong', 'Không chia']].map(([k, t]) => `<button type="button" data-kieu="${k}" aria-pressed="${k === 'chia'}">${t}</button>`).join('')}</div>
         <div class="chia-khong" data-khong hidden><b>${money(g.revenue_target)}</b><p>Giữ một chỉ tiêu cho cả ${esc(perLabel(g).toLowerCase())}, không tách xuống kỳ nhỏ.${exist.length ? ` ${num(exist.length)} kỳ nhỏ đã chia sẽ bị xoá khi bấm Lưu.` : ''}</p></div><div data-chia>
         <label class="field"><span>Chia thành</span><select name="lv">${lower.map(l => `<option value="${l}" ${l === (g.period_type === 'nam' ? 'thang' : lower[0]) ? 'selected' : ''}>${PER[l]}</option>`).join('')}</select></label>
         <div data-cach><label class="field"><span>Cách chia</span><select name="how"><option value="deu">Chia đều</option><option value="mua">Thời vụ</option><option value="ly">Năm trước</option><option value="tay">Tự nhập</option></select></label>
@@ -500,7 +500,8 @@
   }
   function tongSales(g, ps) {
     const a = ps[0][0], b = ps[ps.length - 1][1], ids = g.scope === 'nhom' ? membersOf(g.team_id) : null;
-    const gs = D.mucGoc(x => x.dim === 'tong' && !x.cust_seg && x.scope === 'nhan_vien' && x.id !== g.id && x.profile_id !== (g.scope === 'nhan_vien' ? g.profile_id : '') && (!ids || ids.includes(x.profile_id)), a, b), nam = new Set(gs.filter(x => x.period_type === 'nam').map(x => x.profile_id)), dung = gs.filter(x => x.period_type === 'nam' || !nam.has(x.profile_id));
+    if (!D.isMgr()) return ps.map(() => ({ nguoi: [], tong: 0 }));   // chỉ tiêu của người khác chỉ Quản lý xem
+    const gs = D.mucGoc(x => canSee(x) && x.dim === 'tong' && !x.cust_seg && x.scope === 'nhan_vien' && x.id !== g.id && x.profile_id !== (g.scope === 'nhan_vien' ? g.profile_id : '') && (!ids || ids.includes(x.profile_id)), a, b), nam = new Set(gs.filter(x => x.period_type === 'nam').map(x => x.profile_id)), dung = gs.filter(x => x.period_type === 'nam' || !nam.has(x.profile_id));
     const ai = [...new Set(dung.map(x => x.profile_id))];
     return ps.map(([p, q]) => { const nguoi = ai.map(id => ({ id, m: sum(dung.filter(x => x.profile_id === id && x.date_from <= q && x.date_to >= p), x => D.mucKy(x, x.date_from > p ? x.date_from : p, x.date_to < q ? x.date_to : q).m) })); return { nguoi, tong: sum(nguoi, x => x.m) }; });
   }

@@ -368,7 +368,7 @@ select.oc-an{display:none!important}
 .kt-viec{display:flex;align-items:center;gap:10px;min-height:48px;border-top:.5px solid var(--line);font-size:14.5px}.kt-viec span{flex:1;min-width:0}
 .kt-cuon{overflow-x:auto;-webkit-overflow-scrolling:touch}.kt-b{width:100%;border-collapse:collapse;font-size:14px}.kt-b th,.kt-b td{padding:9px 7px;text-align:right;white-space:nowrap;border-bottom:.5px solid var(--line)}.kt-b th:first-child{position:sticky;left:0;text-align:left;background:var(--surface);font-weight:500}.kt-b thead th{font-size:12.5px;font-weight:500;color:var(--muted)}
 /* Phiếu chia kỳ: ba cách, bảng hiện đủ kỳ */
-.sheet .chia-kieu{grid-template-columns:repeat(3,minmax(0,1fr))}.sheet .chia-kieu button{padding:0 4px;font-size:14px;white-space:nowrap}
+.sheet .chia-kieu{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}.sheet .chia-kieu button{padding:0 4px;font-size:14px;white-space:nowrap}
 .sheet:has(.chia-kieu) .tay-khung{max-height:none;overflow:visible}.chia-gt{margin:6px 0 10px}.chia-tang{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:14.5px}.chia-tang[hidden]{display:none}.sheet .chia-tang input{width:72px;min-height:40px;text-align:right;font-size:16px}
 #modal .sheet:has(.chia-kieu){padding-bottom:0}.sheet:has(.chia-kieu) .foot{position:sticky;bottom:0;z-index:5;margin:12px -18px 0;padding:10px 18px calc(12px + env(safe-area-inset-bottom));background:var(--surface);box-shadow:0 -1px 0 var(--line)}
 /* Phiếu điều chỉnh */
