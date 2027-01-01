@@ -42,6 +42,9 @@ ok(/quản trị/.test(await loi("update profiles set role='admin' where id=$1",
 ok(/quản trị/.test(await loi("update profiles set role='admin' where id=$1", [NV])), 'Quản lý không nâng người khác thành quản trị');
 ok(/quản trị/.test(await loi("update profiles set role='nhan_vien' where id=$1", [AD])), 'Quản lý không gỡ được vai trò quản trị');
 ok(/Chỉ người đang giao/.test(await loi("update app_settings set value=$1::jsonb where key='giao_cty'", [JSON.stringify([QL2])])), 'sau đó vẫn không tự thêm mình vào danh sách');
+ok(/quản trị/.test(await loi("update profiles set active=false where id=$1", [AD])), 'Quản lý không khoá được tài khoản quản trị'); ok(/quản trị/.test(await loi("update profiles set no_settings=true where id=$1", [AD])), 'Quản lý không tắt được quyền Cài đặt của quản trị');
+await la(null, false); await q('update profiles set no_settings=true where id=$1', [AD]); await la(AD); ok(!(await loi("update app_settings set value=value where key='giao_cty'")), 'quản trị bị bật nhầm cờ vẫn đổi được danh sách'); await la(null, false); await q('update profiles set no_settings=false where id=$1', [AD]); await la(QL2);
+ok(await so(`update profiles set active=false where id='${NV}'`) === 1 && await so(`update profiles set active=true where id='${NV}'`) === 1, 'Quản lý vẫn khoá, mở tài khoản nhân viên như cũ');
 ok(await so(`update profiles set role='quan_ly' where id='${NV}'`) === 1 && await so(`update profiles set role='nhan_vien' where id='${NV}'`) === 1, 'Quản lý vẫn đổi được nhân viên và quản lý như cũ');
 ok(await so(`update profiles set full_name='Quản trị' where id='${AD}'`) === 1, 'sửa tên tài khoản quản trị không bị chặn nhầm');
 await la(null, false); await q('update profiles set no_settings=true where id=$1', [CHU]); await la(CHU);

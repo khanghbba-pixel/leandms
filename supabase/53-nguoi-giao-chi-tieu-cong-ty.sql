@@ -24,8 +24,8 @@ create policy sales_goals_cty_xoa on public.sales_goals as restrictive for delet
 create or replace function public.khoa_giao_cty() returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if auth.uid() is not null and ((tg_op <> 'INSERT' and old.key = 'giao_cty') or (tg_op <> 'DELETE' and new.key = 'giao_cty'))
-     and (coalesce((select p.no_settings from profiles p where p.id = auth.uid()), false)   -- Quản lý bị tắt quyền Cài đặt thì cũng không đổi được mục này
-          or not (public.duoc_giao_cty() or exists (select 1 from profiles p where p.id = auth.uid() and p.role = 'admin' and p.active))) then
+     and not exists (select 1 from profiles p where p.id = auth.uid() and p.role = 'admin' and p.active)   -- quản trị luôn đổi được, kể cả khi bị bật nhầm cờ
+     and (not public.duoc_giao_cty() or coalesce((select p.no_settings from profiles p where p.id = auth.uid()), false)) then   -- Quản lý bị tắt quyền Cài đặt thì không đổi được mục này
     raise exception 'Chỉ người đang giao chỉ tiêu công ty mới đổi được mục này';
   end if;
   return case when tg_op = 'DELETE' then old else new end;
@@ -34,12 +34,14 @@ revoke execute on function public.khoa_giao_cty() from public, anon, authenticat
 drop trigger if exists app_settings_khoa_giao_cty on public.app_settings;
 create trigger app_settings_khoa_giao_cty before insert or update or delete on public.app_settings for each row execute function public.khoa_giao_cty();
 
--- Vai trò quản trị: chỉ quản trị đang hoạt động mới trao hoặc gỡ. Trước đây Quản lý nào cũng tự đổi mình thành quản trị được, lách qua mọi khoá dựa trên vai trò này
+-- Vai trò quản trị: chỉ quản trị đang hoạt động mới trao, gỡ, khoá tài khoản hoặc đổi quyền Cài đặt của tài khoản quản trị. Trước đây Quản lý nào cũng tự đổi mình thành quản trị được, lách qua mọi khoá dựa trên vai trò này
 create or replace function public.khoa_vai_quan_tri() returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  if auth.uid() is not null and new.role is distinct from old.role and 'admin' in (new.role, old.role)
+  if auth.uid() is not null
+     and ((new.role is distinct from old.role and 'admin' in (new.role, old.role))
+       or (old.role = 'admin' and (new.active, new.no_settings, new.id) is distinct from (old.active, old.no_settings, old.id)))
      and not exists (select 1 from profiles p where p.id = auth.uid() and p.role = 'admin' and p.active) then
-    raise exception 'Chỉ tài khoản quản trị mới trao hoặc gỡ vai trò quản trị';
+    raise exception 'Chỉ tài khoản quản trị mới trao, gỡ vai trò quản trị hoặc khoá tài khoản quản trị';
   end if;
   return new;
 end $$;
