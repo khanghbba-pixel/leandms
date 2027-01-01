@@ -49,7 +49,7 @@
     return { m: Math.round((Number(g.revenue_target) || 0) * t), q: g.qty_target == null ? null : Math.round(Number(g.qty_target) * t * 10) / 10, tu: true };
   };
   // Mục tiêu gốc (chưa có cha) phủ khoảng [a, b]; ưu tiên kỳ sát nhất
-  D.mucGoc = (loc, a, b) => goals().filter(g => !g.parent_id && loc(g) && g.date_from <= b && g.date_to >= a);
+  D.mucGoc = (loc, a, b) => goals().filter(g => !g.parent_id && D.thayMuc(g) && loc(g) && g.date_from <= b && g.date_to >= a);
 
   // GY_0127_514: mỗi người một màu cố định, dùng chung ở mọi trang kế hoạch. Xếp theo ngày vào để thêm người mới không làm đổi màu người cũ
   const MAU = ['#3b6fd4', '#1f8f6b', '#c2681a', '#8a4fc9', '#c23f6e', '#0f8a9d', '#7c7a12', '#5a5fd0', '#a8522f', '#3f8f35'], MAU_CTY = { TK: '#1d4f91', TPT: '#2b7a3d' };
@@ -60,7 +60,10 @@
   D.nguoiCty = () => (Array.isArray(S.settings?.giao_cty) ? S.settings.giao_cty : []);
   D.giaoCty = () => D.isMgr() && (!D.nguoiCty().length || D.nguoiCty().includes(S.me.id));
   // GY_0127_515, 516: giao chỉ tiêu chỉ người được chọn; mọi người khác, kể cả Quản lý kiêm sales, chỉ sửa kế hoạch khách và sản phẩm của mình
-  D.suaMuc = g => D.giaoCty() || (D.isMgr() && g?.scope === 'nhan_vien' && g?.profile_id === S.me.id && ['khach', 'product', 'nhom_sp'].includes(g?.dim));
+  D.suaMuc = g => D.giaoCty() || (D.isMgr() && g?.scope === 'nhan_vien' && g?.profile_id === S.me.id && (g.created_by || S.me.id) === S.me.id && ['khach', 'product', 'nhom_sp'].includes(g?.dim));
+  // GY_0127_517: số tổng của mọi người và khách mục tiêu của sales khác chỉ anh Hai và người được chọn xem; Quản lý khác xem như sales (máy chủ chặn bằng SQL 54)
+  D.xemTong = () => D.giaoCty() || S.me?.role === 'admin';
+  D.thayMuc = g => g.dim !== 'khach' || D.xemTong() || (g.scope === 'nhan_vien' ? g.profile_id === S.me?.id : S.customers.find(c => c.id === g.customer_id)?.salesperson_id === S.me?.id);
   D.chuCty = () => `Chỉ ${D.nguoiCty().map(D.nameOf).filter(Boolean).join(', ') || 'người được chọn'} điều chỉnh`;
 
   // Nhân viên tự lập kế hoạch được khi máy chủ đã mở (SQL 50)

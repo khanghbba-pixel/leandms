@@ -24,7 +24,8 @@
   const phu = (x, m) => (!m ? '' : x >= m * 0.99 ? 'Đủ' : `Thiếu ${D.short(m - x)}`);
 
   const soLieu = ({ a, b, nv, dv }) => {
-    const nguoi = doiSales(nv).map(p => ({ p, m: cuaNv(a, b, p.id), kh: cong('khach', a, b, { nv: p.id, dv }), sp: sanPham(a, b, { nv: p.id, dv }), dat: ban(a, b, { nv: p.id, dv }) })).sort((x, z) => z.dat - x.dat || z.m - x.m || x.p.full_name.localeCompare(z.p.full_name, 'vi'));
+    const hang = !D.isMgr() && D.thuHang ? D.thuHang(a, b, dv) : () => 0;
+    const nguoi = doiSales(nv).map(p => ({ p, m: cuaNv(a, b, p.id), kh: cong('khach', a, b, { nv: p.id, dv }), sp: sanPham(a, b, { nv: p.id, dv }), dat: ban(a, b, { nv: p.id, dv }) })).sort((x, z) => hang(x.p.id) - hang(z.p.id) || z.dat - x.dat || z.m - x.m || x.p.full_name.localeCompare(z.p.full_name, 'vi'));
     return { nguoi, cty: cty(a, b, dv), sales: sum(nguoi, x => x.m), kh: cong('khach', a, b, { nv, dv }), sp: sanPham(a, b, { nv, dv }), dat: ban(a, b, { nv, dv }) };
   };
 
@@ -32,12 +33,12 @@
   // Cả đội xem kế hoạch của nhau khi máy chủ đã mở (SQL 54); nút sửa chỉ hiện ở phần của mình
   const xemChung = () => D.isMgr() || S.settings?.xem_ke_hoach_chung === true;
   const mucDoi = c0 => {
-    const c = !c0.mgr && xemChung() ? { ...c0, nv: '' } : c0;
-    const s = soLieu(c), lap = p => D.lapDuoc(p.id);
+    const c = !D.xemTong() && xemChung() ? { ...c0, nv: '' } : c0;
+    const s = soLieu(c), lap = p => D.lapDuoc(p.id), kin = x => !D.isMgr() && x.p.id !== S.me.id;
     return `<section class="card khd-card"><div class="khd-h"><div><h2>Đội sales</h2><p class="small muted">Xếp theo doanh số từ cao xuống thấp, ${esc(c.perTxt)}.</p></div>${D.giaoCty() ? '<button type="button" class="btn sm" data-kt-giao>Giao chỉ tiêu</button>' : ''}</div>
       ${!c.nv && s.cty ? `<p class="khd-cong"><span>Đã giao cho sales</span><b class="num">${D.short(s.sales)} / ${D.short(s.cty)}</b></p>` : ''}
-      ${s.nguoi.length ? s.nguoi.map(x => `<div class="kt-ng" style="--m:${D.mauNguoi(x.p.id)}"><p><i class="gd-av" aria-hidden="true">${esc(D.initials(x.p.full_name))}</i><b>${esc(x.p.full_name)}${x.p.id === S.me.id ? ' <small>(bạn)</small>' : ''}</b><span class="num">${D.short(x.dat)} / ${x.m ? D.short(x.m) : 'chưa giao'}</span><em>${ptTxt(pt(x.dat, x.m))}</em></p>${vach(pt(x.dat, x.m))}
-        ${[['khach', 'Khách', x.kh], ['nhom_sp', 'Sản phẩm', x.sp]].map(([k, t, v]) => `<div class="kt-ph"><span>${t}</span><b class="num">${D.short(v)}</b><small class="${x.m && v < x.m * 0.99 ? 'thieu' : ''}">${phu(v, x.m)}</small>${lap(x.p) ? `<button type="button" class="btn sm" data-kt-bm="${k}" data-nv="${esc(x.p.id)}">${v ? 'Sửa' : 'Đặt'}</button>` : ''}</div>`).join('')}</div>`).join('') : '<p class="khd-empty small muted">Chưa có sales nào phụ trách khách.</p>'}</section>`;
+      ${s.nguoi.length ? s.nguoi.map(x => `<div class="kt-ng" style="--m:${D.mauNguoi(x.p.id)}"><p><i class="gd-av" aria-hidden="true">${esc(D.initials(x.p.full_name))}</i><b>${esc(x.p.full_name)}${x.p.id === S.me.id ? ' <small>(bạn)</small>' : ''}</b><span class="num">${kin(x) ? `Chỉ tiêu ${x.m ? D.short(x.m) : 'chưa giao'}` : `${D.short(x.dat)} / ${x.m ? D.short(x.m) : 'chưa giao'}`}</span>${kin(x) ? '' : `<em>${ptTxt(pt(x.dat, x.m))}</em>`}</p>${kin(x) ? '' : vach(pt(x.dat, x.m))}
+        ${[...(D.xemTong() || x.p.id === S.me.id ? [['khach', 'Khách', x.kh]] : []), ['nhom_sp', 'Sản phẩm', x.sp]].map(([k, t, v]) => `<div class="kt-ph"><span>${t}</span><b class="num">${D.short(v)}</b><small class="${x.m && v < x.m * 0.99 ? 'thieu' : ''}">${phu(v, x.m)}</small>${lap(x.p) ? `<button type="button" class="btn sm" data-kt-bm="${k}" data-nv="${esc(x.p.id)}">${v ? 'Sửa' : 'Đặt'}</button>` : ''}</div>`).join('')}</div>`).join('') : '<p class="khd-empty small muted">Chưa có sales nào phụ trách khách.</p>'}</section>`;
   };
 
   // ---------- Thời vụ ----------

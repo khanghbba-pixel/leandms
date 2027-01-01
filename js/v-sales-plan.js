@@ -106,7 +106,7 @@
   const tone = (p, g) => { if (p == null) return ''; const t = D.today(); if (p >= 100) return 'ok'; if (g && g.date_to < t) return 'bad'; if (g && g.date_from <= t) { const exp = Math.min(100, days(g.date_from, t) / days(g.date_from, g.date_to) * 100); return p + 10 < exp ? 'warn' : ''; } return ''; };
   const bar = (p, cls) => `<span class="sp-bar ${cls}" role="img" aria-label="Đạt ${p == null ? 'chưa có chỉ tiêu' : p + '%'}"><i style="width:${Math.min(100, p || 0)}%"></i></span>`;
   // Nhân viên chỉ thấy chỉ tiêu công ty, đội mình, của mình
-  const canSee = g => D.isMgr() || S.settings?.xem_ke_hoach_chung === true || g.scope === 'cong_ty' || (g.scope === 'nhom' && (teamOf(S.me.id) === g.team_id || (S.sales_teams || []).find(t => t.id === g.team_id)?.leader_id === S.me.id)) || (g.scope === 'nhan_vien' && g.profile_id === S.me.id);
+  const canSee = g => D.thayMuc(g) && (D.isMgr() || S.settings?.xem_ke_hoach_chung === true || g.scope === 'cong_ty' || (g.scope === 'nhom' && (teamOf(S.me.id) === g.team_id || (S.sales_teams || []).find(t => t.id === g.team_id)?.leader_id === S.me.id)) || (g.scope === 'nhan_vien' && g.profile_id === S.me.id));
 
   // ================= Giao doanh số =================
   function goals(v) {
@@ -610,7 +610,7 @@
     D.nav = 'giao-doanh-so';
     const st = D.filter('kh-hd', { seg: '', per: 'nam', dv: '', nv: '' });
     // GY_1226_1124: dv rỗng là mọi công ty, seg rỗng là mọi nhóm; chọn được đúng tháng, quý
-    const dv = st.dv ?? '', nv = D.isMgr() ? st.nv || '' : S.me.id, DVS = dv ? [dv] : ['TK', 'TPT'], hopDv = x => DVS.includes(D.dvOf(x));
+    const dv = st.dv ?? '', nv = D.xemTong() ? st.nv || '' : S.me.id, DVS = dv ? [dv] : ['TK', 'TPT'], hopDv = x => DVS.includes(D.dvOf(x));
     const t = D.today(), yNow = Number(t.slice(0, 4)), y = Number(st.y) || yNow, m = Number(st.th) || Number(t.slice(5, 7)), q = Number(st.quy) || Math.floor((Number(t.slice(5, 7)) - 1) / 3) + 1;
     const planYears = [yNow - 1, yNow, yNow + 1, yNow + 2, yNow + 3, yNow + 4, yNow + 5];
     // GY_1226_1311: xem được từng tuần của tháng đang chọn
@@ -746,7 +746,7 @@
       const hang = (t2, k, ds) => `<div class="lk-nhom" data-hang="${k}"><span>${t2}</span><div>${ds.map(([x, ten]) => `<button type="button" data-k="${k}" data-x="${x}" aria-pressed="${String(chon[k]) === String(x)}">${ten}</button>`).join('')}</div></div>`;
       D.sheet({
         title: 'Xem kế hoạch nào', submit: 'Xem',
-        body: (mgr ? `<label class="field lk-nhom"><span>Kế hoạch của</span><select data-nv><option value="">Cả công ty</option>${S.profiles.filter(p => p.active && p.role !== 'admin').map(p => `<option value="${esc(p.id)}" ${p.id === nv ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('')}</select></label>` : '') + hang('Công ty', 'dv', [['', 'Tất cả'], ['TPT', 'TPT'], ['TK', 'TK']]) + hang('Nhóm khách', 'seg', [['', 'Tất cả'], ...Object.entries(SEG)]) + hang('Kỳ', 'per', [['tuan', 'Tuần'], ['thang', 'Tháng'], ['quy', 'Quý'], ['nam', 'Cả năm']]) + hang('Tháng', 'th', Array.from({ length: 12 }, (_, i) => [i + 1, 'T' + (i + 1)])) + '<div data-tuan></div>' + hang('Quý', 'quy', [1, 2, 3, 4].map(x => [x, 'Quý ' + x])) + hang('Năm', 'y', planYears.map(x => [x, x])),
+        body: (D.xemTong() ? `<label class="field lk-nhom"><span>Kế hoạch của</span><select data-nv><option value="">Cả công ty</option>${S.profiles.filter(p => p.active && p.role !== 'admin').map(p => `<option value="${esc(p.id)}" ${p.id === nv ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('')}</select></label>` : '') + hang('Công ty', 'dv', [['', 'Tất cả'], ['TPT', 'TPT'], ['TK', 'TK']]) + hang('Nhóm khách', 'seg', [['', 'Tất cả'], ...Object.entries(SEG)]) + hang('Kỳ', 'per', [['tuan', 'Tuần'], ['thang', 'Tháng'], ['quy', 'Quý'], ['nam', 'Cả năm']]) + hang('Tháng', 'th', Array.from({ length: 12 }, (_, i) => [i + 1, 'T' + (i + 1)])) + '<div data-tuan></div>' + hang('Quý', 'quy', [1, 2, 3, 4].map(x => [x, 'Quý ' + x])) + hang('Năm', 'y', planYears.map(x => [x, x])),
         onOpen: f => {
           const veTuan = () => { const ds = periodsIn('tuan', `${chon.y}-${pad(chon.th)}-01`, monthEnd(Number(chon.y), Number(chon.th))); chon.tuan = Math.min(ds.length - 1, Math.max(0, Number(chon.tuan) || 0)); $('[data-tuan]', f).innerHTML = chon.per !== 'tuan' ? '' : hang('Tuần', 'tuan', ds.map(([x, z], i) => [i, `${dm(x)} - ${dm(z)}`])); };
           const hien = () => { $('[data-hang="th"]', f).hidden = !['thang', 'tuan'].includes(chon.per); $('[data-hang="quy"]', f).hidden = chon.per !== 'quy'; veTuan(); gan(); };

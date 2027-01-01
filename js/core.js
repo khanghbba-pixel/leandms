@@ -525,6 +525,9 @@
   D.scopeStaff = () => {
     const me = S.me.id;
     const ownO = o => D.salesOf(o) === me || o.created_by === me;
+    // GY_0127_516: giữ thứ hạng doanh số của đội để xếp Đội sales, không đưa con số của người khác ra màn
+    const gon = (S.orders || []).map(o => [D.salesOf(o), D.dvOf(o), o.order_date, o.status, Number(o.total || 0) - Number(o.shipping_fee || 0)]);
+    D.thuHang = (a, b, dv) => { const t = {}; gon.forEach(([nv, k, d, st, x]) => { if (d >= a && d <= b && (!dv || k === dv) && D.DOCS.order.counted.includes(st)) t[nv] = (t[nv] || 0) + x; }); const xep = Object.keys(t).sort((x, z) => t[z] - t[x]); return id => { const i = xep.indexOf(id); return i < 0 ? 999 : i; }; };
     S.orders = (S.orders || []).filter(ownO);
     const oid = new Set(S.orders.map(o => o.id));
     const myCust = new Set((S.customers || []).filter(c => c.salesperson_id === me).map(c => c.id));
