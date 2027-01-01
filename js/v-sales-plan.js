@@ -106,7 +106,7 @@
   const tone = (p, g) => { if (p == null) return ''; const t = D.today(); if (p >= 100) return 'ok'; if (g && g.date_to < t) return 'bad'; if (g && g.date_from <= t) { const exp = Math.min(100, days(g.date_from, t) / days(g.date_from, g.date_to) * 100); return p + 10 < exp ? 'warn' : ''; } return ''; };
   const bar = (p, cls) => `<span class="sp-bar ${cls}" role="img" aria-label="Đạt ${p == null ? 'chưa có chỉ tiêu' : p + '%'}"><i style="width:${Math.min(100, p || 0)}%"></i></span>`;
   // Nhân viên chỉ thấy chỉ tiêu công ty, đội mình, của mình
-  const canSee = g => D.isMgr() || g.scope === 'cong_ty' || (g.scope === 'nhom' && (teamOf(S.me.id) === g.team_id || (S.sales_teams || []).find(t => t.id === g.team_id)?.leader_id === S.me.id)) || (g.scope === 'nhan_vien' && g.profile_id === S.me.id);
+  const canSee = g => D.isMgr() || S.settings?.xem_ke_hoach_chung === true || g.scope === 'cong_ty' || (g.scope === 'nhom' && (teamOf(S.me.id) === g.team_id || (S.sales_teams || []).find(t => t.id === g.team_id)?.leader_id === S.me.id)) || (g.scope === 'nhan_vien' && g.profile_id === S.me.id);
 
   // ================= Giao doanh số =================
   function goals(v) {
@@ -147,7 +147,7 @@
         <div class="gd-nut">${nut}${mgr && !D.suaMuc(g) ? `<button type="button" class="btn sm" data-ls="${g.id}">Lịch sử</button><span class="gd-khoa">${esc(D.chuCty())}</span>` : mgr ? `${g.period_type === 'tuan' ? '' : `<button type="button" class="btn sm" data-split="${g.id}">Chia xuống</button>`}<button type="button" class="btn sm" data-edit="${g.id}">Điều chỉnh</button><button type="button" class="btn sm" data-ls="${g.id}">Lịch sử</button>` : ''}</div>${con}</section>`;
     };
     v.innerHTML = `<div class="page-head"><div><h1>Giao doanh số</h1><p class="sub">Giao chỉ tiêu năm cho công ty, đội hoặc từng nhân viên, rồi chia xuống quý, tháng, tuần. Thực đạt tính theo đơn bán đã chốt, không tính phí ship. Chỉ tiêu tháng tổng của nhân viên tự chép sang trang KPI lương nếu tháng đó chưa chốt lương.</p></div>
-        ${D.isMgr() ? '<div class="acts"><button type="button" class="btn primary" data-nhanh>Giao nhanh cả đội</button><button type="button" class="btn" data-new>+ Giao chỉ tiêu chi tiết</button></div>' : ''}</div>
+        ${D.giaoCty() ? '<div class="acts"><button type="button" class="btn primary" data-nhanh>Giao nhanh cả đội</button><button type="button" class="btn" data-new>+ Giao chỉ tiêu chi tiết</button></div>' : ''}</div>
       <div id="gdloc"></div>${D.theTongHop(Number(st.y))}
       ${roots.length ? `<div class="gd-ds">${roots.map(g => row(g, 0)).join('')}</div>`
         : `<div class="card">${D.empty(`Năm ${st.y} chưa có chỉ tiêu${st.sc ? ' cho ' + (scDv ? 'CTY ' + scDv : SCOPE[sc0].toLowerCase()) : ''}`, mgr ? 'Bấm Giao nhanh cả đội để bắt đầu.' : '')}</div>`}
@@ -249,8 +249,7 @@
 
   // Bảng trượt: tạo / sửa 1 chỉ tiêu
   function goalSheet(g, { y, pre, chiTong } = {}) {
-    if (g ? !D.suaMuc(g) : pre?.scope !== 'nhan_vien' && (pre?.dim || 'tong') === 'tong' && !chiTong && !D.giaoCty()) return D.toast(`${D.chuCty()} tổng chỉ tiêu công ty`, 'bad');
-    if (!g && !D.giaoCty() && !pre?.scope) pre = { ...(pre || {}), scope: 'nhan_vien' };
+    if (g ? !D.suaMuc(g) : !D.giaoCty()) return D.toast(`${D.chuCty()} phần này`, 'bad');
     // Bản 1.1.16: máy chủ chưa chạy SQL 19 thì chưa chia được theo nhóm Đại lý / Dự án: ẩn ô Nhóm khách, giao cho Mọi khách
     if (D.cap19 === undefined && D.Store.hasCol) { D.Store.hasCol('sales_goals', 'cust_seg').then(v => { D.cap19 = v; goalSheet(g, { y, pre, chiTong }); }).catch(() => { D.cap19 = true; goalSheet(g, { y, pre, chiTong }); }); return; }
     if (D.cap19 === false && pre?.cust_seg) { pre = { ...pre, cust_seg: '' }; D.toast('Máy chủ chưa cập nhật nhóm Đại lý / Dự án (SQL 19): kế hoạch này giao cho Mọi khách', 'bad'); }
@@ -398,7 +397,7 @@
 
   // Bảng trượt: chia 1 chỉ tiêu xuống kỳ nhỏ hơn
   function splitSheet(g) {
-    if (D.isMgr() && !D.suaMuc(g)) return D.toast(`${D.chuCty()} tổng chỉ tiêu công ty`, 'bad');
+    if (D.isMgr() && !D.suaMuc(g)) return D.toast(`${D.chuCty()} phần này`, 'bad');
     const lower = LV.slice(LV.indexOf(g.period_type) + 1);
     const exist = (S.sales_goals || []).filter(x => x.parent_id === g.id);
     D.sheet({
@@ -664,7 +663,7 @@
       ${byGroup.length ? `<div class="khd-nhom">${byGroup.map(x => `<div><b>${esc(x.n)}</b><span class="khd-vach"><i style="width:${Math.round(x.rev / maxNhom * 100)}%"></i></span><span class="num">${D.short(x.rev)}</span><small>${num(x.buy)}/${num(x.all)} khách</small></div>`).join('')}</div>` : ''}</section>`;
 
     // 2. Khách mục tiêu: cộng từ kế hoạch của từng sales; chậm nhất lên đầu
-    const lap = D.lapDuoc(nv), chiaBtn = x => (lap && x.gs.length === 1 && (mgr || (x.gs[0].profile_id === S.me.id && (x.gs[0].created_by || S.me.id) === S.me.id)) ? `<button type="button" class="btn sm" data-chia="${x.gs[0].id}">Chia kỳ</button>` : '');
+    const lap = D.lapDuoc(nv), chiaBtn = x => (lap && x.gs.length === 1 && (D.giaoCty() || (x.gs[0].profile_id === S.me.id && (x.gs[0].created_by || S.me.id) === S.me.id)) ? `<button type="button" class="btn sm" data-chia="${x.gs[0].id}">Chia kỳ</button>` : '');
     const aiTxt = x => { const n = [...new Set(x.gs.map(g => (g.scope === 'cong_ty' ? 'Công ty giao' : D.nameOf(g.profile_id))))]; return n.length > 2 ? `${num(n.length)} người` : n.join(', '); };
     const thanh = (m, act) => { const p = pctOf(act, m), l = tone(p, { date_from: a, date_to: b }); return `<div class="khd-v"><span class="num">${D.short(act)} / ${D.short(m)}</span><div class="khd-p ${l}">${bar(p, l)}<b>${pctTxt(p)}</b></div></div>`; };
     const cham = (x, z) => (pctOf(x.act, x.m) ?? 999) - (pctOf(z.act, z.m) ?? 999) || z.m - x.m;

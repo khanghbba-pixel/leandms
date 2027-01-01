@@ -59,11 +59,12 @@
   // GY_0127_510: tổng chỉ tiêu công ty chỉ người được chọn ở Phân quyền thao tác, người khác xem (máy chủ chặn bằng SQL 53)
   D.nguoiCty = () => (Array.isArray(S.settings?.giao_cty) ? S.settings.giao_cty : []);
   D.giaoCty = () => D.isMgr() && (!D.nguoiCty().length || D.nguoiCty().includes(S.me.id));
-  D.suaMuc = g => D.isMgr() && (!(g?.scope === 'cong_ty' && g?.dim === 'tong') || D.giaoCty());
+  // GY_0127_515, 516: giao chỉ tiêu chỉ người được chọn; mọi người khác, kể cả Quản lý kiêm sales, chỉ sửa kế hoạch khách và sản phẩm của mình
+  D.suaMuc = g => D.giaoCty() || (D.isMgr() && g?.scope === 'nhan_vien' && g?.profile_id === S.me.id && ['khach', 'product', 'nhom_sp'].includes(g?.dim));
   D.chuCty = () => `Chỉ ${D.nguoiCty().map(D.nameOf).filter(Boolean).join(', ') || 'người được chọn'} điều chỉnh`;
 
   // Nhân viên tự lập kế hoạch được khi máy chủ đã mở (SQL 50)
-  D.lapDuoc = nv => D.isMgr() || (S.settings?.ke_hoach_nv === true && (!nv || nv === S.me.id));
+  D.lapDuoc = nv => D.giaoCty() || ((D.isMgr() || S.settings?.ke_hoach_nv === true) && (!nv || nv === S.me.id));
 
   // ================= Nhóm hàng lập kế hoạch (trả lời câu 4 ngày 31/12) =================
   // Danh sách nhóm, loại điện cơ và thứ tự ưu tiên nằm ở cài đặt nhom_sp; mỗi sản phẩm thuộc một nhóm (SQL 51). Máy chủ chưa có thì ẩn cả phần này
@@ -89,7 +90,7 @@
 
   // ================= Bảng nhập một lần cho nhiều khách hoặc sản phẩm =================
   D.bangMuc = (dim, { y, nv = '', dv = '', giuChua = null, moc = null }) => {
-    const K = dim === 'khach', N = dim === 'nhom_sp', SP = dim === 'product', mgr = D.isMgr(), a = `${y}-01-01`, b = `${y}-12-31`, a0 = `${y - 1}-01-01`, b0 = `${y - 1}-12-31`;
+    const K = dim === 'khach', N = dim === 'nhom_sp', SP = dim === 'product', mgr = D.giaoCty(), a = `${y}-01-01`, b = `${y}-12-31`, a0 = `${y - 1}-01-01`, b0 = `${y - 1}-12-31`;
     if (!mgr) nv = S.me.id;
     if (!D.lapDuoc(nv)) return D.toast('Máy chủ chưa mở phần nhân viên tự lập kế hoạch', 'bad');
     const cua = nv ? D.nameOf(nv) : dv ? 'CTY ' + dv : 'Mọi sales';
@@ -173,7 +174,7 @@
     const ds = [
       ...(nv && !mgr ? [] : [
         { t: 'Tổng mục tiêu DS năm', p: `TK ${cty.TK ? D.short(cty.TK) : 'chưa đặt'} · TPT ${cty.TPT ? D.short(cty.TPT) : 'chưa đặt'}`, x: cty.TK > 0 && cty.TPT > 0, n: D.giaoCty() ? nut('sales', cty.TK && cty.TPT ? 'Sửa' : 'Đặt') : '' },
-        { t: 'Tổng chỉ tiêu Sales', p: `${num(co.length)}/${num(sales.length)} sales, ${so(tongNv, tongCty)}`, x: !!sales.length && co.length === sales.length, n: mgr ? nut('sales', co.length ? 'Sửa' : 'Giao') : '' }]),
+        { t: 'Tổng chỉ tiêu Sales', p: `${num(co.length)}/${num(sales.length)} sales, ${so(tongNv, tongCty)}`, x: !!sales.length && co.length === sales.length, n: D.giaoCty() ? nut('sales', co.length ? 'Sửa' : 'Giao') : '' }]),
       { t: nv ? 'Khách hàng mục tiêu' : 'Khách hàng mục tiêu (Sales)', p: `${num(kh.length)} khách, ${so(tk, dich)}`, x: dich > 0 && tk >= dich * 0.99, n: nut('khach', kh.length ? 'Sửa' : 'Chọn') },
       // GY_1226_1325: đã có mục tiêu theo nhóm thì bỏ bước chọn từng sản phẩm
       ...(coNhom ? [{ t: nv ? 'Sản phẩm mục tiêu' : 'Sản phẩm mục tiêu (Sales)', p: `${num(nh.length)}/${num(coNhom)} nhóm${sp.length ? `, ${num(sp.length)} sản phẩm` : ''}, ${so(Math.max(tn, ts), dich)}`, x: nh.length + sp.length > 0, n: nut(sp.length && !nh.length ? 'product' : 'nhom_sp', nh.length + sp.length ? 'Sửa' : 'Đặt') }] : [{ t: nv ? 'Chọn sản phẩm cần đẩy' : 'Sales chọn sản phẩm', p: `${num(sp.length)} sản phẩm, ${so(ts, dich)}`, x: sp.length > 0, n: nut('product', sp.length ? 'Sửa' : 'Chọn') }]),

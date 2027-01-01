@@ -561,6 +561,7 @@
   D.custYearGoal = cid => { const g = yearGoal(cid); return g ? Number(g.revenue_target) || 0 : null; };
   const saveYearGoal = async (cid, v) => {
     const y = new Date().getFullYear(), g = yearGoal(cid, y);
+    if (!D.giaoCty()) { if ((Number(g?.revenue_target) || 0) !== (Number(v) || 0)) D.toast(`Chưa lưu mục tiêu năm: ${D.chuCty()}`, 'bad'); return; }
     if (g) { if (Number(g.revenue_target) !== v) await D.Store.saveRow('sales_goals', { id: g.id, revenue_target: v }); return; }
     if (v > 0) await D.Store.saveRow('sales_goals', { period_type: 'nam', date_from: `${y}-01-01`, date_to: `${y}-12-31`, scope: 'cong_ty', dim: 'khach', customer_id: cid, revenue_target: v });
   };

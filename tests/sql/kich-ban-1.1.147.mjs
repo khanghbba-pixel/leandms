@@ -1,0 +1,30 @@
+// Kiểm SQL bản 1.1.147 (supabase/54-giao-chi-tieu-va-xem-chung.sql) trên PGlite. Chạy: node kich-ban-1.1.147.mjs
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { BOOT } from './harness.mjs';
+const dir = fileURLToPath(new URL('../../supabase', import.meta.url));
+const db = new PGlite(); await db.exec(BOOT);
+const run = f => db.exec(readFileSync(dir + '/' + f, 'utf8'));
+for (const f of readdirSync(dir).filter(f => /^\d\d-.*\.sql$/.test(f) && f < '54' && !/^3[237]/.test(f)).sort()) await run(f);
+let pass = 0, fail = 0;
+const ok = (c, n, x = '') => { if (c) { pass++; console.log('  ĐẠT  ' + n); } else { fail++; console.log('  HỎNG ' + n + ' ' + JSON.stringify(x)); } };
+const q = async (s, a) => (await db.query(s, a)).rows, so = async (s, a) => { try { return (await db.query(s, a)).affectedRows; } catch (e) { return e.message; } };
+const [CHU, QL2, NV, NV2, KHOA] = [1, 2, 3, 4, 5].map(i => `00000000-0000-4000-8000-00000000000${i}`);
+for (const [id, r, a] of [[CHU, 'quan_ly', true], [QL2, 'quan_ly', true], [NV, 'nhan_vien', true], [NV2, 'nhan_vien', true], [KHOA, 'nhan_vien', false]]) {
+  await q('insert into auth.users (id, email) values ($1, $2) on conflict do nothing', [id, 'u' + id.slice(-1) + '@thu.vn']);
+  await q('insert into profiles (id, full_name, role, active) values ($1,$2,$3,$4) on conflict (id) do update set role = excluded.role, active = excluded.active', [id, 'Người ' + id.slice(-1), r, a]);
+}
+const la = async (id, rls = true) => { await db.exec('reset role'); await q("select set_config('request.jwt.claims', $1, false), set_config('request.jwt.claim.sub', $2, false)", [id ? JSON.stringify({ sub: id, role: 'authenticated' }) : '', id || '']); if (rls) await db.exec('set role authenticated'); };
+const them = (note, s, p, d = 'tong') => so("insert into sales_goals (period_type,date_from,date_to,scope,profile_id,dim,nhom_sp,revenue_target,note) values ('nam','2027-01-01','2027-12-31',$1,$2,$3,$4,1000,$5)", [s, p, d, d === 'nhom_sp' ? 'Máy khoan pin' : '', note]);
+const sua = n => so(`update sales_goals set revenue_target = revenue_target + 1 where note='${n}'`);
+await la(null, false); await q("insert into app_settings (key,value) values ('giao_cty',$1::jsonb)", [JSON.stringify([CHU])]); await run('54-giao-chi-tieu-va-xem-chung.sql'); await run('54-giao-chi-tieu-va-xem-chung.sql');
+await la(CHU); ok(await them('cty', 'cong_ty', null) === 1 && await them('giao-nv', 'nhan_vien', NV) === 1 && await them('giao-ql', 'nhan_vien', QL2) === 1, 'người được chọn giao được công ty và từng sales'); ok(await them('sp-nv', 'nhan_vien', NV, 'nhom_sp') === 1, 'người được chọn đặt được kế hoạch thay sales');
+await la(QL2); ok(/policy/.test(String(await them('x1', 'nhan_vien', NV))), 'Quản lý khác không giao chỉ tiêu cho sales'); ok(/policy/.test(String(await them('x2', 'nhan_vien', QL2))), 'cũng không tự giao chỉ tiêu cho mình');
+ok(await sua('giao-nv') === 0 && await sua('cty') === 0 && await sua('sp-nv') === 0, 'Quản lý khác không sửa phần của người khác'); ok(await them('sp-ql', 'nhan_vien', QL2, 'nhom_sp') === 1 && await sua('sp-ql') === 1, 'Quản lý kiêm sales lập và sửa được phần mình');
+ok(/policy/.test(String(await so(`update sales_goals set dim='tong', nhom_sp='' where note='sp-ql'`))), 'không đổi phần mình thành chỉ tiêu được giao để lách');
+await la(NV); ok(await them('sp-nv2', 'nhan_vien', NV, 'nhom_sp') === 1, 'nhân viên lập phần mình'); ok(/policy/.test(String(await them('x3', 'nhan_vien', NV2, 'nhom_sp'))), 'nhân viên không lập thay người khác'); ok(await sua('sp-ql') === 0 && await sua('giao-nv') === 0, 'nhân viên không sửa phần người khác, không sửa chỉ tiêu được giao');
+ok((await q("select count(*)::int n from sales_goals"))[0].n === 6, 'nhân viên xem được kế hoạch cả đội', await q('select note from sales_goals'));
+await la(KHOA); ok((await q('select count(*)::int n from sales_goals'))[0].n === 0, 'tài khoản đã khoá không xem được');
+await la(null, false); await q("update app_settings set value='[]'::jsonb where key='giao_cty'"); await la(QL2); ok(await sua('giao-nv') === 1, 'không chọn ai thì mọi Quản lý giao được như cũ');
+console.log(`\n${pass} đạt, ${fail} hỏng`); process.exit(fail ? 1 : 0);

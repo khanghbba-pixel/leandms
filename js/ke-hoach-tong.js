@@ -24,16 +24,19 @@
   const phu = (x, m) => (!m ? '' : x >= m * 0.99 ? 'Đủ' : `Thiếu ${D.short(m - x)}`);
 
   const soLieu = ({ a, b, nv, dv }) => {
-    const nguoi = doiSales(nv).map(p => ({ p, m: cuaNv(a, b, p.id), kh: cong('khach', a, b, { nv: p.id, dv }), sp: sanPham(a, b, { nv: p.id, dv }), dat: ban(a, b, { nv: p.id, dv }) })).sort((x, z) => z.m - x.m || x.p.full_name.localeCompare(z.p.full_name, 'vi'));
+    const nguoi = doiSales(nv).map(p => ({ p, m: cuaNv(a, b, p.id), kh: cong('khach', a, b, { nv: p.id, dv }), sp: sanPham(a, b, { nv: p.id, dv }), dat: ban(a, b, { nv: p.id, dv }) })).sort((x, z) => z.dat - x.dat || z.m - x.m || x.p.full_name.localeCompare(z.p.full_name, 'vi'));
     return { nguoi, cty: cty(a, b, dv), sales: sum(nguoi, x => x.m), kh: cong('khach', a, b, { nv, dv }), sp: sanPham(a, b, { nv, dv }), dat: ban(a, b, { nv, dv }) };
   };
 
   // ---------- Đội sales ----------
-  const mucDoi = c => {
+  // Cả đội xem kế hoạch của nhau khi máy chủ đã mở (SQL 54); nút sửa chỉ hiện ở phần của mình
+  const xemChung = () => D.isMgr() || S.settings?.xem_ke_hoach_chung === true;
+  const mucDoi = c0 => {
+    const c = !c0.mgr && xemChung() ? { ...c0, nv: '' } : c0;
     const s = soLieu(c), lap = p => D.lapDuoc(p.id);
-    return `<section class="card khd-card"><div class="khd-h"><div><h2>Đội sales</h2><p class="small muted">Chỉ tiêu được giao, phần đã phân vào khách và sản phẩm, ${esc(c.perTxt)}.</p></div>${c.mgr ? '<button type="button" class="btn sm" data-kt-giao>Giao chỉ tiêu</button>' : ''}</div>
+    return `<section class="card khd-card"><div class="khd-h"><div><h2>Đội sales</h2><p class="small muted">Xếp theo doanh số từ cao xuống thấp, ${esc(c.perTxt)}.</p></div>${D.giaoCty() ? '<button type="button" class="btn sm" data-kt-giao>Giao chỉ tiêu</button>' : ''}</div>
       ${!c.nv && s.cty ? `<p class="khd-cong"><span>Đã giao cho sales</span><b class="num">${D.short(s.sales)} / ${D.short(s.cty)}</b></p>` : ''}
-      ${s.nguoi.length ? s.nguoi.map(x => `<div class="kt-ng" style="--m:${D.mauNguoi(x.p.id)}"><p><i class="gd-av" aria-hidden="true">${esc(D.initials(x.p.full_name))}</i><b>${esc(x.p.full_name)}</b><span class="num">${D.short(x.dat)} / ${x.m ? D.short(x.m) : 'chưa giao'}</span><em>${ptTxt(pt(x.dat, x.m))}</em></p>${vach(pt(x.dat, x.m))}
+      ${s.nguoi.length ? s.nguoi.map(x => `<div class="kt-ng" style="--m:${D.mauNguoi(x.p.id)}"><p><i class="gd-av" aria-hidden="true">${esc(D.initials(x.p.full_name))}</i><b>${esc(x.p.full_name)}${x.p.id === S.me.id ? ' <small>(bạn)</small>' : ''}</b><span class="num">${D.short(x.dat)} / ${x.m ? D.short(x.m) : 'chưa giao'}</span><em>${ptTxt(pt(x.dat, x.m))}</em></p>${vach(pt(x.dat, x.m))}
         ${[['khach', 'Khách', x.kh], ['nhom_sp', 'Sản phẩm', x.sp]].map(([k, t, v]) => `<div class="kt-ph"><span>${t}</span><b class="num">${D.short(v)}</b><small class="${x.m && v < x.m * 0.99 ? 'thieu' : ''}">${phu(v, x.m)}</small>${lap(x.p) ? `<button type="button" class="btn sm" data-kt-bm="${k}" data-nv="${esc(x.p.id)}">${v ? 'Sửa' : 'Đặt'}</button>` : ''}</div>`).join('')}</div>`).join('') : '<p class="khd-empty small muted">Chưa có sales nào phụ trách khách.</p>'}</section>`;
   };
 
@@ -66,9 +69,9 @@
     if (c.nv && c.mgr) bac[0][0] = 'Chỉ tiêu được giao';
     const bang = (ds, dau) => `<div class="kt-cuon"><table class="kt-b"><thead><tr><th>${dau}</th><th>Chỉ tiêu</th><th>Khách</th><th>Sản phẩm</th><th>Đạt</th></tr></thead><tbody>${ds.map(x => `<tr><th>${esc(x.ten)}</th>${[x.m, x.kh, x.sp, x.dat].map(v => `<td class="num">${v ? D.short(v) : '-'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
     const viec = [];
-    if (!c.nv && c.mgr && !s.cty) viec.push(['Đặt tổng mục tiêu năm cho công ty', 'data-kt-giao']);
-    if (!c.nv && s.cty && s.sales < s.cty * 0.99) viec.push([`Giao thêm ${D.short(s.cty - s.sales)} cho sales`, c.mgr ? 'data-kt-giao' : '']);
-    if (!c.nv && s.cty && s.sales > s.cty * 1.01) viec.push([`Sales đang được giao nhiều hơn công ty ${D.short(s.sales - s.cty)}`, c.mgr ? 'data-kt-giao' : '']);
+    if (!c.nv && D.giaoCty() && !s.cty) viec.push(['Đặt tổng mục tiêu năm cho công ty', 'data-kt-giao']);
+    if (!c.nv && s.cty && s.sales < s.cty * 0.99) viec.push([`Giao thêm ${D.short(s.cty - s.sales)} cho sales`, D.giaoCty() ? 'data-kt-giao' : '']);
+    if (!c.nv && s.cty && s.sales > s.cty * 1.01) viec.push([`Sales đang được giao nhiều hơn công ty ${D.short(s.sales - s.cty)}`, D.giaoCty() ? 'data-kt-giao' : '']);
     s.nguoi.filter(x => x.m && x.kh < x.m * 0.99).slice(0, 4).forEach(x => viec.push([`${x.p.full_name}: chọn thêm khách cho ${D.short(x.m - x.kh)}`, D.lapDuoc(x.p.id) ? `data-kt-bm="khach" data-nv="${esc(x.p.id)}"` : '']));
     s.nguoi.filter(x => x.m && x.sp < x.m * 0.99).slice(0, 4).forEach(x => viec.push([`${x.p.full_name}: đặt sản phẩm cho ${D.short(x.m - x.sp)}`, D.lapDuoc(x.p.id) ? `data-kt-bm="nhom_sp" data-nv="${esc(x.p.id)}"` : '']));
     if (!D.thoiVu() && c.mgr) viec.push(['Đặt thời vụ để chia tháng sát thực tế', 'data-kt-mua']);
