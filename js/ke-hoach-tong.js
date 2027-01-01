@@ -8,10 +8,30 @@
   const MUA = [[70, 'Thấp'], [100, 'Thường'], [130, 'Cao']], GOI = [130, 70, 130, 130, 100, 100, 70, 70, 70, 100, 130, 130];
   const tenMua = x => (x < 90 ? 'Thấp' : x > 110 ? 'Cao' : 'Thường'), lopMua = x => (x < 90 ? 'thap' : x > 110 ? 'cao' : '');
 
-  D.thoiVu = () => { const x = S.settings?.thoi_vu; return Array.isArray(x) && x.length === 12 && x.every(v => Number(v) >= 0) && x.some(v => Number(v) > 0) ? x.map(Number) : null; };
+  // GY_0127_522: mỗi sales một mức thời vụ riêng (cài đặt thoi_vu:<mã người>). Ai chưa điền thì theo mức chung thoi_vu. Công ty lấy bình quân các sales, ai chỉ tiêu lớn hơn thì nặng hơn
+  const doc12 = k => { const x = S.settings?.[k]; return Array.isArray(x) && x.length === 12 && x.every(v => Number(v) >= 0) && x.some(v => Number(v) > 0) ? x.map(Number) : null; };
+  const khoaMua = id => (id ? 'thoi_vu:' + id : 'thoi_vu');
+  D.thoiVuRieng = id => doc12(khoaMua(id));
+  const DEU = Array(12).fill(100), deu100 = v => { const t = sum(v, x => x) / 12; return v.map(x => x / t * 100); };
+  let nho = null;   // tính một lần cho mỗi lượt vẽ
+  const muaChung = nam => {
+    if (!nho) { nho = new Map(); setTimeout(() => { nho = null; }); }
+    if (nho.has(nam)) return nho.get(nam);
+    const chung = doc12('thoi_vu'), ds = S.profiles.filter(p => p.active && p.role !== 'admin'), co = ds.filter(p => D.thoiVuRieng(p.id)); let kq = chung;
+    if (co.length) {
+      const nang = id => { const gs = (S.sales_goals || []).filter(g => !g.parent_id && g.scope === 'nhan_vien' && g.profile_id === id && g.dim === 'tong' && !g.cust_seg && g.date_from.slice(0, 4) === String(nam)), n = gs.filter(g => g.period_type === 'nam'); return sum(n.length ? n : gs, g => Number(g.revenue_target) || 0); };
+      let x = ds.map(p => [nang(p.id), deu100(D.thoiVuRieng(p.id) || chung || DEU)]).filter(z => z[0] > 0); if (!x.length || !co.some(p => nang(p.id) > 0)) x = co.map(p => [1, deu100(D.thoiVuRieng(p.id))]);
+      const t = sum(x, z => z[0]); kq = DEU.map((_, i) => Math.round(sum(x, z => z[0] * z[1][i]) / t));
+    }
+    nho.set(nam, kq); return kq;
+  };
+  D.thoiVu = (id = '', nam = D.today().slice(0, 4)) => (id ? D.thoiVuRieng(id) || doc12('thoi_vu') : muaChung(String(nam)));
+  const chuMua = g => (g?.scope === 'nhan_vien' ? g.profile_id : '');
+  // Mỗi sales chỉ điền phần của mình; nhân viên điền được khi máy chủ đã mở (SQL 55)
+  D.dienMua = id => id === S.me?.id && S.me.role !== 'admin' && (D.isMgr() || S.settings?.thoi_vu_tu_dien === true);
   // Sức nặng của một khoảng ngày khi chia theo mùa: ngày làm việc của từng tháng nhân mức mùa của tháng đó
-  D.canMua = (a, b, mua = D.thoiVu() || GOI) => { let n = 0, y = Number(a.slice(0, 4)), m = Number(a.slice(5, 7)); while (`${y}-${pad(m)}-01` <= b) { const [x, z] = thangCua(y, m - 1); n += D.ngayLam(x > a ? x : a, z < b ? z : b) * mua[m - 1] / 100; if (++m > 12) { m = 1; y++; } } return n; };
-  D.canKy = (a, b) => (D.thoiVu() ? D.canMua(a, b) : D.ngayLam(a, b));
+  D.canMua = (a, b, g, mua = D.thoiVu(chuMua(g), a.slice(0, 4)) || GOI) => { let n = 0, y = Number(a.slice(0, 4)), m = Number(a.slice(5, 7)); while (`${y}-${pad(m)}-01` <= b) { const [x, z] = thangCua(y, m - 1); n += D.ngayLam(x > a ? x : a, z < b ? z : b) * mua[m - 1] / 100; if (++m > 12) { m = 1; y++; } } return n; };
+  D.canKy = (a, b, g) => (D.thoiVu(chuMua(g), a.slice(0, 4)) ? D.canMua(a, b, g) : D.ngayLam(a, b));
 
   // Mục tiêu tổng của một người hoặc một công ty: có dòng cả năm thì chỉ lấy dòng cả năm, tránh cộng hai lần với dòng giao riêng từng tháng
   const mucTong = (loc, a, b) => { const gs = D.mucGoc(g => g.dim === 'tong' && !g.cust_seg && loc(g), a, b), nam = gs.filter(g => g.period_type === 'nam'), d = nam.length ? nam : gs; return sum(d, g => D.mucKy(g, g.date_from > a ? g.date_from : a, g.date_to < b ? g.date_to : b).m); };
@@ -43,27 +63,38 @@
 
   // ---------- Thời vụ ----------
   const mucMua = c => {
-    const mua = D.thoiVu(), th = Array.from({ length: 12 }, (_, i) => { const [a, b] = thangCua(c.y, i); return { i, a, b, m: c.nv ? cuaNv(a, b, c.nv) : cty(a, b, c.dv), kh: cong('khach', a, b, c), sp: sanPham(a, b, c), dat: ban(a, b, c) }; }), cao = Math.max(1, ...th.map(x => Math.max(x.m, x.dat)));
+    const mua = D.thoiVu(c.nv, c.y), rieng = c.nv && D.thoiVuRieng(c.nv), ds = doiSales(''), daDien = ds.filter(p => D.thoiVuRieng(p.id)), toi = c.nv === S.me.id && D.dienMua(c.nv), th = Array.from({ length: 12 }, (_, i) => { const [a, b] = thangCua(c.y, i); return { i, a, b, m: c.nv ? cuaNv(a, b, c.nv) : cty(a, b, c.dv) || sum(ds, p => cuaNv(a, b, p.id)), kh: cong('khach', a, b, c), sp: sanPham(a, b, c), dat: ban(a, b, c) }; }), cao = Math.max(1, ...th.map(x => Math.max(x.m, x.dat)));
     const t = D.today();
-    return `<section class="card khd-card"><div class="khd-h"><div><h2>Thời vụ năm ${c.y}</h2><p class="small muted">${mua ? 'Chỉ tiêu chưa chia tay được app chia theo mùa này.' : 'Chưa đặt thời vụ, app đang chia đều theo ngày làm việc.'}</p></div>${c.mgr ? `<button type="button" class="btn sm" data-kt-mua>${mua ? 'Sửa thời vụ' : 'Đặt thời vụ'}</button>` : ''}</div>
+    return `<section class="card khd-card"><div class="khd-h"><div><h2>${c.nv ? (c.nv === S.me.id ? 'Thời vụ của bạn' : `Thời vụ của ${esc(D.nameOf(c.nv))}`) : 'Tổng hợp thời vụ'}, năm ${c.y}</h2><p class="small muted">${c.nv ? (rieng ? 'Chỉ tiêu chưa chia tay được app chia theo mùa này.' : mua ? 'Chưa điền riêng, đang theo mức chung.' : 'Chưa điền, app đang chia đều theo ngày làm việc.') : daDien.length ? `Cộng từ ${num(daDien.length)}/${num(ds.length)} sales đã điền, sales chỉ tiêu lớn thì nặng hơn.` : mua ? 'Chưa sales nào điền riêng, đang theo mức chung.' : 'Chưa sales nào điền, app đang chia đều theo ngày làm việc.'}</p></div>${toi ? `<button type="button" class="btn sm" data-kt-mua="${esc(c.nv)}">${rieng ? 'Sửa' : 'Điền thời vụ'}</button>` : ''}</div>
       <div class="kt-mua">${th.map(x => `<div class="${x.a <= t && t <= x.b ? 'nay' : ''}"><b>T${x.i + 1}</b>${mua ? `<i class="${lopMua(mua[x.i])}">${tenMua(mua[x.i])}</i>` : '<i></i>'}<span class="kt-cot"><s style="width:${x.m / cao * 100}%"></s><u style="width:${x.dat / cao * 100}%"></u></span><span class="num">${D.short(x.m)}<small>${x.dat ? 'đạt ' + D.short(x.dat) : ''}</small></span></div>`).join('')}</div>
       <p class="kt-chu small muted"><span><s></s>Chỉ tiêu</span><span><u></u>Thực đạt</span></p>
-      ${[1, 2, 3, 4].map(q => { const d = th.slice(q * 3 - 3, q * 3), m = sum(d, x => x.m); return `<p class="khd-cong"><span>Quý ${q}</span><b class="num">${D.short(m)}</b></p>`; }).join('')}</section>`;
+      ${[1, 2, 3, 4].map(q => { const d = th.slice(q * 3 - 3, q * 3), m = sum(d, x => x.m); return `<p class="khd-cong"><span>Quý ${q}</span><b class="num">${D.short(m)}</b></p>`; }).join('')}</section>${bangMua(c, ds)}`;
   };
-  D.thoiVuSheet = y => {
-    const cu = D.thoiVu(), v = [...(cu || GOI)];
+  // Bảng cố định: mỗi sales một cột, cả đội xem được của nhau. Chỉ là mức phần trăm, không có doanh thu
+  const bangMua = (c, ds) => {
+    if (!xemChung() || !ds.length) return '';
+    const tong = D.thoiVu('', c.y), cot = [...ds].sort((a, b) => (b.id === S.me.id) - (a.id === S.me.id) || !!D.thoiVuRieng(b.id) - !!D.thoiVuRieng(a.id) || a.full_name.localeCompare(b.full_name, 'vi')), nay = D.today().slice(0, 4) === String(c.y) ? Number(D.today().slice(5, 7)) - 1 : -1, o = x => (x == null ? '<td class="muted">-</td>' : `<td><i class="${lopMua(x)}">${num(x)}</i></td>`);
+    const me = D.dienMua(S.me.id) && ds.some(p => p.id === S.me.id) && c.nv !== S.me.id, chua = ds.filter(p => !D.thoiVuRieng(p.id));
+    return `<section class="card khd-card"><div class="khd-h"><div><h2>Thời vụ từng sales</h2><p class="small muted">Tháng bình thường là 100, số càng cao bán càng mạnh.</p></div>${me ? `<button type="button" class="btn sm" data-kt-mua="${esc(S.me.id)}">${D.thoiVuRieng(S.me.id) ? 'Sửa của tôi' : 'Điền của tôi'}</button>` : ''}</div>
+      <div class="kt-cuon"><table class="kt-b kt-tv"><thead><tr><th>Tháng</th><th>Tổng hợp</th>${cot.map(p => `<th style="--m:${D.mauNguoi(p.id)}">${D.xemTong() ? `<button type="button" data-xnv="${esc(p.id)}">${esc(p.full_name.trim().split(/\s+/).slice(-2).join(' '))}</button>` : esc(p.full_name.trim().split(/\s+/).slice(-2).join(' '))}</th>`).join('')}</tr></thead><tbody>${DEU.map((_, i) => `<tr class="${i === nay ? 'nay' : ''}"><th>T${i + 1}</th>${o(tong ? tong[i] : null)}${cot.map(p => o(D.thoiVuRieng(p.id)?.[i])).join('')}</tr>`).join('')}</tbody></table></div>
+      ${chua.length ? `<p class="small muted">Chưa điền: ${esc(chua.map(p => p.full_name).join(', '))}.</p>` : ''}${D.giaoCty() ? `<div class="khd-nut khd-duoi"><button type="button" class="btn sm" data-kt-mua="">${doc12('thoi_vu') ? 'Sửa mức chung' : 'Đặt mức chung'}</button></div><p class="small muted">Mức chung áp cho sales chưa điền.</p>` : ''}</section>`;
+  };
+  D.thoiVuSheet = (y, id = '') => {
+    if (id ? !D.dienMua(id) : !D.giaoCty()) return D.toast(id ? 'Mỗi sales tự điền thời vụ của mình' : `${D.chuCty()} mức chung`, 'bad');
+    const cu = doc12(khoaMua(id)), v = [...(cu || doc12('thoi_vu') || GOI)], khoa = khoaMua(id), ve2 = async () => { await D.refresh(true); D.route(); return true; };
     D.sheet({
-      title: 'Thời vụ trong năm', sub: cu ? 'Tháng bán mạnh để Cao, tháng chậm để Thấp.' : 'App điền sẵn gợi ý, anh sửa theo thực tế bán hàng.', submit: 'Lưu thời vụ', wide: true,
-      danger: cu ? { label: 'Bỏ thời vụ', run: async () => { if (!(await D.attempt(() => D.Store.saveSetting('thoi_vu', []), 'Đã bỏ, chia đều theo ngày làm việc'))) return false; await D.refresh(true); D.route(); return true; } } : null,
-      body: `<div class="kt-dat">${v.map((x, i) => { const [a, b] = thangCua(y - 1, i), d = ban(a, b, {}); return `<div data-i="${i}"><span><b>Tháng ${i + 1}</b><small>${d ? `${y - 1}: ${D.short(d)}` : ''}</small></span>${MUA.map(([n, t]) => `<button type="button" data-n="${n}" aria-pressed="${tenMua(x) === t}">${t}</button>`).join('')}<label><input data-pt inputmode="numeric" value="${x}" aria-label="Mức tháng ${i + 1}, phần trăm">%</label></div>`; }).join('')}</div>
+      title: id ? 'Thời vụ của tôi' : 'Mức thời vụ chung', sub: cu ? 'Tháng bán mạnh để Cao, tháng chậm để Thấp.' : 'App điền sẵn gợi ý, sửa lại theo thực tế bán hàng.', submit: 'Lưu thời vụ', wide: true,
+      danger: cu ? { label: 'Bỏ thời vụ', run: async () => { if (!(await D.attempt(() => D.Store.saveSetting(khoa, []), 'Đã bỏ thời vụ'))) return false; return ve2(); } } : null,
+      body: `<div class="kt-dat">${v.map((x, i) => { const [a, b] = thangCua(y - 1, i), d = ban(a, b, { nv: id }); return `<div data-i="${i}"><span><b>Tháng ${i + 1}</b><small>${d ? `${y - 1}: ${D.short(d)}` : ''}</small></span>${MUA.map(([n, t]) => `<button type="button" data-n="${n}" aria-pressed="${tenMua(x) === t}">${t}</button>`).join('')}<label><input data-pt inputmode="numeric" value="${x}" aria-label="Mức tháng ${i + 1}, phần trăm">%</label></div>`; }).join('')}</div>
         <p class="small muted">100% là tháng bình thường. 130% là bán gấp 1,3 lần tháng bình thường. Chỉ tiêu cả năm không đổi, chỉ đổi cách chia ra tháng.</p>`,
       onOpen: f => $$('[data-i]', f).forEach(h => { const i = Number(h.dataset.i), o = $('[data-pt]', h), ve = () => $$('[data-n]', h).forEach(b => b.setAttribute('aria-pressed', String(v[i] === Number(b.dataset.n) || tenMua(v[i]) === b.textContent)));
         $$('[data-n]', h).forEach(b => { b.onclick = () => { v[i] = Number(b.dataset.n); o.value = v[i]; ve(); }; }); o.oninput = () => { v[i] = Math.max(0, Math.min(500, Math.round(D.parseQty(o.value) || 0))); ve(); }; }),
-      onSubmit: async () => { if (!v.some(x => x > 0)) { D.toast('Phải có ít nhất một tháng lớn hơn 0', 'bad'); return false; } if (!(await D.attempt(() => D.Store.saveSetting('thoi_vu', v), 'Đã lưu thời vụ'))) return false; await D.refresh(true); D.route(); return true; }
+      onSubmit: async () => { if (!v.some(x => x > 0)) { D.toast('Phải có ít nhất một tháng lớn hơn 0', 'bad'); return false; } if (!(await D.attempt(() => D.Store.saveSetting(khoa, v), 'Đã lưu thời vụ'))) return false; return ve2(); }
     });
   };
 
   // ---------- Tổng hợp ----------
+  let moViec = true;   // GY_0127_523: nhớ đang mở hay thu gọn
   const mucTongHop = c => {
     const s = soLieu(c), goc = c.nv ? s.sales : s.cty || s.sales, ky = [1, 2, 3, 4].map(q => { const a = `${c.y}-${pad(q * 3 - 2)}-01`, b = cuoi(c.y, q * 3); return { ten: 'Quý ' + q, m: c.nv ? cuaNv(a, b, c.nv) : cty(a, b, c.dv) || sum(s.nguoi, x => cuaNv(a, b, x.p.id)), kh: cong('khach', a, b, c), sp: sanPham(a, b, c), dat: ban(a, b, c) }; });
     const bac = [...(c.nv ? [] : [['Công ty', s.cty, s.cty ? '' : 'Chưa đặt tổng mục tiêu']]), [c.nv ? 'Chỉ tiêu của bạn' : 'Sales được giao', s.sales], ['Khách mục tiêu', s.kh], ['Sản phẩm mục tiêu', s.sp], ['Thực đạt', s.dat]];
@@ -75,15 +106,15 @@
     if (!c.nv && s.cty && s.sales > s.cty * 1.01) viec.push([`Sales đang được giao nhiều hơn công ty ${D.short(s.sales - s.cty)}`, D.giaoCty() ? 'data-kt-giao' : '']);
     s.nguoi.filter(x => x.m && x.kh < x.m * 0.99).slice(0, 4).forEach(x => viec.push([`${x.p.full_name}: chọn thêm khách cho ${D.short(x.m - x.kh)}`, D.lapDuoc(x.p.id) ? `data-kt-bm="khach" data-nv="${esc(x.p.id)}"` : '']));
     s.nguoi.filter(x => x.m && x.sp < x.m * 0.99).slice(0, 4).forEach(x => viec.push([`${x.p.full_name}: đặt sản phẩm cho ${D.short(x.m - x.sp)}`, D.lapDuoc(x.p.id) ? `data-kt-bm="nhom_sp" data-nv="${esc(x.p.id)}"` : '']));
-    if (!D.thoiVu() && c.mgr) viec.push(['Đặt thời vụ để chia tháng sát thực tế', 'data-kt-mua']);
+    if (D.dienMua(S.me.id) && !D.thoiVuRieng(S.me.id) && (!c.nv || c.nv === S.me.id) && doiSales(S.me.id).length) viec.push(['Điền thời vụ của bạn để chia tháng sát thực tế', `data-kt-mua="${esc(S.me.id)}"`]);
     return `<section class="card khd-card"><div class="khd-h"><div><h2>Kế hoạch kinh doanh ${esc(c.perTxt)}</h2><p class="small muted">Từ mục tiêu chung tới từng sales, khách và sản phẩm.</p></div><button type="button" class="btn sm" data-kt-xuat>Xuất Excel</button></div>
       ${bac.map(([t, v, ghi], i) => `<div class="kt-bac"><span>${t}</span><b class="num">${D.short(v)}</b><small class="${i && t !== 'Thực đạt' && goc && v < goc * 0.99 ? 'thieu' : ''}">${ghi || (i || c.nv ? (t === 'Thực đạt' ? ptTxt(pt(v, goc)) : i ? phu(v, goc) : '') : '')}</small>${vach(pt(v, goc), t === 'Thực đạt' ? 'dat' : '')}</div>`).join('')}</section>
-      ${viec.length ? `<section class="card khd-card"><h2>Cần làm tiếp</h2>${viec.slice(0, 7).map(([t, n]) => `<div class="kt-viec"><span>${esc(t)}</span>${n ? `<button type="button" class="btn sm" ${n}>Làm</button>` : ''}</div>`).join('')}</section>` : ''}
+      ${viec.length ? `<details class="card khd-card kt-gon" ${moViec ? 'open' : ''}><summary><h2>Cần làm tiếp</h2><span>${num(Math.min(7, viec.length))}</span>${D.icon('down', 'chev')}</summary>${viec.slice(0, 7).map(([t, n]) => `<div class="kt-viec"><span>${esc(t)}</span>${n ? `<button type="button" class="btn sm" ${n}>Làm</button>` : ''}</div>`).join('')}</details>` : ''}
       <section class="card khd-card"><h2>Theo quý, năm ${c.y}</h2>${bang(ky, 'Quý')}</section>
       ${c.nv ? '' : `<section class="card khd-card"><h2>Theo sales, ${esc(c.perTxt)}</h2>${s.nguoi.length ? bang(s.nguoi.map(x => ({ ...x, ten: x.p.full_name })), 'Sales') : '<p class="small muted">Chưa có sales nào.</p>'}</section>`}`;
   };
   const xuat = c => {
-    const tron = x => Math.round(x || 0), s = soLieu(c), ten = id => S.customers.find(k => k.id === id), th = Array.from({ length: 12 }, (_, i) => thangCua(c.y, i)), mua = D.thoiVu();
+    const tron = x => Math.round(x || 0), s = soLieu(c), ten = id => S.customers.find(k => k.id === id), th = Array.from({ length: 12 }, (_, i) => thangCua(c.y, i)), mua = D.thoiVu(c.nv, c.y);
     const theoThang = x => Object.fromEntries(th.map(([a, b], i) => ['T' + (i + 1), tron(sum(x.gs, g => (g.date_from <= b && g.date_to >= a ? D.mucKy(g, g.date_from > a ? g.date_from : a, g.date_to < b ? g.date_to : b).m : 0)))]));
     const nam = [`${c.y}-01-01`, `${c.y}-12-31`], loc = { nv: c.nv, dv: c.dv };
     D.writeBook(`ke-hoach-kinh-doanh-${c.y}${c.nv ? '-' + D.nameOf(c.nv) : ''}`, [
@@ -146,11 +177,20 @@
   D.theTongHop = y => { if (!D.giaoCty()) return ''; const a = `${y}-01-01`, b = `${y}-12-31`, s = sum(doiSales(''), p => cuaNv(a, b, p.id)), c = cty(a, b, ''), l = s - c;
     return s ? `<button type="button" class="ts-the" data-tong-hop><span><b>Tổng hợp sales</b><small>Sales ${D.short(s)} · 2 công ty ${D.short(c)}${Math.abs(l) >= 1e6 ? ` · ${l > 0 ? 'sales cao hơn' : 'sales thấp hơn'} ${D.short(Math.abs(l))}` : ' · đã khớp'}</small></span><em>Xem và chốt</em></button>` : ''; };
 
+  // GY_0127_521: Giao doanh số, mục tiêu khách và sản phẩm của từng sales: đã đủ chưa, còn thiếu bao nhiêu
+  D.theSales = y => {
+    const a = `${y}-01-01`, b = `${y}-12-31`, ds = soLieu({ a, b, nv: D.xemTong() ? '' : S.me.id, dv: '' }).nguoi; if (!ds.length) return '';
+    const dong = (t, v, m, n, dv) => `<p><span>${t}</span><b class="num">${v ? D.short(v) : 'Chưa đặt'}</b><small class="${m && v < m * 0.99 ? 'thieu' : ''}">${phu(v, m)}</small><em>${n ? `${num(n)} ${dv}` : ''}</em></p>`;
+    return `<section class="card gd-sl"><h2>Mục tiêu khách và sản phẩm năm ${esc(String(y))}</h2>${ds.map(x => { const k = D.gopMuc('khach', a, b, { nv: x.p.id }), s = [...D.gopMuc('nhom_sp', a, b, { nv: x.p.id }), ...D.gopMuc('product', a, b, { nv: x.p.id })], tinh = new Set(k.map(z => S.customers.find(c => c.id === z.id)?.province).filter(Boolean)).size;
+      return `<button type="button" data-snv="${esc(x.p.id)}" style="--m:${D.mauNguoi(x.p.id)}"><header><i class="gd-av" aria-hidden="true">${esc(D.initials(x.p.full_name))}</i><b>${esc(x.p.full_name)}</b><span class="num">${x.m ? 'Chỉ tiêu ' + D.short(x.m) : 'Chưa giao chỉ tiêu'}</span>${D.tic('chev', 'chev')}</header>${dong('Khách', x.kh, x.m, k.length, 'khách')}${dong('Sản phẩm', x.sp, x.m, s.length, 'mục')}${tinh ? `<p><span>Tỉnh</span><b>${num(tinh)} tỉnh</b><small></small><em></em></p>` : ''}</button>`; }).join('')}</section>`;
+  };
+
   D.MUC_TONG = [['doi', 'Đội sales', mucDoi], ['mua', 'Thời vụ', mucMua], ['tong', 'Tổng hợp', mucTongHop]];
   D.ganMucTong = (v, c, giao) => {
     $$('[data-kt-bm]', v).forEach(b => { b.onclick = () => D.bangMuc(b.dataset.ktBm === 'nhom_sp' && !D.nhomSp().length ? 'product' : b.dataset.ktBm, { y: c.y, nv: b.dataset.nv, dv: c.dv }); });
     $$('[data-kt-giao]', v).forEach(b => { b.onclick = giao; });
-    $$('[data-kt-mua]', v).forEach(b => { b.onclick = () => D.thoiVuSheet(c.y); });
+    $$('[data-kt-mua]', v).forEach(b => { b.onclick = () => D.thoiVuSheet(c.y, b.dataset.ktMua); });
+    const gon = $('.kt-gon', v); if (gon) gon.ontoggle = () => { moViec = gon.open; };
     const x = $('[data-kt-xuat]', v); if (x) x.onclick = () => xuat(c);
   };
 })();

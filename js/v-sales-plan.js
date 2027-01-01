@@ -113,7 +113,7 @@
     D.nav = 'giao-doanh-so';
     const st = D.filter('sp-goals', { y: D.today().slice(0, 4), sc: '', open: null });
     // GY_0127_509: trang này chỉ giao tổng doanh số; mục tiêu khách, sản phẩm, tỉnh nằm ở Kế hoạch doanh thu thuần
-    const xemDuoc = (S.sales_goals || []).filter(canSee), all = xemDuoc.filter(g => g.dim === 'tong'), khacDs = xemDuoc.filter(g => g.dim !== 'tong' && !g.parent_id && g.date_from.slice(0, 4) === st.y), khac = khacDs.length;
+    const all = (S.sales_goals || []).filter(g => canSee(g) && g.dim === 'tong');
     const years = [...new Set([...all.map(g => g.date_from.slice(0, 4)), String(Number(D.today().slice(0, 4)) - 1), D.today().slice(0, 4), ...[1, 2, 3, 4, 5].map(i => String(Number(D.today().slice(0, 4)) + i))])].sort();
     if (st.sc === 'cong_ty') st.sc = '';
     const [sc0, scDv] = String(st.sc).split(':');
@@ -151,8 +151,8 @@
       <div id="gdloc"></div>${D.theTongHop(Number(st.y))}
       ${roots.length ? `<div class="gd-ds">${roots.map(g => row(g, 0)).join('')}</div>`
         : `<div class="card">${D.empty(`Năm ${st.y} chưa có chỉ tiêu${st.sc ? ' cho ' + (scDv ? 'CTY ' + scDv : SCOPE[sc0].toLowerCase()) : ''}`, mgr ? 'Bấm Giao nhanh cả đội để bắt đầu.' : '')}</div>`}
-      ${khac ? `<a class="card gd-sang" href="#/ke-hoach-hanh-dong"><h2>Mục tiêu khách và sản phẩm năm ${st.y}</h2><div>${[['Khách', ['khach']], ['Sản phẩm', ['product', 'nhom_sp', 'brand', 'categ']], ['Tỉnh', ['tinh']]].map(([t, k]) => [t, khacDs.filter(g => k.includes(g.dim))]).filter(([t, d]) => d.length || t !== 'Tỉnh').map(([t, d]) => `<p><span>${t}</span><b class="num">${d.length ? D.short(sum(d, g => Number(g.revenue_target))) : 'Chưa đặt'}</b><small>${d.length ? `${num(d.length)} mục tiêu` : ''}</small></p>`).join('')}</div><em>Xem và sửa ở Kế hoạch doanh thu thuần ${D.icon('chev')}</em></a>` : ''}`;
-    $('.gd-sang', v)?.addEventListener('click', () => { D.filter('kh-hd', {}).y = Number(st.y); });
+      ${D.theSales(Number(st.y))}`;
+    $$('[data-snv]', v).forEach(x => { x.onclick = () => { Object.assign(D.filter('kh-hd', { seg: '', per: 'nam', dv: '', nv: '' }), { y: Number(st.y), per: 'nam', seg: '', dv: '', nv: x.dataset.snv, muc: 'khach' }); location.hash = '#/ke-hoach-hanh-dong'; }; });
     D.boLoc($('#gdloc', v), { tieuDe: 'Xem chỉ tiêu nào', phu: `${num(inY.length)} chỉ tiêu`, chon: { sc: st.sc, y: st.y },
       nhom: [{ k: 'sc', ten: 'Xem theo', ds: [['', 'Tất cả'], ['cong_ty:TPT', 'TPT'], ['cong_ty:TK', 'TK'], ['nhom', SCOPE.nhom], ['nhan_vien', SCOPE.nhan_vien]] }, { k: 'y', ten: 'Năm', ds: years.map(x => [x, 'Năm ' + x]) }],
       xong: c => { st.sc = c.sc; if (st.y !== c.y) st.open = null; st.y = c.y; goals(v); } });
@@ -427,7 +427,7 @@
         };
         const chu = () => {
           const h = f.how.value, le = D.leTrong(g.date_from, g.date_to); $('[data-tang]', f).hidden = h !== 'ly';
-          $('[data-gt]', f).innerHTML = h === 'deu' ? `Theo ngày làm việc, không tính thứ 7, chủ nhật và ${num(le.length)} ngày lễ.` : h === 'mua' ? (D.thoiVu() ? 'Tháng bán mạnh nhận nhiều hơn, theo mức đã đặt ở mục Thời vụ.' : 'Đang dùng mức gợi ý của app. Sửa ở Kế hoạch doanh thu thuần, mục Thời vụ.') : h === 'ly' ? 'Mỗi kỳ bằng số năm trước cộng thêm phần trăm dưới đây.' : 'Gõ phần trăm hoặc số tiền, tổng phải đủ 100%.';
+          $('[data-gt]', f).innerHTML = h === 'deu' ? `Theo ngày làm việc, không tính thứ 7, chủ nhật và ${num(le.length)} ngày lễ.` : h === 'mua' ? (D.thoiVu(g.scope === 'nhan_vien' ? g.profile_id : '', g.date_from.slice(0, 4)) ? 'Tháng bán mạnh nhận nhiều hơn, theo mức đã đặt ở mục Thời vụ.' : 'Đang dùng mức gợi ý của app. Sửa ở Kế hoạch doanh thu thuần, mục Thời vụ.') : h === 'ly' ? 'Mỗi kỳ bằng số năm trước cộng thêm phần trăm dưới đây.' : 'Gõ phần trăm hoặc số tiền, tổng phải đủ 100%.';
         };
         const tinh = () => {
           const h = cach(), lv = f.lv.value, doiKy = box.dataset.lv !== lv, { ps } = weights(g, lv, 'deu');
@@ -484,7 +484,7 @@
   function weights(g, lv, how) {
     const ps = periodsIn(lv, g.date_from, g.date_to);
     let w = ps.map(([a, b]) => ngayLam(a, b)), fallback = false;
-    if (how === 'mua') w = ps.map(([a, b]) => D.canMua(a, b));
+    if (how === 'mua') w = ps.map(([a, b]) => D.canMua(a, b, g));
     if (!sum(w, x => x)) w = ps.map(([a, b]) => days(a, b));
     if (how === 'ly') {
       const back = s => `${Number(s.slice(0, 4)) - 1}${s.slice(4)}`.replace(/-02-29$/, '-02-28');
@@ -725,9 +725,7 @@
       ${sec1}
       ${D.buocKeHoach(y, { nv, dv })}
       <div class="seg khd-muc" role="group" aria-label="Mục tiêu theo">${MUC.map(([k, t2, n]) => `<button type="button" data-muc="${k}" aria-pressed="${muc === k}">${t2}${n ? ` <b>${num(n)}</b>` : ''}</button>`).join('')}</div>
-      <div class="khd-mot">${mTong ? mTong[2](ctx) : (MUC.find(x => x[0] === muc) || MUC[0])[3]}</div>
-      <details class="card khd-card khd-ds" ${st.ds ? 'open' : ''}><summary>Danh sách đã lập (${num(gs.length)})</summary>
-        ${gs.length ? '<div id="khd-lv"></div>' : empty('Chưa nhập chỉ tiêu nào cho kỳ này.')}</details>`;
+      <div class="khd-mot">${mTong ? mTong[2](ctx) : (MUC.find(x => x[0] === muc) || MUC[0])[3]}</div>`;
     // GY_1226_1249: chạm bên nào bên đó sáng; đóng bảng chọn thì trở lại
     const gop = $$('.khd-gop>*', v); gop.forEach(x => x.addEventListener('pointerdown', () => gop.forEach(z => z.classList.toggle('on', z === x))));
     $('[data-khhd]', v).onclick = () => { D.campaignPick(); const m = $('#modal'), ob = new MutationObserver(() => { if (!m.innerHTML) { ob.disconnect(); gop.forEach(z => z.classList.remove('on')); } }); ob.observe(m, { childList: true }); };
@@ -770,28 +768,10 @@
         const m = $('.khd-mot', v); if (!m) return;
         const lech = () => (ghim ? m.getBoundingClientRect().top - cu - cho().height - 8 : cho().top - cu), l = lech(); if (Math.abs(l) <= 1) return;
         // mục mới ngắn quá thì chừa thêm chỗ ở cuối trang cho đủ cuộn
-        const thieu = window.scrollY + l + window.innerHeight - document.documentElement.scrollHeight; if (thieu > 0) $('.khd-ds', v).style.marginBottom = Math.ceil(thieu) + 'px';
+        const thieu = window.scrollY + l + window.innerHeight - document.documentElement.scrollHeight; if (thieu > 0) $('.khd-mot', v).style.marginBottom = Math.ceil(thieu) + 'px';
         window.scrollBy(0, l);
       }));
     }; });
-    $('.khd-ds', v).ontoggle = e => { st.ds = e.target.open; };
-    if (gs.length) {
-      const LOAI = { tong: 'Doanh số', khach: 'Khách hàng', product: 'Sản phẩm', nhom_sp: 'Nhóm sản phẩm', brand: 'Brand', categ: 'Danh mục', tinh: 'Tỉnh / thành' };
-      D.listView($('#khd-lv', v), {
-        key: 'khd-ds', title: 'Danh sách đã lập', hideTitle: true, rows: () => gs,
-        onRow: g => { if (D.suaMuc(g.goc || g)) goalSheet(g.goc || g); },
-        columns: [
-          { key: 'ten', label: 'Đối tượng', get: g => (g.dim === 'tong' ? 'Tổng doanh số' : dimText0(g).replace(/^(Nhóm sản phẩm|Sản phẩm|Brand|Danh mục|Tỉnh|Khách) /, '')), required: true },
-          { key: 'loai', label: 'Loại', get: g => LOAI[g.dim] },
-          { key: 'ai', label: 'Người phụ trách', get: g => whoText(g) },
-          { key: 'ct', label: 'Chỉ tiêu', get: g => Number(g.revenue_target), align: 'r', fmt: money, sum: true },
-          { key: 'td', label: 'Thực đạt', get: g => actualOf(g).rev, align: 'r', fmt: money, sum: true },
-          { key: 'pc', label: 'Đạt', get: g => pctOf(actualOf(g).rev, Number(g.revenue_target)), align: 'r', fmt: pctTxt },
-          { key: 'gc', label: 'Ghi chú', get: g => g.note || '', optional: 'hide' }
-        ],
-        searchFields: [{ key: 'ten', label: 'Đối tượng', get: g => dimText0(g) }]
-      });
-    }
     $$('[data-add]', v).forEach(x => { x.onclick = () => { const pre = JSON.parse(x.dataset.add); const d0 = st.per === 'thang' ? `${y}-${pad(m)}-01` : st.per === 'quy' ? `${y}-${pad((q - 1) * 3 + 1)}-01` : `${y}-01-01`; goalSheet(null, { pre: { ...pre, date_from: d0 } }); }; });
     $$('[data-ci]', v).forEach(x => { x.onclick = () => { const c = custOf(Number(x.dataset.ci)); if (c) D.checkInAt(c); }; });
   }

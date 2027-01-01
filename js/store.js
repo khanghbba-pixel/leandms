@@ -1877,7 +1877,7 @@
         setCommLines(o, lines); save();
       },
       async payCommissions(ids, head) { need(isMgr()); const p = payCommRaw(ids, head); save(); return delay(p); },
-      async saveSetting(key, value) { need(isMgr()); db.settings[key] = value; save(); },
+      async saveSetting(key, value) { need(isMgr() || (key === 'thoi_vu:' + me().id && db.settings.thoi_vu_tu_dien === true)); db.settings[key] = value; save(); },
       async custCodeSuggest(name, provOld, prov) { return nextCustCode({ name, province_old: provOld, province: prov }, true); },
       // ----- Chốt sổ -----
       async closePeriod(row) {

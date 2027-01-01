@@ -45,7 +45,7 @@
       const trong = kid.filter(x => x.date_from <= b && x.date_to >= a);
       if (trong.length) { const p = trong.map(x => D.mucKy(x, x.date_from > a ? x.date_from : a, x.date_to < b ? x.date_to : b)); return { m: sum(p, x => x.m), q: p.some(x => x.q != null) ? sum(p, x => x.q || 0) : null, tu: p.some(x => x.tu) }; }
     }
-    const w = D.canKy(g.date_from, g.date_to) || 1, t = D.canKy(a, b) / w;   // có đặt thời vụ thì chia theo mùa (GY_0127_504)
+    const w = D.canKy(g.date_from, g.date_to, g) || 1, t = D.canKy(a, b, g) / w;   // có đặt thời vụ thì chia theo mùa (GY_0127_504)
     return { m: Math.round((Number(g.revenue_target) || 0) * t), q: g.qty_target == null ? null : Math.round(Number(g.qty_target) * t * 10) / 10, tu: true };
   };
   // Mục tiêu gốc (chưa có cha) phủ khoảng [a, b]; ưu tiên kỳ sát nhất
@@ -181,8 +181,10 @@
       { t: nv ? 'Khách hàng mục tiêu' : 'Khách hàng mục tiêu (Sales)', p: `${num(kh.length)} khách, ${so(tk, dich)}`, x: dich > 0 && tk >= dich * 0.99, n: nut('khach', kh.length ? 'Sửa' : 'Chọn') },
       // GY_1226_1325: đã có mục tiêu theo nhóm thì bỏ bước chọn từng sản phẩm
       ...(coNhom ? [{ t: nv ? 'Sản phẩm mục tiêu' : 'Sản phẩm mục tiêu (Sales)', p: `${num(nh.length)}/${num(coNhom)} nhóm${sp.length ? `, ${num(sp.length)} sản phẩm` : ''}, ${so(Math.max(tn, ts), dich)}`, x: nh.length + sp.length > 0, n: nut(sp.length && !nh.length ? 'product' : 'nhom_sp', nh.length + sp.length ? 'Sửa' : 'Đặt') }] : [{ t: nv ? 'Chọn sản phẩm cần đẩy' : 'Sales chọn sản phẩm', p: `${num(sp.length)} sản phẩm, ${so(ts, dich)}`, x: sp.length > 0, n: nut('product', sp.length ? 'Sửa' : 'Chọn') }]),
-      { t: 'Chia quý, tháng, tuần', p: D.thoiVu() ? 'App tự chia theo thời vụ và ngày làm việc' : 'App tự chia theo ngày làm việc, trừ lễ. Đặt thời vụ ở mục Thời vụ', x: kh.length > 0 && (sp.length > 0 || nh.length > 0), n: `<button type="button" data-bk="ky">Xem</button>` },
-      { t: 'Tỉnh/TP mục tiêu', p: `Tự cộng từ khách đã chọn: ${num(new Set(kh.map(x => S.customers.find(c => c.id === x.id)?.province).filter(Boolean)).size)} tỉnh`, x: kh.length > 0, n: `<button type="button" data-bk="tinh">Xem</button>` }];
+      // GY_0127_524, 525
+      { t: 'Tỉnh/TP mục tiêu', p: `Tự cộng từ khách đã chọn: ${num(new Set(kh.map(x => S.customers.find(c => c.id === x.id)?.province).filter(Boolean)).size)} tỉnh`, x: kh.length > 0, n: `<button type="button" data-bk="tinh">Xem</button>` },
+      { t: 'Kế hoạch quý, tháng, tuần', p: D.thoiVu(nv, y) ? 'App tự chia theo thời vụ và ngày làm việc' : 'App tự chia theo ngày làm việc, trừ lễ. Điền thời vụ ở mục Thời vụ', x: kh.length > 0 && (sp.length > 0 || nh.length > 0), n: `<button type="button" data-bk="ky">Xem</button>` }];
+
     const xong = ds.filter(x => x.x).length, i = ds.findIndex(x => !x.x);
     return `<details class="card bk" ${xong < ds.length ? 'open' : ''}><summary><b>Các bước lập kế hoạch ${y}</b><span>${num(xong)}/${ds.length}</span>${D.icon('down', 'chev')}</summary><ol>${ds.map((x, k) => `<li class="${x.x ? 'x' : k === i ? 'nay' : ''}"><i>${x.x ? '✓' : k + 1}</i><span><b>${x.t}</b><small>${x.p}</small></span>${x.n}</li>`).join('')}</ol></details>`;
   };
