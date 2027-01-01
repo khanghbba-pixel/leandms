@@ -665,7 +665,7 @@
     // 2. Khách mục tiêu: cộng từ kế hoạch của từng sales; chậm nhất lên đầu
     const lap = D.lapDuoc(nv), chiaBtn = x => (lap && x.gs.length === 1 && (D.giaoCty() || (x.gs[0].profile_id === S.me.id && (x.gs[0].created_by || S.me.id) === S.me.id)) ? `<button type="button" class="btn sm" data-chia="${x.gs[0].id}">Chia kỳ</button>` : '');
     const aiTxt = x => { const n = [...new Set(x.gs.map(g => (g.scope === 'cong_ty' ? 'Công ty giao' : D.nameOf(g.profile_id))))]; return n.length > 2 ? `${num(n.length)} người` : n.join(', '); };
-    // GY_0127_518: số cộng của cả đội, bấm vào xem từng người đã đặt bao nhiêu, bán được bao nhiêu
+    // GY_0127_518, 519: số cộng của cả đội, bấm vào xem từng người đã đặt bao nhiêu, bán được bao nhiêu
     const ctNguoi = (x, hop) => { if (nv || !D.xemTong()) return ''; const t2 = new Map(); x.gs.filter(g => g.scope === 'nhan_vien').forEach(g => t2.set(g.profile_id, (t2.get(g.profile_id) || 0) + D.mucKy(g, g.date_from > a ? g.date_from : a, g.date_to < b ? g.date_to : b).m));
       return t2.size ? `<details class="khd-ct"><summary>Từng người (${num(t2.size)})</summary>${[...t2].map(([id, m]) => [id, m, sum(os.filter(o => D.salesOf(o) === id), hop)]).sort((x1, z1) => z1[2] - x1[2] || z1[1] - x1[1]).map(([id, m, act]) => `<button type="button" data-xnv="${esc(id)}" style="--m:${D.mauNguoi(id)}"><b>${esc(D.nameOf(id))}</b><span class="num">${D.short(act)} / ${D.short(m)}</span><em>${pctTxt(pctOf(act, m))}</em></button>`).join('')}</details>` : ''; };
     const hopSp = loc => o => sum((o.items || []).filter(i => i.product_id && loc(i.product_id)), i => D.lineAmt(i));
@@ -707,10 +707,10 @@
         seg ? '' : nutDat(pk.length && !ng.length ? 'product' : 'nhom_sp', [...ng, ...pg]), [...ng.flatMap(x => x.gs), ...pk.flatMap(x => x.gs), ...pn.map(g => g.goc)]); };
 
     // 4. Tỉnh / thành: GY_1226_1310, tự cộng từ các khách đã đặt mục tiêu, không nhập tay
-    const theoTinh = new Map(); kg.forEach(x => { const k = x.c.province || ''; const r = theoTinh.get(k) || { ten: k, m: 0, act: 0, n: 0, mua: 0 }; r.m += x.m; r.act += x.act; r.n += 1; r.mua += x.act > 0 ? 1 : 0; theoTinh.set(k, r); });
+    const theoTinh = new Map(); kg.forEach(x => { const k = x.c.province || ''; const r = theoTinh.get(k) || { ten: k, m: 0, act: 0, n: 0, mua: 0, gs: [], ids: new Set() }; r.gs.push(...x.gs); r.ids.add(x.id); r.m += x.m; r.act += x.act; r.n += 1; r.mua += x.act > 0 ? 1 : 0; theoTinh.set(k, r); });
     const tgv = [...theoTinh.values()].sort(cham);
     const sec4 = card('Tỉnh / thành mục tiêu', `Tự cộng từ các khách đã đặt mục tiêu, ${perTxt}.`,
-      tongMuc(tgv) + (tgv.length ? `<div class="khd-list">${tgv.map(r => `<div class="khd-row"><div class="khd-n"><b>${esc(r.ten || 'Khách chưa ghi tỉnh')}</b><span class="small muted">${num(r.mua)}/${num(r.n)} khách mục tiêu đã mua</span></div>${thanh(r.m, r.act)}<div class="khd-a"></div></div>`).join('')}</div>`
+      tongMuc(tgv) + (tgv.length ? `<div class="khd-list">${tgv.map(r => `<div class="khd-row"><div class="khd-n"><b>${esc(r.ten || 'Khách chưa ghi tỉnh')}</b><span class="small muted">${num(r.mua)}/${num(r.n)} khách mục tiêu đã mua</span></div>${thanh(r.m, r.act)}<div class="khd-a"></div>${ctNguoi(r, o => (r.ids.has(o.partner_id) ? goodsAmt(o) : 0))}</div>`).join('')}</div>`
         : empty('Chọn khách mục tiêu xong, tỉnh tự hiện ở đây.')), '');
 
     const muc = st.muc || 'khach';
