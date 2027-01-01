@@ -382,3 +382,6 @@ select.oc-an{display:none!important}
 /* Hướng dẫn chiến lược */
 .hd-cl{margin-top:10px;border-radius:12px;background:var(--surface);box-shadow:0 0 0 .5px var(--line)}.hd-cl>summary{display:flex;align-items:center;min-height:44px;padding:0 14px;font-size:15px;font-weight:600;cursor:pointer}.hd-cl ol{display:grid;gap:12px;margin:0;padding:2px 14px 14px 32px}.hd-cl ol b{font-weight:600;font-size:14.5px}.hd-cl p{margin:3px 0 0;font-size:14px;line-height:1.5;color:var(--muted)}.hd-cl a{display:inline-flex;align-items:center;min-height:34px;color:var(--accent);font-size:14px;text-decoration:none}
 .hd-cl details{border-top:.5px solid var(--line)}.hd-cl details summary{display:flex;align-items:center;min-height:44px;padding:0 14px;font-size:14.5px;cursor:pointer}.hd-cl details p{padding:0 14px 12px}
+
+/* Bản 1.1.143 (GY_0127_509) */
+#view .gd-sang{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:50px;margin-top:12px;padding:0 14px;border-radius:14px;background:var(--surface);box-shadow:0 0 0 .5px var(--line);color:var(--ink);font-size:14.5px;text-decoration:none}#view .gd-sang b{flex:none;font-weight:500;color:var(--accent)}

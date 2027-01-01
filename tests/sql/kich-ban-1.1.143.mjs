@@ -1,0 +1,42 @@
+// Kiểm SQL bản 1.1.143 (supabase/52-chi-tieu-chi-xem-cua-minh.sql) trên PGlite. Chạy: node kich-ban-1.1.143.mjs
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { BOOT } from './harness.mjs';
+const dir = fileURLToPath(new URL('../../supabase', import.meta.url));
+const db = new PGlite(); await db.exec(BOOT);
+const run = f => db.exec(readFileSync(dir + '/' + f, 'utf8'));
+for (const f of readdirSync(dir).filter(f => /^\d\d-.*\.sql$/.test(f) && f < '52' && !/^3[237]/.test(f)).sort()) await run(f);
+let pass = 0, fail = 0;
+const ok = (c, n, x = '') => { if (c) { pass++; console.log('  ĐẠT  ' + n); } else { fail++; console.log('  HỎNG ' + n + ' ' + JSON.stringify(x)); } };
+const q = async (s, a) => (await db.query(s, a)).rows, loi = async (s, a) => { try { await db.query(s, a); return ''; } catch (e) { return e.message; } };
+const [QL, A, B, C, KHOA] = [1, 2, 3, 4, 5].map(i => `00000000-0000-4000-8000-00000000000${i}`);
+for (const [id, r, act] of [[QL, 'quan_ly', true], [A, 'nhan_vien', true], [B, 'nhan_vien', true], [C, 'nhan_vien', true], [KHOA, 'nhan_vien', false]]) {
+  await q('insert into auth.users (id, email) values ($1, $2) on conflict do nothing', [id, 'u' + id.slice(-1) + '@thu.vn']);
+  await q('insert into profiles (id, full_name, role, active) values ($1,$2,$3,$4) on conflict (id) do update set role = excluded.role, active = excluded.active', [id, 'Người ' + id.slice(-1), r, act]);
+}
+const la = async (id, rls = true) => { await db.exec('reset role'); await q("select set_config('request.jwt.claims', $1, false), set_config('request.jwt.claim.sub', $2, false)", [JSON.stringify({ sub: id, role: 'authenticated' }), id]); if (rls) await db.exec('set role authenticated'); };
+await la(QL, false);
+const doi1 = (await q("insert into sales_teams (name, leader_id) values ('Đội 1',$1) returning id", [C]))[0].id, doi2 = (await q("insert into sales_teams (name) values ('Đội 2') returning id"))[0].id;
+await q('insert into sales_team_members (team_id, profile_id) values ($1,$2),($3,$4)', [doi1, A, doi2, B]);
+const them = (note, scope, o = {}) => q(`insert into sales_goals (period_type,date_from,date_to,scope,team_id,profile_id,dim,revenue_target,note) values ('nam','2027-01-01','2027-12-31',$1,$2,$3,'tong',1000,$4)`, [scope, o.t || null, o.p || null, note]);
+await them('cty', 'cong_ty'); await them('d1', 'nhom', { t: doi1 }); await them('d2', 'nhom', { t: doi2 }); await them('a', 'nhan_vien', { p: A }); await them('b', 'nhan_vien', { p: B }); await them('c', 'nhan_vien', { p: C });
+const thay = async id => { await la(id); return (await q('select note from sales_goals order by note')).map(x => x.note).join(','); };
+const snap = async id => { await la(id); const r = (await q('select public.app_snapshot() s'))[0].s; return (r.sales_goals || []).map(x => x.note).sort().join(','); };
+ok(await thay(A) === 'a,b,c,cty,d1,d2', 'trước SQL 52: nhân viên đọc được hết (đúng là có kẽ hở)', await thay(A));
+await la(QL, false); await run('52-chi-tieu-chi-xem-cua-minh.sql'); await run('52-chi-tieu-chi-xem-cua-minh.sql');
+ok(await thay(QL) === 'a,b,c,cty,d1,d2', 'Quản lý vẫn đọc hết', await thay(QL));
+ok(await thay(A) === 'a,cty,d1', 'nhân viên A: công ty, đội mình, của mình', await thay(A));
+ok(await thay(B) === 'b,cty,d2', 'nhân viên B: công ty, đội mình, của mình', await thay(B));
+ok(await thay(C) === 'c,cty,d1', 'trưởng nhóm C: thấy chỉ tiêu đội mình dẫn', await thay(C));
+ok(await thay(KHOA) === '', 'tài khoản đã khoá không đọc được gì', await thay(KHOA));
+ok(await snap(A) === 'a,cty,d1', 'app_snapshot trả đúng phần của nhân viên', await snap(A));
+ok(await snap(QL) === 'a,b,c,cty,d1,d2', 'app_snapshot trả đủ cho Quản lý', await snap(QL));
+await la(A); ok((await q("select count(*)::int n, coalesce(sum(revenue_target),0)::int t from sales_goals where profile_id = $1", [B]))[0].n === 0, 'hỏi thẳng chỉ tiêu người khác cũng không ra, kể cả đếm và cộng');
+ok(!(await loi("insert into sales_goals (period_type,date_from,date_to,scope,profile_id,dim,nhom_sp,revenue_target,note) values ('nam','2027-01-01','2027-12-31','nhan_vien',$1,'nhom_sp','Máy khoan pin',5,'tự đặt') returning id", [A])), 'nhân viên vẫn tự đặt và đọc lại được mục tiêu của mình');
+ok((await db.query("update sales_goals set revenue_target = 6 where note = 'tự đặt'")).affectedRows === 1, 'nhân viên sửa được mục tiêu mình đặt');
+ok((await db.query("update sales_goals set revenue_target = 6 where note = 'b'")).affectedRows === 0, 'không sửa được của người khác');
+ok((await db.query("delete from sales_goals where note = 'tự đặt'")).affectedRows === 1, 'nhân viên xoá được mục tiêu mình đặt');
+await la(QL); ok((await db.query("update sales_goals set revenue_target = 2000 where note = 'b'")).affectedRows === 1, 'Quản lý sửa được chỉ tiêu của mọi người');
+await db.exec('reset role; set role anon'); ok(/denied|permission/.test(await loi('select * from sales_goals')) || !(await q('select * from sales_goals')).length, 'khách lạ không đọc được');
+console.log(`\n${pass} đạt, ${fail} hỏng`); process.exit(fail ? 1 : 0);

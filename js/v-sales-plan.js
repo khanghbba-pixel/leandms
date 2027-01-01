@@ -112,7 +112,8 @@
   function goals(v) {
     D.nav = 'giao-doanh-so';
     const st = D.filter('sp-goals', { y: D.today().slice(0, 4), sc: '', open: null });
-    const all = (S.sales_goals || []).filter(canSee);
+    // GY_0127_509: trang này chỉ giao tổng doanh số; mục tiêu khách, sản phẩm, tỉnh nằm ở Kế hoạch doanh thu thuần
+    const xemDuoc = (S.sales_goals || []).filter(canSee), all = xemDuoc.filter(g => g.dim === 'tong'), khac = xemDuoc.filter(g => g.dim !== 'tong' && !g.parent_id && g.date_from.slice(0, 4) === st.y).length;
     const years = [...new Set([...all.map(g => g.date_from.slice(0, 4)), String(Number(D.today().slice(0, 4)) - 1), D.today().slice(0, 4), ...[1, 2, 3, 4, 5].map(i => String(Number(D.today().slice(0, 4)) + i))])].sort();
     if (st.sc === 'cong_ty') st.sc = '';
     const [sc0, scDv] = String(st.sc).split(':');
@@ -149,7 +150,9 @@
         ${D.isMgr() ? '<div class="acts"><button type="button" class="btn primary" data-nhanh>Giao nhanh cả đội</button><button type="button" class="btn" data-new>+ Giao chỉ tiêu chi tiết</button></div>' : ''}</div>
       <div id="gdloc"></div>
       ${roots.length ? `<div class="gd-ds">${roots.map(g => row(g, 0)).join('')}</div>`
-        : `<div class="card">${D.empty(`Năm ${st.y} chưa có chỉ tiêu${st.sc ? ' cho ' + (scDv ? 'CTY ' + scDv : SCOPE[sc0].toLowerCase()) : ''}`, mgr ? 'Bấm Giao nhanh cả đội để bắt đầu.' : '')}</div>`}`;
+        : `<div class="card">${D.empty(`Năm ${st.y} chưa có chỉ tiêu${st.sc ? ' cho ' + (scDv ? 'CTY ' + scDv : SCOPE[sc0].toLowerCase()) : ''}`, mgr ? 'Bấm Giao nhanh cả đội để bắt đầu.' : '')}</div>`}
+      ${khac ? `<a class="gd-sang" href="#/ke-hoach-hanh-dong"><span>${num(khac)} mục tiêu khách, sản phẩm năm ${st.y}</span><b>Xem ở Kế hoạch</b></a>` : ''}`;
+    $('.gd-sang', v)?.addEventListener('click', () => { D.filter('kh-hd', {}).y = Number(st.y); });
     D.boLoc($('#gdloc', v), { tieuDe: 'Xem chỉ tiêu nào', phu: `${num(inY.length)} chỉ tiêu`, chon: { sc: st.sc, y: st.y },
       nhom: [{ k: 'sc', ten: 'Xem theo', ds: [['', 'Tất cả'], ['cong_ty:TPT', 'TPT'], ['cong_ty:TK', 'TK'], ['nhom', SCOPE.nhom], ['nhan_vien', SCOPE.nhan_vien]] }, { k: 'y', ten: 'Năm', ds: years.map(x => [x, 'Năm ' + x]) }],
       xong: c => { st.sc = c.sc; if (st.y !== c.y) st.open = null; st.y = c.y; goals(v); } });
@@ -162,7 +165,7 @@
       const c = $('.gd-chia:not([data-lsk])', sh.form); if (c) c.onclick = () => { sh.close(); splitSheet(g); };
     }; });
     $$('[data-tg]', v).forEach(b => { b.onclick = () => { const id = Number(b.dataset.tg); st.open = open.has(id) ? st.open.filter(x => x !== id) : [...st.open, id]; goals(v); }; });
-    const nb = $('[data-new]', v); if (nb) nb.onclick = () => goalSheet(null, { y: st.y });
+    const nb = $('[data-new]', v); if (nb) nb.onclick = () => goalSheet(null, { y: st.y, chiTong: true });
     $('[data-nhanh]', v)?.addEventListener('click', () => giaoNhanh({ y: Math.max(Number(st.y), Number(t.slice(0, 4))), ...(Number(st.y) > Number(t.slice(0, 4)) ? { pt: 'nam' } : {}) }));
     $$('[data-edit]', v).forEach(b => { b.onclick = () => goalSheet(S.sales_goals.find(g => g.id === Number(b.dataset.edit))); });
     $$('[data-ls]', v).forEach(b => { b.onclick = () => lichSu(S.sales_goals.find(g => g.id === Number(b.dataset.ls))); });
@@ -244,9 +247,9 @@
   }
 
   // Bảng trượt: tạo / sửa 1 chỉ tiêu
-  function goalSheet(g, { y, pre } = {}) {
+  function goalSheet(g, { y, pre, chiTong } = {}) {
     // Bản 1.1.16: máy chủ chưa chạy SQL 19 thì chưa chia được theo nhóm Đại lý / Dự án: ẩn ô Nhóm khách, giao cho Mọi khách
-    if (D.cap19 === undefined && D.Store.hasCol) { D.Store.hasCol('sales_goals', 'cust_seg').then(v => { D.cap19 = v; goalSheet(g, { y, pre }); }).catch(() => { D.cap19 = true; goalSheet(g, { y, pre }); }); return; }
+    if (D.cap19 === undefined && D.Store.hasCol) { D.Store.hasCol('sales_goals', 'cust_seg').then(v => { D.cap19 = v; goalSheet(g, { y, pre, chiTong }); }).catch(() => { D.cap19 = true; goalSheet(g, { y, pre, chiTong }); }); return; }
     if (D.cap19 === false && pre?.cust_seg) { pre = { ...pre, cust_seg: '' }; D.toast('Máy chủ chưa cập nhật nhóm Đại lý / Dự án (SQL 19): kế hoạch này giao cho Mọi khách', 'bad'); }
     const isNew = !g, child = g && g.parent_id;
     const r = g || { period_type: 'nam', scope: 'cong_ty', dim: 'tong', date_from: (y || D.today().slice(0, 4)) + '-01-01', province: '', cust_seg: '', ...(pre || {}) };
@@ -268,7 +271,7 @@
         ${m2o('team_id', 'Đội', 'sales_teams', r.team_id)}${m2o('profile_id', 'Nhân viên', 'profiles', r.profile_id)}
       </div>
       <div class="g2f">
-        <label class="field"><span>Chỉ tiêu</span>${sel('dim', Object.entries({ tong: 'Tổng', brand: 'Brand', categ: 'Danh mục', ...(D.nhomSp().length || r.nhom_sp ? { nhom_sp: 'Nhóm sản phẩm' } : {}), product: 'Sản phẩm', tinh: 'Tỉnh', khach: 'Khách' }), r.dim, child)}</label>
+        <label class="field" ${chiTong ? 'hidden' : ''}><span>Chỉ tiêu</span>${sel('dim', Object.entries(chiTong ? { tong: 'Tổng' } : { tong: 'Tổng', brand: 'Brand', categ: 'Danh mục', ...(D.nhomSp().length || r.nhom_sp ? { nhom_sp: 'Nhóm sản phẩm' } : {}), product: 'Sản phẩm', tinh: 'Tỉnh', khach: 'Khách' }), r.dim, child)}</label>
         <label class="field" data-show="seg" ${D.cap19 === false ? 'hidden' : ''}><span>Nhóm khách</span>${sel('cust_seg', [['', 'Mọi khách'], ['dai_ly', 'Đại lý'], ['du_an', 'Dự án']], r.cust_seg || '', child)}</label>
         <label class="field" data-show="nhom_sp"><span>Nhóm sản phẩm</span>${sel('nhom_sp', [['', 'Chọn nhóm sản phẩm'], ...[...new Set([...D.nhomSp().map(x => x.ten), r.nhom_sp].filter(Boolean))].map(x => [x, x])], r.nhom_sp || '', child)}</label>
         ${m2o('brand_id', 'Brand', 'brands', r.brand_id)}${m2o('categ_id', 'Danh mục sản phẩm', 'product_categories', r.categ_id)}${m2o('product_id', 'Sản phẩm', 'products', r.product_id)}${m2o('province', 'Tỉnh / thành', 'provinces', r.province)}${m2o('customer_id', 'Khách hàng', 'customers', r.customer_id)}
