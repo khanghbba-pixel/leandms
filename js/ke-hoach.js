@@ -61,9 +61,9 @@
   D.giaoCty = () => D.isMgr() && (!D.nguoiCty().length || D.nguoiCty().includes(S.me.id));
   // GY_0127_515, 516: giao chỉ tiêu chỉ người được chọn; mọi người khác, kể cả Quản lý kiêm sales, chỉ sửa kế hoạch khách và sản phẩm của mình
   D.suaMuc = g => D.giaoCty() || (D.isMgr() && g?.scope === 'nhan_vien' && g?.profile_id === S.me.id && (g.created_by || S.me.id) === S.me.id && ['khach', 'product', 'nhom_sp'].includes(g?.dim));
-  // GY_0127_517: số tổng của mọi người và khách mục tiêu của sales khác chỉ anh Hai và người được chọn xem; Quản lý khác xem như sales (máy chủ chặn bằng SQL 54)
+  // GY_0127_517, 518: số tổng của mọi người, khách và sản phẩm mục tiêu của sales khác chỉ anh Hai và người được chọn xem; Quản lý khác xem như sales (máy chủ chặn bằng SQL 54)
   D.xemTong = () => D.giaoCty() || S.me?.role === 'admin';
-  D.thayMuc = g => g.dim !== 'khach' || D.xemTong() || (g.scope === 'nhan_vien' ? g.profile_id === S.me?.id : S.customers.find(c => c.id === g.customer_id)?.salesperson_id === S.me?.id);
+  D.thayMuc = g => g.dim === 'tong' || D.xemTong() || (g.scope === 'nhan_vien' ? g.profile_id === S.me?.id : g.dim !== 'khach' || S.customers.find(c => c.id === g.customer_id)?.salesperson_id === S.me?.id);
   D.chuCty = () => `Chỉ ${D.nguoiCty().map(D.nameOf).filter(Boolean).join(', ') || 'người được chọn'} điều chỉnh`;
 
   // Nhân viên tự lập kế hoạch được khi máy chủ đã mở (SQL 50)
