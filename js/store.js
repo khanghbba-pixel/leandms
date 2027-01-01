@@ -1190,6 +1190,7 @@
         const okScope = (g.scope === 'cong_ty' && !g.team_id && !g.profile_id) || (g.scope === 'nhom' && g.team_id && !g.profile_id) || (g.scope === 'nhan_vien' && g.profile_id);
         const okDim = g.dim === 'tong' || (g.dim === 'brand' && g.brand_id) || (g.dim === 'categ' && g.categ_id) || (g.dim === 'product' && g.product_id) || (g.dim === 'tinh' && g.province) || (g.dim === 'khach' && g.customer_id) || (g.dim === 'nhom_sp' && g.nhom_sp);
         if (!okScope || !okDim || !g.date_from || !g.date_to || g.date_to < g.date_from || !['nam', 'quy', 'thang', 'tuan'].includes(g.period_type)) throw new Error('Chỉ tiêu thiếu thông tin: chọn đúng đội / nhân viên và nhóm sản phẩm / tỉnh / khách theo loại chỉ tiêu');
+        const giu = db.settings?.giao_cty || [], cty = x => x?.scope === 'cong_ty' && x?.dim === 'tong'; if (giu.length && !giu.includes(uid) && (cty(g) || cty(cur))) throw new Error('Chỉ người được chọn mới đổi tổng chỉ tiêu công ty');
         if (Number(g.revenue_target || 0) < 0) throw new Error('Doanh số không âm');
         if (!cur) { r.scope ||= 'cong_ty'; r.dim ||= 'tong'; r.province ||= ''; r.cust_seg ||= ''; r.revenue_target ??= 0; }
         if (g.cust_seg && !['dai_ly', 'du_an'].includes(g.cust_seg)) throw new Error('Nhóm khách không hợp lệ');

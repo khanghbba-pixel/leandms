@@ -51,6 +51,12 @@
   // Mục tiêu gốc (chưa có cha) phủ khoảng [a, b]; ưu tiên kỳ sát nhất
   D.mucGoc = (loc, a, b) => goals().filter(g => !g.parent_id && loc(g) && g.date_from <= b && g.date_to >= a);
 
+  // GY_0127_510: tổng chỉ tiêu công ty chỉ người được chọn ở Phân quyền thao tác, người khác xem (máy chủ chặn bằng SQL 53)
+  D.nguoiCty = () => (Array.isArray(S.settings?.giao_cty) ? S.settings.giao_cty : []);
+  D.giaoCty = () => D.isMgr() && (!D.nguoiCty().length || D.nguoiCty().includes(S.me.id));
+  D.suaMuc = g => D.isMgr() && (!(g?.scope === 'cong_ty' && g?.dim === 'tong') || D.giaoCty());
+  D.chuCty = () => `Chỉ ${D.nguoiCty().map(D.nameOf).filter(Boolean).join(', ') || 'người được chọn'} điều chỉnh`;
+
   // Nhân viên tự lập kế hoạch được khi máy chủ đã mở (SQL 50)
   D.lapDuoc = nv => D.isMgr() || (S.settings?.ke_hoach_nv === true && (!nv || nv === S.me.id));
 
@@ -161,7 +167,7 @@
     const so = (m, t) => `${D.short(m)}${t ? ` / ${D.short(t)}` : ''}`, tk = sum(kh, x => x.m), ts = sum(sp, x => x.m), tn = sum(nh, x => x.m), nut = (k, t) => (D.lapDuoc(nv) ? `<button type="button" data-bk="${k}">${t}</button>` : '');
     const ds = [
       ...(nv && !mgr ? [] : [
-        { t: 'Tổng mục tiêu DS năm', p: `TK ${cty.TK ? D.short(cty.TK) : 'chưa đặt'} · TPT ${cty.TPT ? D.short(cty.TPT) : 'chưa đặt'}`, x: cty.TK > 0 && cty.TPT > 0, n: mgr ? nut('sales', cty.TK && cty.TPT ? 'Sửa' : 'Đặt') : '' },
+        { t: 'Tổng mục tiêu DS năm', p: `TK ${cty.TK ? D.short(cty.TK) : 'chưa đặt'} · TPT ${cty.TPT ? D.short(cty.TPT) : 'chưa đặt'}`, x: cty.TK > 0 && cty.TPT > 0, n: D.giaoCty() ? nut('sales', cty.TK && cty.TPT ? 'Sửa' : 'Đặt') : '' },
         { t: 'Tổng chỉ tiêu Sales', p: `${num(co.length)}/${num(sales.length)} sales, ${so(tongNv, tongCty)}`, x: !!sales.length && co.length === sales.length, n: mgr ? nut('sales', co.length ? 'Sửa' : 'Giao') : '' }]),
       { t: nv ? 'Khách hàng mục tiêu' : 'Khách hàng mục tiêu (Sales)', p: `${num(kh.length)} khách, ${so(tk, dich)}`, x: dich > 0 && tk >= dich * 0.99, n: nut('khach', kh.length ? 'Sửa' : 'Chọn') },
       // GY_1226_1325: đã có mục tiêu theo nhóm thì bỏ bước chọn từng sản phẩm

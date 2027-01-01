@@ -385,3 +385,6 @@ select.oc-an{display:none!important}
 
 /* Bản 1.1.143 (GY_0127_509) */
 #view .gd-sang{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:50px;margin-top:12px;padding:0 14px;border-radius:14px;background:var(--surface);box-shadow:0 0 0 .5px var(--line);color:var(--ink);font-size:14.5px;text-decoration:none}#view .gd-sang b{flex:none;font-weight:500;color:var(--accent)}
+
+/* Bản 1.1.144 (GY_0127_510) */
+#view .gd-khoa{align-self:center;font-size:13.5px;color:var(--muted)}

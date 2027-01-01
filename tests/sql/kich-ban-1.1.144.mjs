@@ -1,0 +1,43 @@
+// Kiểm SQL bản 1.1.144 (supabase/53-nguoi-giao-chi-tieu-cong-ty.sql) trên PGlite. Chạy: node kich-ban-1.1.144.mjs
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { BOOT } from './harness.mjs';
+const dir = fileURLToPath(new URL('../../supabase', import.meta.url));
+const db = new PGlite(); await db.exec(BOOT);
+const run = f => db.exec(readFileSync(dir + '/' + f, 'utf8'));
+for (const f of readdirSync(dir).filter(f => /^\d\d-.*\.sql$/.test(f) && f < '53' && !/^3[237]/.test(f)).sort()) await run(f);
+let pass = 0, fail = 0;
+const ok = (c, n, x = '') => { if (c) { pass++; console.log('  ĐẠT  ' + n); } else { fail++; console.log('  HỎNG ' + n + ' ' + JSON.stringify(x)); } };
+const q = async (s, a) => (await db.query(s, a)).rows, loi = async (s, a) => { try { await db.query(s, a); return ''; } catch (e) { return e.message; } }, so = async s => { try { return (await db.query(s)).affectedRows; } catch (e) { return e.message; } };
+const [CHU, QL2, NV, AD] = [1, 2, 3, 4].map(i => `00000000-0000-4000-8000-00000000000${i}`);
+for (const [id, r] of [[CHU, 'quan_ly'], [QL2, 'quan_ly'], [NV, 'nhan_vien'], [AD, 'admin']]) {
+  await q('insert into auth.users (id, email) values ($1, $2) on conflict do nothing', [id, 'u' + id.slice(-1) + '@thu.vn']);
+  await q('insert into profiles (id, full_name, role, active) values ($1,$2,$3,true) on conflict (id) do update set role = excluded.role, active = true', [id, 'Người ' + id.slice(-1), r]);
+}
+const la = async (id, rls = true) => { await db.exec('reset role'); await q("select set_config('request.jwt.claims', $1, false), set_config('request.jwt.claim.sub', $2, false)", [id ? JSON.stringify({ sub: id, role: 'authenticated' }) : '', id || '']); if (rls) await db.exec('set role authenticated'); };
+const them = (note, o = {}) => loi("insert into sales_goals (period_type,date_from,date_to,scope,profile_id,dim,province,parent_id,revenue_target,note) values ($1,'2027-01-01','2027-12-31',$2,$3,$4,$5,$6,1000,$7)", [o.k || 'nam', o.s || 'cong_ty', o.p || null, o.d || 'tong', o.d === 'tinh' ? 'Cà Mau' : '', o.cha || null, note]);
+await la(CHU); await them('cty'); await them('nv', { s: 'nhan_vien', p: NV });
+const truoc = JSON.stringify(await q('select id,revenue_target,note from sales_goals order by id'));
+await la(null, false); await run('53-nguoi-giao-chi-tieu-cong-ty.sql'); await run('53-nguoi-giao-chi-tieu-cong-ty.sql');
+await la(CHU); ok(truoc === JSON.stringify(await q('select id,revenue_target,note from sales_goals order by id')), 'chạy hai lần, chỉ tiêu giữ nguyên');
+await la(QL2); ok(await so("update sales_goals set revenue_target=1001 where note='cty'") === 1, 'chưa chọn ai: mọi Quản lý sửa được như cũ');
+await la(CHU); ok(!(await loi("insert into app_settings (key,value) values ('giao_cty',$1::jsonb)", [JSON.stringify([CHU])])), 'Quản lý chọn mình làm người giao');
+ok(await so("update sales_goals set revenue_target=2000 where note='cty'") === 1, 'người được chọn sửa được'); ok(!(await them('cty2')), 'người được chọn giao mới được');
+const cha = (await q("select id from sales_goals where note='cty'"))[0].id; ok(!(await them('thang', { k: 'thang', cha })), 'người được chọn chia kỳ được');
+await la(QL2);
+ok(await so("update sales_goals set revenue_target=1 where note='cty'") === 0, 'Quản lý khác không sửa được tổng công ty');
+ok(await so("update sales_goals set revenue_target=1 where note='thang'") === 0, 'Quản lý khác không sửa được kỳ nhỏ của công ty');
+ok(await so("delete from sales_goals where note='cty'") === 0, 'Quản lý khác không xoá được');
+ok(/policy/.test(await them('len')), 'Quản lý khác không giao thêm tổng công ty');
+ok(!(await them('tinh', { d: 'tinh' })), 'Quản lý khác vẫn đặt được mục tiêu loại khác'); ok(/policy/.test(String(await so("update sales_goals set dim='tong' where note='tinh'"))), 'không đổi loại khác thành tổng công ty để lách');
+ok(await so("update sales_goals set revenue_target=5 where note='nv'") === 1, 'Quản lý khác vẫn giao được cho sales');
+ok((await q("select count(*)::int n from sales_goals where note in ('cty','thang')"))[0].n === 2, 'Quản lý khác vẫn xem được tổng công ty');
+ok(/Chỉ người đang giao/.test(await loi("update app_settings set value=$1::jsonb where key='giao_cty'", [JSON.stringify([QL2])])), 'Quản lý khác không tự thêm mình vào danh sách');
+ok(/Chỉ người đang giao/.test(await loi("delete from app_settings where key='giao_cty'")), 'Quản lý khác không xoá được danh sách'); ok(/Chỉ người đang giao/.test(await loi("update app_settings set key='cu' where key='giao_cty'")), 'Quản lý khác không đổi tên mục để lách');
+ok(!(await loi("insert into app_settings (key,value) values ('muc_khac','1'::jsonb)")), 'cài đặt khác vẫn ghi bình thường');
+await la(NV); ok((await q("select count(*)::int n from sales_goals where note='cty'"))[0].n === 1 && await so("update sales_goals set revenue_target=1 where note='cty'") === 0, 'nhân viên xem được, không sửa được');
+await la(AD); ok(await so("update sales_goals set revenue_target=1 where note='cty'") === 0, 'quản trị không sửa chỉ tiêu'); ok(!(await loi("update app_settings set value=$1::jsonb where key='giao_cty'", [JSON.stringify([CHU, QL2])])), 'quản trị đổi được người giao khi cần');
+await la(QL2); ok(await so("update sales_goals set revenue_target=3000 where note='cty'") === 1, 'được thêm vào danh sách thì sửa được');
+await la(null, false); await db.exec('set role anon'); ok(/denied|permission/.test(await loi('select duoc_giao_cty()')), 'khách lạ không gọi được hàm');
+console.log(`\n${pass} đạt, ${fail} hỏng`); process.exit(fail ? 1 : 0);
