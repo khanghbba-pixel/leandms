@@ -7,12 +7,12 @@ revoke execute on function public.thoi_vu_hop_le(jsonb) from public, anon;
 grant execute on function public.thoi_vu_hop_le(jsonb) to authenticated;
 do $$ declare
   cua text := $c$key = 'thoi_vu:' || (select auth.uid())::text and (select public.is_member())$c$;
-  khac text := $c$current_user = 'leandms_app' or key not like 'thoi\_vu:%' or key = 'thoi_vu:' || (select auth.uid())::text$c$;
+  khac text := $c$current_user = 'leandms_app' or (key = 'thoi_vu' and (select public.duoc_giao_cty())) or (key <> 'thoi_vu' and key not like 'thoi\_vu:%') or key = 'thoi_vu:' || (select auth.uid())::text$c$;
 begin
   drop policy if exists app_settings_thoi_vu_them on public.app_settings; drop policy if exists app_settings_thoi_vu_sua on public.app_settings;
   execute format('create policy app_settings_thoi_vu_them on public.app_settings for insert to authenticated with check (%s and public.thoi_vu_hop_le(value))', cua);
   execute format('create policy app_settings_thoi_vu_sua on public.app_settings for update to authenticated using (%s) with check (%s and public.thoi_vu_hop_le(value))', cua, cua);
-  -- Siết thêm: Quản lý ghi được mọi cài đặt, trừ thời vụ riêng của người khác
+  -- Siết thêm: Quản lý ghi được mọi cài đặt, trừ thời vụ riêng của người khác; mức chung 'thoi_vu' chỉ người trong giao_cty
   drop policy if exists app_settings_thoi_vu_khoa_them on public.app_settings; drop policy if exists app_settings_thoi_vu_khoa_sua on public.app_settings; drop policy if exists app_settings_thoi_vu_khoa_xoa on public.app_settings;
   execute format('create policy app_settings_thoi_vu_khoa_them on public.app_settings as restrictive for insert to authenticated with check (%s)', khac);
   execute format('create policy app_settings_thoi_vu_khoa_sua on public.app_settings as restrictive for update to authenticated using (%s) with check (%s)', khac, khac);
