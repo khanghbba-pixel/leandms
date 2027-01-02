@@ -5,7 +5,7 @@
   'use strict';
   const D = window.DMS;
   const mq = window.matchMedia('(max-width:899px)');
-  const HANG = '.nt2-dau,.tc-tien,.bc,.page-head,.doc-top,.actbar,.sp-bar-top,.dinh-dau,.dx-loc,.mt-dau,.mt-o,.tn-dau,.tn-tim,.topics,.tk-dau,.gy-head-dinh,.kh-me,.cp,.ftabs,.pipe-tim,.sg-dau,.sg-dau+.dx-tong,.vt-dem,.vs-open,.pk-bar';
+  const HANG = '.nt2-dau,.tc-tien,.vh-dang,.dx-seg,.dx-so:not(.dx-tn),.bc,.page-head,.doc-top,.actbar,.sp-bar-top,.dinh-dau,.dx-loc,.mt-dau,.mt-o,.tn-dau,.tn-tim,.topics,.tk-dau,.gy-head-dinh,.kh-me,.cp,.ftabs,.pipe-tim,.sg-dau,.sg-dau+.dx-tong,.vt-dem,.vs-open,.pk-bar';
   // khung bọc: đi tiếp vào trong để tìm hàng đầu
   const KHUNG = '.customer-detail,.rf,#rf,#lv,.lv,.khac,.split,.split-r,.grid,form';
   const an = e => !e.offsetHeight || getComputedStyle(e).display === 'none' || getComputedStyle(e).position === 'fixed';
