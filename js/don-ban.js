@@ -9,8 +9,8 @@
   // ================= Người phụ trách kho, giao hàng, hoá đơn =================
   // Chọn ở Phân quyền. Chưa chọn ai thì quyền như cũ (người lập đơn và Quản lý)
   D.nguoiKho = () => (Array.isArray(S.settings?.phu_trach_kho) ? S.settings.phu_trach_kho : []).filter(id => S.profiles.some(p => p.id === id && p.active));
-  // GY_1226_1320: nhân viên phụ trách kho, giao hàng, hoá đơn gọi là Nhân viên tổng hợp
-  D.vaiTro = (p, dai = false) => (p?.role === 'nhan_vien' && D.nguoiKho().includes(p.id) ? 'Nhân viên tổng hợp' : dai && p?.role === 'nhan_vien' ? 'Nhân viên bán hàng' : D.ROLE[p?.role] || '');
+  // GY_1226_1320: nhân viên phụ trách kho, giao hàng, hoá đơn gọi là Điều phối đơn hàng (GY_0127_570)
+  D.vaiTro = (p, dai = false) => (p?.role === 'nhan_vien' && D.nguoiKho().includes(p.id) ? 'Điều phối đơn hàng' : dai && p?.role === 'nhan_vien' ? 'Nhân viên khai thác kinh doanh' : D.ROLE[p?.role] || '');
   D.laKho = () => D.nguoiKho().includes(S.me.id);
   D.tenKho = () => D.nguoiKho().map(D.nameOf).join(', ');
   D.duocGiao = o => !!o && !(D.Store.trial && !o.is_trial) && (D.isMgr() || (D.nguoiKho().length ? D.laKho() : D.canEditDoc(D.DOCS.order, o)));

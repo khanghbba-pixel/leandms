@@ -223,7 +223,12 @@
     const lnTruoc = truocVat - von;
     const cp = dv || nguoi ? 0 : sum((S.payments || []).filter(p => D.isExpense(p) && trong(p.pay_date)), p => Number(p.amount));
     const ln = lnTruoc - cp;
-    return { tn: tn.size, gd, tl: tn.size ? gd / tn.size * 100 : 0, gt: chot.length ? dt / chot.length : 0, ts: gd ? chot.length / gd : 0, dt, tln: dt ? ln / dt * 100 : 0, ln, truocVat, von, lnTruoc, cp };
+    // GY_0127_580: tiền khách trả trong kỳ (gồm cả đơn cũ), và lợi nhuận tính theo số tiền đã thu: tiền thu nhân tỷ suất lãi, trừ chi phí. Kỳ chưa bán thì lấy tỷ suất của mọi đơn đã chốt
+    const cuaThu = p => { const o = p.order_id && S.orders.find(z => z.id === p.order_id), c = kh(p.customer_id || o?.partner_id); return (!dv || (o ? D.dvOf(o) : D.dvOf(c)) === dv) && (!nguoi || (o ? D.salesOf(o) : c?.salesperson_id) === nguoi); };
+    const thu = sum((S.payments || []).filter(p => trong(p.pay_date) && ((p.direction === 'thu' && (p.category || 'ban_hang') === 'ban_hang') || (p.direction === 'chi' && p.category === 'hoan_khach')) && cuaThu(p)), p => Number(p.amount) * (p.direction === 'thu' ? 1 : -1));
+    const suat = dt > 0 ? lnTruoc / dt : (() => { const ds = S.orders.filter(o => D.DOCS.order.counted.includes(o.status)), g = sum(ds, o => Number(o.total || 0) - Number(o.shipping_fee || 0)), v = sum(ds.flatMap(o => o.items || []), i => Number(i.qty || 0) * Number(i.unit_cost ?? S.products.find(p => p.id === i.product_id)?.cost ?? 0)); return g > 0 ? (g / 1.1 - v) / g : 0; })();
+    const lnThu = thu * suat - cp;
+    return { tn: tn.size, gd, tl: tn.size ? gd / tn.size * 100 : 0, gt: chot.length ? dt / chot.length : 0, ts: gd ? chot.length / gd : 0, dt, tln: dt ? ln / dt * 100 : 0, ln, truocVat, von, lnTruoc, cp, thu, lnThu };
   };
   const le = x => (Math.round(x * 10) / 10).toLocaleString('vi-VN');
   const O = [
@@ -272,7 +277,7 @@
     const dong = i => `<div class="db-r"><span>${O[i].t}</span><b class="num ${tt(i)}">${so(i)}</b>${dich(i)}</div>`;
     const tien = x => D.money(Math.round(x));
     const boc = () => `<div class="db-boc">${[['Doanh thu', D.money(Math.round(act.dt))], ['Doanh số trước VAT 10%', D.money(Math.round(act.truocVat))], ['Trừ giá vốn', tien(act.von)],
-      ...(st.dv || nguoi ? [] : [['Trừ chi phí hoạt động', tien(act.cp)]]), ['Lợi nhuận trước chi phí', tien(act.lnTruoc)], ['Lợi nhuận', tien(act.ln)]].map(([t, x]) => `<div><span>${t}</span><b class="num">${x}</b></div>`).join('')}${st.dv ? '<p class="small muted">Chi phí chưa tách theo công ty nên chưa trừ khi lọc TK hoặc TPT.</p>' : nguoi ? '<p class="small muted">Chi phí hoạt động tính chung cả đội, chưa trừ cho từng người.</p>' : ''}</div>`;
+      ...(st.dv || nguoi ? [] : [['Trừ chi phí hoạt động', tien(act.cp)]]), ['Lợi nhuận trước chi phí', tien(act.lnTruoc)], ['Lợi nhuận', tien(act.ln)], ['Tiền đã thu', tien(act.thu)], ['Lợi nhuận thực theo tiền thu', tien(act.lnThu)]].map(([t, x]) => `<div><span>${t}</span><b class="num">${x}</b></div>`).join('')}${st.dv ? '<p class="small muted">Chi phí chưa tách theo công ty nên chưa trừ khi lọc TK hoặc TPT.</p>' : nguoi ? '<p class="small muted">Chi phí hoạt động tính chung cả đội, chưa trừ cho từng người.</p>' : ''}</div>`;
     // GY_1226_1283: chiến lược viết theo số thật của phần đang xem
     const baKy = [-1, -2, -3].map(i => { const q = khung(st.ky, st.lech + i); return { a: q.a, b: q.b }; });
     const cl = D.chienLuoc({ ky: st.ky, a: k.a, b: k.b, dv: st.dv, nv: nguoi, truoc: baKy });
@@ -282,7 +287,7 @@
       ${mgr && mt && mt[O[t.kq].k] && !an(t.kq) ? `<div class="db-thanh"><i class="${mau(pt(t.kq))}" style="width:${Math.min(100, pt(t.kq))}%"></i></div>` : ''}
       ${t.tin.map(dong).join('')}
       ${viec ? `<div class="db-viec"><b>Việc sẽ làm</b><p>${esc(viec)}</p></div>` : ''}
-      <details class="db-cl" ${st.cl?.[t.v] === false ? '' : 'open'} data-cl="${t.v}"><summary>Chiến lược cho đòn bẩy</summary>${D.chienLuocMuc(clMuc(t), t.v)}${D.huongDanCl(t.v)}</details>${t.v === 'ln' ? boc() : ''}</div></section>`; };
+      ${t.v === 'ln' ? boc() : ''}<details class="db-cl" ${st.cl?.[t.v] === false ? '' : 'open'} data-cl="${t.v}"><summary>Chiến lược cho đòn bẩy</summary>${D.chienLuocMuc(clMuc(t), t.v)}${D.huongDanCl(t.v)}</details></div></section>`; };
     const kyTruoc = [0, -1, -2, -3, -4, -5].map(i => { const q = khung(st.ky, st.lech + i); return { ten: q.ten, ...D.donBay(q.a, q.b, st.dv, nguoi) }; });
     // GY_1226_1176: mỗi chỉ số một dòng, mỗi kỳ một cột cho dễ so
     const le6 = x => O[4].f(x).replace(' lần', ''), KQ = new Set(['gd', 'dt', 'ln']), tenNgan = t => String(t).replace(/^Tháng /, 'T').replace(/^Quý /, 'Q').replace(new RegExp('/' + D.today().slice(0, 4) + '$'), '');
@@ -304,11 +309,12 @@
     v.innerHTML = `<div class="dinh-dau"><div class="page-head db-dau"><div><h1>Kế hoạch hành động</h1>${mgr ? '' : '<p class="sub">Tính trên khách và đơn của bạn.</p>'}</div>
         <div class="acts">${mgr ? `<button type="button" class="btn primary" data-mt>${daLap ? khoaSvg + ' Điều chỉnh' : 'Lập kế hoạch'}</button>` : ''}${daLap && row.lich_su?.length ? '<button type="button" class="btn" data-ls>Lịch sử</button>' : ''}<button type="button" class="btn" data-xuat>Xuất Excel</button></div></div>
       <button type="button" class="db-loc" data-loc aria-label="Chọn kỳ và công ty"><span><b>${k.ten}</b><small>${esc(st.dv ? 'Công ty ' + tenDv : 'Cả hai công ty')}${mgr ? esc(' · ' + (st.nv ? D.nameOf(st.nv) : 'Cả đội')) : ''}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7.500V18l-4 2v-7.500z"/></svg></button></div>
+      <a class="kn-the" href="#/viec-hom-nay"><span><b>Việc hôm nay</b><small>${num(D.viecHomNay().length)} khách cần liên hệ để chạy kế hoạch này</small></span>${D.tic('chev', 'chev')}</a>
       ${theKh()}
       ${THE.map(the).join('')}
       ${mgr && !st.nv ? D.chienLuocDoiHtml(D.chienLuocDoi({ ky: st.ky, a: k.a, b: k.b, dv: st.dv, truoc: baKy }), k.ten.replace(/^./, x => x.toLowerCase())) : ''}
       <details class="card db-gt"><summary>Cách tính</summary>${O.filter(x => lai || !x.lai).map(x => `<p><b>${x.t}</b> ${x.gt}</p>`).join('')}
-        <p><b>Doanh số trước VAT</b> trừ đúng tiền VAT trên đơn; đơn không ghi VAT thì chia 1,1</p><p><b>Chi phí</b> phiếu chi thuộc nhóm chi phí trong kỳ</p></details>
+        <p><b>Doanh số trước VAT</b> trừ đúng tiền VAT trên đơn; đơn không ghi VAT thì chia 1,1</p><p><b>Chi phí</b> phiếu chi thuộc nhóm chi phí trong kỳ</p><p><b>Tiền đã thu</b> tiền khách trả trong kỳ, kể cả trả cho đơn cũ, đã trừ hoàn tiền</p><p><b>Lợi nhuận thực theo tiền thu</b> tiền đã thu nhân tỷ lệ lãi của kỳ, trừ chi phí</p></details>
       <details class="card db-bc"><summary>Các kỳ gần đây</summary><div class="db-cuon"><table class="db-ky6"><thead><tr><th>Chỉ số</th>${kyTruoc.map((r, i) => `<th${i ? '' : ' class="nay"'}>${esc(tenNgan(r.ten))}</th>`).join('')}<th class="tong">Cả 6 kỳ</th></tr></thead>
         <tbody>${cot.map(x => `<tr class="${KQ.has(x.k) ? 'kq' : ''}"><th>${x.n}</th>${kyTruoc.map((r, i) => { const t = kyTruoc[i + 1], c = t && r[x.k] !== t[x.k] && Math.abs(t[x.k]) > 0 ? (r[x.k] > t[x.k] ? 'len' : 'xuong') : ''; return `<td class="num ${i ? '' : 'nay'} ${c}">${x.k === 'ts' ? le6(r[x.k]) : x.f(r[x.k])}</td>`; }).join('')}<td class="num tong">${x.k === 'ts' ? le6(tong6[x.k]) : x.f(tong6[x.k])}</td></tr>`).join('')}</tbody></table></div><p class="small muted db-ky6-g">KH: khách. TN: tiềm năng. GD: giao dịch. TB: trung bình. DT: doanh thu. LN: lợi nhuận. Xanh là tăng, đỏ là giảm so với kỳ liền trước.</p></details>`;
     const chon = (n, l, o, cur) => `<label class="field"><span>${l}</span><select name="${n}">${o.map(([x, t]) => `<option value="${x}" ${String(x) === String(cur) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;

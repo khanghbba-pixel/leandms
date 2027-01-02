@@ -483,7 +483,7 @@
   // Nhóm khách để lọc và giao chỉ tiêu (GY_0127_541, 542)
   D.SEG = { dai_ly: 'Đại lý DC', dai_ly_nc: 'Đại lý NC', du_an: 'Dự án' };
   D.custSeg = c => { const g = String(c?.cust_group || '').trim().toUpperCase(); return /^D[CL]/.test(g) ? 'dai_ly' : g.startsWith('NC') ? 'dai_ly_nc' : g.startsWith('DA') ? 'du_an' : ''; };
-  D.ROLE = { admin: 'Admin', quan_ly: 'Quản lý', nhan_vien: 'NVKD' };
+  D.ROLE = { admin: 'Admin', quan_ly: 'Quản trị hiệu suất', nhan_vien: 'KTKD' };   // GY_0127_568, 569: KTKD là nhân viên khai thác kinh doanh
   D.pill = (label, c) => `<span class="pill" style="--c:${c}">${esc(label)}</span>`;
   D.statusPill = (cfg, s) => D.pill(cfg.STATUS[s]?.label || s, cfg.STATUS[s]?.c || 'var(--gray)');
 
