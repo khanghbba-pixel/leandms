@@ -1336,7 +1336,8 @@
         const kq = await luu0(t, row), g = db.sales_goals.find(x => x.id === (row.id || kq?.id)); if (g?.dim === 'khach') { capNo(g.customer_id); save(); } return kq; };
       api.deleteRow = async (t, id) => { const g = t === 'sales_goals' ? clone(db.sales_goals.find(x => x.id === id) || null) : null, kq = await xoa0(t, id); if (g?.dim === 'khach') { capNo(g.customer_id); save(); } return kq; };
       const chot0 = api.keHoachChuyen; api.keHoachChuyen = async (...x) => { const kq = await chot0(...x); if (x[2] === 'chot' && db.settings.kh_nhieu_nganh === true) { [...new Set(db.sales_goals.filter(g => g.dim === 'khach' && g.profile_id === x[0]).map(g => g.customer_id))].forEach(capNo); save(); } return kq; };
-      api.saveSetting = async (k, v) => { const kq = await cai0(k, v); return kq; };
+      // Như SQL 59: cất mức Điện cơ cũ mỗi lần chiết khấu đổi
+      api.saveSetting = async (k, v) => { if (k === 'hang_nganh' && db.settings.hang_dc_mo === true) { const D = window.DMS, cu = clone(db.settings.hang_nganh || {}), dc = cu.dc || clone(D.hangDc()), ck = x => JSON.stringify(Object.keys(x).sort().map(h => [h, x[h][2] ?? null, x[h][3] ?? null])); v = { ...clone(v), dc: v.dc || dc }; delete v.dc_cu; const ds = [...(cu.dc_cu || []), ...(ck(v.dc) !== ck(dc) ? [{ den: new Date().toISOString(), dc }] : [])]; if (ds.length) v.dc_cu = ds; } return cai0(k, v); };
       return api;
     };
 

@@ -473,22 +473,24 @@
   D.lockDate = () => (D.S.closings || []).reduce((m, c) => (c.to_date > m ? c.to_date : m), '');
   D.isLocked = date => !!date && !!D.lockDate() && String(date).slice(0, 10) <= D.lockDate();
   D.METHOD = { tien_mat: 'Tiền mặt', chuyen_khoan: 'Chuyển khoản', khac: 'Khác' };
-  D.DEALER_CK = { DLA: [10, 5], DLB: [15, 3], DLC: [20, 3], DLD: [20, 5], DLE: [25, 3], DCA: [10, 5], DCB: [15, 5], DCC: [20, 5], DCD: [25, 3], LE: [5, 5], DA1: [0, 0], DA2: [0, 0], DA3: [0, 0] };
+  // CK1 và CK2 tối đa. Mã DL là đơn cũ, giữ mức cũ; mã DC theo bảng chính sách hạng (GY_0127_642), đơn lập lúc nào theo mức lúc đó, máy chủ kiểm lại
+  const CK_CU = { DLA: [10, 5], DLB: [15, 3], DLC: [20, 3], DLD: [20, 5], DLE: [25, 3], LE: [5, 5], DA1: [0, 0], DA2: [0, 0], DA3: [0, 0] };
+  const DC_GOC = { A: [150e6, '10+5%', 10, 5], B: [200e6, '15+5%', 15, 5], C: [300e6, '20+5%', 20, 5], D: [500e6, '25+3%', 25, 3], E: [1e9, 'riêng'] };
+  D.hangDc = luc => { const s = D.S.settings?.hang_nganh || {}; if (D.S.settings?.hang_dc_mo !== true) return DC_GOC; const cu = luc && (s.dc_cu || []).filter(x => new Date(x.den) > new Date(luc)).sort((a, b) => new Date(a.den) - new Date(b.den))[0]; return cu?.dc || s.dc || DC_GOC; };
+  D.mucCk = (g, luc) => { const m = /^DC([A-Z])$/.exec(g || ''); if (!m) return Object.hasOwn(CK_CU, g) ? CK_CU[g] : null; const x = D.hangDc(luc)[m[1]]; return x && x[2] != null ? [Number(x[2]), Number(x[3]) || 0] : null; };
   // 02/01/2027: nhóm DLA..DLE đổi tên thành DCA..DCE (đại lý điện cơ). Chiết khấu và máy chủ vẫn nhận mã gốc DL, nên đổi về mã gốc khi tính, hiện thì theo tên mới
   // Máy chủ đã nhận chính sách 2027 (SQL 57) thì đơn mới dùng thẳng mã DC: A 10+5, B 15+5, C 20+5, D 25+3, E duyệt riêng (không tự áp). Đơn cũ giữ mã DL trong nguồn giá
   D.hangCk = g => { const x = String(g || '').trim().toUpperCase(); return D.S.settings?.ck_dai_ly_2027 === true ? x : x.replace(/^DC([A-E])$/, 'DL$1'); };
   D.tenHang = g => (/^DL[A-E]$/.test(g || '') && (D.S.master_items || []).some(m => m.kind === 'nhom_khach' && m.name === 'DC' + g[2]) ? 'DC' + g[2] : g);
-  // Mức mua mỗi năm và chiết khấu tối đa của từng hạng đại lý điện cơ
-  D.HANG = { A: [150e6, '10+5%'], B: [200e6, '15+5%'], C: [300e6, '20+5%'], D: [500e6, '25+3%'], E: [1e9, 'riêng'] };
 // GY_0127_600, 615, 616: một khách có tối đa bốn chính sách, mỗi ngành một (cột nhom_nganh, SQL 58). cust_group là nhóm chính
   D.nhieuNganh = () => D.S.settings?.kh_nhieu_nganh === true;
   D.NGANH = [['dc', 'Điện cơ'], ['nc', 'Nông cơ'], ['mh', 'Máy hàn'], ['da', 'Dự án, khác']];
   D.nganhNhom = g => { const x = String(g || '').trim().toUpperCase(); return !x ? '' : /^D[CL]/.test(x) ? 'dc' : x.startsWith('NC') ? 'nc' : x.startsWith('MH') ? 'mh' : 'da'; };
   D.nhomNganh = c => { const o = { ...(c?.nhom_nganh && typeof c.nhom_nganh === 'object' ? c.nhom_nganh : {}) }, k = D.nganhNhom(c?.cust_group); if (k && !o[k]) o[k] = c.cust_group; return Object.fromEntries(Object.entries(o).filter(([, v]) => v)); };
   D.nhomTxt = c => (D.nhieuNganh() ? D.NGANH.map(([k]) => D.nhomNganh(c)[k]).filter(Boolean).join(' · ') : c?.cust_group || '');
-  // Bảng mức từng hạng. Nông cơ, máy hàn do người giao chỉ tiêu điền (cài đặt hang_nganh), chưa điền thì chưa có mức
-  D.bangHang = k => (k === 'dc' ? D.HANG : Object.fromEntries(Object.entries(D.S.settings?.hang_nganh?.[k] || {}).filter(([, v]) => Array.isArray(v) && Number(v[0]) > 0).map(([h, v]) => [h, [Number(v[0]), String(v[1] || '')]])));
-  D.hangKhach = c => { const m = String(c?.cust_group || '').trim().toUpperCase().match(/^(DC|DL|NC|MH)([A-E])$/); return m ? D.bangHang(D.nganhNhom(m[0]))[m[2]] || null : null; };
+  // Bảng mức từng hạng, người giao chỉ tiêu điền (cài đặt hang_nganh); nông cơ, máy hàn chưa điền thì chưa có mức
+  D.bangHang = k => (Object.fromEntries(Object.entries((k === 'dc' ? D.hangDc() : D.S.settings?.hang_nganh?.[k]) || {}).filter(([, v]) => Array.isArray(v) && Number(v[0]) > 0).map(([h, v]) => [h, [Number(v[0]), String(v[1] || '')]])));
+  D.hangKhach = c => { const m = String(c?.cust_group || '').trim().toUpperCase().match(/^(DC|DL|NC|MH)([A-Z])$/); return m ? D.bangHang(D.nganhNhom(m[0]))[m[2]] || null : null; };
   // GY_0127_624, anh Hai chốt 02/01/2027: hạn mức tiền nợ tự cấp = mục tiêu năm : 360 x số ngày được nợ x hệ số K của khách (máy chủ tính, ở đây để xem trước). Chỉ tính mục tiêu đã chốt hoặc do người giao chỉ tiêu đặt, để sales không tự nâng hạn mức
   D.K_NO = [['0.5', '0,5', 'Khách mới, chưa có lịch sử thanh toán'], ['1', '1', 'Mua từ 6 tháng, trễ không quá 15 ngày'], ['3', '3', 'Mua từ 6 tháng, đúng hạn hoặc trễ không quá 7 ngày'], ['5', '5', 'Khách chiến lược, nhập tập trung theo mùa vụ']];
   D.hanMucTu = (muc, ngay, k) => (muc > 0 && ngay > 0 ? Math.round(muc * ngay / 360 * (Number(k) || 0.5) / 1e5) * 1e5 : null);

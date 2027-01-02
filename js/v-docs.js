@@ -487,7 +487,7 @@
       }
     }) : null;
     const dealerGroup = () => thu && D.hangCk(S.customers.find(x => x.id === partnerId)?.cust_group);
-    const dealerPolicy = group => Object.hasOwn(D.DEALER_CK, group) ? D.DEALER_CK[group] : null;
+    const dealerPolicy = group => D.mucCk(group, isNew ? null : o.created_at);   // đơn đã lập theo mức lúc lập
     // Lưu chính sách tại thời điểm bán trong nguồn giá. Giá và CK thực tế vẫn dùng công thức chuẩn của chứng từ.
     const dealerRule = /^([A-Z0-9]+) · CK1 (\d+(?:\.\d+)?)% · CK2 (\d+(?:\.\d+)?)% · Giảm (\d+)₫\/(đv|dòng) · Niêm yết (\d+)₫$/;
     const dealerPctText = pct => pct.toFixed(8).replace(/\.?0+$/, '');
@@ -677,7 +677,8 @@
       let rongNm = 0; new ResizeObserver(es => { const w = Math.round(es[0].contentRect.width); if (w !== rongNm) { rongNm = w; requestAnimationFrame(caoNm); } }).observe(row);
       if (savedDealer) {
         const [, group, ck1, , off, mode, list] = savedDealer;
-        setDealer(row, group, Number(list), Number(ck1));
+        // Nhân bản đơn cũ: đơn mới tính theo mức đang dùng
+        setDealer(row, group, Number(list), isNew && /^DC/.test(group) && dealerPolicy(group) ? dealerPolicy(group)[0] : Number(ck1));
         row.dataset.off = off; row.dataset.offMode = mode === 'dòng' ? 'dong' : 'cai';
       } else if (isNew && !it.price_rule && !it.discount && !it.gift && it.product_id && dealerPolicy(dealerGroup())) {
         setDealer(row, dealerGroup(), Number(it.price) || 0);

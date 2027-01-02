@@ -118,7 +118,7 @@
   // Giá gợi ý cho đại lý: theo nhóm khách (CK1), không thì theo bảng giá, không thì giá danh mục
   function giaGoiY(x, m, c) {
     const pid = m.product_id || W.sp.find(s => s.ma === m.ma)?.product_id, p = S.products.find(q => q.id === pid), g = Number(p?.price || 0); if (!g) return 0;
-    if (c && Object.hasOwn(D.DEALER_CK, D.hangCk(c.cust_group))) return Math.round(g * (1 - D.DEALER_CK[D.hangCk(c.cust_group)][0] / 100));
+    const ck = c && D.mucCk(D.hangCk(c.cust_group)); if (ck) return Math.round(g * (1 - ck[0] / 100));
     return (x.loai === 'si' && D.priceRule(c?.id, pid, m.n, D.today())?.net) || g;
   }
   const giaWeb = s => (s.cach_gia === 'rieng' ? Number(s.gia) : s.cach_gia === 'danh_muc' ? Number(S.products.find(p => p.id === s.product_id)?.price || 0) : 0);

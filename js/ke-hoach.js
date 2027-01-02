@@ -98,7 +98,7 @@
   };
 
   // GY_0127_595: mỗi hạng một màu; khung sáng lên khi hạng khác với hồ sơ
-  const veHang = (hg, cu) => { const o = hg.parentElement, g = hg.value; $('em', o).textContent = g || 'Chưa'; o.dataset.h = (g.toUpperCase().match(/^(?:DC|DL|NC|MH)([A-E])$/) || ['', /^DA/i.test(g) ? 'da' : g ? 'khac' : ''])[1]; o.classList.toggle('doi', g !== (cu || '')); };
+  const veHang = (hg, cu) => { const o = hg.parentElement, g = hg.value; $('em', o).textContent = g || 'Chưa'; o.dataset.h = (g.toUpperCase().match(/^(?:DC|DL|NC|MH)([A-Z])$/) || ['', /^DA/i.test(g) ? 'da' : g ? 'khac' : ''])[1]; o.classList.toggle('doi', g !== (cu || '')); };
   // GY_0127_596: danh sách lướt riêng trong khung, có thanh kéo bên phải (iPhone hay ẩn thanh cuộn của máy)
   const ganThanh = (f, khung) => {
     const ds = $('.bm-ds', khung), th = $('.bm-thanh', khung), nut = th.firstElementChild, sheet = f.closest('.sheet') || f; let cao0 = 0;
@@ -130,7 +130,7 @@
     const khDung = S.customers.filter(c => c.active !== false && (!nv || c.salesperson_id === nv)), coDv = D.coDonVi?.();
     const chua = K && coDv ? khDung.filter(c => !c.don_vi || giuChua?.includes(c.id)).sort((p, q) => p.name.localeCompare(q.name, 'vi')) : [], conChua = chua.filter(c => !c.don_vi).length;
     // GY_0127_554: hạng chiết khấu cao đứng trước (E, D, C, B, A), rồi dự án, rồi khách chưa phân nhóm
-    const hangKh = c => { const g = String(c.cust_group || '').trim().toUpperCase(), m = g.match(/^(?:DC|DL|NC)([A-E])$/); return m ? 10 + 'ABCDE'.indexOf(m[1]) : D.custSeg(c) === 'du_an' ? 5 : g ? 2 : 0; };
+    const hangKh = c => { const g = String(c.cust_group || '').trim().toUpperCase(), m = g.match(/^(?:DC|DL|NC|MH)([A-Z])$/); return m ? 10 + m[1].charCodeAt(0) - 65 : D.custSeg(c) === 'du_an' ? 5 : g ? 2 : 0; };
     // GY_0127_589: gõ số kế hoạch thì tự xếp hạng đại lý điện cơ theo mức mua mỗi năm; chạm chọn lại hạng thì giữ hạng đã chọn
     const nhomDs = K ? (S.master_items || []).filter(m => m.kind === 'nhom_khach' && m.active !== false).sort((p, q) => (p.seq || 0) - (q.seq || 0) || p.name.localeCompare(q.name, 'vi')).map(m => m.name) : [];
     // NN: khách nhiều ngành, mỗi ngành một dòng có hạng và số riêng (GY_0127_600, 616)
@@ -165,7 +165,7 @@
         ${nguoi.length ? `<details class="bm-nguoi" ${D._bmGon ? '' : 'open'}><summary><b>Theo từng sales</b><span>${num(nguoi.length)}</span>${D.icon('down', 'chev')}</summary><div class="bm-ng">${[...nguoi].map(x => `<button type="button" data-ng="${esc(x.p.id)}" style="--m:${D.mauNguoi(x.p.id)}"><b>${esc(x.p.full_name)}</b><span class="num"></span><i><s></s></i></button>`).join('')}</div></details>` : ''}
         ${K ? `<div class="bm-seg" role="group" aria-label="Nhóm khách">${[['', 'Tất cả', dong.filter(r => !r.phu).length], ...(NN ? D.NGANH.map(([k, t]) => [k, t, dong.filter(r => r.ng === k).length]) : Object.entries(D.SEG).map(([k, t]) => [k, t, dong.filter(r => D.custSeg(r.x) === k).length])), ['khac', 'Khác', NN ? 0 : dong.filter(r => !D.custSeg(r.x)).length]].filter(x => x[0] !== 'khac' || x[2]).map(([k, t, n]) => `<button type="button" data-seg-k="${k}" aria-pressed="${!k}">${t} <small>${num(n)}</small></button>`).join('')}</div>` : ''}
         ${N ? `<div class="seg bm-nganh" role="group" aria-label="Ngành hàng">${[['dc', 'Điện cơ'], ['nc', 'Nông cơ'], ['mh', 'Máy hàn']].map(([k, t]) => `<button type="button" data-nganh="${k}" aria-pressed="${k === 'dc'}">${t}</button>`).join('')}</div><div class="bm-seg" data-nhom-dc role="group" aria-label="Nhóm">${[['', 'Tất cả'], ['DC1', 'DC1'], ['DC2', 'DC2'], ['DC3', 'DC3'], ['DC4', 'DC4'], ['khac', 'Khác']].map(([k, t]) => [k, t, dong.filter(r => !/^(NC|MH)/.test(r.x.dc || '') && (!k || (k === 'khac' ? !/^DC[1-4]$/.test(r.x.dc) : r.x.dc === k))).length]).filter(x => x[2] || !x[0]).map(([k, t, n]) => `<button type="button" data-seg-k="${k}" ${/^DC/.test(k) ? `data-dc="${k}"` : ''} aria-pressed="${!k}">${t} <small>${num(n)}</small></button>`).join('')}</div>` : ''}
-        <div class="bm-dau"><input type="search" data-tim placeholder="${K ? 'Tìm khách, tỉnh' : N ? 'Tìm nhóm sản phẩm' : 'Tìm tên, mã hàng'}" aria-label="Tìm"></div>${K && dong.some(r => D.hangKhach(r.x)) ? '<button type="button" class="btn sm bm-theo" data-hang>Điền ô trống theo mức min của hạng đại lý</button>' : ''}${NN && mgr ? '<button type="button" class="kt-link bm-cs" data-chinh-sach>Chính sách hạng Nông cơ, Máy hàn</button>' : ''}
+        <div class="bm-dau"><input type="search" data-tim placeholder="${K ? 'Tìm khách, tỉnh' : N ? 'Tìm nhóm sản phẩm' : 'Tìm tên, mã hàng'}" aria-label="Tìm"></div>${K && dong.some(r => D.hangKhach(r.x)) ? '<button type="button" class="btn sm bm-theo" data-hang>Điền ô trống theo mức min của hạng đại lý</button>' : ''}${NN && mgr ? '<button type="button" class="kt-link bm-cs" data-chinh-sach>Chính sách hạng Điện cơ, Nông cơ, Máy hàn</button>' : ''}
         ${N ? '<div class="bm-cot"><span>Nhóm sản phẩm</span><span>SL dự kiến</span><span>Doanh số (đ)</span></div>' : K ? `<div class="bm-cot kh">${[['tinh', 'Khách'], ['hang', 'Hạng'], ['dien', 'Kế hoạch (đ)']].map(([k, t]) => `<button type="button" data-cot="${k}" aria-haspopup="listbox"><span>${t}</span>${D.icon('down')}</button>`).join('')}</div>` : ''}<div class="bm-khung"><div class="bm-ds">${dong.map(hang).join('') || `<p class="small muted bm-trong">${K ? (chua.length ? 'Chưa có khách nào khai báo công ty. Chọn TK hoặc TPT cho khách bên dưới, khách sẽ hiện lên đây.' : 'Chưa có khách nào.') : 'Chưa có sản phẩm nào có giá.'}</p>`}</div><p class="small muted bm-trong" data-trong hidden></p><div class="bm-thanh" aria-hidden="true" hidden><i></i></div></div>
         ${chua.length ? `<details class="bm-chua" ${dong.length && !giuChua ? '' : 'open'}><summary>${conChua ? `${num(conChua)} khách chưa khai báo công ty` : 'Đã khai báo hết'}</summary><p class="small muted">Chọn xong khách vẫn nằm đây, chọn nhầm thì bấm lại.</p>${chua.map(c => `<div data-c="${c.id}" class="${c.don_vi ? 'xong' : ''}"><span>${esc(c.name)}<small>${c.salesperson_id ? 'Phụ trách: ' + esc(D.nameOf(c.salesperson_id)) : 'Chưa giao sales'}</small></span>${mgr || c.salesperson_id === S.me.id || c.created_by === S.me.id ? ['TK', 'TPT'].map(k => `<button type="button" data-dv="${k}" aria-pressed="${c.don_vi === k}">${k}</button>`).join('') : ''}</div>`).join('')}</details>` : ''}`,
       onOpen: f => {
@@ -249,21 +249,56 @@
     });
   };
 
-  // Mức mua mỗi năm và chiết khấu từng hạng của Nông cơ, Máy hàn; Điện cơ đã cố định trong app
+  // GY_0127_642: chính sách hạng của cả 3 ngành: mức mua mỗi năm, CK1, CK2 tối đa; thêm, bớt hạng. Điện cơ áp thẳng vào đơn bán mới (SQL 59)
   D.chinhSachHang = sau => {
     if (!D.giaoCty()) return D.toast(`${D.chuCty()} chính sách hạng`, 'bad');
-    const H = ['A', 'B', 'C', 'D', 'E'], NG = [['nc', 'Nông cơ'], ['mh', 'Máy hàn']];
-    const s = D.sheet({
-      title: 'Chính sách hạng đại lý', sub: 'Điền mức mua mỗi năm và chiết khấu. Hạng để trống thì app chưa dùng.', submit: 'Lưu chính sách', wide: true,
-      body: NG.map(([k, t]) => `<div class="cs-h"><h3>${t}</h3>${H.map(h => { const v = D.bangHang(k)[h]; return `<div><b>${k.toUpperCase()}${h}</b><input name="${k}${h}m" class="money" inputmode="numeric" placeholder="Mức mua một năm" aria-label="Mức mua ${k.toUpperCase()}${h}" value="${v ? D.fmtMoneyInput(v[0]) : ''}"><input name="${k}${h}c" maxlength="20" placeholder="CK, vd 20%" aria-label="Chiết khấu ${k.toUpperCase()}${h}" value="${esc(v?.[1] || '')}"></div>`; }).join('')}</div>`).join('') + '<p class="small muted">Chiết khấu ở đây để sales xem khi lập kế hoạch. Đơn bán chưa tự áp cho hàng Nông cơ, Máy hàn vì app chưa có danh mục hai ngành này.</p>',
-      onOpen: f => D.moneyBlur(f),
+    const NG = [['dc', 'Điện cơ'], ['nc', 'Nông cơ'], ['mh', 'Máy hàn']], mo = S.settings?.hang_dc_mo === true;
+    const nhom = ten => (S.master_items || []).find(m => m.kind === 'nhom_khach' && String(m.name).trim().toUpperCase() === ten);
+    const cu = { dc: D.hangDc(), nc: S.settings?.hang_nganh?.nc || {}, mh: S.settings?.hang_nganh?.mh || {} };
+    const soKhach = (k, h) => S.customers.filter(c => String(D.nhomNganh(c)[k] || '').trim().toUpperCase() === k.toUpperCase() + h).length;
+    const chu = k => [...new Set([...Object.keys(cu[k]), ...(S.master_items || []).filter(m => m.kind === 'nhom_khach' && m.active !== false).map(m => String(m.name).trim().toUpperCase()).filter(t => t.slice(0, 2) === k.toUpperCase() && /^[A-Z]$/.test(t.slice(2))).map(t => t[2])])].sort();
+    const hang = (k, h) => { const v = cu[k][h], t = v && v[2] == null ? String(v[1] || '').match(/^(\d+)(?:\s*\+\s*(\d+))?\s*%?$/) : null, a = v?.[2] ?? t?.[1] ?? '', b = v?.[3] ?? t?.[2] ?? '', n = soKhach(k, h), ten = k.toUpperCase() + h, kh = k === 'dc' && !mo ? 'disabled' : '';
+      return `<div data-hang="${h}"><b>${ten}${n ? `<small>${num(n)} khách</small>` : ''}</b><input data-m class="money" inputmode="numeric" placeholder="Chưa đặt" aria-label="Mức mua một năm ${ten}" value="${v ? D.fmtMoneyInput(v[0]) : ''}" ${kh}><input data-a inputmode="numeric" maxlength="2" placeholder="-" aria-label="CK1 ${ten}, phần trăm" value="${esc(a)}" ${kh}><input data-b inputmode="numeric" maxlength="2" placeholder="-" aria-label="CK2 tối đa ${ten}, phần trăm" value="${esc(a === '' ? '' : b)}" ${kh}><button type="button" class="icon-btn" data-bot aria-label="Bớt hạng ${ten}" ${kh}>×</button></div>`; };
+    return D.sheet({
+      title: 'Chính sách hạng đại lý', sub: 'Mức mua mỗi năm, CK1 và CK2 tối đa (%) của từng hạng. Để trống CK1 là duyệt riêng.', submit: 'Lưu chính sách', wide: true,
+      body: NG.map(([k, t]) => `<section class="cs-h" data-ng-cs="${k}"><header><h3>${t}</h3>${k === 'dc' && !mo ? '' : `<button type="button" class="kt-link" data-them-hang>+ Thêm hạng</button>`}</header><div class="cs-dau"><span>Hạng</span><span>Mức mua một năm (đ)</span><span>CK1</span><span>CK2</span><span></span></div><div class="cs-ds">${chu(k).map(h => hang(k, h)).join('')}</div>${k === 'dc' ? `<p class="small muted">${mo ? 'Đơn bán mới tự tính theo bảng này. Đơn đã lập giữ mức lúc lập.' : 'Máy chủ chưa mở phần sửa Điện cơ.'}</p>` : ''}</section>`).join('') + '<p class="small muted">Nông cơ, Máy hàn: chiết khấu để sales xem khi lập kế hoạch, đơn bán chưa tự áp vì app chưa có danh mục hàng hai ngành này.</p>',
+      onOpen: f => {
+        D.moneyBlur(f);
+        f.addEventListener('click', e => {
+          const o = e.target.closest('[data-ng-cs]'), k = o?.dataset.ngCs; if (!k) return;
+          const bot = e.target.closest('[data-bot]'); if (bot) { const r = bot.closest('[data-hang]'), h = r.dataset.hang, n = soKhach(k, h); if (n) return D.toast(`${k.toUpperCase()}${h} đang có ${num(n)} khách, chuyển khách sang hạng khác rồi mới bớt`, 'bad'); r.remove(); return; }
+          if (e.target.closest('[data-them-hang]')) { const co = $$('[data-hang]', o).map(r => r.dataset.hang), h = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find(z => !co.length || z > co[co.length - 1]); if (!h) return D.toast('Đã hết chữ để đặt tên hạng', 'bad'); $('.cs-ds', o).insertAdjacentHTML('beforeend', hang(k, h)); const r = $('.cs-ds', o).lastElementChild; D.moneyBlur(r); $('[data-m]', r).focus(); }
+        });
+      },
       onSubmit: async f => {
-        const v = Object.fromEntries(NG.map(([k]) => [k, Object.fromEntries(H.map(h => [h, [D.parseMoney(f[k + h + 'm'].value) || 0, f[k + h + 'c'].value.trim()]]).filter(([, x]) => x[0] > 0))]));
-        for (const [k, t] of NG) { const m = Object.keys(v[k]).sort().map(h => v[k][h][0]); if (m.some((x, i) => i && x <= m[i - 1])) { D.toast(`${t}: hạng sau phải có mức mua cao hơn hạng trước`, 'bad'); return false; } }
-        if (!(await D.attempt(() => D.Store.saveSetting('hang_nganh', v), 'Đã lưu chính sách hạng'))) return false; await D.refresh(true); D.route(); if (sau) setTimeout(sau); return true;
+        const v = {}, con = {};
+        for (const [k, t] of NG) {
+          v[k] = {}; con[k] = []; let truoc = 0;
+          for (const r of $$(`[data-ng-cs=${k}] [data-hang]`, f)) {
+            const h = r.dataset.hang, ten = k.toUpperCase() + h, m = D.parseMoney($('[data-m]', r).value) || 0, a = $('[data-a]', r).value.trim(), b = $('[data-b]', r).value.trim(); con[k].push(h);
+            const loi = x => { D.toast(x, 'bad'); return false; };
+            if (!m) { if (k === 'dc' || a || b) return loi(`${ten}: điền mức mua một năm`); continue; }
+            if (m <= truoc) return loi(`${t}: ${ten} phải có mức mua cao hơn hạng trước`); truoc = m;
+            if ((a && !/^\d{1,2}$/.test(a)) || (b && !/^\d{1,2}$/.test(b)) || Number(a) + Number(b) > 90) return loi(`${ten}: chiết khấu là số nguyên, CK1 cộng CK2 không quá 90`);
+            if (!a && b) return loi(`${ten}: điền CK1 trước`);
+            v[k][h] = a ? [m, `${Number(a)}${Number(b) ? '+' + Number(b) : ''}%`, Number(a), Number(b) || 0] : [m, 'riêng'];
+          }
+        }
+        const ck = x => JSON.stringify(Object.keys(x).sort().map(h => [h, x[h][2] ?? null, x[h][3] ?? null])), doiCk = mo && ck(v.dc) !== ck(cu.dc);
+        if (!mo) delete v.dc;
+        if (doiCk) { const giu = f.closest('.scrim'), mucMoi = Object.keys({ ...cu.dc, ...v.dc }).sort().filter(h => JSON.stringify((cu.dc[h] || []).slice(2)) !== JSON.stringify((v.dc[h] || []).slice(2)) || !cu.dc[h] || !v.dc[h]).map(h => `DC${h}: ${cu.dc[h]?.[1] || 'chưa có'} thành ${v.dc[h]?.[1] || 'bỏ'}`); giu.remove();
+          const dong = await D.confirm('Đổi chiết khấu Điện cơ?', `${mucMoi.join('; ')}. Đơn bán mới tính theo mức mới ngay, đơn đã lập giữ nguyên.`, 'Lưu chính sách', false); $('#modal').replaceChildren(giu); if (!dong) return false; }
+        if (!(await D.attempt(async () => {
+          await D.Store.saveSetting('hang_nganh', v);
+          // Danh mục nhóm khách đi theo: hạng mới thêm vào để chọn được trên hồ sơ khách, hạng bớt thì ẩn
+          for (const [k] of NG) { if (k === 'dc' && !mo) continue; const seq = Math.max(0, ...(S.master_items || []).filter(m => m.kind === 'nhom_khach' && String(m.name).slice(0, 2).toUpperCase() === k.toUpperCase()).map(m => Number(m.seq) || 0));
+            for (const [i, h] of con[k].entries()) { const m = nhom(k.toUpperCase() + h); if (!m) await D.Store.saveRow('master_items', { kind: 'nhom_khach', name: k.toUpperCase() + h, seq: seq + i + 1, data: {} }); else if (m.active === false) await D.Store.saveRow('master_items', { id: m.id, active: true }); }
+            for (const h of chu(k)) if (!con[k].includes(h)) { const m = nhom(k.toUpperCase() + h); if (m && m.active !== false) await D.Store.saveRow('master_items', { id: m.id, active: false }); } }
+          return true;
+        }, 'Đã lưu chính sách hạng'))) { await D.refresh(true); return false; }
+        await D.refresh(true); D.route(); if (sau) setTimeout(sau); return true;
       }
     });
-    return s;
   };
 
   // ================= Các bước lập kế hoạch năm =================
