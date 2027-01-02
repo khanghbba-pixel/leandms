@@ -11,6 +11,9 @@ create table if not exists public.ke_hoach_chot (
   thoi_vu jsonb,   -- thời vụ của sales tại lúc gửi hoặc chốt, để đổi thời vụ sau đó không làm lệch kế hoạch đã chốt
   updated_by uuid, updated_at timestamptz not null default now()
 );
+alter table public.ke_hoach_chot add column if not exists thoi_vu jsonb;
+-- Dọn bản nháp cũ của hàm, không để sót bản thiếu kiểm tra
+drop function if exists public.ke_hoach_chuyen(uuid, int, text, text, numeric);
 create index if not exists ke_hoach_chot_idx on public.ke_hoach_chot (profile_id, nam);
 alter table public.ke_hoach_chot enable row level security;
 revoke all on public.ke_hoach_chot from public, anon, authenticated;
@@ -36,7 +39,7 @@ begin
     if not v_giao then raise exception 'Chỉ người giao chỉ tiêu mới chốt kế hoạch'; end if;
   else raise exception 'Thao tác chưa đúng'; end if;
   perform pg_advisory_xact_lock(hashtext('ke_hoach_chot:' || p_nguoi || ':' || p_nam));
-  select * into r from ke_hoach_chot where profile_id = p_nguoi and nam = p_nam order by id desc limit 1;
+  select * into r from ke_hoach_chot where profile_id = p_nguoi and nam = p_nam order by id desc limit 1 for update;
   if r.id is null then insert into ke_hoach_chot (profile_id, nam, updated_by) values (p_nguoi, p_nam, auth.uid()) returning * into r; v_tao := true; end if;
   v_moi := r.trang_thai;
   if p_viec = 'gui' then
@@ -65,7 +68,7 @@ begin
   end if;
   update ke_hoach_chot set trang_thai = v_moi,
     de_xuat = case when p_viec = 'de_xuat' then p_so when p_viec in ('chot', 'nhan_so') then null else de_xuat end,
-    thoi_vu = case when p_viec in ('gui', 'chot') then coalesce((select s.value from app_settings s where s.key = 'thoi_vu:' || p_nguoi::text), '[]'::jsonb) when p_viec in ('rut', 'mo', 'yeu_cau') then null else thoi_vu end,
+    thoi_vu = case when p_viec = 'gui' or (p_viec = 'chot' and r.trang_thai <> 'cho_chot') then coalesce((select s.value from app_settings s where s.key = 'thoi_vu:' || p_nguoi::text), '[]'::jsonb) when p_viec in ('rut', 'mo', 'yeu_cau') then null else thoi_vu end,
     ghi_chu = case when p_viec in ('yeu_cau', 'gui') then v_ghi when p_viec in ('chot', 'mo', 'rut') then '' else ghi_chu end,
     lich_su = (select coalesce(jsonb_agg(e order by n), '[]'::jsonb) from (select e, n from jsonb_array_elements(lich_su || jsonb_build_array(jsonb_build_object('luc', now(), 'boi', auth.uid(), 'viec', p_viec, 'ghi', v_ghi, 'so', p_so))) with ordinality t(e, n) order by n desc limit 40) z),
     updated_by = auth.uid(), updated_at = clock_timestamp() where id = r.id returning * into r;
@@ -107,6 +110,33 @@ end $$;
 -- Chỉ tiêu theo nhóm khách nhận thêm Đại lý nông cơ
 alter table public.sales_goals drop constraint if exists sales_goals_cust_seg_chk;
 alter table public.sales_goals add constraint sales_goals_cust_seg_chk check (cust_seg in ('', 'dai_ly', 'dai_ly_nc', 'du_an'));
+drop function if exists public.ke_hoach_khoa(uuid, date);
+-- Sửa chỉ tiêu hoặc thời vụ thì giờ cập nhật của kế hoạch đổi theo, người duyệt đang xem bản cũ sẽ không chốt nhầm. Sửa đúng lúc đang chốt thì chặn
+create or replace function public.ke_hoach_cham() returns trigger language plpgsql security definer set search_path = public as $$
+declare x record; v_nam int; r ke_hoach_chot;
+begin
+  if tg_table_name = 'app_settings' then
+    update ke_hoach_chot set updated_at = clock_timestamp() where profile_id::text = substr(case when tg_op = 'DELETE' then old.key else new.key end, 9) and trang_thai in ('dang_lap', 'can_sua');
+    return null;
+  end if;
+  for x in select * from (select (to_jsonb(old)->>'profile_id')::uuid p, old.scope sc, old.date_from tu, old.date_to den, old.is_trial thu where tg_op <> 'INSERT'
+      union select (to_jsonb(new)->>'profile_id')::uuid, new.scope, new.date_from, new.date_to, new.is_trial where tg_op <> 'DELETE') z
+    where z.sc = 'nhan_vien' and not coalesce(z.thu, false) and exists (select 1 from profiles where id = z.p) loop
+    for v_nam in select generate_series(greatest(2020, extract(year from x.tu)::int), least(2100, extract(year from x.den)::int)) loop
+      select * into r from ke_hoach_chot where profile_id = x.p and nam = v_nam order by id desc limit 1 for update;
+      if r.id is null then insert into ke_hoach_chot (profile_id, nam, updated_by, updated_at) values (x.p, v_nam, auth.uid(), clock_timestamp());
+      elsif r.trang_thai in ('cho_chot', 'da_chot') and auth.uid() is not null and not coalesce(public.duoc_giao_cty(), false) then raise exception 'Kế hoạch năm % đang chờ chốt hoặc đã chốt nên chưa sửa được', v_nam;
+      else update ke_hoach_chot set updated_at = clock_timestamp() where id = r.id; end if;
+    end loop;
+  end loop;
+  return null;
+end $$;
+revoke execute on function public.ke_hoach_cham() from public, anon, authenticated;
+drop trigger if exists sales_goals_ke_hoach_cham on public.sales_goals;
+create trigger sales_goals_ke_hoach_cham after insert or update or delete on public.sales_goals for each row execute function public.ke_hoach_cham();
+drop trigger if exists app_settings_ke_hoach_cham_ghi on public.app_settings; drop trigger if exists app_settings_ke_hoach_cham_xoa on public.app_settings;
+create trigger app_settings_ke_hoach_cham_ghi after insert or update on public.app_settings for each row when (new.key like 'thoi\_vu:%') execute function public.ke_hoach_cham();
+create trigger app_settings_ke_hoach_cham_xoa after delete on public.app_settings for each row when (old.key like 'thoi\_vu:%') execute function public.ke_hoach_cham();
 insert into public.app_settings (key, value) values ('ke_hoach_chot_mo', 'true'::jsonb) on conflict (key) do update set value = excluded.value;
 
 -- Tải kèm trạng thái kế hoạch trong một lượt (như file 34, thêm bảng ke_hoach_chot ở cuối)
