@@ -673,7 +673,7 @@
     const truoc = sum(donKy(a0, b0).filter(o => !nv || D.salesOf(o) === nv), goodsAmt);
     const goiSo = truoc > 0 ? Math.ceil(truoc * 1.1 / 1e6) * 1e6 : 0;
     const nhip = !tg.length ? '' : thieu <= 0 ? ['ok', 'Đã đạt chỉ tiêu'] : t > b ? ['bad', `Hết kỳ, thiếu ${D.short(thieu)}`]
-      : (pc || 0) + 10 >= qua * 100 ? ['ok', `Đúng nhịp. Còn thiếu ${D.short(thieu)}`] : ['bad', `Chậm nhịp: thời gian đã qua ${Math.round(qua * 100)}%. Còn thiếu ${D.short(thieu)}`];
+      : (pc || 0) + 10 >= qua * 100 ? ['ok', `Chạy. Còn thiếu ${D.short(thieu)}`] : ['bad', `Chậm nhịp: thời gian đã qua ${Math.round(qua * 100)}%. Còn thiếu ${D.short(thieu)}`];
     const maxNhom = Math.max(1, ...byGroup.map(x => x.rev));
     const sec1 = `<section class="card khd-tong">
       <div class="khd-so"><div><span>Chỉ tiêu ${perTxt}${tg.some(g => g.tu) && st.per !== 'nam' ? ', tự chia' : ''}</span><b class="num${tg.length ? '' : ' muted'}">${tg.length ? money(moc) : 'Chưa giao'}</b></div><div><span>Thực đạt</span><b class="num">${money(dat)}</b></div></div>
