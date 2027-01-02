@@ -504,3 +504,7 @@ select.oc-an{display:none!important}
 .sheet .cs-h>.cs-ds,.cs-h>.cs-ds{display:block;margin:0}.cs-h>.cs-dau,.cs-ds>div{display:grid;grid-template-columns:62px minmax(0,1fr) 50px 50px 34px;align-items:center;gap:6px;margin:0}.cs-h>.cs-dau{padding-bottom:4px;font-size:13px;color:var(--muted)}.cs-dau span:nth-child(n+3){text-align:center}.cs-ds>div{padding:5px 0;border-top:.5px solid var(--line)}.cs-ds b{font-size:15px}.cs-ds b small{display:block;font-size:12.5px;font-weight:400;color:var(--muted)}.sheet .cs-ds input{min-width:0;padding-inline:8px;text-align:right}.sheet .cs-ds input:not([data-m]){padding-inline:4px;text-align:center}.cs-ds .icon-btn{width:34px;height:42px;color:var(--muted)}.cs-ds .icon-btn svg{width:16px;height:16px}.cs-h>p{margin:6px 0 0}
 .bm-chon[data-h=F]{--h:#2c7a52}.bm-chon[data-h=G]{--h:#9a6a00}.bm-chon[data-h=H]{--h:#5b5fc7}
 .cs-ds :disabled{opacity:.5}.cs-ds button:disabled{visibility:hidden}
+/* GY_0127_644, 645, 646: phần từng khách màu riêng; tiến độ đạt thì xanh, chậm thì đỏ */
+.k12 .k12-thu[data-thu=khach]{--k:#0b7f63}.k12 .k12-thu[data-thu=khach]>summary{background:color-mix(in srgb,var(--k) 14%,var(--surface));color:var(--k)}.k12 .k12-thu[data-thu=khach]>summary h3,.k12 .k12-thu[data-thu=khach]>.k12-g{color:var(--k)}
+.k12-p .tang em{color:var(--good)}.k12-p .giam em{color:var(--bad)}.k12 .k12-p .tang s{background:var(--good)}.k12 .k12-p .giam s{background:var(--bad)}.k12-p em>span{margin-right:3px;font-size:10px}
+.k12 .k12-p s{display:block}

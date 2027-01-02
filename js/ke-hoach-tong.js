@@ -266,9 +266,11 @@
     // GY_0127_638, 641: chạm tiêu đề để thu gọn từng phần, app nhớ lựa chọn trên máy này
     return `<div class="k12"><details class="k12-thu" data-thu="12" ${daThu('12') ? '' : 'open'}><summary><h3>Kế hoạch 12 tháng năm ${y}</h3>${D.icon('down', 'chev')}</summary><div class="k12-l">${th.map(([a, b], i) => `<div class="${a <= nay && nay <= b ? 'nay' : ''}"><span>T${i + 1}</span><b class="num">${D.short(tong[i])}</b><i><s style="width:${tong[i] / cao * 100}%"></s><u style="width:${dat[i] / cao * 100}%"></u></i><small>${dat[i] ? 'đạt ' + D.short(dat[i]) : ''}</small></div>`).join('')}</div>
       <p class="k12-q">${[0, 1, 2, 3].map(q => `<span class="${th[q * 3][0] <= nay && nay <= th[q * 3 + 2][1] ? 'nay' : ''}">Quý ${q + 1} <b class="num">${D.short(sum(tong.slice(q * 3, q * 3 + 3), v => v))}</b></span>`).join('')}</p></details>
-      <details class="k12-thu" data-thu="khach" ${daThu('khach') ? '' : 'open'}><summary><h3>Kế hoạch và thực đạt từng khách</h3>${D.icon('down', 'chev')}</summary><p class="small muted k12-g">Chạm vào khách để xem từng tháng.</p>
+      <details class="k12-thu" data-thu="khach" ${daThu('khach') ? '' : 'open'}><summary><h3>Kế hoạch và thực đạt từng khách</h3>${D.icon('down', 'chev')}</summary><p class="small k12-g">Chạm vào khách để xem từng tháng. ▲ đạt tiến độ, ▼ chậm.</p>
       ${hang.map(h => { const d = th.map(([a, b]) => sum(S.orders.filter(o => o.partner_id === h.x.id && D.DOCS.order.counted.includes(o.status) && o.order_date >= a && o.order_date <= b && (!nv || D.salesOf(o) === nv)), o => Number(o.total || 0) - Number(o.shipping_fee || 0))), td = sum(d, v => v), p = pt(td, h.x.m);
-        return `<details class="k12-k"><summary><span class="k12-t"><b>${esc(h.x.c.name)}</b><small>${esc([h.x.c.province, D.nhieuNganh() ? D.nhomTxt(h.x.c) : '', phu(h.x)].filter(Boolean).join(' · '))}${td ? '' : ' · <span class="owe">chưa mua</span>'}</small></span><span class="k12-p"><b class="num">${D.short(td)} / ${D.short(h.x.m)}</b><span><i><s style="width:${Math.min(100, p || 0)}%"></s></i><em>${ptTxt(p)}</em></span></span></summary>
+        // GY_0127_646: so với phần kế hoạch tính tới hôm nay: đạt hoặc vượt thì xanh, chậm thì đỏ
+        const can = sum(h.x.gs, g => (g.date_from <= nay ? D.mucKy(g, g.date_from, g.date_to < nay ? g.date_to : nay).m : 0)), nhip = can > 0 ? (td >= can * 0.999 ? 'tang' : 'giam') : td > 0 ? 'tang' : '';
+        return `<details class="k12-k"><summary><span class="k12-t"><b>${esc(h.x.c.name)}</b><small>${esc([h.x.c.province, D.nhieuNganh() ? D.nhomTxt(h.x.c) : '', phu(h.x)].filter(Boolean).join(' · '))}${td ? '' : ' · <span class="owe">chưa mua</span>'}</small></span><span class="k12-p"><b class="num">${D.short(td)} / ${D.short(h.x.m)}</b><span class="${nhip}" ${nhip ? `title="Kế hoạch tới hôm nay ${D.short(can)}"` : ''}><i><s style="width:${Math.min(100, p || 0)}%"></s></i><em>${nhip ? `<span aria-hidden="true">${nhip === 'tang' ? '▲' : '▼'}</span>` : ''}${ptTxt(p)}</em></span></span></summary>
           <div class="k12-l">${h.m.map((v, i) => `<div class="${th[i][0] <= nay && nay <= th[i][1] ? 'nay' : ''}"><span>T${i + 1}</span><b class="num">${v ? D.short(v) : '-'}</b><small class="${d[i] >= v && v ? 'ok' : ''}">${d[i] ? 'đạt ' + D.short(d[i]) : th[i][1] < nay && v ? 'chưa mua' : ''}</small></div>`).join('')}</div><div class="k12-nut"><a class="btn sm" href="#/khach-hang/${h.x.id}">Hồ sơ</a>${nut(h.x.id)}</div></details>`; }).join('')}</details></div>`;
   };
 
@@ -278,6 +280,7 @@
   const vien = k => `<span class="vc ${TT[k.trang_thai][1]}">${TT[k.trang_thai][0]}</span>`;
   D.vienChot = (id, y) => vien(D.keHoachCua(id, y));
   D.demChot = y => { const d = doiSales('').map(p => D.keHoachCua(p.id, y).trang_thai); return THU_TU.map(k => [d.filter(x => x === k).length, TT[k][0].toLowerCase()]).filter(x => x[0]).map(x => x.join(' ')).join(', '); };
+  D.choChot = y => doiSales('').filter(p => D.keHoachCua(p.id, y).trang_thai === 'cho_chot').length;
   // Kế hoạch còn thiếu gì: dùng trước khi sales gửi, lúc duyệt và khi yêu cầu sửa
   const kiemKh = (id, y) => { const a = `${y}-01-01`, b = `${y}-12-31`, m = cuaNv(a, b, id), kh = cong('khach', a, b, { nv: id }), sp = sanPham(a, b, { nv: id }), mua = !!D.thoiVuRieng(id, y);
     return { m, kh, sp, mua, thieu: [...(!m ? ['Chưa có chỉ tiêu năm'] : []), ...(m && kh < m * 0.99 ? [`Thiếu ${D.short(m - kh)} khách mục tiêu`] : []), ...(m && sp < m * 0.99 ? [`Thiếu ${D.short(m - sp)} sản phẩm mục tiêu`] : []), ...(!mua ? ['Chưa điền thời vụ'] : [])] }; };
@@ -291,8 +294,7 @@
   // Dải trạng thái dưới các bước lập kế hoạch
   D.daiChot = (y, nv) => {
     if (!D.chotMo()) return '';
-    if (!nv) return D.giaoCty() ? `<div class="dc-dai"><span><b>Kế hoạch của sales</b><small>${esc(D.demChot(y) || 'Chưa có sales nào')}</small></span><button type="button" class="btn sm" data-duyet="">Xem và duyệt</button></div>` : '';
-    if (!laSales(nv)) return '';
+    if (!nv || !laSales(nv)) return '';   // GY_0127_643: xem cả đội thì duyệt ở bước cuối của Các bước lập KHKD
     const k = D.keHoachCua(nv, y), toi = nv === S.me.id, q = k.updated_at ? D.fmtDT(k.updated_at) : '', giao = D.nguoiCty().map(D.nameOf).filter(Boolean).join(', ') || 'người giao chỉ tiêu';
     const chu = { dang_lap: toi ? 'Lập xong thì bấm Đề nghị chốt.' : 'Chưa gửi đề nghị chốt.', cho_chot: `Gửi lúc ${q}, chờ ${giao} chốt.`, can_sua: `Cần sửa: ${k.ghi_chu}`, da_chot: `Chốt lúc ${q}.` }[k.trang_thai];
     return `<div class="dc-dai ${TT[k.trang_thai][1]}"><span><b>${toi ? 'Kế hoạch của bạn' : esc(D.nameOf(nv))} ${vien(k)}</b><small>${esc(chu)}${k.de_xuat ? ` Đề xuất chỉ tiêu ${D.short(k.de_xuat)}, chờ nhận.` : ''}</small></span>${D.nutChot(nv, y)}</div>`;
