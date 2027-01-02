@@ -123,6 +123,8 @@ begin
       union select (to_jsonb(new)->>'profile_id')::uuid, new.scope, new.date_from, new.date_to, new.is_trial where tg_op <> 'DELETE') z
     where z.sc = 'nhan_vien' and not coalesce(z.thu, false) and exists (select 1 from profiles where id = z.p) loop
     for v_nam in select generate_series(greatest(2020, extract(year from x.tu)::int), least(2100, extract(year from x.den)::int)) loop
+      -- Cùng khoá với ke_hoach_chuyen: lúc chưa có dòng nào thì for update không giữ được gì, thiếu khoá này hai bên chạy cùng lúc sẽ lọt
+      perform pg_advisory_xact_lock(hashtext('ke_hoach_chot:' || x.p || ':' || v_nam));
       select * into r from ke_hoach_chot where profile_id = x.p and nam = v_nam order by id desc limit 1 for update;
       if r.id is null then insert into ke_hoach_chot (profile_id, nam, updated_by, updated_at) values (x.p, v_nam, auth.uid(), clock_timestamp());
       elsif r.trang_thai in ('cho_chot', 'da_chot') and auth.uid() is not null and not coalesce(public.duoc_giao_cty(), false) then raise exception 'Kế hoạch năm % đang chờ chốt hoặc đã chốt nên chưa sửa được', v_nam;
