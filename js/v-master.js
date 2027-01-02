@@ -196,6 +196,8 @@
         if (await D.attempt(() => D.Store.saveSetting('cong_thuc_no', { he_so: h }), 'Đã lưu công thức')) { await D.refresh(true); D.route(); } };
     }
     const form = $('.dp-form:not(.dp-ct)', v);
+    // Từ SQL 58 chỉ người giao chỉ tiêu đổi chính sách nợ
+    if (D.nhieuNganh() && !D.giaoCty()) { $$('input,button', form).forEach(x => { x.disabled = true; }); $('.actbar', form).innerHTML = `<p class="small muted">${esc(D.chuCty())} chính sách nợ.</p>`; return; }
     D.moneyBlur?.(form);
     form.onsubmit = async e => {
       e.preventDefault();

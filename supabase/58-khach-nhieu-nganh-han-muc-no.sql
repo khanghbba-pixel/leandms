@@ -61,7 +61,9 @@ create or replace function public.muc_tieu_nam_khach(p_khach bigint) returns num
 create or replace function public.han_muc_theo(p_muc numeric, p_ngay int) returns numeric language sql stable security definer set search_path = public as $$
   select case when p_muc > 0 and p_ngay > 0 then round(p_muc * p_ngay / 365 * coalesce((select (value->>'he_so')::numeric from app_settings where key = 'cong_thuc_no' and jsonb_typeof(value->'he_so') = 'number'), 1), -5) end $$;
 -- Tính và ghi hạn mức cho một khách
-create or replace function public.cap_han_muc(p_khach bigint) returns void language plpgsql security definer set search_path = public as $$
+-- p_tra: người giao chỉ tiêu vừa trực tiếp bỏ mục tiêu của đúng khách này, mới được trả về hạn mức cũ cao hơn hoặc không giới hạn
+drop function if exists public.cap_han_muc(bigint);
+create or replace function public.cap_han_muc(p_khach bigint, p_tra boolean default false) returns void language plpgsql security definer set search_path = public as $$
 declare c customers; v numeric; v_cu text := current_setting('app.bypass', true);
 begin
   select * into c from customers where id = p_khach and not coalesce(is_trial, false) for update; if c.id is null then return; end if;
@@ -71,17 +73,18 @@ begin
     update customers set han_muc_tay = case when c.han_muc_tu then c.han_muc_tay else c.debt_limit end, debt_limit = v, han_muc_tu = true where id = c.id and (not c.han_muc_tu or c.debt_limit is distinct from v);
   elsif c.han_muc_tu and not exists (select 1 from sales_goals g where g.customer_id = c.id and g.dim = 'khach' and g.period_type = 'nam' and not g.is_trial and extract(year from g.date_from) = extract(year from now() at time zone 'Asia/Ho_Chi_Minh')) then
     -- Không còn mục tiêu nào: trả lại hạn mức nhập tay. Sales tự xoá mục tiêu thì không được vì thế mà hạn mức tăng lên hoặc thành không giới hạn
-    if auth.uid() is null or coalesce(public.duoc_giao_cty(), false) or (c.han_muc_tay is not null and c.han_muc_tay <= c.debt_limit) then
+    if p_tra or (c.han_muc_tay is not null and c.han_muc_tay <= c.debt_limit) then
       update customers set debt_limit = c.han_muc_tay, han_muc_tu = false, han_muc_tay = null where id = c.id;
     end if;
   end if;
   perform set_config('app.bypass', coalesce(nullif(v_cu, ''), 'off'), true);
 end $$;
-revoke execute on function public.nguoi_giao_cty(uuid), public.muc_tieu_nam_khach(bigint), public.han_muc_theo(numeric, int), public.cap_han_muc(bigint) from public, anon, authenticated;
--- Số ngày được nợ mặc định: theo nhóm khách, không có thì theo chính sách chung
-create or replace function public.ngay_no_mac_dinh(p_nhom text) returns int language sql stable security definer set search_path = public as $$
-  select coalesce((select nullif(m.data->>'debt_days', '')::int from master_items m where m.kind = 'nhom_khach' and m.name = p_nhom limit 1), (select nullif(value->>'days', '')::int from app_settings where key = 'debt_policy')) $$;
-revoke execute on function public.ngay_no_mac_dinh(text) from public, anon, authenticated;
+revoke execute on function public.nguoi_giao_cty(uuid), public.muc_tieu_nam_khach(bigint), public.han_muc_theo(numeric, int), public.cap_han_muc(bigint, boolean) from public, anon, authenticated;
+-- Số ngày được nợ tối đa người khác được ghi: theo chính sách chung, không theo nhóm khách (nhóm thì sales đổi được, dễ lách)
+drop function if exists public.ngay_no_mac_dinh(text);
+create or replace function public.ngay_no_mac_dinh() returns int language sql stable security definer set search_path = public as $$
+  select coalesce((select (value->>'days')::int from app_settings where key = 'debt_policy' and value->>'days' ~ '^\d{1,3}$'), 30) $$;
+revoke execute on function public.ngay_no_mac_dinh() from public, anon, authenticated;
 create or replace function public.guard_customer_limit() returns trigger language plpgsql security definer set search_path = public as $$
 declare v_tu numeric; v_giao boolean; v_mac int;
 begin
@@ -89,8 +92,8 @@ begin
   v_giao := auth.uid() is null or coalesce(public.duoc_giao_cty(), false);
   -- Khách mới hoặc khách chưa ghi số ngày nợ: người khác chỉ ghi tới mức mặc định, muốn cao hơn phải nhờ người giao chỉ tiêu
   if not v_giao and new.debt_days is not null and (tg_op = 'INSERT' or old.debt_days is null) then
-    v_mac := public.ngay_no_mac_dinh(new.cust_group);
-    if v_mac is not null and new.debt_days > v_mac then raise exception 'Số ngày được nợ tối đa % ngày, muốn cao hơn thì nhờ người giao chỉ tiêu', v_mac; end if;
+    v_mac := public.ngay_no_mac_dinh();
+    if new.debt_days > v_mac then raise exception 'Số ngày được nợ tối đa % ngày, muốn cao hơn thì nhờ người giao chỉ tiêu', v_mac; end if;
   end if;
   if tg_op = 'INSERT' then new.han_muc_tu := false; new.han_muc_tay := null; if not v_giao then new.debt_limit := null; end if; return new; end if;
   new.han_muc_tu := old.han_muc_tu; new.han_muc_tay := old.han_muc_tay;   -- hai cột này chỉ hàm máy chủ ghi
@@ -122,12 +125,12 @@ drop trigger if exists customers_ngay_no_cham on public.customers;
 create trigger customers_ngay_no_cham after update of debt_days on public.customers for each row execute function public.ngay_no_cham_ke_hoach();
 -- Mục tiêu năm của khách đổi thì hạn mức đổi theo; dòng chuyển từ khách này sang khách khác thì tính lại cả hai
 create or replace function public.khach_cap_han_muc() returns trigger language plpgsql security definer set search_path = public as $$
-declare v_cu bigint; v_moi bigint;
+declare v_cu bigint; v_moi bigint; v_tra boolean := auth.uid() is null or coalesce(public.duoc_giao_cty(), false);
 begin
   if tg_op <> 'INSERT' and old.dim = 'khach' and not coalesce(old.is_trial, false) then v_cu := old.customer_id; end if;
   if tg_op <> 'DELETE' and new.dim = 'khach' and not coalesce(new.is_trial, false) then v_moi := new.customer_id; end if;
-  if v_cu is not null then perform public.cap_han_muc(v_cu); end if;
-  if v_moi is not null and v_moi is distinct from v_cu then perform public.cap_han_muc(v_moi); end if;
+  if v_cu is not null then perform public.cap_han_muc(v_cu, v_tra); end if;
+  if v_moi is not null and v_moi is distinct from v_cu then perform public.cap_han_muc(v_moi, v_tra); end if;
   return null;
 end $$;
 revoke execute on function public.khach_cap_han_muc() from public, anon, authenticated;
@@ -158,8 +161,20 @@ end $$;
 revoke execute on function public.doi_cong_thuc_no() from public, anon, authenticated;
 drop trigger if exists app_settings_cong_thuc_no on public.app_settings;
 create trigger app_settings_cong_thuc_no after insert or update on public.app_settings for each row when (new.key = 'cong_thuc_no') execute function public.doi_cong_thuc_no();
--- 4. Công thức nợ và chính sách hạng nông cơ, máy hàn: chỉ người giao chỉ tiêu sửa
-do $$ declare mo text := $c$current_user = 'leandms_app' or key not in ('cong_thuc_no', 'hang_nganh', 'kh_nhieu_nganh') or (select public.duoc_giao_cty())$c$; begin
+-- Hạn mức, số ngày nợ đặt theo nhóm khách cũng chỉ người giao chỉ tiêu đổi được; tên, thứ tự nhóm thì Quản lý sửa như cũ
+create or replace function public.nhom_khach_no_khoa() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.kind = 'nhom_khach' and auth.uid() is not null and not coalesce(new.is_trial, false) and not coalesce(public.duoc_giao_cty(), false)
+     and (coalesce(new.data->>'debt_limit', ''), coalesce(new.data->>'debt_days', '')) is distinct from (case when tg_op = 'UPDATE' then coalesce(old.data->>'debt_limit', '') else '' end, case when tg_op = 'UPDATE' then coalesce(old.data->>'debt_days', '') else '' end) then
+    raise exception 'Chỉ người giao chỉ tiêu đổi được hạn mức và số ngày nợ của nhóm khách';
+  end if;
+  return new;
+end $$;
+revoke execute on function public.nhom_khach_no_khoa() from public, anon, authenticated;
+drop trigger if exists master_items_no_khoa on public.master_items;
+create trigger master_items_no_khoa before insert or update on public.master_items for each row execute function public.nhom_khach_no_khoa();
+-- 4. Chính sách công nợ, công thức nợ và chính sách hạng nông cơ, máy hàn: chỉ người giao chỉ tiêu sửa
+do $$ declare mo text := $c$current_user = 'leandms_app' or key not in ('debt_policy', 'cong_thuc_no', 'hang_nganh', 'kh_nhieu_nganh') or (select public.duoc_giao_cty())$c$; begin
   drop policy if exists app_settings_hang_them on public.app_settings; drop policy if exists app_settings_hang_sua on public.app_settings; drop policy if exists app_settings_hang_xoa on public.app_settings;
   execute format('create policy app_settings_hang_them on public.app_settings as restrictive for insert to authenticated with check (%s)', mo);
   execute format('create policy app_settings_hang_sua on public.app_settings as restrictive for update to authenticated using (%s) with check (%s)', mo, mo);
