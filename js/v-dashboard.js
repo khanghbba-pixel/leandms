@@ -81,15 +81,15 @@
       ${people.length > 1 ? `<tfoot><tr><td>Tổng</td><td class="r">${num(sum(people, 'quotes'))}</td><td class="r">${num(sum(people, 'won'))}</td><td class="r">${pctF(sum(people, 'won') + sum(people, 'lost') ? sum(people, 'won') / (sum(people, 'won') + sum(people, 'lost')) * 100 : 0)}</td><td class="r">${money(sum(people, 'rev'))}</td>${mgr ? `<td class="r">${money(sum(people, 'gp'))}</td>` : ''}<td class="r">${money(sum(people, 'paid'))}</td><td class="r">${pctF(sum(people, 'rev') ? sum(people, 'paid') / sum(people, 'rev') * 100 : 0)}</td></tr></tfoot>` : ''}
     </table></div>` : '<p class="muted">Chưa có đơn trong kỳ</p>';
   // Bản 1.1.11 (GY-1226-020): bảng doanh số theo nhân viên tách nhóm Đại lý / Dự án như Kế hoạch & Hành động
-  const SP_SEG = [['dai_ly', 'Đại lý'], ['du_an', 'Dự án'], ['', 'Tất cả khách']];
+  const SP_SEG = [...Object.entries(D.SEG), ['', 'Tất cả khách']];
   const spSegBox = (el, inP, only) => {
     if (!el) return;
     S.spSeg ??= 'dai_ly';
     const people = D.salesByPerson(inP, S.spSeg).filter(p => !only || p.id === only);
     const gr = [...new Set(S.customers.filter(c => S.spSeg && D.custSeg?.(c) === S.spSeg).map(c => c.cust_group))].sort((a, b) => a.localeCompare(b, 'vi'));
     el.innerHTML = `<div class="sp-segbar"><div class="seg" role="group" aria-label="Nhóm khách">${SP_SEG.map(([k, l]) => `<button type="button" data-spseg="${k}" aria-pressed="${S.spSeg === k}">${l}</button>`).join('')}</div>`
-      + `<span class="small muted">${S.spSeg ? (gr.length ? 'Nhóm ' + esc(gr.join(', ')) : `Chưa có khách nhóm ${S.spSeg === 'dai_ly' ? 'DL...' : 'DA...'}`) : 'Mọi khách, kể cả khách lẻ'}</span></div>`
-      + (people.length ? spTable(people, D.canSeeMargin()) : `<p class="muted">Chưa có đơn ${S.spSeg ? 'của khách nhóm ' + (S.spSeg === 'dai_ly' ? 'Đại lý' : 'Dự án') + ' ' : ''}trong kỳ</p>`);
+      + `<span class="small muted">${S.spSeg ? (gr.length ? 'Nhóm ' + esc(gr.join(', ')) : `Chưa có khách nhóm ${D.SEG[S.spSeg]}`) : 'Mọi khách, kể cả khách lẻ'}</span></div>`
+      + (people.length ? spTable(people, D.canSeeMargin()) : `<p class="muted">Chưa có đơn ${S.spSeg ? 'của khách nhóm ' + D.SEG[S.spSeg] + ' ' : ''}trong kỳ</p>`);
     $$('[data-spseg]', el).forEach(b => { b.onclick = () => { S.spSeg = b.dataset.spseg; spSegBox(el, inP, only); }; });
   };
   const funnelNote = f => `Đang mở ${num(f.open.length)} báo giá (${D.short(sum(f.open, 'total'))}), đã huỷ ${num(f.lost.length)} đơn (${D.short(sum(f.lost, 'total'))}).`;

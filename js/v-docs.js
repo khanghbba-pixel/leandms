@@ -486,7 +486,7 @@
         return item;
       }
     }) : null;
-    const dealerGroup = () => thu && String(S.customers.find(x => x.id === partnerId)?.cust_group || '').trim().toUpperCase();
+    const dealerGroup = () => thu && D.hangCk(S.customers.find(x => x.id === partnerId)?.cust_group);
     const dealerPolicy = group => Object.hasOwn(D.DEALER_CK, group) ? D.DEALER_CK[group] : null;
     // Lưu chính sách tại thời điểm bán trong nguồn giá. Giá và CK thực tế vẫn dùng công thức chuẩn của chứng từ.
     const dealerRule = /^([A-Z0-9]+) · CK1 (\d+(?:\.\d+)?)% · CK2 (\d+(?:\.\d+)?)% · Giảm (\d+)₫\/(đv|dòng) · Niêm yết (\d+)₫$/;
@@ -839,7 +839,7 @@
         $('.amt', r).textContent = money(D.lineAmt(i));
         const pid = Number(r.dataset.pid);
         const p = pid && S.products.find(x => x.id === pid);
-        const dealerTxt = dealer ? ` · <span class="pos">${esc(r.dataset.group)} · CK1 ${num(r.dataset.ck1)}%${dealer.amount ? ' · Giảm ' + money(dealer.amount) + (dealer.perLine ? ' cả dòng' : '/' + esc(r.dataset.unit || 'cái')) : ''}</span>` : '';
+        const dealerTxt = dealer ? ` · <span class="pos">${esc(D.tenHang(r.dataset.group))} · CK1 ${num(r.dataset.ck1)}%${dealer.amount ? ' · Giảm ' + money(dealer.amount) + (dealer.perLine ? ' cả dòng' : '/' + esc(r.dataset.unit || 'cái')) : ''}</span>` : '';
         const ruleTxt = r.dataset.gift ? ` · <span class="pos">Hàng tặng theo "${esc(r.dataset.gift)}"</span>` : dealerTxt || (r.dataset.rule ? ` · <span class="pos">CK theo "${esc(r.dataset.rule)}"</span>` : '');
         const lp = p && partnerId ? lastPrice(pid) : null;
         const lastTxt = lp ? ` · lần trước ${thu ? 'bán khách này' : 'mua NCC này'} <b>${money(D.lineAmt(lp.i) / lp.i.qty)}</b> (${fmtDate(lp.o.order_date)}, ${esc(lp.o.code)})` : '';

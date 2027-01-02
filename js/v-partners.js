@@ -581,7 +581,7 @@
       { key: 'pricelist_id', label: 'Bảng giá', type: 'select', num: true, options: [['', `Mặc định${defPl ? ' (' + defPl.name + ')' : ''}`], ...S.pricelists.filter(x => x.active !== false || x.id === p?.pricelist_id).map(x => [x.id, x.name])] },
       { type: 'sec', key: '_chung', label: 'Thông tin chung' },
       { key: 'party_type', label: 'Loại hình', type: 'select', req: true, options: [['', 'Chọn loại hình'], ...Object.entries(D.PARTY_TYPE)] },
-      { key: 'cust_group', label: 'Nhóm khách', type: 'm2o', rel: 'nhom_khach', req: true, placeholder: 'Chọn nhóm: DLA, DLB, LE...', m2oOpts: { coDinh: true, xemDs: true } },
+      { key: 'cust_group', label: 'Nhóm khách', type: 'm2o', rel: 'nhom_khach', req: true, placeholder: 'Chọn nhóm: DCA, DCB, LE...', m2oOpts: { coDinh: true, xemDs: true } },
       { key: 'code', label: 'Mã khách', placeholder: p?.id ? '' : 'App tự tạo khi lưu, vd TGN_ANPHAT011226', ro: true },
       ...(D.coDonVi() ? [{ key: 'don_vi', label: 'Thuộc CTY', type: 'select', options: donViGon('Chọn công ty: TK, TPT') }] : []),
       { type: 'sec', key: '_dc', label: 'Địa chỉ', hint: 'Tỉnh mới theo sáp nhập 01/07/2025. Chọn tỉnh cũ thì app tự điền tỉnh mới.' },

@@ -380,7 +380,7 @@
     const custOf = id => (S.customers || []).find(c => c.id === id);
     const dv = per.dv || '';
     const sp = D.isMgr() ? (per.sp || '') : '';
-    const segOk = c => seg === 'all' ? true : seg === 'du_an' ? /^DA/i.test(c?.cust_group || '') : !/^DA/i.test(c?.cust_group || '');
+    const segOk = c => seg === 'all' || D.custSeg(c) === seg;
     const mine = o => (D.isMgr() ? (!sp || D.salesOf?.(o) === sp) : (o.created_by === S.me.id || D.salesOf?.(o) === S.me.id)) && segOk(custOf(o.partner_id)) && (!dv || D.dvOf(o) === dv);
     const counted = D.DOCS.order.counted;
     const ords = S.orders.filter(o => counted.includes(o.status) && mine(o));
@@ -407,7 +407,7 @@
     const delta = (v, p, e) => !v ? `<span class="mt-d mt-none">${esc(e || 'Chưa có đơn trong kỳ')}</span>` : !p ? '<span class="mt-d up">Mới</span>'
       : (() => { const x = Math.round((v - p) / p * 100); return x === 0 ? '<span class="mt-d">Bằng kỳ trước</span>' : `<span class="mt-d ${x > 0 ? 'up' : 'down'}">${x > 0 ? '▲' : '▼'} ${Math.abs(x)}%</span>`; })();
     // Bản 1.1.85 (GY_1226_807): trình bày theo mẫu anh Hai: tiêu đề + phễu lọc, dòng đang xem, 4 ô màu, mục tiêu doanh số
-    const segTxt = { all: 'Tất cả khách', dai_ly: 'Đại lý', du_an: 'Dự án' }[seg];
+    const segTxt = { all: 'Tất cả khách', ...D.SEG }[seg];
     const spTxt = sp ? (D.nameOf?.(sp) || '') : '';
     const kyTxt = per.p === 'custom' ? `${D.fmtDate(cur0)} - ${D.fmtDate(cur1)}` : MPER[per.p][0];
     return `<section class="mtiles-w"><div class="tq-h"><h2>Tổng quan</h2><button type="button" class="tq-loc tq-mau" data-mauo aria-label="Đổi màu bốn ô"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.300 0 2-.9 2-1.900 0-1.300-1-1.600-1-2.700 0-.9.7-1.500 1.700-1.500H17a4 4 0 0 0 4-4C21 6.300 17 3 12 3z" fill="none" stroke="currentColor" stroke-width="1.800"/><circle cx="7.700" cy="11" r="1.300"/><circle cx="11" cy="7.300" r="1.300"/><circle cx="15.800" cy="8.300" r="1.300"/></svg></button><button type="button" class="tq-loc" data-tq aria-label="Tham số báo cáo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7.500V18l-4 2v-7.500z"/></svg></button></div>
@@ -465,7 +465,7 @@
         <label class="field"><span>Từ ngày</span><input type="date" name="tu" value="${esc(per.from || t.slice(0, 8) + '01')}"></label>
         <label class="field"><span>Đến ngày</span><input type="date" name="den" value="${esc(per.to || t)}"></label>
         ${chon('dv', 'Công ty / Đơn vị', [['', 'Tất cả (TPT + TK)'], ['TPT', 'CTY TPT'], ['TK', 'CTY TK']], per.dv || '')}
-        ${chon('seg', 'Nhóm khách', [['all', 'Tất cả khách'], ['dai_ly', 'Đại lý'], ['du_an', 'Dự án']], per.seg || 'all')}
+        ${chon('seg', 'Nhóm khách', [['all', 'Tất cả khách'], ...Object.entries(D.SEG)], per.seg || 'all')}
         ${D.isMgr() ? chon('sp', 'Nhân viên phụ trách', nvOpts, per.sp || '') : ''}
         ${D.isMgr() ? '<p class="wide small"><a href="#/giao-doanh-so" data-dat>Đặt mục tiêu doanh số</a></p>' : ''}</div>`,
       onOpen: f => {
@@ -494,8 +494,8 @@
     const sec = e.target.closest?.('.mtiles-w'); if (!sec || !sx) return;
     const dx = (e.changedTouches[0]?.clientX || 0) - sx; sx = 0;
     if (Math.abs(dx) < 50) return;
-    const f = D.filter('home-per', { p: 'm', seg: 'all' }), ord = ['all', 'dai_ly', 'du_an'];
-    f.seg = ord[(ord.indexOf(f.seg || 'all') + (dx < 0 ? 1 : 2)) % 3];
+    const f = D.filter('home-per', { p: 'm', seg: 'all' }), ord = ['all', ...Object.keys(D.SEG)];
+    f.seg = ord[(ord.indexOf(f.seg || 'all') + (dx < 0 ? 1 : ord.length - 1)) % ord.length];
     sec.outerHTML = monthTiles();
   }, { passive: true });
   D.monthTiles = monthTiles;

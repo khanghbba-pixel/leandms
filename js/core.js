@@ -474,6 +474,15 @@
   D.isLocked = date => !!date && !!D.lockDate() && String(date).slice(0, 10) <= D.lockDate();
   D.METHOD = { tien_mat: 'Tiền mặt', chuyen_khoan: 'Chuyển khoản', khac: 'Khác' };
   D.DEALER_CK = { DLA: [10, 5], DLB: [15, 3], DLC: [20, 3], DLD: [20, 5], DLE: [25, 3], LE: [5, 5], DA1: [0, 0], DA2: [0, 0], DA3: [0, 0] };
+  // 02/01/2027: nhóm DLA..DLE đổi tên thành DCA..DCE (đại lý điện cơ). Chiết khấu và máy chủ vẫn nhận mã gốc DL, nên đổi về mã gốc khi tính, hiện thì theo tên mới
+  D.hangCk = g => String(g || '').trim().toUpperCase().replace(/^DC([A-E])$/, 'DL$1');
+  D.tenHang = g => (/^DL[A-E]$/.test(g || '') && (D.S.master_items || []).some(m => m.kind === 'nhom_khach' && m.name === 'DC' + g[2]) ? 'DC' + g[2] : g);
+  // Mức mua mỗi năm và chiết khấu tối đa của từng hạng đại lý điện cơ
+  D.HANG = { A: [150e6, '10+5%'], B: [200e6, '15+5%'], C: [300e6, '20+5%'], D: [500e6, '25+3%'], E: [1e9, 'riêng'] };
+  D.hangKhach = c => D.HANG[String(c?.cust_group || '').trim().toUpperCase().match(/^D[CL]([A-E])$/)?.[1]] || null;
+  // Nhóm khách để lọc và giao chỉ tiêu (GY_0127_541, 542)
+  D.SEG = { dai_ly: 'Đại lý DC', dai_ly_nc: 'Đại lý NC', du_an: 'Dự án' };
+  D.custSeg = c => { const g = String(c?.cust_group || '').trim().toUpperCase(); return /^D[CL]/.test(g) ? 'dai_ly' : g.startsWith('NC') ? 'dai_ly_nc' : g.startsWith('DA') ? 'du_an' : ''; };
   D.ROLE = { admin: 'Admin', quan_ly: 'Quản lý', nhan_vien: 'NVKD' };
   D.pill = (label, c) => `<span class="pill" style="--c:${c}">${esc(label)}</span>`;
   D.statusPill = (cfg, s) => D.pill(cfg.STATUS[s]?.label || s, cfg.STATUS[s]?.c || 'var(--gray)');

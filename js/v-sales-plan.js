@@ -10,9 +10,7 @@
   const LV = ['nam', 'quy', 'thang', 'tuan'];
   const SCOPE = { cong_ty: 'Công ty', nhom: 'Đội', nhan_vien: 'Nhân viên' };
   // Bản 1.1.7 (GY-1226-007): nhóm khách của chỉ tiêu. Khách thuộc nhóm theo mã nhóm khách: DL... là Đại lý, DA... là Dự án
-  const SEG = { dai_ly: 'Đại lý', du_an: 'Dự án' };
-  const custSeg = c => { const g = String(c?.cust_group || '').trim().toUpperCase(); return g.startsWith('DL') ? 'dai_ly' : g.startsWith('DA') ? 'du_an' : ''; };
-  D.custSeg = custSeg;
+  const SEG = D.SEG, custSeg = D.custSeg;
   const DIM = { tong: 'Tổng doanh số', brand: 'Theo brand', categ: 'Theo danh mục sản phẩm', product: 'Theo sản phẩm', nhom_sp: 'Theo nhóm sản phẩm', tinh: 'Theo tỉnh / thành', khach: 'Theo khách hàng' };
 
   // ---------- Ngày ----------
@@ -63,7 +61,6 @@
   const counted = () => D.DOCS.order.counted;
   const prodOf = id => S.products.find(p => p.id === id);
   const custOf = id => S.customers.find(c => c.id === id);
-  D.custSeg = custSeg;
   // Đơn thuộc phạm vi (công ty / đội / nhân viên) trong khoảng ngày. Bản 1.1.82: chỉ tiêu công ty tính riêng CTY TK hoặc CTY TPT
   const ordersFor = (g, from, to) => {
     const team = g.scope === 'nhom' ? new Set(membersOf(g.team_id)) : null;
@@ -148,7 +145,7 @@
     };
     v.innerHTML = `<div class="page-head"><div><h1>Giao doanh số</h1><p class="sub">Giao chỉ tiêu năm cho công ty, đội hoặc từng nhân viên, rồi chia xuống quý, tháng, tuần. Thực đạt tính theo đơn bán đã chốt, không tính phí ship. Chỉ tiêu tháng tổng của nhân viên tự chép sang trang KPI lương nếu tháng đó chưa chốt lương.</p></div>
         ${D.giaoCty() ? '<div class="acts"><button type="button" class="btn primary" data-nhanh>Giao nhanh cả đội</button><button type="button" class="btn" data-new>+ Giao chỉ tiêu chi tiết</button></div>' : ''}</div>
-      <div id="gdloc"></div>${D.theTongHop(Number(st.y))}
+      <div id="gdloc"></div>
       ${roots.length ? `<div class="gd-ds">${roots.map(g => row(g, 0)).join('')}</div>`
         : `<div class="card">${D.empty(`Năm ${st.y} chưa có chỉ tiêu${st.sc ? ' cho ' + (scDv ? 'CTY ' + scDv : SCOPE[sc0].toLowerCase()) : ''}`, mgr ? 'Bấm Giao nhanh cả đội để bắt đầu.' : '')}</div>`}
       ${D.theSales(Number(st.y))}`;
@@ -165,7 +162,6 @@
       const c = $('.gd-chia:not([data-lsk])', sh.form); if (c) c.onclick = () => { sh.close(); splitSheet(g); };
     }; });
     $$('[data-tg]', v).forEach(b => { b.onclick = () => { const id = Number(b.dataset.tg); st.open = open.has(id) ? st.open.filter(x => x !== id) : [...st.open, id]; goals(v); }; });
-    $('[data-tong-hop]', v)?.addEventListener('click', () => D.tongHopSales(Number(st.y)));
     const nb = $('[data-new]', v); if (nb) nb.onclick = () => goalSheet(null, { y: st.y, chiTong: true });
     $('[data-nhanh]', v)?.addEventListener('click', () => giaoNhanh({ y: Math.max(Number(st.y), Number(t.slice(0, 4))), ...(Number(st.y) > Number(t.slice(0, 4)) ? { pt: 'nam' } : {}) }));
     $$('[data-edit]', v).forEach(b => { b.onclick = () => goalSheet(S.sales_goals.find(g => g.id === Number(b.dataset.edit))); });
@@ -274,7 +270,7 @@
       </div>
       <div class="g2f">
         <label class="field" ${chiTong ? 'hidden' : ''}><span>Chỉ tiêu</span>${sel('dim', Object.entries(chiTong ? { tong: 'Tổng' } : { tong: 'Tổng', brand: 'Brand', categ: 'Danh mục', ...(D.nhomSp().length || r.nhom_sp ? { nhom_sp: 'Nhóm sản phẩm' } : {}), product: 'Sản phẩm', tinh: 'Tỉnh', khach: 'Khách' }), r.dim, child)}</label>
-        <label class="field" data-show="seg" ${D.cap19 === false ? 'hidden' : ''}><span>Nhóm khách</span>${sel('cust_seg', [['', 'Mọi khách'], ['dai_ly', 'Đại lý'], ['du_an', 'Dự án']], r.cust_seg || '', child)}</label>
+        <label class="field" data-show="seg" ${D.cap19 === false ? 'hidden' : ''}><span>Nhóm khách</span>${sel('cust_seg', [['', 'Mọi khách'], ['dai_ly', SEG.dai_ly], ['du_an', SEG.du_an]], r.cust_seg || '', child)}</label>
         <label class="field" data-show="nhom_sp"><span>Nhóm sản phẩm</span>${sel('nhom_sp', [['', 'Chọn nhóm sản phẩm'], ...[...new Set([...D.nhomSp().map(x => x.ten), r.nhom_sp].filter(Boolean))].map(x => [x, x])], r.nhom_sp || '', child)}</label>
         ${m2o('brand_id', 'Brand', 'brands', r.brand_id)}${m2o('categ_id', 'Danh mục sản phẩm', 'product_categories', r.categ_id)}${m2o('product_id', 'Sản phẩm', 'products', r.product_id)}${m2o('province', 'Tỉnh / thành', 'provinces', r.province)}${m2o('customer_id', 'Khách hàng', 'customers', r.customer_id)}
         <p class="small muted sp-kh" data-show="customer_id"></p>
@@ -427,7 +423,7 @@
         };
         const chu = () => {
           const h = f.how.value, le = D.leTrong(g.date_from, g.date_to); $('[data-tang]', f).hidden = h !== 'ly';
-          $('[data-gt]', f).innerHTML = h === 'deu' ? `Theo ngày làm việc, không tính thứ 7, chủ nhật và ${num(le.length)} ngày lễ.` : h === 'mua' ? (D.thoiVu(g.scope === 'nhan_vien' ? g.profile_id : '', g.date_from.slice(0, 4)) ? 'Tháng bán mạnh nhận nhiều hơn, theo mức đã đặt ở mục Thời vụ.' : 'Đang dùng mức gợi ý của app. Sửa ở Kế hoạch doanh thu thuần, mục Thời vụ.') : h === 'ly' ? 'Mỗi kỳ bằng số năm trước cộng thêm phần trăm dưới đây.' : 'Gõ phần trăm hoặc số tiền, tổng phải đủ 100%.';
+          $('[data-gt]', f).innerHTML = h === 'deu' ? `Theo ngày làm việc, không tính thứ 7, chủ nhật và ${num(le.length)} ngày lễ.` : h === 'mua' ? (D.thoiVu(g.scope === 'nhan_vien' ? g.profile_id : '', g.date_from.slice(0, 4)) ? 'Tháng bán mạnh nhận nhiều hơn, theo mức đã đặt ở mục Thời vụ.' : 'Chưa điền thời vụ, đang dùng mức gợi ý của app.') + ' <button type="button" class="kt-link" data-toi-mua>Mở mục Thời vụ</button>' : h === 'ly' ? 'Mỗi kỳ bằng số năm trước cộng thêm phần trăm dưới đây.' : 'Gõ phần trăm hoặc số tiền, tổng phải đủ 100%.';
         };
         const tinh = () => {
           const h = cach(), lv = f.lv.value, doiKy = box.dataset.lv !== lv, { ps } = weights(g, lv, 'deu');
@@ -439,6 +435,8 @@
         $$('[data-kieu]', f).forEach(b => { b.onclick = () => { if (b.dataset.kieu === 'sales') { $('#modal').innerHTML = ''; return D.tongHopSales(Number(g.date_from.slice(0, 4))); } kieu = b.dataset.kieu; f._khong = kieu === 'khong'; $$('[data-kieu]', f).forEach(x => x.setAttribute('aria-pressed', String(x === b))); $('[data-khong]', f).hidden = !f._khong; $('[data-chia]', f).hidden = f._khong; const luu = $('button[type=submit]', f); if (luu) luu.textContent = f._khong ? 'Lưu' : 'Chia'; if (!f._khong) { chu(); tinh(); } }; });
         f.lv.addEventListener('change', tinh); f.how.addEventListener('change', () => { chu(); tinh(); }); f.tang.addEventListener('input', tinh);
         box.oninput = e => { const r = e.target.closest('tr[data-w]'); if (!r) return; sangTay(); if ('p' in e.target.dataset) gan(r, D.parseQty(e.target.value) || 0, 'p'); else gan(r, T ? D.parseMoney(e.target.value) / T * 100 : 0, 't'); cuoiBang(); };
+        // GY_0127_527: đang chia theo thời vụ thì mở thẳng mục Thời vụ của đúng người
+        $('[data-gt]', f).onclick = e => { if (e.target.closest('[data-toi-mua]')) { $('#modal').innerHTML = ''; D.moThoiVu(Number(g.date_from.slice(0, 4)), g.scope === 'nhan_vien' ? g.profile_id : ''); } };
         box.onfocusout = e => { const r = e.target.closest('tr[data-w]'); if (r) gan(r, Number(r.dataset.w)); };
         chu(); tinh();
         f._cach = cach; f._tay = () => (f._cach() === 'tay' ? { w: tayW(), t: tot() } : null);
@@ -635,7 +633,8 @@
     const addBtn = (pre, label) => (D.suaMuc({ scope: 'cong_ty', ...pre }) ? `<button type="button" class="btn sm" data-add='${esc(JSON.stringify(pre))}'>${label}</button>` : '');
     // GY_1226_1281: mỗi danh sách mục tiêu có Điều chỉnh và Lịch sử riêng
     const dsMuc = [];
-    const card = (title, hint, inner, add, ds = []) => `<section class="card khd-card"><div class="khd-h"><div><h2>${title}</h2><p class="small muted">${hint}</p></div>${add || ''}</div>${inner}${mgr && ds.length ? `<div class="khd-nut khd-duoi"><button type="button" class="btn sm" data-dcm="${dsMuc.push(ds) - 1}" hidden></button><button type="button" class="btn sm" data-lsm="${dsMuc.length - 1}">Lịch sử điều chỉnh</button></div>` : ''}</section>`;
+    const MAU_MUC = { 'Khách': '#1f6fd1', 'Sản': '#c2681a', 'Mục': '#c2681a', 'Tỉnh': '#1f8f6b' };   // GY_0127_537, 538
+    const card = (title, hint, inner, add, ds = []) => `<section class="card khd-card khd-mau" style="--m:${MAU_MUC[title.split(' ')[0]] || '#1f6fd1'}"><div class="khd-h"><div><h2>${title}</h2><p class="small muted">${hint}</p></div>${add || ''}</div>${inner}${mgr && ds.length ? `<div class="khd-nut khd-duoi"><button type="button" class="btn sm" data-dcm="${dsMuc.push(ds) - 1}" hidden></button><button type="button" class="btn sm" data-lsm="${dsMuc.length - 1}">Lịch sử điều chỉnh</button></div>` : ''}</section>`;
     const empty = txt => `<div class="khd-empty small muted">${txt}</div>`;
 
     // 1. Kế hoạch doanh số: GY_1226_1034, 1041: một thẻ nói đạt bao nhiêu, nhanh hay chậm, mỗi tháng còn phải bán bao nhiêu
@@ -676,7 +675,7 @@
     const nutDat = (dim, ds) => (lap ? `<button type="button" class="btn sm" data-bm="${dim}">${ds.length ? 'Điều chỉnh' : '+ Chọn'}</button>` : '');
     const tongMuc = ds => (ds.length ? `<p class="khd-cong"><span>Cộng ${num(ds.length)} dòng${ds.some(x => x.tu) && st.per !== 'nam' ? ', app tự chia' : ''}</span><b class="num">${money(sum(ds, x => x.m))}</b></p>` : '');
     const sec2 = card('Khách mục tiêu', nv ? `Khách ${segName}, ${perTxt}.` : `Cộng từ kế hoạch của từng sales, ${perTxt}.`,
-      tongMuc(kg) + (kg.length ? `<div class="khd-list">${kg.map(x => `<div class="khd-row"><a class="khd-n" href="#/khach-hang/${x.c.id}"><b>${esc(x.c.name)}</b><span class="small muted">${esc([x.c.province, nv ? '' : aiTxt(x)].filter(Boolean).join(' · '))}${x.act ? '' : ' · <span class="owe">chưa mua kỳ này</span>'}</span></a>
+      tongMuc(kg) + D.khach12(y, { nv, dv, hop: c => hopSeg(c) && hopDv(c) }) + (kg.length ? `<div class="khd-list">${kg.map(x => `<div class="khd-row"><a class="khd-n" href="#/khach-hang/${x.c.id}"><b>${esc(x.c.name)}</b><span class="small muted">${esc([x.c.province, nv ? '' : aiTxt(x)].filter(Boolean).join(' · '))}${x.act ? '' : ' · <span class="owe">chưa mua kỳ này</span>'}</span></a>
           ${thanh(x.m, x.act)}
           <div class="khd-a">${chiaBtn(x)}${D.checkInAt ? `<button type="button" class="btn sm" data-ci="${x.c.id}">${D.openVisit?.()?.customer_id === x.c.id ? 'Check-out' : 'Check-in'}</button>` : ''}<a class="btn sm tint" href="#/ban-hang/moi?doi_tac=${x.c.id}">Tạo đơn</a></div></div>`).join('')}</div>`
         : empty(`Chưa có khách mục tiêu cho ${perTxt}.`)),
@@ -721,9 +720,9 @@
     const chonTxt = `${nv && mgr ? D.nameOf(nv) + ' · ' : ''}${dv || 'Cả hai công ty'}${SEG[seg] ? ' · ' + SEG[seg] : ''} · ${perTxt.replace(/^./, c => c.toUpperCase())}`;
     v.innerHTML = `<div class="page-head"><div><h1>Kế hoạch doanh thu thuần</h1></div>
         <div class="acts khd-gop" role="group" aria-label="Chọn kế hoạch"><a href="#/giao-doanh-so">Giao doanh số</a><button type="button" data-khhd>KH Hành động</button></div></div>
+      ${D.buocKeHoach(y, { nv, dv })}
       <button type="button" class="db-loc" data-loc aria-label="Chọn công ty, nhóm khách, kỳ"><span><b>${esc(chonTxt)}</b><small>${esc(groups.length ? groups.join(', ') : 'Chưa có nhóm khách')} · ${num(segCust.length)} khách</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7.500V18l-4 2v-7.500z"/></svg></button>
       ${sec1}
-      ${D.buocKeHoach(y, { nv, dv })}
       <div class="seg khd-muc" role="group" aria-label="Mục tiêu theo">${MUC.map(([k, t2, n]) => `<button type="button" data-muc="${k}" aria-pressed="${muc === k}">${t2}${n ? ` <b>${num(n)}</b>` : ''}</button>`).join('')}</div>
       <div class="khd-mot">${mTong ? mTong[2](ctx) : (MUC.find(x => x[0] === muc) || MUC[0])[3]}</div>`;
     // GY_1226_1249: chạm bên nào bên đó sáng; đóng bảng chọn thì trở lại
@@ -742,7 +741,7 @@
     $$('[data-chia]', v).forEach(x => { x.onclick = () => splitSheet((S.sales_goals || []).find(g => g.id === Number(x.dataset.chia))); });
     $$('[data-sua]', v).forEach(x => { x.onclick = () => goalSheet((S.sales_goals || []).find(g => g.id === Number(x.dataset.sua))); });
     $$('[data-xnv]', v).forEach(x => { x.onclick = () => { st.nv = x.dataset.xnv; planAction(v); scrollTo(0, 0); }; });
-    $$('[data-bk]', v).forEach(x => { x.onclick = () => { const k = x.dataset.bk; if (k === 'sales') return giaoNhanh({ pt: 'nam', y }); if (['khach', 'product', 'nhom_sp'].includes(k)) return moBm(k); if (k === 'ky') st.per = 'thang'; else { st.muc = 'tinh'; } planAction(v); $('.khd-muc', v)?.scrollIntoView({ block: 'center' }); }; });
+    $$('[data-bk]', v).forEach(x => { x.onclick = () => { const k = x.dataset.bk; if (k === 'sales') return giaoNhanh({ pt: 'nam', y }); if (['khach', 'product', 'nhom_sp'].includes(k)) return moBm(k); if (k === 'nganh') return D.thoiVuNganh(y); if (k === 'chot') return D.tongHopSales(y); if (k === 'ky') st.per = 'thang'; else { st.muc = 'tinh'; } planAction(v); $('.khd-muc', v)?.scrollIntoView({ block: 'center' }); }; });
     $$('[data-lsm]', v).forEach(x => { x.onclick = () => lichSu(dsMuc[x.dataset.lsm]); });
     $('[data-loc]', v).onclick = () => {
       const chon = { dv, seg, per: st.per, y, th: m, quy: q, nv, tuan: iT };
