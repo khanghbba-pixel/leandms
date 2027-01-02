@@ -62,23 +62,35 @@
     $$('[data-them-so]', v).forEach(b => { b.onclick = () => dienKhach(S.customers.find(c => c.id === Number(b.dataset.themSo)), sau); });
   };
 
+  // GY_0127_582, 585: phễu góc phải, lọc theo nhân viên và khách hàng
+  const nutLoc = st => `<button type="button" class="btn vh-loc${st.nv || st.kh ? ' tint' : ''}" data-vh-loc aria-label="Lọc nhân viên, khách hàng"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7.500V19l-4-2v-4.500z"/></svg></button>`;
+  const dangLoc = st => { const t = [st.nv ? (st.nv === '-' ? 'Chưa giao sales' : D.nameOf(st.nv)) : '', st.kh ? S.customers.find(c => String(c.id) === String(st.kh))?.name : ''].filter(Boolean).join(' · '); return t ? `<p class="vh-dang">Đang xem ${esc(t)} <button type="button" class="kt-link" data-vh-bo>Bỏ lọc</button></p>` : ''; };
+  const quaLoc = (st, c) => (!st.nv || (st.nv === '-' ? !c.salesperson_id : c.salesperson_id === st.nv)) && (!st.kh || String(c.id) === String(st.kh));
+  const ganLoc = (v, st, tieuDe, khach, ve) => {
+    $('[data-vh-bo]', v)?.addEventListener('click', () => { st.nv = ''; st.kh = ''; ve(); });
+    const n = $('[data-vh-loc]', v); if (n) n.onclick = () => D.moLoc({ tieuDe, chon: { nv: st.nv, kh: st.kh }, goc: { nv: '', kh: '' }, xong: c => { st.nv = c.nv; st.kh = c.kh; ve(); },
+      nhom: [...(D.isMgr() ? [{ k: 'nv', ten: 'Nhân viên', dai: true, ds: [['', 'Tất cả nhân viên'], ...S.profiles.filter(p => p.active && p.role !== 'admin').map(p => [p.id, p.full_name]), ['-', 'Chưa giao sales']] }] : []), { k: 'kh', ten: 'Khách hàng', dai: true, ds: [['', 'Tất cả khách'], ...[...khach].sort((a, b) => a.name.localeCompare(b.name, 'vi')).map(c => [c.id, c.name])] }] });
+  };
+
   // ================= 1. Hồ sơ còn thiếu =================
   const thieuKhach = c => [!soDt(c) && 'điện thoại', D.isMgr() && !Number(c.debt_limit) && 'hạn mức', D.coDonVi?.() && !c.don_vi && 'công ty', c.lat == null && 'vị trí'].filter(Boolean);
   function hoSo(v) {
     D.nav = 'ho-so-thieu';
-    const st = D.filter('dx-hoso', { loai: 'khach', thieu: '' });
+    const st = D.filter('dx-hoso', { loai: 'khach', thieu: '', nv: '', kh: '' }); st.nv ??= ''; st.kh ??= '';
+    const trongLoc = () => khachXem().filter(c => quaLoc(st, c));
     const ve = () => hoSo(v);
-    const dsKh = khachXem().map(c => ({ c, t: thieuKhach(c) })).filter(x => x.t.length && (!st.thieu || x.t.includes(st.thieu)))
+    const dsKh = trongLoc().map(c => ({ c, t: thieuKhach(c) })).filter(x => x.t.length && (!st.thieu || x.t.includes(st.thieu)))
       .sort((a, b) => (no()[b.c.id]?.balance || 0) - (no()[a.c.id]?.balance || 0));
-    const dem = k => khachXem().filter(c => thieuKhach(c).includes(k)).length;
+    const dem = k => trongLoc().filter(c => thieuKhach(c).includes(k)).length;
     const TEN_HS = { 'điện thoại': 'Số điện thoại', 'hạn mức': 'Hạn mức nợ', 'công ty': 'Công ty', 'vị trí': 'Vị trí' }, MUC_HS = ['điện thoại', ...(D.isMgr() ? ['hạn mức'] : []), ...(D.coDonVi?.() ? ['công ty'] : []), 'vị trí'];
     const hang = S.products.filter(p => p.active && D.isGoods(p)).map(p => ({ p, t: [!p.image && 'ảnh', !Number(p.min_qty) && 'tồn tối thiểu', !Number(p.warranty_months) && 'bảo hành'].filter(Boolean) })).filter(x => x.t.length);
-    v.innerHTML = `${dau('Hồ sơ còn thiếu', 'Đủ hồ sơ thì Gọi, Zalo, bản đồ, cảnh báo nợ mới chạy được.')}
-      <div class="seg dx-seg" role="group" aria-label="Loại">${[['khach', `Khách (${num(khachXem().filter(c => thieuKhach(c).length).length)})`], ['hang', `Hàng (${num(hang.length)})`]].map(([k, t]) => `<button type="button" data-loai="${k}" aria-pressed="${st.loai === k}">${t}</button>`).join('')}</div>
+    v.innerHTML = `${dau('Hồ sơ còn thiếu', '', st.loai === 'khach' ? nutLoc(st) : '')}${st.loai === 'khach' ? dangLoc(st) : ''}
+      <div class="seg dx-seg" role="group" aria-label="Loại">${[['khach', `Khách (${num(trongLoc().filter(c => thieuKhach(c).length).length)})`], ['hang', `Hàng (${num(hang.length)})`]].map(([k, t]) => `<button type="button" data-loai="${k}" aria-pressed="${st.loai === k}">${t}</button>`).join('')}</div>
       ${st.loai === 'khach' ? `<div class="dx-so">${[['điện thoại', 'Thiếu SĐT'], ...(D.isMgr() ? [['hạn mức', 'Thiếu hạn mức']] : []), ...(D.coDonVi?.() ? [['công ty', 'Chưa chọn công ty']] : []), ['vị trí', 'Chưa ghim']].map(([k, t]) => `<button type="button" data-thieu="${k}" aria-pressed="${st.thieu === k}"><b class="num">${num(dem(k))}</b><span>${t}</span></button>`).join('')}</div>
         <div class="dx-hang-nut"><button type="button" class="btn sm" data-xuat>Tải Excel để điền</button>${D.isMgr() ? '<label class="btn sm">Tải lên tệp đã điền<input type="file" accept=".xlsx,.xls,.csv" data-nap hidden></label>' : ''}</div>
-        ${dsKh.length ? `<section class="tc-ds">${dsKh.slice(0, 100).map(({ c, t }) => { const co = MUC_HS.length - t.length; return `<article class="tc hs"><a href="#/khach-hang/${c.id}"><i class="tc-a" style="--p:${Math.round(co / MUC_HS.length * 100)}%"><span>${co}/${MUC_HS.length}</span></i><span class="tc-t"><b>${esc(c.name)}</b><span class="hs-thieu">${t.map(x => `<em>${esc(TEN_HS[x])}</em>`).join('')}</span></span></a><div class="tc-nut"><button type="button" class="m-thu" data-dien="${c.id}">${hinh('sua')}Điền</button>${c.lat == null ? `<button type="button" class="m-tin" data-ghim="${c.id}">${hinh('ghim')}Ghim vị trí</button>` : ''}</div></article>`; }).join('')}</section>` : D.empty('Hồ sơ khách đã đủ', 'Không còn khách nào thiếu thông tin này.')}`
+        ${dsKh.length ? `<section class="tc-ds">${dsKh.slice(0, 100).map(({ c, t }) => { const co = MUC_HS.length - t.length; return `<article class="tc hs"><a href="#/khach-hang/${c.id}"><i class="tc-a" style="--p:${Math.round(co / MUC_HS.length * 100)}%"><span>${co}/${MUC_HS.length}</span></i><span class="tc-t"><b>${esc(c.name)}</b><small>${esc([c.province || c.province_old || 'Chưa ghi tỉnh', c.salesperson_id ? D.nameOf(c.salesperson_id) : 'Chưa giao sales'].join(' · '))}</small><span class="hs-thieu">${t.map(x => `<em>${esc(TEN_HS[x])}</em>`).join('')}</span></span></a><div class="tc-nut"><button type="button" class="m-thu" data-dien="${c.id}">${hinh('sua')}Điền</button>${c.lat == null ? `<button type="button" class="m-tin" data-ghim="${c.id}">${hinh('ghim')}Ghim vị trí</button>` : ''}</div></article>`; }).join('')}</section>` : D.empty('Hồ sơ khách đã đủ', 'Không còn khách nào thiếu thông tin này.')}`
         : (hang.length ? `<section class="tc-ds">${hang.slice(0, 120).map(({ p, t }) => `<article class="tc hs"><a href="#/san-pham/${p.id}"><i class="tc-a" style="--p:${Math.round((3 - t.length) / 3 * 100)}%"><span>${3 - t.length}/3</span></i><span class="tc-t"><b>${esc(p.name)}</b><span class="hs-thieu">${t.map(x => `<em>${esc(x[0].toUpperCase() + x.slice(1))}</em>`).join('')}</span></span></a><div class="tc-nut"><a class="m-thu" href="#/san-pham/${p.id}">${hinh('sua')}Điền</a></div></article>`).join('')}</section>` : D.empty('Hồ sơ hàng đã đủ'))}`;
+    ganLoc(v, st, 'Lọc hồ sơ còn thiếu', khachXem().filter(c => thieuKhach(c).length), ve);
     $$('[data-loai]', v).forEach(b => { b.onclick = () => { st.loai = b.dataset.loai; ve(); }; });
     $$('[data-thieu]', v).forEach(b => { b.onclick = () => { st.thieu = st.thieu === b.dataset.thieu ? '' : b.dataset.thieu; ve(); }; });
     $$('[data-dien]', v).forEach(b => { b.onclick = () => dienKhach(S.customers.find(c => c.id === Number(b.dataset.dien)), ve); });
@@ -186,12 +198,12 @@
     const daMua = id => sum(S.orders.filter(o => o.partner_id === id && D.DOCS.order.counted.includes(o.status) && o.order_date >= dauThang && o.order_date <= cuoiThang), o => Number(o.total || 0) - Number(o.shipping_fee || 0));
     const thieuMuc = c => Math.max(0, (khMuc.get(c.id) || 0) - daMua(c.id)), lienHe = daLienHe(), goc = D.viecHomNay(), coRoi = new Set(goc.map(x => x.c.id));
     let ds = [...goc, ...khachXem().filter(c => !coRoi.has(c.id) && !lienHe.has(c.id) && thieuMuc(c) > 1000).map(c => ({ c, ly: [], diem: 20 }))].map(x => { const t = thieuMuc(x.c); return t > 1000 ? { ...x, ly: [...x.ly, ['xanh', `KH hành động: còn thiếu ${D.short(t)} tháng này`]] } : x; });
-    const tatCa = ds; ds = ds.filter(x => (!st.nv || (st.nv === '-' ? !x.c.salesperson_id : x.c.salesperson_id === st.nv)) && (!st.kh || String(x.c.id) === String(st.kh)));
+    const tatCa = ds; ds = ds.filter(x => quaLoc(st, x.c));
     if (st.gan && viTri) ds = ds.map(x => ({ ...x, xa: x.c.lat != null ? km(viTri, x.c) : null })).sort((a, b) => (a.xa ?? 1e9) - (b.xa ?? 1e9));
     const ve = () => homNay(v), nguong = demCau('nguong') || 'nhip';
-    const db = D.donBay(dauThang, cuoiThang, '', nvXem === '-' ? '' : nvXem), locTxt = [st.nv ? (st.nv === '-' ? 'Chưa giao sales' : D.nameOf(st.nv)) : '', st.kh ? S.customers.find(c => String(c.id) === String(st.kh))?.name : ''].filter(Boolean).join(' · ');
-    v.innerHTML = `${dau('Việc hôm nay', '', `<button type="button" class="btn vh-loc${locTxt ? ' tint' : ''}" data-vh-loc aria-label="Lọc nhân viên, khách hàng"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7.500V19l-4-2v-4.500z"/></svg></button>`)}
-      ${locTxt ? `<p class="vh-dang">Đang xem ${esc(locTxt)} <button type="button" class="kt-link" data-vh-bo>Bỏ lọc</button></p>` : ''}
+    const db = D.donBay(dauThang, cuoiThang, '', nvXem === '-' ? '' : nvXem);
+    v.innerHTML = `${dau('Việc hôm nay', '', nutLoc(st))}
+      ${dangLoc(st)}
       <a class="kn-the" href="#/ke-hoach-don-bay"><span><b>KH hành động tháng ${Number(ngay.slice(5, 7))}</b><small>${num(db.tn)} khách tiềm năng, ${num(db.gd)} khách đã mua, doanh thu ${D.short(db.dt)}</small></span>${D.tic('chev', 'chev')}</a>
       <div class="tc-tien"><p><b>${num(daLienHe().size)}</b> đã xong <span>còn ${num(ds.length)} khách</span></p><i><s style="width:${Math.round(daLienHe().size / Math.max(1, daLienHe().size + ds.length) * 100)}%"></s></i></div>
       <div class="dx-loc">${chon('nguong', NGUONG, nguong, 'Khi nào coi là lâu chưa mua')}<button type="button" class="btn sm${st.gan ? ' tint' : ''}" data-gan>Gần tôi trước</button></div>
@@ -199,10 +211,7 @@
     const xong = daGhiHomNay();
     if (xong.length) v.insertAdjacentHTML('beforeend', `<section class="card dx-ds dx-xong"><h2>Đã liên hệ hôm nay (${num(xong.length)})</h2>${xong.slice(0, 30).map(({ m, c }) => `<div class="dx-viec"><a href="#/khach-hang/${c.id}"><b>${esc(c.name)}</b><span>${esc(String(m.body).replace(/^Đã liên hệ( · |: )?/, '') || 'Đã liên hệ')}</span></a></div>`).join('')}</section>`);
     $('[data-nguong]', v).onchange = e => { ghiCau('nguong', e.target.value); ve(); };
-    $('[data-vh-bo]', v)?.addEventListener('click', () => { st.nv = ''; st.kh = ''; ve(); });
-    $('[data-vh-loc]', v).onclick = () => { const kh = [...tatCa].sort((a, b) => a.c.name.localeCompare(b.c.name, 'vi')).map(x => [x.c.id, x.c.name]);
-      D.moLoc({ tieuDe: 'Lọc việc hôm nay', chon: { nv: st.nv, kh: st.kh }, goc: { nv: '', kh: '' }, xong: c => { st.nv = c.nv; st.kh = c.kh; ve(); },
-        nhom: [...(D.isMgr() ? [{ k: 'nv', ten: 'Nhân viên', dai: true, ds: [['', 'Tất cả nhân viên'], ...S.profiles.filter(p => p.active && p.role !== 'admin').map(p => [p.id, p.full_name]), ['-', 'Chưa giao sales']] }] : []), { k: 'kh', ten: 'Khách hàng', dai: true, ds: [['', 'Tất cả khách'], ...kh] }] }); };
+    ganLoc(v, st, 'Lọc việc hôm nay', tatCa.map(x => x.c), ve);
     $('[data-gan]', v).onclick = () => {
       if (st.gan) { st.gan = false; return ve(); }
       if (!navigator.geolocation) return D.toast('Máy không hỗ trợ định vị', 'bad');
