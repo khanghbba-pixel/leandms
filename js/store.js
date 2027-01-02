@@ -559,8 +559,8 @@
     function debtTerms(cid) {
       const pol = db.settings.debt_policy || {}, c = db.customers.find(x => x.id === cid) || {};
       const g = db.master_items.find(m => m.kind === 'nhom_khach' && m.name === c.cust_group)?.data || {};
-      const pick = (...a) => a.find(x => x !== null && x !== undefined && x !== '');
-      return { mode: pol.mode || 'canh_bao', limit: pick(c.debt_limit, g.debt_limit, pol.limit) ?? null, days: pick(c.debt_days, g.debt_days, pol.days) ?? null };
+      const pick = (...a) => a.find(x => x !== null && x !== undefined && x !== ''), thap = (v, tran) => (tran == null ? v : v == null || Number(tran) < Number(v) ? Number(tran) : v);
+      return { mode: pol.mode || 'canh_bao', limit: pick(c.debt_limit, thap(pick(g.debt_limit, pol.limit), c.tran_no_tien)) ?? null, days: pick(c.debt_days, thap(pick(g.debt_days, pol.days), c.tran_no_ngay)) ?? null };
     }
     function programFits(p, c) {
       return (!(p.customer_ids || []).length || p.customer_ids.includes(c.id)) && (!(p.cust_groups || []).length || p.cust_groups.includes(c.cust_group))
@@ -1329,7 +1329,9 @@
           if ('debt_limit' in row && !giao) { if (cu && (row.debt_limit ?? null) !== (cu.debt_limit ?? null)) throw new Error('Hạn mức tiền nợ do app tự cấp, chỉ người giao chỉ tiêu đổi được'); delete row.debt_limit; }
           if (cu && !giao && 'debt_days' in row && cu.debt_days != null && (row.debt_days == null || Number(row.debt_days) > Number(cu.debt_days))) throw new Error('Chỉ người giao chỉ tiêu tăng được số ngày được nợ');
           if (row.nhom_nganh) { row.nhom_nganh = Object.fromEntries(Object.entries(row.nhom_nganh).filter(([, v]) => v)); const n = row.nhom_nganh; row.cust_group = n.dc || n.nc || n.mh || n.da || ''; }
-          const kq = await luu0(t, row); if (cu && 'debt_days' in row && Number(row.debt_days) !== Number(cu.debt_days) && (!('debt_limit' in row) || Number(row.debt_limit) === Number(cu.debt_limit))) { capNo(row.id); save(); } return kq; }
+          const no0 = cu && debtTerms(cu.id), kq0 = await luu0(t, row), moi = cu && db.customers.find(x => x.id === row.id);
+          if (moi && moi.cust_group !== cu.cust_group) { if (giao) { moi.tran_no_tien = moi.tran_no_ngay = null; } else { const no1 = debtTerms(moi.id); if (no0.limit != null && (no1.limit == null || Number(no1.limit) > Number(no0.limit))) moi.tran_no_tien = Number(no0.limit); if (no0.days != null && (no1.days == null || Number(no1.days) > Number(no0.days))) moi.tran_no_ngay = Number(no0.days); } save(); }
+          const kq = kq0; if (cu && 'debt_days' in row && Number(row.debt_days) !== Number(cu.debt_days) && (!('debt_limit' in row) || Number(row.debt_limit) === Number(cu.debt_limit))) { capNo(row.id); save(); } return kq; }
         const kq = await luu0(t, row), g = db.sales_goals.find(x => x.id === (row.id || kq?.id)); if (g?.dim === 'khach') { capNo(g.customer_id); save(); } return kq; };
       api.deleteRow = async (t, id) => { const g = t === 'sales_goals' ? clone(db.sales_goals.find(x => x.id === id) || null) : null, kq = await xoa0(t, id); if (g?.dim === 'khach') { capNo(g.customer_id); save(); } return kq; };
       const chot0 = api.keHoachChuyen; api.keHoachChuyen = async (...x) => { const kq = await chot0(...x); if (x[2] === 'chot' && db.settings.kh_nhieu_nganh === true) { [...new Set(db.sales_goals.filter(g => g.dim === 'khach' && g.profile_id === x[0]).map(g => g.customer_id))].forEach(capNo); save(); } return kq; };

@@ -17,12 +17,15 @@
   D.debtTerms = c => {
     const pol = S.settings?.debt_policy || {};
     const g = (S.master_items || []).find(m => m.kind === 'nhom_khach' && m.name === c?.cust_group)?.data || {};
-    const lim = pick(c?.debt_limit, g.debt_limit, pol.limit), days = pick(c?.debt_days, g.debt_days, pol.days);
-    const from = v => (v === undefined ? '' : c?.debt_limit != null && v === c.debt_limit ? 'hồ sơ khách' : g.debt_limit != null && v === g.debt_limit ? 'nhóm ' + c.cust_group : 'mặc định');
+    // Trần: sales đổi nhóm cho khách thì giữ mức nợ cũ nếu nhóm mới được nợ nhiều hơn (SQL 58)
+    const thap = (v, tran) => (tran == null ? v : v == null || Number(tran) < Number(v) ? Number(tran) : v);
+    const limN = pick(g.debt_limit, pol.limit), daysN = pick(g.debt_days, pol.days), lim = pick(c?.debt_limit, thap(limN, c?.tran_no_tien)), days = pick(c?.debt_days, thap(daysN, c?.tran_no_ngay));
+    const giuL = c?.debt_limit == null && lim != null && lim !== limN, giuD = c?.debt_days == null && days != null && days !== daysN;
+    const from = v => giuL ? 'giữ mức trước khi đổi nhóm' : (v === undefined ? '' : c?.debt_limit != null && v === c.debt_limit ? 'hồ sơ khách' : g.debt_limit != null && v === g.debt_limit ? 'nhóm ' + c.cust_group : 'mặc định');
     return {
       mode: pol.mode || 'canh_bao', limit: lim == null ? null : Number(lim), days: days == null ? null : Number(days),
       limitFrom: lim == null ? '' : from(lim),
-      daysFrom: days == null ? '' : c?.debt_days != null && days === c.debt_days ? 'hồ sơ khách' : g.debt_days != null && days === g.debt_days ? 'nhóm ' + c.cust_group : 'mặc định'
+      daysFrom: days == null ? '' : giuD ? 'giữ mức trước khi đổi nhóm' : c?.debt_days != null && days === c.debt_days ? 'hồ sơ khách' : g.debt_days != null && days === g.debt_days ? 'nhóm ' + c.cust_group : 'mặc định'
     };
   };
 
