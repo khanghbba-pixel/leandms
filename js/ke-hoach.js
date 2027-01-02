@@ -274,9 +274,9 @@ const veThanh = ganThanh(f, $('.bm-khung', f));
         { t: 'Tổng chỉ tiêu Sales', p: `${num(co.length)}/${num(sales.length)} sales, ${so(tongNv, tongCty)}`, x: !!sales.length && co.length === sales.length, n: D.giaoCty() ? nut('sales', co.length ? 'Sửa' : 'Giao') : '' }]),
       // GY_0127_557, 559, 571: mỗi sales thấy chỉ tiêu của mình là bước 1; dòng tổng chỉ người giao chỉ tiêu thấy
       ...(nv ? [{ t: 'Tổng chỉ tiêu Sales', p: dich ? `Chỉ tiêu ${nv === S.me.id ? 'của bạn' : 'của ' + esc(D.nameOf(nv))} ${D.short(dich)}` : 'Chưa giao chỉ tiêu', x: dich > 0, n: '' }] : []),
-      { t: nv ? 'Khách hàng mục tiêu' : 'Khách hàng mục tiêu (Sales)', p: `${num(kh.length)} khách, ${so(tk, dich)}`, x: dich > 0 && tk >= dich * 0.99, n: nut('khach', kh.length ? 'Sửa' : 'Chọn') },
-      // GY_1226_1325: đã có mục tiêu theo nhóm thì bỏ bước chọn từng sản phẩm
+      // GY_1226_1325: đã có mục tiêu theo nhóm thì bỏ bước chọn từng sản phẩm. GY_0127_635: sản phẩm mục tiêu đứng trước khách hàng
       ...(coNhom ? [{ t: nv ? 'Sản phẩm mục tiêu' : 'Sản phẩm mục tiêu (Sales)', p: `${num(nh.length)}/${num(coNhom)} nhóm${sp.length ? `, ${num(sp.length)} sản phẩm` : ''}, ${so(Math.max(tn, ts), dich)}`, x: nh.length + sp.length > 0, n: nut(sp.length && !nh.length ? 'product' : 'nhom_sp', nh.length + sp.length ? 'Sửa' : 'Đặt') }] : [{ t: nv ? 'Chọn sản phẩm cần đẩy' : 'Sales chọn sản phẩm', p: `${num(sp.length)} sản phẩm, ${so(ts, dich)}`, x: sp.length > 0, n: nut('product', sp.length ? 'Sửa' : 'Chọn') }]),
+      { t: nv ? 'Khách hàng mục tiêu' : 'Khách hàng mục tiêu (Sales)', p: `${num(kh.length)} khách, ${so(tk, dich)}`, x: dich > 0 && tk >= dich * 0.99, n: nut('khach', kh.length ? 'Sửa' : 'Chọn') },
       // GY_0127_524, 525
       { t: 'Tỉnh/TP mục tiêu', p: `Tự cộng từ khách đã chọn: ${num(new Set(kh.map(x => S.customers.find(c => c.id === x.id)?.province).filter(Boolean)).size)} tỉnh`, x: kh.length > 0, n: `<button type="button" data-bk="tinh">Xem</button>` },
       // GY_0127_531: thời vụ hai ngành làm căn cứ, rồi từng sales điền của mình
