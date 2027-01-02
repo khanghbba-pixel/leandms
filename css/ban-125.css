@@ -487,3 +487,5 @@ select.oc-an{display:none!important}
 /* GY_0127_636: tiêu đề bảng thời vụ cố định cùng hàng chọn vùng; mở bàn phím thì ẩn dòng hướng dẫn cho đủ chỗ sửa số */
 .tv-ghim.co-dau{top:-20px;margin-top:-20px;padding-top:20px}.tv-ghim.co-dau .sheet-sub{margin-bottom:10px}
 @media (max-width:899px){body.kb-open .tv-ghim.co-dau .sheet-sub{display:none}}
+/* GY_0127_637: tiêu đề từng phần trong thẻ Khách hàng mục tiêu có dải màu cùng tông thẻ */
+.k12>h3,.k12 .k12-h{margin:0 -16px 10px;padding:10px 16px;background:color-mix(in srgb,var(--m) 13%,var(--surface));color:var(--m);font-size:15px;font-weight:600}.k12 .k12-h{margin-top:16px;margin-bottom:0;padding-bottom:0}.k12 .k12-h+.k12-g{margin:0 -16px 6px;padding:2px 16px 10px;background:color-mix(in srgb,var(--m) 13%,var(--surface))}.k12 .k12-h+.k12-g+.k12-k{border-top:0}
