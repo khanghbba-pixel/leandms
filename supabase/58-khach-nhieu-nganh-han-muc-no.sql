@@ -70,16 +70,28 @@ begin
   if v is not null then
     update customers set han_muc_tay = case when c.han_muc_tu then c.han_muc_tay else c.debt_limit end, debt_limit = v, han_muc_tu = true where id = c.id and (not c.han_muc_tu or c.debt_limit is distinct from v);
   elsif c.han_muc_tu and not exists (select 1 from sales_goals g where g.customer_id = c.id and g.dim = 'khach' and g.period_type = 'nam' and not g.is_trial and extract(year from g.date_from) = extract(year from now() at time zone 'Asia/Ho_Chi_Minh')) then
-    update customers set debt_limit = c.han_muc_tay, han_muc_tu = false, han_muc_tay = null where id = c.id;   -- không còn mục tiêu nào: trả lại hạn mức nhập tay
+    -- Không còn mục tiêu nào: trả lại hạn mức nhập tay. Sales tự xoá mục tiêu thì không được vì thế mà hạn mức tăng lên hoặc thành không giới hạn
+    if auth.uid() is null or coalesce(public.duoc_giao_cty(), false) or (c.han_muc_tay is not null and c.han_muc_tay <= c.debt_limit) then
+      update customers set debt_limit = c.han_muc_tay, han_muc_tu = false, han_muc_tay = null where id = c.id;
+    end if;
   end if;
   perform set_config('app.bypass', coalesce(nullif(v_cu, ''), 'off'), true);
 end $$;
 revoke execute on function public.nguoi_giao_cty(uuid), public.muc_tieu_nam_khach(bigint), public.han_muc_theo(numeric, int), public.cap_han_muc(bigint) from public, anon, authenticated;
+-- Số ngày được nợ mặc định: theo nhóm khách, không có thì theo chính sách chung
+create or replace function public.ngay_no_mac_dinh(p_nhom text) returns int language sql stable security definer set search_path = public as $$
+  select coalesce((select nullif(m.data->>'debt_days', '')::int from master_items m where m.kind = 'nhom_khach' and m.name = p_nhom limit 1), (select nullif(value->>'days', '')::int from app_settings where key = 'debt_policy')) $$;
+revoke execute on function public.ngay_no_mac_dinh(text) from public, anon, authenticated;
 create or replace function public.guard_customer_limit() returns trigger language plpgsql security definer set search_path = public as $$
-declare v_tu numeric; v_giao boolean;
+declare v_tu numeric; v_giao boolean; v_mac int;
 begin
   if current_setting('app.bypass', true) = 'on' or coalesce(new.is_trial, false) then return new; end if;
   v_giao := auth.uid() is null or coalesce(public.duoc_giao_cty(), false);
+  -- Khách mới hoặc khách chưa ghi số ngày nợ: người khác chỉ ghi tới mức mặc định, muốn cao hơn phải nhờ người giao chỉ tiêu
+  if not v_giao and new.debt_days is not null and (tg_op = 'INSERT' or old.debt_days is null) then
+    v_mac := public.ngay_no_mac_dinh(new.cust_group);
+    if v_mac is not null and new.debt_days > v_mac then raise exception 'Số ngày được nợ tối đa % ngày, muốn cao hơn thì nhờ người giao chỉ tiêu', v_mac; end if;
+  end if;
   if tg_op = 'INSERT' then new.han_muc_tu := false; new.han_muc_tay := null; if not v_giao then new.debt_limit := null; end if; return new; end if;
   new.han_muc_tu := old.han_muc_tu; new.han_muc_tay := old.han_muc_tay;   -- hai cột này chỉ hàm máy chủ ghi
   if not v_giao then
@@ -97,6 +109,17 @@ begin
   return new;
 end $$;
 revoke execute on function public.guard_customer_limit() from public, anon, authenticated;
+-- Đổi số ngày nợ của khách nằm trong kế hoạch đang chờ chốt thì người duyệt phải xem lại bản mới, vì hạn mức sẽ cấp đã khác
+create or replace function public.ngay_no_cham_ke_hoach() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.debt_days is distinct from old.debt_days and not coalesce(new.is_trial, false) then
+    update ke_hoach_chot k set updated_at = clock_timestamp() where k.trang_thai <> 'da_chot' and exists (select 1 from sales_goals g where g.customer_id = new.id and g.dim = 'khach' and g.profile_id = k.profile_id and extract(year from g.date_from) = k.nam);
+  end if;
+  return null;
+end $$;
+revoke execute on function public.ngay_no_cham_ke_hoach() from public, anon, authenticated;
+drop trigger if exists customers_ngay_no_cham on public.customers;
+create trigger customers_ngay_no_cham after update of debt_days on public.customers for each row execute function public.ngay_no_cham_ke_hoach();
 -- Mục tiêu năm của khách đổi thì hạn mức đổi theo; dòng chuyển từ khách này sang khách khác thì tính lại cả hai
 create or replace function public.khach_cap_han_muc() returns trigger language plpgsql security definer set search_path = public as $$
 declare v_cu bigint; v_moi bigint;
