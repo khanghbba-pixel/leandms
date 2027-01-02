@@ -25,10 +25,13 @@ drop trigger if exists customers_nhom_nganh on public.customers;
 create trigger customers_nhom_nganh before insert or update on public.customers for each row execute function public.khach_nhom_nganh();
 -- Đổi tên một nhóm trong danh mục thì nhóm phụ của khách đổi theo (nhóm chính đã đổi ở hàm master_items_rename)
 create or replace function public.nhom_nganh_doi_ten() returns trigger language plpgsql security definer set search_path = public as $$
+declare v_cu text := current_setting('app.bypass', true);
 begin
   if new.kind = 'nhom_khach' and new.name is distinct from old.name then
+    perform set_config('app.bypass', 'on', true);
     update customers c set nhom_nganh = (select coalesce(jsonb_object_agg(case when e.value = old.name then public.nganh_cua_nhom(new.name) else e.key end, case when e.value = old.name then new.name else e.value end), '{}') from jsonb_each_text(c.nhom_nganh) e)
     where exists (select 1 from jsonb_each_text(c.nhom_nganh) e where e.value = old.name);
+    perform set_config('app.bypass', coalesce(nullif(v_cu, ''), 'off'), true);
   end if;
   return null;
 end $$;
@@ -163,16 +166,50 @@ drop trigger if exists app_settings_cong_thuc_no on public.app_settings;
 create trigger app_settings_cong_thuc_no after insert or update on public.app_settings for each row when (new.key = 'cong_thuc_no') execute function public.doi_cong_thuc_no();
 -- Hạn mức, số ngày nợ đặt theo nhóm khách cũng chỉ người giao chỉ tiêu đổi được; tên, thứ tự nhóm thì Quản lý sửa như cũ
 create or replace function public.nhom_khach_no_khoa() returns trigger language plpgsql security definer set search_path = public as $$
+declare v_cu text[] := array['', '']; v_moi text[] := array['', '']; v_trong text[] := array['', ''];
 begin
-  if new.kind = 'nhom_khach' and auth.uid() is not null and not coalesce(new.is_trial, false) and not coalesce(public.duoc_giao_cty(), false)
-     and (coalesce(new.data->>'debt_limit', ''), coalesce(new.data->>'debt_days', '')) is distinct from (case when tg_op = 'UPDATE' then coalesce(old.data->>'debt_limit', '') else '' end, case when tg_op = 'UPDATE' then coalesce(old.data->>'debt_days', '') else '' end) then
+  if auth.uid() is null or coalesce(public.duoc_giao_cty(), false) then return case when tg_op = 'DELETE' then old else new end; end if;
+  -- Chỉ tính hạn mức, ngày nợ khi dòng đó thật là nhóm khách: đổi loại danh mục để mang sẵn hạn mức sang cũng bị chặn
+  if tg_op <> 'INSERT' and old.kind = 'nhom_khach' then v_cu := array[coalesce(old.data->>'debt_limit', ''), coalesce(old.data->>'debt_days', '')]; end if;
+  if tg_op <> 'DELETE' and new.kind = 'nhom_khach' then v_moi := array[coalesce(new.data->>'debt_limit', ''), coalesce(new.data->>'debt_days', '')]; end if;
+  if v_cu is distinct from v_moi and not coalesce(case when tg_op = 'DELETE' then old.is_trial else new.is_trial end, false) then
     raise exception 'Chỉ người giao chỉ tiêu đổi được hạn mức và số ngày nợ của nhóm khách';
   end if;
-  return new;
+  -- Nhóm có hạn mức mà lấy trùng tên nhóm khách khác đang dùng thì khách đó bị đổi hạn mức theo
+  if v_moi <> v_trong and (tg_op = 'INSERT' or new.name is distinct from old.name or new.kind is distinct from old.kind)
+     and exists (select 1 from customers c where c.cust_group = new.name and not coalesce(c.is_trial, false)) then
+    raise exception 'Tên nhóm này đang có khách dùng, nhờ người giao chỉ tiêu đổi';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
 end $$;
 revoke execute on function public.nhom_khach_no_khoa() from public, anon, authenticated;
 drop trigger if exists master_items_no_khoa on public.master_items;
-create trigger master_items_no_khoa before insert or update on public.master_items for each row execute function public.nhom_khach_no_khoa();
+create trigger master_items_no_khoa before insert or update or delete on public.master_items for each row execute function public.nhom_khach_no_khoa();
+-- Khách chưa có hạn mức hay ngày nợ riêng thì theo nhóm. Người khác đổi nhóm (được phép) hoặc thêm khách thì không vì thế mà được nợ nhiều hơn, lâu hơn: app ghi lại mức đang áp dụng.
+-- Tên trigger đứng sau customers_nhom_nganh để thấy nhóm chính cuối cùng
+create or replace function public.khach_no_theo_nhom() returns trigger language plpgsql security definer set search_path = public as $$
+declare v_pol jsonb; v_g jsonb; v_g0 jsonb; pl numeric; pd int; gl numeric; gd int; nen_l numeric; nen_d int; l numeric; d int;
+begin
+  if current_setting('app.bypass', true) = 'on' or coalesce(new.is_trial, false) or auth.uid() is null or coalesce(public.duoc_giao_cty(), false) then return new; end if;
+  if tg_op = 'UPDATE' and new.cust_group is not distinct from old.cust_group and new.debt_days is not distinct from old.debt_days and new.debt_limit is not distinct from old.debt_limit then return new; end if;
+  select value into v_pol from app_settings where key = 'debt_policy'; pl := nullif(v_pol->>'limit', '')::numeric; pd := nullif(v_pol->>'days', '')::int;
+  select data into v_g from master_items where kind = 'nhom_khach' and name = new.cust_group limit 1; gl := nullif(v_g->>'debt_limit', '')::numeric; gd := nullif(v_g->>'debt_days', '')::int;
+  if tg_op = 'INSERT' then nen_l := least(gl, pl); nen_d := least(gd, pd);
+  else
+    select data into v_g0 from master_items where kind = 'nhom_khach' and name = old.cust_group limit 1;
+    nen_l := coalesce(old.debt_limit, nullif(v_g0->>'debt_limit', '')::numeric, pl); nen_d := coalesce(old.debt_days, nullif(v_g0->>'debt_days', '')::int, pd);
+  end if;
+  l := coalesce(new.debt_limit, gl, pl); d := coalesce(new.debt_days, gd, pd);
+  if nen_d is not null and (d is null or d > nen_d) then
+    if new.debt_days is not null then raise exception 'Số ngày được nợ tối đa % ngày, muốn cao hơn thì nhờ người giao chỉ tiêu', nen_d; end if;
+    new.debt_days := nen_d;
+  end if;
+  if nen_l is not null and (l is null or l > nen_l) then new.debt_limit := nen_l; end if;
+  return new;
+end $$;
+revoke execute on function public.khach_no_theo_nhom() from public, anon, authenticated;
+drop trigger if exists customers_no_theo_nhom on public.customers;
+create trigger customers_no_theo_nhom before insert or update on public.customers for each row execute function public.khach_no_theo_nhom();
 -- 4. Chính sách công nợ, công thức nợ và chính sách hạng nông cơ, máy hàn: chỉ người giao chỉ tiêu sửa
 do $$ declare mo text := $c$current_user = 'leandms_app' or key not in ('debt_policy', 'cong_thuc_no', 'hang_nganh', 'kh_nhieu_nganh') or (select public.duoc_giao_cty())$c$; begin
   drop policy if exists app_settings_hang_them on public.app_settings; drop policy if exists app_settings_hang_sua on public.app_settings; drop policy if exists app_settings_hang_xoa on public.app_settings;
