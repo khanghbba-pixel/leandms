@@ -62,7 +62,7 @@
     commission_plans: ['name', 'applies_to', 'base', 'rate', 'is_default', 'active', 'note']
   };
   const MGR_TABLES = ['products', 'discount_rules', 'agents', 'commission_plans', 'locations', 'brands', 'pricelists', 'pricelist_items', 'product_categories', 'sales_targets', 'payroll_runs', 'sales_programs', 'sales_teams', 'sales_team_members', 'sales_goals'];
-  const T90L = ['master_items', 'customer_markets', 'customer_photos', 'sales_programs', 'program_joins', 'sales_teams', 'sales_team_members', 'sales_goals', 'ke_hoach_chot'];
+  const T90L = ['master_items', 'customer_markets', 'customer_photos', 'sales_programs', 'program_joins', 'sales_teams', 'sales_team_members', 'sales_goals', 'ke_hoach_chot', 'ke_hoach_tuan'];
   // Giai đoạn bán hàng của đơn: tính từ trạng thái + giai đoạn trước chốt (Báo giá / Đàm phán) + duyệt giá
   const stageKey = d => (d.status === 'moi' ? (d.approval_state === 'can_duyet' ? 'cho_duyet' : d.stage || 'bao_gia')
     : d.status === 'da_xac_nhan' ? 'don_ban' : d.status === 'dang_giao' ? 'xuat_kho' : d.status === 'hoan_tat' ? 'da_giao' : 'huy');
@@ -176,7 +176,7 @@
       if (data?.error) throw new Error(data.error);
       return data;
     }
-    const T90 = ['master_items', 'customer_markets', 'customer_photos', 'sales_programs', 'program_joins', 'sales_teams', 'sales_team_members', 'sales_goals', 'ke_hoach_chot'];
+    const T90 = ['master_items', 'customer_markets', 'customer_photos', 'sales_programs', 'program_joins', 'sales_teams', 'sales_team_members', 'sales_goals', 'ke_hoach_chot', 'ke_hoach_tuan'];
     const TABLES = ['profiles', 'customers', 'suppliers', 'products', 'orders', 'order_items', 'purchases', 'purchase_items', 'pickings', 'picking_items', 'stock_counts', 'count_items', 'stock_moves', 'payments', 'period_closings', 'doc_history', 'discount_rules', 'agents', 'commission_plans', 'order_commissions', 'app_settings', 'locations', 'picking_ops'];
     return {
       mode: 'supabase', pendingAuthType,
@@ -374,6 +374,7 @@
       async savePicking(head, items) { return chk(await sb.rpc('save_picking', { p_head: head, p_items: items })); },
       // Bản 1.1.82 (SQL 42): nguồn đơn, kế hoạch 8 chỉ số, phiếu giao đã ký (tệp trong Trao đổi của đơn)
       async keHoachChuyen(nguoi, nam, viec, ghi, so, moc, ep) { return chk(await sb.rpc('ke_hoach_chuyen', { p_nguoi: nguoi, p_nam: nam, p_viec: viec, p_ghi: ghi || '', p_so: so ?? null, p_moc: moc || null, p_ep: !!ep })); },
+      async keHoachTuan(nguoi, tuan, viec, ghi, so, moc) { return chk(await sb.rpc('ke_hoach_tuan_chuyen', { p_nguoi: nguoi, p_tuan: tuan, p_viec: viec, p_ghi: ghi || '', p_so: so ?? null, p_moc: moc || null })); },
       async setKenh(id, kenh) { chk(await sb.rpc('dat_nguon_don', { p_id: id, p_kenh: kenh || '' })); },
       async donBayList() { const { data, error } = await sb.from('ke_hoach_don_bay').select('*'); return error ? null : data || []; },
       async donBaySave(r) { chk(await sb.from('ke_hoach_don_bay').upsert({ ky: r.ky, tu_ngay: r.tu_ngay, don_vi: r.don_vi || '', muc_tieu: r.muc_tieu, ...(r.viec ? { viec: r.viec } : {}), updated_at: new Date().toISOString() }, { onConflict: 'ky,tu_ngay,don_vi,is_trial' }).select().single()); },
@@ -1330,6 +1331,16 @@
         const o = db.orders.find(x => x.id === Number(id)); need(o && (isMgr() || o.created_by === uid || o.salesperson_id === uid));
         o.kenh = kenh || ''; save(); return delay(true);
       },
+      // Như ke_hoach_tuan_chuyen (SQL 56), bản chạy thử
+      async keHoachTuan(nguoi, tuan, viec, ghi = '', so = null, moc = null) {
+        const giu = db.settings?.giao_cty || [], giao = isMgr() && (!giu.length || giu.includes(uid)); need(['gui', 'rut'].includes(viec) ? nguoi === uid : giao);
+        const ds = (db.ke_hoach_tuan ||= []), loi = t => { throw new Error(t); }; let k = ds.find(x => x.profile_id === nguoi && x.tuan === tuan);
+        if (viec === 'gui') { if (k && !['dang_lap', 'can_sua'].includes(k.trang_thai)) loi('Kế hoạch tuần này đã gửi rồi'); if (!(Number(so) > 0)) loi('Nhập doanh số tuần'); if (!k) ds.push(k = { id: nextId('ke_hoach_tuan'), profile_id: nguoi, tuan, lich_su: [] }); k.so = Number(so); k.viec = ghi.trim(); }
+        else if (!k) loi('Sales chưa lập kế hoạch tuần này');
+        if (viec === 'chot') { if (k.trang_thai !== 'cho_chot') loi('Kế hoạch tuần này chưa gửi duyệt'); if (k.updated_at !== moc) loi('Kế hoạch tuần vừa thay đổi, mở lại xem bản mới rồi chốt'); }
+        if (viec === 'yeu_cau' && !ghi.trim()) loi('Ghi rõ chỗ cần sửa');
+        k.trang_thai = { gui: 'cho_chot', rut: 'dang_lap', yeu_cau: 'can_sua', chot: 'da_chot', mo: 'can_sua' }[viec]; k.ghi_chu = viec === 'yeu_cau' ? ghi.trim() : ''; k.updated_at = nowIso(); k.updated_by = uid; k.lich_su.push({ luc: k.updated_at, boi: uid, viec, ghi: viec === 'yeu_cau' ? ghi : '', so }); save(); return clone(k);
+      },
       // Như ke_hoach_chuyen (SQL 56), bản chạy thử
       async keHoachChuyen(nguoi, nam, viec, ghi = '', so = null, moc = null, ep = false) {
         const giu = db.settings?.giao_cty || [], giao = isMgr() && (!giu.length || giu.includes(uid)), toi = ['gui', 'rut', 'de_xuat'].includes(viec); need(toi ? nguoi === uid : giao);
@@ -1339,7 +1350,7 @@
         if (viec === 'yeu_cau' && !ghi.trim()) loi('Ghi rõ chỗ cần sửa'); if (viec === 'chot' && !db.sales_goals.some(g => g.scope === 'nhan_vien' && g.profile_id === nguoi && g.dim === 'tong' && Number(g.revenue_target) > 0 && g.date_from.slice(0, 4) === String(nam))) loi('Chưa giao chỉ tiêu nên chưa chốt được');
         if (viec === 'chot' && cuMoc !== (moc || null)) loi('Kế hoạch vừa thay đổi, mở lại xem bản mới rồi chốt'); if (viec === 'chot' && tt !== 'cho_chot' && !ep) loi('Sales chưa gửi đề nghị chốt');
         if (viec === 'nhan_so') { if (!k.de_xuat || Number(so) !== Number(k.de_xuat)) loi('Số đề xuất vừa thay đổi, mở lại xem số mới'); const g = db.sales_goals.find(x => !x.parent_id && x.scope === 'nhan_vien' && x.profile_id === nguoi && x.dim === 'tong' && !x.cust_seg && x.period_type === 'nam' && x.date_from === nam + '-01-01'); if (g) g.revenue_target = k.de_xuat; else db.sales_goals.push({ id: nextId('sales_goals'), period_type: 'nam', date_from: nam + '-01-01', date_to: nam + '-12-31', scope: 'nhan_vien', profile_id: nguoi, team_id: null, don_vi: '', dim: 'tong', cust_seg: '', province: '', revenue_target: k.de_xuat, note: 'Nhận số sales đề xuất', created_by: uid, created_at: nowIso() }); }
-        if (['gui', 'chot'].includes(viec)) k.thoi_vu = clone(db.settings['thoi_vu:' + nguoi] || []); else if (['rut', 'mo', 'yeu_cau'].includes(viec)) k.thoi_vu = null;
+        if (viec === 'gui' || (viec === 'chot' && tt !== 'cho_chot')) k.thoi_vu = clone(db.settings['thoi_vu:' + nguoi] || []); else if (['rut', 'mo', 'yeu_cau'].includes(viec)) k.thoi_vu = null;
         k.trang_thai = { gui: 'cho_chot', rut: 'dang_lap', yeu_cau: 'can_sua', chot: 'da_chot', mo: 'dang_lap' }[viec] || tt; if (viec === 'de_xuat') k.de_xuat = so; if (['chot', 'nhan_so'].includes(viec)) k.de_xuat = null;
         if (['yeu_cau', 'gui'].includes(viec)) k.ghi_chu = ghi.trim(); else if (['chot', 'mo', 'rut'].includes(viec)) k.ghi_chu = '';
         k.updated_at = nowIso(); k.updated_by = uid; k.lich_su.push({ luc: k.updated_at, boi: uid, viec, ghi, so }); save(); return clone(k);

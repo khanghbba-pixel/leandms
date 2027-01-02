@@ -742,7 +742,7 @@
     const chonTxt = `${nv && mgr ? D.nameOf(nv) + ' · ' : ''}${dv || 'Cả hai công ty'}${SEG[seg] ? ' · ' + SEG[seg] : ''} · ${perTxt.replace(/^./, c => c.toUpperCase())}`;
     v.innerHTML = `<div class="page-head"><div><h1>Kế hoạch doanh thu thuần</h1></div>
         <div class="acts khd-gop" role="group" aria-label="Chọn kế hoạch"><a href="#/giao-doanh-so">Giao doanh số</a><button type="button" data-khhd>KH Hành động</button></div></div>
-      ${D.buocKeHoach(y, { nv, dv })}${D.daiChot(y, nv)}
+      ${D.buocKeHoach(y, { nv, dv })}${D.daiChot(y, nv)}${D.daiTuan(nv)}
       <button type="button" class="db-loc" data-loc aria-label="Chọn công ty, nhóm khách, kỳ"><span><b>${esc(chonTxt)}</b><small>${esc(groups.length ? groups.join(', ') : 'Chưa có nhóm khách')} · ${num(segCust.length)} khách</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7.500V18l-4 2v-7.500z"/></svg></button>
       ${sec1}
       <div class="seg khd-muc" role="group" aria-label="Mục tiêu theo">${MUC.map(([k, t2, n]) => `<button type="button" data-muc="${k}" aria-pressed="${muc === k}">${t2}${n ? ` <b>${num(n)}</b>` : ''}</button>`).join('')}</div>

@@ -1,4 +1,4 @@
--- Bản 1.1.153 (GY_0127_529, 530, 539), chạy sau file 55. Chạy lại được. Không sửa chỉ tiêu, đơn, khách đang có.
+-- Bản 1.1.153, 1.1.158 (GY_0127_529, 530, 539, 566, 575), chạy sau file 55. Chạy lại được. Không sửa chỉ tiêu, đơn, khách đang có.
 -- Trạng thái kế hoạch năm của từng sales: dang_lap, cho_chot, can_sua, da_chot. Chỉ đổi qua hàm ke_hoach_chuyen, không ghi thẳng bảng.
 create table if not exists public.ke_hoach_chot (
   id bigint generated always as identity primary key,
@@ -85,6 +85,89 @@ end $$;
 revoke execute on function public.ke_hoach_chuyen(uuid, int, text, text, numeric, timestamptz, boolean) from public, anon;
 grant execute on function public.ke_hoach_chuyen(uuid, int, text, text, numeric, timestamptz, boolean) to authenticated;
 
+-- Thời vụ theo vùng hoặc tỉnh và ba ngành: {"tay": {"dc": [12 số], "nc": [12 số], "mh": [12 số]}, "Đồng Nai": {...}}
+create or replace function public.thoi_vu_nganh_hop_le(p jsonb) returns boolean language plpgsql immutable set search_path = public as $$
+declare a record; b record;
+begin
+  if p is null or jsonb_typeof(p) <> 'object' or length(p::text) > 60000 then return false; end if;
+  for a in select * from jsonb_each(p) loop
+    if length(a.key) > 60 or jsonb_typeof(a.value) <> 'object' then return false; end if;
+    for b in select * from jsonb_each(a.value) loop
+      if b.key not in ('dc', 'nc', 'mh') or not public.thoi_vu_hop_le(b.value) or jsonb_array_length(b.value) <> 12 then return false; end if;
+    end loop;
+  end loop;
+  return true;
+end $$;
+revoke execute on function public.thoi_vu_nganh_hop_le(jsonb) from public, anon;
+grant execute on function public.thoi_vu_nganh_hop_le(jsonb) to authenticated;
+
+-- Kế hoạch tuần (GY_0127_575): mỗi sales tự lập từng tuần rồi gửi, người giao chỉ tiêu duyệt riêng từng người từng tuần. App không tự chia số sẵn
+create table if not exists public.ke_hoach_tuan (
+  id bigint generated always as identity primary key,
+  profile_id uuid not null references public.profiles(id) on delete cascade,
+  tuan date not null check (extract(isodow from tuan) = 1),   -- thứ hai đầu tuần
+  so numeric not null check (so > 0 and so <= 1000000000000),
+  viec text not null default '' check (length(viec) <= 2000),
+  trang_thai text not null default 'cho_chot' check (trang_thai in ('dang_lap', 'cho_chot', 'can_sua', 'da_chot')),
+  ghi_chu text not null default '' check (length(ghi_chu) <= 1000),
+  lich_su jsonb not null default '[]',
+  updated_by uuid, updated_at timestamptz not null default now()
+);
+create index if not exists ke_hoach_tuan_idx on public.ke_hoach_tuan (profile_id, tuan);
+alter table public.ke_hoach_tuan enable row level security;
+revoke all on public.ke_hoach_tuan from public, anon, authenticated;
+grant select on public.ke_hoach_tuan to authenticated;
+grant select, insert, update, delete on public.ke_hoach_tuan to leandms_app;
+drop policy if exists ke_hoach_tuan_xem on public.ke_hoach_tuan;
+create policy ke_hoach_tuan_xem on public.ke_hoach_tuan for select to authenticated using (
+  (select public.is_member()) and (profile_id = (select auth.uid()) or (select public.duoc_giao_cty()) or exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'admin')));
+-- p_viec: sales dùng gui (kèm số và việc), rut; người giao chỉ tiêu dùng yeu_cau, chot, mo. p_moc: giờ cập nhật của bản đang xem
+create or replace function public.ke_hoach_tuan_chuyen(p_nguoi uuid, p_tuan date, p_viec text, p_ghi text default '', p_so numeric default null, p_moc timestamptz default null) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare r ke_hoach_tuan; v_ten text; v_moi text; v_bao text := ''; v_ghi text := trim(coalesce(p_ghi, '')); v_ky text;
+begin
+  if not coalesce(public.is_member(), false) then raise exception 'Bạn cần đăng nhập'; end if;
+  if p_tuan is null or extract(isodow from p_tuan) <> 1 or p_tuan not between current_date - 400 and current_date + 400 then raise exception 'Tuần chưa đúng'; end if;
+  select full_name into v_ten from profiles where id = p_nguoi and active and role <> 'admin';
+  if v_ten is null then raise exception 'Không tìm thấy nhân viên'; end if;
+  if p_viec in ('gui', 'rut') then if p_nguoi is distinct from auth.uid() then raise exception 'Mỗi người tự gửi kế hoạch tuần của mình'; end if;
+  elsif p_viec in ('yeu_cau', 'chot', 'mo') then if not coalesce(public.duoc_giao_cty(), false) then raise exception 'Chỉ người giao chỉ tiêu mới duyệt kế hoạch tuần'; end if;
+  else raise exception 'Thao tác chưa đúng'; end if;
+  perform pg_advisory_xact_lock(hashtext('ke_hoach_tuan:' || p_nguoi || ':' || p_tuan));
+  select * into r from ke_hoach_tuan where profile_id = p_nguoi and tuan = p_tuan order by id desc limit 1 for update;
+  v_ky := to_char(p_tuan, 'DD/MM') || ' đến ' || to_char(p_tuan + 6, 'DD/MM');
+  if p_viec = 'gui' then
+    if r.id is not null and r.trang_thai not in ('dang_lap', 'can_sua') then raise exception 'Kế hoạch tuần này đã gửi rồi'; end if;
+    if p_so is null or not (p_so > 0 and p_so <= 1000000000000) then raise exception 'Nhập doanh số tuần'; end if;
+    if length(v_ghi) > 2000 then raise exception 'Việc trong tuần dài quá'; end if;
+    if r.id is null then insert into ke_hoach_tuan (profile_id, tuan, so, viec, updated_by) values (p_nguoi, p_tuan, p_so, v_ghi, auth.uid()) returning * into r; end if;
+    v_moi := 'cho_chot'; v_bao := v_ten || ' gửi kế hoạch tuần ' || v_ky;
+  else
+    if r.id is null then raise exception 'Sales chưa lập kế hoạch tuần này'; end if;
+    if p_viec = 'rut' then if r.trang_thai <> 'cho_chot' then raise exception 'Kế hoạch tuần không ở trạng thái chờ chốt'; end if; v_moi := 'dang_lap';
+    elsif p_viec = 'yeu_cau' then if v_ghi = '' or length(v_ghi) > 1000 then raise exception 'Ghi rõ chỗ cần sửa'; end if; v_moi := 'can_sua'; v_bao := 'Kế hoạch tuần ' || v_ky || ' cần sửa: ' || left(v_ghi, 200);
+    elsif p_viec = 'chot' then
+      if r.trang_thai <> 'cho_chot' then raise exception 'Kế hoạch tuần này chưa gửi duyệt'; end if;
+      if r.updated_at is distinct from p_moc then raise exception 'Kế hoạch tuần vừa thay đổi, mở lại xem bản mới rồi chốt'; end if;
+      v_moi := 'da_chot'; v_bao := 'Kế hoạch tuần ' || v_ky || ' đã chốt';
+    else if r.trang_thai <> 'da_chot' then raise exception 'Kế hoạch tuần chưa chốt'; end if; v_moi := 'can_sua'; v_bao := 'Kế hoạch tuần ' || v_ky || ' được mở lại để sửa'; end if;
+  end if;
+  update ke_hoach_tuan set trang_thai = v_moi, so = case when p_viec = 'gui' then p_so else so end, viec = case when p_viec = 'gui' then v_ghi else viec end,
+    ghi_chu = case when p_viec = 'yeu_cau' then v_ghi else '' end,
+    lich_su = (select coalesce(jsonb_agg(e order by n), '[]'::jsonb) from (select e, n from jsonb_array_elements(lich_su || jsonb_build_array(jsonb_build_object('luc', now(), 'boi', auth.uid(), 'viec', p_viec, 'ghi', case when p_viec = 'yeu_cau' then v_ghi else '' end, 'so', case when p_viec = 'gui' then p_so end))) with ordinality t(e, n) order by n desc limit 30) z),
+    updated_by = auth.uid(), updated_at = clock_timestamp() where id = r.id returning * into r;
+  if v_bao <> '' then
+    insert into notifications (profile_id, model, res_id, res_name, kind, body, topic, author_id)
+    select p.id, 'ke_hoach_tuan', r.id, v_ten, 'ke_hoach', v_bao, 'viec', auth.uid() from profiles p
+    where p.active and p.id <> auth.uid() and case when p_viec = 'gui'
+      then p.role in ('quan_ly', 'admin') and coalesce((select s.value ? p.id::text from app_settings s where s.key = 'giao_cty' and jsonb_typeof(s.value) = 'array' and jsonb_array_length(s.value) > 0), p.role = 'quan_ly')
+      else p.id = p_nguoi end;
+  end if;
+  return to_jsonb(r);
+end $$;
+revoke execute on function public.ke_hoach_tuan_chuyen(uuid, date, text, text, numeric, timestamptz) from public, anon;
+grant execute on function public.ke_hoach_tuan_chuyen(uuid, date, text, text, numeric, timestamptz) to authenticated;
+
 -- Đang chờ chốt hoặc đã chốt thì sales không sửa khách, sản phẩm mục tiêu của năm đó; người giao chỉ tiêu vẫn sửa được
 -- Xét mọi năm mà dòng chỉ tiêu chạm tới, để không lách bằng dòng kéo dài qua hai năm
 create or replace function public.ke_hoach_khoa(p_nguoi uuid, p_tu date, p_den date) returns boolean language sql stable security definer set search_path = public as $$
@@ -95,7 +178,7 @@ grant execute on function public.ke_hoach_khoa(uuid, date, date) to authenticate
 do $$ declare
   mo text := $c$current_user = 'leandms_app' or scope <> 'nhan_vien' or (select public.duoc_giao_cty()) or not public.ke_hoach_khoa(profile_id, date_from, date_to)$c$;
   khac text := $c$current_user = 'leandms_app' or (key in ('thoi_vu', 'thoi_vu_nganh', 'khong_giao') and (select public.duoc_giao_cty())) or (key not in ('thoi_vu', 'thoi_vu_nganh', 'khong_giao', 'ke_hoach_chot_mo') and key not like 'thoi\_vu:%') or key = 'thoi_vu:' || (select auth.uid())::text$c$;
-  dang text := $c$case when key in ('thoi_vu') then public.thoi_vu_hop_le(value) when key = 'thoi_vu_nganh' then jsonb_typeof(value) = 'object' and public.thoi_vu_hop_le(coalesce(value->'dc', 'null'::jsonb)) and public.thoi_vu_hop_le(coalesce(value->'nc', 'null'::jsonb)) when key = 'khong_giao' then jsonb_typeof(value) = 'array' else true end$c$;
+  dang text := $c$case when key in ('thoi_vu') then public.thoi_vu_hop_le(value) when key = 'thoi_vu_nganh' then public.thoi_vu_nganh_hop_le(value) when key = 'khong_giao' then jsonb_typeof(value) = 'array' else true end$c$;
 begin
   drop policy if exists sales_goals_chot_them on public.sales_goals; drop policy if exists sales_goals_chot_sua on public.sales_goals; drop policy if exists sales_goals_chot_xoa on public.sales_goals;
   execute format('create policy sales_goals_chot_them on public.sales_goals as restrictive for insert to authenticated with check (%s)', mo);
@@ -149,12 +232,12 @@ declare
                        'stock_counts','count_items','payments','stock_moves','period_closings','discount_rules','agents','commission_plans','order_commissions','app_settings',
                        'locations','picking_ops','brands','pricelists','pricelist_items','order_stages','customer_stages','warranty_claims','feedback','product_categories',
                        'sales_visits','sales_targets','payroll_runs','inventory_counts','activities','messages','followers','notifications','invoice_requests',
-                       'customer_markets','customer_photos','sales_programs','program_joins','sales_teams','sales_team_members','sales_goals','master_items','ke_hoach_chot'];
+                       'customer_markets','customer_photos','sales_programs','program_joins','sales_teams','sales_team_members','sales_goals','master_items','ke_hoach_chot','ke_hoach_tuan'];
   ords text[] := array['created_at','name','name','name','id','id','id','id','id','id',
                        'id','id','id','id','to_date','id','name','id','id','key',
                        'code','id','name','name','id','at','at','id','created_at','name',
                        'check_in_at','month','month','id','due_date','created_at','id','created_at','id',
-                       'seen_date','taken_at','id','id','name','id','date_from','seq','id'];
+                       'seen_date','taken_at','id','id','name','id','date_from','seq','id','id'];
   statement text;
   snapshot jsonb;
 begin

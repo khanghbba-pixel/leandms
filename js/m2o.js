@@ -425,7 +425,7 @@
   const MK = { nhom_khach: 'Nhóm khách', nguon_khach: 'Nguồn khách', chanh_xe: 'Chành xe' };
   // GY_1226_1102: chữ mờ nói rõ tiêu chí từng nhóm đại lý; danh mục có ghi data.tieu_chi thì dùng theo danh mục
   const TIEU_CHI = { DLA: '150 tr/năm, chiết khấu tối đa 10+5%', DLB: '200 tr/năm, tối đa 15+5%', DLC: '300 tr/năm, tối đa 20+5%', DLD: '500 tr/năm, tối đa 25+3%', DLE: 'từ 1 tỷ/năm, chiết khấu riêng' };
-  const tieuChi = m => m.data?.tieu_chi || TIEU_CHI[D.hangCk(m.name).match(/^DL[A-E](?![A-Z0-9])/)?.[0]] || '';
+  const tieuChi = m => m.data?.tieu_chi || TIEU_CHI[String(m.name || '').trim().toUpperCase().replace(/^DC([A-E])$/, 'DL$1').match(/^DL[A-E](?![A-Z0-9])/)?.[0]] || '';
   const master = kind => ({
     items: () => (S().master_items || []).filter(m => m.kind === kind && m.active !== false).sort((a, b) => (a.seq || 0) - (b.seq || 0) || a.name.localeCompare(b.name, 'vi')),
     label: m => m.name, sub: m => (kind === 'nhom_khach' && tieuChi(m) ? tieuChi(m) : kind === 'chanh_xe' ? [m.data?.phone, m.data?.address].filter(Boolean).join(' · ') : kind === 'nhom_khach' && (m.data?.debt_limit || m.data?.debt_days) ? `Hạn mức ${m.data.debt_limit ? D.money(m.data.debt_limit) : '-'} · ${m.data.debt_days ?? '-'} ngày` : ''),

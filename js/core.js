@@ -473,9 +473,10 @@
   D.lockDate = () => (D.S.closings || []).reduce((m, c) => (c.to_date > m ? c.to_date : m), '');
   D.isLocked = date => !!date && !!D.lockDate() && String(date).slice(0, 10) <= D.lockDate();
   D.METHOD = { tien_mat: 'Tiền mặt', chuyen_khoan: 'Chuyển khoản', khac: 'Khác' };
-  D.DEALER_CK = { DLA: [10, 5], DLB: [15, 3], DLC: [20, 3], DLD: [20, 5], DLE: [25, 3], LE: [5, 5], DA1: [0, 0], DA2: [0, 0], DA3: [0, 0] };
+  D.DEALER_CK = { DLA: [10, 5], DLB: [15, 3], DLC: [20, 3], DLD: [20, 5], DLE: [25, 3], DCA: [10, 5], DCB: [15, 5], DCC: [20, 5], DCD: [25, 3], LE: [5, 5], DA1: [0, 0], DA2: [0, 0], DA3: [0, 0] };
   // 02/01/2027: nhóm DLA..DLE đổi tên thành DCA..DCE (đại lý điện cơ). Chiết khấu và máy chủ vẫn nhận mã gốc DL, nên đổi về mã gốc khi tính, hiện thì theo tên mới
-  D.hangCk = g => String(g || '').trim().toUpperCase().replace(/^DC([A-E])$/, 'DL$1');
+  // Máy chủ đã nhận chính sách 2027 (SQL 57) thì đơn mới dùng thẳng mã DC: A 10+5, B 15+5, C 20+5, D 25+3, E duyệt riêng (không tự áp). Đơn cũ giữ mã DL trong nguồn giá
+  D.hangCk = g => { const x = String(g || '').trim().toUpperCase(); return D.S.settings?.ck_dai_ly_2027 === true ? x : x.replace(/^DC([A-E])$/, 'DL$1'); };
   D.tenHang = g => (/^DL[A-E]$/.test(g || '') && (D.S.master_items || []).some(m => m.kind === 'nhom_khach' && m.name === 'DC' + g[2]) ? 'DC' + g[2] : g);
   // Mức mua mỗi năm và chiết khấu tối đa của từng hạng đại lý điện cơ
   D.HANG = { A: [150e6, '10+5%'], B: [200e6, '15+5%'], C: [300e6, '20+5%'], D: [500e6, '25+3%'], E: [1e9, 'riêng'] };
