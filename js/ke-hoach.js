@@ -209,6 +209,6 @@
       ...(D.giaoCty() && !nv ? [{ t: 'Tổng hợp sales và chốt số', p: `${D.chotMo() ? D.demChot(y) + ' · ' : ''}Sales ${D.short(tongNv)} · 2 công ty ${D.short(tongCty)}${Math.abs(tongNv - tongCty) >= 1e6 ? ` · ${tongNv > tongCty ? 'sales cao hơn' : 'sales thấp hơn'} ${D.short(Math.abs(tongNv - tongCty))}` : tongNv ? ' · đã khớp' : ''}`, x: tongNv > 0 && Math.abs(tongNv - tongCty) < 1e6, n: '<button type="button" data-bk="chot">Xem</button>' }] : [])];
 
     const xong = ds.filter(x => x.x).length, i = ds.findIndex(x => !x.x);
-    return `<details class="card bk" ${xong < ds.length ? 'open' : ''}><summary><b>Các bước lập kế hoạch kinh doanh ${y}</b><span>${num(xong)}/${ds.length}</span>${D.icon('down', 'chev')}</summary><ol>${ds.map((x, k) => `<li class="${x.x ? 'x' : k === i ? 'nay' : ''}"><i>${x.x ? '✓' : k + 1}</i><span><b>${x.t}</b><small>${x.p}</small></span>${x.n}</li>`).join('')}</ol></details>`;
+    return `<details class="card bk" ${xong < ds.length ? 'open' : ''}><summary><b>Các bước lập KHKD ${y}</b><span>${num(xong)}/${ds.length}</span>${D.icon('down', 'chev')}</summary><ol>${ds.map((x, k) => `<li class="${x.x ? 'x' : k === i ? 'nay' : ''}"><i>${x.x ? '✓' : k + 1}</i><span><b>${x.t}</b><small>${x.p}</small></span>${x.n}</li>`).join('')}</ol></details>`;
   };
 })();
