@@ -287,7 +287,7 @@
       ${mgr && mt && mt[O[t.kq].k] && !an(t.kq) ? `<div class="db-thanh"><i class="${mau(pt(t.kq))}" style="width:${Math.min(100, pt(t.kq))}%"></i></div>` : ''}
       ${t.tin.map(dong).join('')}
       ${viec ? `<div class="db-viec"><b>Việc sẽ làm</b><p>${esc(viec)}</p></div>` : ''}
-      ${t.v === 'ln' ? boc() : ''}<details class="db-cl" ${st.cl?.[t.v] === false ? '' : 'open'} data-cl="${t.v}"><summary>Chiến lược cho đòn bẩy</summary>${D.chienLuocMuc(clMuc(t), t.v)}${D.huongDanCl(t.v)}</details></div></section>`; };
+      ${t.v === 'ln' ? boc() : ''}<details class="db-cl" ${st.cl?.[t.v] === false ? '' : 'open'} data-cl="${t.v}"><summary>Chiến lược đòn bẩy</summary>${D.chienLuocMuc(clMuc(t), t.v)}${D.huongDanCl(t.v)}</details></div></section>`; };
     const kyTruoc = [0, -1, -2, -3, -4, -5].map(i => { const q = khung(st.ky, st.lech + i); return { ten: q.ten, ...D.donBay(q.a, q.b, st.dv, nguoi) }; });
     // GY_1226_1176: mỗi chỉ số một dòng, mỗi kỳ một cột cho dễ so
     const le6 = x => O[4].f(x).replace(' lần', ''), KQ = new Set(['gd', 'dt', 'ln']), tenNgan = t => String(t).replace(/^Tháng /, 'T').replace(/^Quý /, 'Q').replace(new RegExp('/' + D.today().slice(0, 4) + '$'), '');

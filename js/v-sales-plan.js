@@ -488,7 +488,7 @@
         for (const x of exist) await D.Store.deleteRow('sales_goals', x.id);
         for (const x of p) {
             await D.Store.saveRow('sales_goals', { period_type: lv, date_from: x.date_from, date_to: x.date_to, parent_id: g.id, scope: g.scope, team_id: g.team_id || null, profile_id: g.profile_id || null,
-              dim: g.dim, brand_id: g.brand_id || null, categ_id: g.categ_id || null, product_id: g.product_id || null, province: g.province || '', customer_id: g.customer_id || null, ...(g.nhom_sp ? { nhom_sp: g.nhom_sp } : {}), ...(g.cust_seg ? { cust_seg: g.cust_seg } : {}), ...(g.don_vi ? { don_vi: g.don_vi } : {}),
+              dim: g.dim, brand_id: g.brand_id || null, categ_id: g.categ_id || null, product_id: g.product_id || null, province: g.province || '', customer_id: g.customer_id || null, ...(g.nhom_sp ? { nhom_sp: g.nhom_sp } : {}), ...(g.nganh ? { nganh: g.nganh } : {}), ...(g.cust_seg ? { cust_seg: g.cust_seg } : {}), ...(g.don_vi ? { don_vi: g.don_vi } : {}),
               revenue_target: x.revenue_target, qty_target: x.qty_target, orders_target: x.orders_target, new_customers: x.new_customers, note: '' });
         }
         daChia = true;
@@ -690,7 +690,7 @@
       ${byGroup.length ? `<div class="khd-nhom">${byGroup.map(x => `<div><b>${esc(x.n)}</b><span class="khd-vach"><i style="width:${Math.round(x.rev / maxNhom * 100)}%"></i></span><span class="num">${D.short(x.rev)}</span><small>${num(x.buy)}/${num(x.all)} khách</small></div>`).join('')}</div>` : ''}</section>`;
 
     // 2. Khách mục tiêu: cộng từ kế hoạch của từng sales; chậm nhất lên đầu
-    const lap = D.lapDuoc(nv) && !D.khoaKh(nv, y), chiaBtn = x => (lap && x.gs.length === 1 && (D.giaoCty() || (x.gs[0].profile_id === S.me.id && (x.gs[0].created_by || S.me.id) === S.me.id)) ? `<button type="button" class="btn sm" data-chia="${x.gs[0].id}">Chia kỳ</button>` : '');
+    const lap = D.lapDuoc(nv) && !D.khoaKh(nv, y), chiaBtn = x => (lap && x.gs.length >= 1 && (D.giaoCty() || (x.gs[0].profile_id === S.me.id && (x.gs[0].created_by || S.me.id) === S.me.id)) ? `${x.gs.map(g => `<button type="button" class="btn sm" data-chia="${g.id}">Chia kỳ${x.gs.length > 1 && g.nganh ? ' ' + esc(D.NGANH.find(z => z[0] === g.nganh)?.[1] || '') : ''}</button>`).join('')}` : '');
     const aiTxt = x => { const n = [...new Set(x.gs.map(g => (g.scope === 'cong_ty' ? 'Công ty giao' : D.nameOf(g.profile_id))))]; return n.length > 2 ? `${num(n.length)} người` : n.join(', '); };
     // GY_0127_518, 519: số cộng của cả đội, bấm vào xem từng người đã đặt bao nhiêu, bán được bao nhiêu
     const ctNguoi = (x, hop) => { if (nv || !D.xemTong()) return ''; const t2 = new Map(); x.gs.filter(g => g.scope === 'nhan_vien').forEach(g => t2.set(g.profile_id, (t2.get(g.profile_id) || 0) + D.mucKy(g, g.date_from > a ? g.date_from : a, g.date_to < b ? g.date_to : b).m));

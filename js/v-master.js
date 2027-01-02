@@ -185,10 +185,17 @@
         </fieldset>
         <div class="actbar"><button type="submit" class="btn primary">Lưu chính sách</button></div>
       </form>
+      ${D.nhieuNganh() ? `<form class="card dp-form dp-ct" novalidate><h2>Hạn mức tiền nợ app tự cấp</h2><p class="small muted">Mục tiêu năm của khách x số ngày được nợ : 365 x hệ số. Ví dụ mục tiêu 500 triệu, nợ 30 ngày: hạn mức <b data-vd></b>.</p><label class="field"><span>Hệ số</span><input name="heso" inputmode="decimal" value="${esc(String(D.heSoNo()).replace('.', ','))}" ${D.giaoCty() ? '' : 'disabled'}></label>${D.giaoCty() ? '<div class="actbar"><button type="submit" class="btn primary">Lưu công thức</button></div>' : `<p class="small muted">${esc(D.chuCty())} công thức.</p>`}</form>` : ''}
       <div class="card"><h2>Theo nhóm khách</h2>${groups.length ? `<div class="list">${groups.map(g => `<a class="item" href="#/cau-hinh/danh-muc?k=nhom_khach"><span class="main"><b>${esc(g.name)}</b><span>${num(usedBy('nhom_khach', g.name))} khách</span></span><span class="side"><b>${g.data?.debt_limit ? money(g.data.debt_limit) : '<span class="muted">mặc định</span>'}</b><small>${g.data?.debt_days != null && g.data.debt_days !== '' ? num(g.data.debt_days) + ' ngày' : 'mặc định'}</small></span></a>`).join('')}</div>` : '<p class="muted">Chưa có nhóm khách.</p>'}
         <p class="small">Sửa hạn mức từng nhóm ở <a href="#/cau-hinh/danh-muc?k=nhom_khach">Danh mục khách hàng</a>.</p></div>
       <div class="card"><h2>Khách đang vượt (${num(custs.length)})</h2>${custs.length ? `<div class="list">${custs.slice(0, 50).map(({ c, k }) => `<a class="item" href="#/khach-hang/${c.id}"><span class="main"><b>${esc(c.name)}</b><span>${[k.over ? `vượt hạn mức ${money(k.limit)}` : '', k.late ? `nợ cũ ${num(k.oldestDays)} ngày (được ${num(k.days)})` : ''].filter(Boolean).join(' · ')}</span></span><span class="side"><b class="owe">${money(k.balance)}</b><small>${esc(D.ownerName(c) || '')}</small></span></a>`).join('')}</div>` : '<p class="muted">Không khách nào vượt.</p>'}</div>`;
-    const form = $('.dp-form', v);
+    const ct = $('.dp-ct', v); if (ct) {
+      const doc = () => D.parseQty(ct.heso.value) || 0, ve = () => { $('[data-vd]', ct).textContent = money(Math.round(500e6 * 30 / 365 * doc() / 1e5) * 1e5); }; ct.heso.oninput = ve; ve();
+      ct.onsubmit = async e => { e.preventDefault(); const h = doc(); if (!(h >= 0.1 && h <= 10)) return D.toast('Hệ số từ 0,1 đến 10', 'bad'); const n = S.customers.filter(c => D.custYearGoal(c.id) > 0 && Number(c.debt_days) > 0).length;
+        if (!(await D.confirm('Đổi công thức cấp hạn mức?', `Hạn mức của ${num(n)} khách đã có mục tiêu năm được tính lại ngay. Khách chưa có mục tiêu giữ nguyên.`, 'Lưu công thức', false))) return;
+        if (await D.attempt(() => D.Store.saveSetting('cong_thuc_no', { he_so: h }), 'Đã lưu công thức')) { await D.refresh(true); D.route(); } };
+    }
+    const form = $('.dp-form:not(.dp-ct)', v);
     D.moneyBlur?.(form);
     form.onsubmit = async e => {
       e.preventDefault();

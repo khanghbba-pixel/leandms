@@ -30,7 +30,7 @@
       'code', 'party_type', 'cust_group', 'source', 'contact_name', 'contact_phone', 'website', 'ward', 'province_old', 'bill_name', 'bill_address', 'bill_email',
       'ship_address', 'ship_contact', 'ship_phone', 'chanh_name', 'chanh_phone', 'chanh_address', 'debt_limit', 'debt_days', 'bank_account', 'bank_name',
       'birth_date', // bản 9.0
-      'tiktok', 'facebook', 'youtube', 'don_vi'], // don_vi: 1.1.74 (SQL 39); bản 9.1 (supabase/12-ma-khach-loai-hinh.sql)
+      'tiktok', 'facebook', 'youtube', 'don_vi', 'nhom_nganh'], // don_vi: 1.1.74 (SQL 39); bản 9.1 (supabase/12-ma-khach-loai-hinh.sql)
     // Bản 9.0 (supabase/11-ke-hoach-ban-hang.sql)
     master_items: ['kind', 'name', 'seq', 'active', 'data', 'note'],
     customer_markets: ['customer_id', 'supplier_name', 'brand_name', 'product_name', 'price', 'qty', 'unit', 'period', 'share_pct', 'pay_days', 'seen_date', 'note'],
@@ -41,7 +41,7 @@
     sales_teams: ['name', 'leader_id', 'active', 'note'],
     sales_team_members: ['team_id', 'profile_id'],
     sales_goals: ['period_type', 'date_from', 'date_to', 'parent_id', 'scope', 'team_id', 'profile_id', 'dim', 'nhom_sp', 'brand_id', 'categ_id', 'product_id', 'province', 'customer_id',
-      'revenue_target', 'qty_target', 'orders_target', 'new_customers', 'note', 'cust_seg', 'don_vi'],
+      'revenue_target', 'qty_target', 'orders_target', 'new_customers', 'note', 'cust_seg', 'don_vi', 'nganh'],
     suppliers: ['name', 'phone', 'email', 'address', 'tax_code', 'note'],
     products: ['sku', 'name', 'unit', 'price', 'cost', 'min_qty', 'active', 'tracking', 'brand_id', 'categ_id', 'image', 'invoice_name', 'category', 'warranty_months', 'kind', 'nhom_sp'],
     product_categories: ['name', 'parent_id', 'note'],
@@ -1321,6 +1321,17 @@
         audPush('don_nhat_ky', 'audit_log', null, `Xoá nhật ký cũ hơn ${days} ngày`, [{ f: 'so_dong', old: n, new: 0 }]);
         return delay(n);
       };
+      // Như SQL 58 ở bản chạy thử: đồng bộ nhóm theo ngành, tự cấp hạn mức nợ
+      const capNo = id => { const D = window.DMS, c = db.customers.find(x => x.id === id), y = D.today().slice(0, 4); if (!c || db.settings.kh_nhieu_nganh !== true) return; const gs = db.sales_goals.filter(g => g.dim === 'khach' && !g.parent_id && g.period_type === 'nam' && g.customer_id === id && g.date_from.slice(0, 4) === y), ng = g => g.nganh || D.nganhNhom(c.cust_group) || 'dc', m = gs.filter(g => g.scope === 'nhan_vien' || !gs.some(z => z.scope === 'nhan_vien' && ng(z) === ng(g))).reduce((t, g) => t + Number(g.revenue_target || 0), 0), h = D.hanMucTu(m, Number(c.debt_days)); if (h != null) c.debt_limit = h; };
+      const luu0 = api.saveRow, xoa0 = api.deleteRow, cai0 = api.saveSetting;
+      api.saveRow = async (t, row) => { const mo = db.settings.kh_nhieu_nganh === true; if (!mo || !['customers', 'sales_goals'].includes(t)) return luu0(t, row);
+        if (t === 'customers') { const cu = clone(db.customers.find(x => x.id === row.id) || null), giu = db.settings.giao_cty || [], giao = isMgr() && (!giu.length || giu.includes(uid)); row = { ...row };
+          if ('debt_limit' in row && !giao) { if (cu && (row.debt_limit ?? null) !== (cu.debt_limit ?? null)) throw new Error('Hạn mức tiền nợ do app tự cấp, chỉ người giao chỉ tiêu đổi được'); delete row.debt_limit; }
+          if (row.nhom_nganh) { row.nhom_nganh = Object.fromEntries(Object.entries(row.nhom_nganh).filter(([, v]) => v)); const n = row.nhom_nganh; row.cust_group = n.dc || n.nc || n.mh || n.da || ''; }
+          const kq = await luu0(t, row); if (cu && 'debt_days' in row && Number(row.debt_days) !== Number(cu.debt_days) && (!('debt_limit' in row) || Number(row.debt_limit) === Number(cu.debt_limit))) { capNo(row.id); save(); } return kq; }
+        const kq = await luu0(t, row), g = db.sales_goals.find(x => x.id === (row.id || kq?.id)); if (g?.dim === 'khach') { capNo(g.customer_id); save(); } return kq; };
+      api.deleteRow = async (t, id) => { const g = t === 'sales_goals' ? clone(db.sales_goals.find(x => x.id === id) || null) : null, kq = await xoa0(t, id); if (g?.dim === 'khach') { capNo(g.customer_id); save(); } return kq; };
+      api.saveSetting = async (k, v) => { const kq = await cai0(k, v); if (k === 'cong_thuc_no') { db.customers.forEach(c => capNo(c.id)); save(); } return kq; };
       return api;
     };
 

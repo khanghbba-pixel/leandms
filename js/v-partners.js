@@ -150,7 +150,7 @@
       // Thẻ điện thoại: số bên phải là công nợ (có nhãn), không phải tổng mua
       phoneAmt: 'balance', phoneAmtNoLabel: true,
       ...(pc.kind === 'customer' ? {
-        phoneMeta: p => [p.province, p.province_old && p.province_old !== p.province ? p.province_old : '', p.cust_group, p.salesperson_id ? D.ownerName(p) : 'Chưa giao'].filter(Boolean).map(esc),
+        phoneMeta: p => [p.province, p.province_old && p.province_old !== p.province ? p.province_old : '', D.nhomTxt(p), p.salesperson_id ? D.ownerName(p) : 'Chưa giao'].filter(Boolean).map(esc),
         phoneLine: p => { const g = D.custYearGoal(p.id), tr = x => num(Math.round(Number(x) / 1e5) / 10) + 'tr';
         const no = '<span class="muted" title="chưa đặt">-</span>';
         const ps = D.profileScore(p, 'customer');
@@ -201,7 +201,7 @@
           ...(D.coDonVi() ? Object.keys(D.DON_VI).map(k => ({ key: 'dv:' + k, group: 'Công ty', label: k, fn: p => p.don_vi === k })) : [])] : [])
       ]),
       ...(pc.kind === 'customer' ? {
-        card: p => { const lf = D.LIFE[D.lifecycleOf(p)], s = D.custStats(p), meta = [tinhGon(p), p.cust_group, D.ownerName(p)].filter(Boolean).map(esc).join(' <b>·</b> '); return `<div class="ct-card"><span class="avatar ct-av" style="background:${lf.c}">${esc(D.initials(p.name))}</span><div class="ct-b"><b class="ct-n">${esc(p.name)}</b>${meta ? `<span class="small ct-meta">${meta}</span>` : ''}<span class="ct-tags">${D.pill(lf.label, lf.c)}${R(p).balance > 0 ? D.pill('Còn nợ ' + D.short(R(p).balance), 'var(--bad)') : ''}</span><span class="small ct-foot">${s.n ? `${num(s.n)} đơn · ${D.short(s.revenue)} · mua ${num(s.since)} ngày trước` : 'Chưa mua'}</span></div></div>`; },
+        card: p => { const lf = D.LIFE[D.lifecycleOf(p)], s = D.custStats(p), meta = [tinhGon(p), D.nhomTxt(p), D.ownerName(p)].filter(Boolean).map(esc).join(' <b>·</b> '); return `<div class="ct-card"><span class="avatar ct-av" style="background:${lf.c}">${esc(D.initials(p.name))}</span><div class="ct-b"><b class="ct-n">${esc(p.name)}</b>${meta ? `<span class="small ct-meta">${meta}</span>` : ''}<span class="ct-tags">${D.pill(lf.label, lf.c)}${R(p).balance > 0 ? D.pill('Còn nợ ' + D.short(R(p).balance), 'var(--bad)') : ''}</span><span class="small ct-foot">${s.n ? `${num(s.n)} đơn · ${D.short(s.revenue)} · mua ${num(s.since)} ngày trước` : 'Chưa mua'}</span></div></div>`; },
         massEdit: [
           { key: 'province', label: 'Tỉnh / thành', type: 'text', apply: (r, x) => D.Store.saveRow('customers', { id: r.id, province: x }) },
           { key: 'pricelist', label: 'Bảng giá', type: 'select', mgr: true, options: () => [['', 'Mặc định'], ...S.pricelists.filter(x => x.active !== false).map(x => [x.id, x.name])], apply: (r, x) => D.Store.saveRow('customers', { id: r.id, pricelist_id: x ? Number(x) : null }) },
@@ -213,7 +213,7 @@
           { key: 'source', label: 'Nguồn khách', type: 'select', options: () => [['', 'Bỏ trống'], ...uniq(S.customers, 'source', D.CUST_SOURCES).map(x => [x, x])], apply: (r, x) => D.Store.saveRow('customers', { id: r.id, source: x }) },
           ...(D.coDonVi() ? [{ key: 'don_vi', label: 'Đơn vị', type: 'select', options: () => donViGon('Bỏ trống'), apply: (r, x) => D.Store.saveRow('customers', { id: r.id, don_vi: x || null }) }] : []),
           { key: 'chanh_name', label: 'Chành xe', type: 'text', apply: (r, x) => D.Store.saveRow('customers', { id: r.id, chanh_name: x }) },
-          { key: 'debt_limit', label: 'Hạn mức tiền nợ', type: 'money', mgr: true, apply: (r, x) => D.Store.saveRow('customers', { id: r.id, debt_limit: Number(x) > 0 ? Number(x) : null }) },
+          ...(D.suaHanMuc() ? [{ key: 'debt_limit', label: 'Hạn mức tiền nợ', type: 'money', mgr: true, apply: (r, x) => D.Store.saveRow('customers', { id: r.id, debt_limit: Number(x) > 0 ? Number(x) : null }) }] : []),
           { key: 'debt_days', label: 'Số ngày được nợ', type: 'number', mgr: true, apply: (r, x) => D.Store.saveRow('customers', { id: r.id, debt_days: x === '' || x == null ? null : Math.round(Number(String(x).replace(',', '.'))) }) }
         ]
       } : {}),
@@ -576,7 +576,8 @@
       { key: 'pricelist_id', label: 'Bảng giá', type: 'select', num: true, options: [['', `Mặc định${defPl ? ' (' + defPl.name + ')' : ''}`], ...S.pricelists.filter(x => x.active !== false || x.id === p?.pricelist_id).map(x => [x.id, x.name])] },
       { type: 'sec', key: '_chung', label: 'Thông tin chung' },
       { key: 'party_type', label: 'Loại hình', type: 'select', req: true, options: [['', 'Chọn loại hình'], ...Object.entries(D.PARTY_TYPE)] },
-      { key: 'cust_group', label: 'Nhóm khách', type: 'm2o', rel: 'nhom_khach', req: true, placeholder: 'Chọn nhóm: DCA, DCB, LE...', m2oOpts: { coDinh: true, xemDs: true } },
+      // GY_0127_615: mỗi ngành chọn tối đa một chính sách, cộng lại tối đa bốn
+      ...(D.nhieuNganh() ? D.NGANH.map(([k, t]) => { const dang = D.nhomNganh(p)[k] || '', ds = (S.master_items || []).filter(m => m.kind === 'nhom_khach' && m.active !== false && D.nganhNhom(m.name) === k).sort((a, b) => (a.seq || 0) - (b.seq || 0)).map(m => m.name); return { key: '_n_' + k, label: `Nhóm ${t}`, type: 'select', options: [['', 'Không'], ...[...new Set([...ds, dang].filter(Boolean))].map(x => { const h = D.hangKhach({ cust_group: x }); return [x, h ? `${x} · ${D.short(h[0])}/năm${h[1] ? ', CK ' + h[1] : ''}` : x]; })] }; }) : [{ key: 'cust_group', label: 'Nhóm khách', type: 'm2o', rel: 'nhom_khach', req: true, placeholder: 'Chọn nhóm: DCA, DCB, LE...', m2oOpts: { coDinh: true, xemDs: true } }]),
       { key: 'code', label: 'Mã khách', placeholder: p?.id ? '' : 'App tự tạo khi lưu, vd TGN_ANPHAT011226', ro: true },
       ...(D.coDonVi() ? [{ key: 'don_vi', label: 'Thuộc CTY', type: 'select', options: donViGon('Chọn công ty: TK, TPT') }] : []),
       { type: 'sec', key: '_dc', label: 'Địa chỉ', hint: 'Tỉnh mới theo sáp nhập 01/07/2025. Chọn tỉnh cũ thì app tự điền tỉnh mới.' },
@@ -586,11 +587,11 @@
       { key: 'province', label: 'Tỉnh / thành (mới)', type: 'm2o', rel: 'provinces', noCreate: true, placeholder: 'Tự điền khi chọn tỉnh cũ' },
       { type: 'sec', key: '_gc', label: 'Ghi chú' },
       { key: 'note', label: 'Ghi chú', type: 'textarea', wide: true, placeholder: 'Giờ nhận hàng, thói quen đặt hàng, lưu ý khi giao...' },
-      { type: 'sec', key: '_cn', label: 'Mục tiêu và công nợ', hint: 'Hạn mức tiền nợ và số ngày được nợ bắt buộc nhập.' },
+      { type: 'sec', key: '_cn', label: 'Mục tiêu và công nợ', hint: D.nhieuNganh() ? `Hạn mức tiền nợ app tự cấp: mục tiêu năm x số ngày được nợ : 365${D.heSoNo() !== 1 ? ` x ${String(D.heSoNo()).replace('.', ',')}` : ''}. ${D.giaoCty() ? 'Đổi công thức ở Chính sách công nợ.' : D.chuCty() + '.'}` : 'Hạn mức tiền nợ và số ngày được nợ bắt buộc nhập.' },
       { key: '_lastyr', label: 'Doanh số năm trước', type: 'money', ro: true },
       { key: '_goal', label: 'Mục tiêu năm nay (tự lấy từ kế hoạch)', type: 'money', ro: true },
       { key: 'debt_days', label: 'Số ngày được nợ', type: 'int', req: true, placeholder: 'vd 30' },
-      { key: 'debt_limit', label: 'Hạn mức tiền nợ', type: 'money', req: D.isMgr(), ro: !D.isMgr() },
+      { key: 'debt_limit', label: D.nhieuNganh() ? 'Hạn mức tiền nợ (app tự cấp)' : 'Hạn mức tiền nợ', type: 'money', req: D.isMgr() && !D.nhieuNganh(), ro: !D.suaHanMuc() },
       { key: 'bank_account', label: 'Số tài khoản' }, { key: 'bank_name', label: 'Ngân hàng' },
       { type: 'sec', key: '_gh', fold: true, label: 'Giao hàng và chành xe', hint: 'Khách tỉnh nhận hàng qua chành: ghi tên, SĐT, chỗ gửi. Để trống thì giao tới địa chỉ và số điện thoại ở trên.' },
       { key: 'chanh_name', label: 'Tên chành xe', type: 'm2o', rel: 'chanh_xe', placeholder: 'Chọn chành, app tự điền SĐT và chỗ gửi' },
@@ -616,7 +617,7 @@
     host.classList.toggle('customer-detail', pc.kind === 'customer');
     D.recordForm(host, {
       crumbs: [[`#/${pc.route}`, pc.title]], titleKey: 'name', titleLabel: pc.kind === 'customer' ? 'Tên khách hàng' : 'Tên nhà cung cấp',
-      record: pc.kind === 'customer' ? { ...(p || { salesperson_id: S.me.id }), _goal: p ? D.custYearGoal(p.id) ?? '' : '', _lastyr: p ? lastYearRev(p.id) : 0 } : p || {}, isNew, editable: true, actions, ...extra,
+      record: pc.kind === 'customer' ? { ...(p || { salesperson_id: S.me.id }), _goal: p ? D.custYearGoal(p.id) ?? '' : '', _lastyr: p ? lastYearRev(p.id) : 0, ...Object.fromEntries(D.NGANH.map(([k]) => ['_n_' + k, D.nhomNganh(p)[k] || ''])) } : p || {}, isNew, editable: true, actions, ...extra,
       avatar: `<span class="avatar lg" style="background:${pc.kind === 'customer' ? 'var(--indigo)' : 'var(--series-3)'}">${esc(D.initials(p?.name || '?'))}</span>`,
       fields: pc.kind === 'customer' ? custFields(p) : [
         { key: 'phone', label: 'Điện thoại', type: 'tel' }, { key: 'email', label: 'Email', type: 'email' },
@@ -627,6 +628,8 @@
       // Tỉnh cũ ↔ tỉnh mới: chọn tỉnh cũ thì tự điền tỉnh mới; chọn tỉnh mới khác nhóm thì bỏ tỉnh cũ
       bind: pc.kind === 'customer' ? form => {
         form.classList.add('kh-form');
+        // Đổi số ngày được nợ thì cho xem trước hạn mức app sẽ cấp
+        if (D.nhieuNganh() && p && form.debt_days && form.debt_limit) form.debt_days.addEventListener('input', () => { const h = D.hanMucTu(D.custYearGoal(p.id), Number(form.debt_days.value)); if (h != null) form.debt_limit.value = D.fmtMoneyInput(h); });
         const po = form.province_old, pn = form.province;
         const h = k => $(`[data-m2o="${k}"]`, form)?._m2o;
         if (po && pn) {
@@ -655,9 +658,13 @@
       } : null,
       onSave: vals => D.attempt(async () => {
         if ('salesperson_id' in vals) { vals.salesperson_id = vals.salesperson_id || null; if (!D.isMgr()) delete vals.salesperson_id; }
-        if ('debt_limit' in vals) { vals.debt_limit = Number(vals.debt_limit) > 0 ? Number(vals.debt_limit) : null; if (!D.isMgr()) delete vals.debt_limit; }
+        if ('debt_limit' in vals) { vals.debt_limit = Number(vals.debt_limit) > 0 ? Number(vals.debt_limit) : null; if (!D.suaHanMuc()) delete vals.debt_limit; }
         if ('debt_days' in vals && vals.debt_days != null && !Number.isFinite(vals.debt_days)) vals.debt_days = null;
-        const goal = '_goal' in vals ? Number(vals._goal) || 0 : null; delete vals._goal; delete vals._lastyr;
+        delete vals._goal; delete vals._lastyr;
+        if (pc.kind === 'customer' && D.NGANH.some(([k]) => '_n_' + k in vals)) {
+          const n = { ...D.nhomNganh(p) }; D.NGANH.forEach(([k]) => { if ('_n_' + k in vals) { n[k] = vals['_n_' + k] || ''; } delete vals['_n_' + k]; });
+          if (D.nhieuNganh()) { if (!Object.values(n).some(Boolean)) throw new Error('Chọn ít nhất một nhóm khách'); vals.nhom_nganh = n; }
+        }
         const sv = await D.Store.saveRow(pc.table, { id: p?.id, tax_code: '', ...vals });
         await D.refresh(true); return sv;
       }),

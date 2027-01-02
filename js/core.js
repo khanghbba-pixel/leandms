@@ -480,7 +480,19 @@
   D.tenHang = g => (/^DL[A-E]$/.test(g || '') && (D.S.master_items || []).some(m => m.kind === 'nhom_khach' && m.name === 'DC' + g[2]) ? 'DC' + g[2] : g);
   // Mức mua mỗi năm và chiết khấu tối đa của từng hạng đại lý điện cơ
   D.HANG = { A: [150e6, '10+5%'], B: [200e6, '15+5%'], C: [300e6, '20+5%'], D: [500e6, '25+3%'], E: [1e9, 'riêng'] };
-  D.hangKhach = c => D.HANG[String(c?.cust_group || '').trim().toUpperCase().match(/^D[CL]([A-E])$/)?.[1]] || null;
+// GY_0127_600, 615, 616: một khách có tối đa bốn chính sách, mỗi ngành một (cột nhom_nganh, SQL 58). cust_group là nhóm chính
+  D.nhieuNganh = () => D.S.settings?.kh_nhieu_nganh === true;
+  D.NGANH = [['dc', 'Điện cơ'], ['nc', 'Nông cơ'], ['mh', 'Máy hàn'], ['da', 'Dự án, khác']];
+  D.nganhNhom = g => { const x = String(g || '').trim().toUpperCase(); return !x ? '' : /^D[CL]/.test(x) ? 'dc' : x.startsWith('NC') ? 'nc' : x.startsWith('MH') ? 'mh' : 'da'; };
+  D.nhomNganh = c => { const o = { ...(c?.nhom_nganh && typeof c.nhom_nganh === 'object' ? c.nhom_nganh : {}) }, k = D.nganhNhom(c?.cust_group); if (k && !o[k]) o[k] = c.cust_group; return Object.fromEntries(Object.entries(o).filter(([, v]) => v)); };
+  D.nhomTxt = c => (D.nhieuNganh() ? D.NGANH.map(([k]) => D.nhomNganh(c)[k]).filter(Boolean).join(' · ') : c?.cust_group || '');
+  // Bảng mức từng hạng. Nông cơ, máy hàn do người giao chỉ tiêu điền (cài đặt hang_nganh), chưa điền thì chưa có mức
+  D.bangHang = k => (k === 'dc' ? D.HANG : Object.fromEntries(Object.entries(D.S.settings?.hang_nganh?.[k] || {}).filter(([, v]) => Array.isArray(v) && Number(v[0]) > 0).map(([h, v]) => [h, [Number(v[0]), String(v[1] || '')]])));
+  D.hangKhach = c => { const m = String(c?.cust_group || '').trim().toUpperCase().match(/^(DC|DL|NC|MH)([A-E])$/); return m ? D.bangHang(D.nganhNhom(m[0]))[m[2]] || null : null; };
+  // GY_0127_624: hạn mức tiền nợ tự cấp = mục tiêu năm x số ngày được nợ / 365 x hệ số (máy chủ tính, ở đây để xem trước)
+  D.heSoNo = () => Number(D.S.settings?.cong_thuc_no?.he_so) || 1;
+  D.hanMucTu = (muc, ngay) => (muc > 0 && ngay > 0 ? Math.round(muc * ngay / 365 * D.heSoNo() / 1e5) * 1e5 : null);
+  D.suaHanMuc = () => (D.nhieuNganh() ? D.giaoCty() : D.isMgr());
   // Nhóm khách để lọc và giao chỉ tiêu (GY_0127_541, 542)
   D.SEG = { dai_ly: 'Đại lý DC', dai_ly_nc: 'Đại lý NC', du_an: 'Dự án' };
   D.custSeg = c => { const g = String(c?.cust_group || '').trim().toUpperCase(); return /^D[CL]/.test(g) ? 'dai_ly' : g.startsWith('NC') ? 'dai_ly_nc' : g.startsWith('DA') ? 'du_an' : ''; };

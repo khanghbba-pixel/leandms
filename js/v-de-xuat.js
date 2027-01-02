@@ -39,8 +39,8 @@
       title: 'Bổ sung hồ sơ', sub: esc(c.name), submit: 'Lưu',
       body: `<div class="form-grid">
         <label class="field wide"><span>Điện thoại</span><input name="phone" type="tel" inputmode="tel" value="${esc(c.phone || '')}" placeholder="Vd 0912 345 678"></label>
-        ${mgr ? `<label class="field"><span>Hạn mức tiền nợ</span><input name="debt_limit" class="money" inputmode="numeric" value="${D.fmtMoneyInput(c.debt_limit || '')}"></label>
-        <label class="field"><span>Số ngày được nợ</span><input name="debt_days" inputmode="numeric" value="${esc(c.debt_days ?? '')}"></label>` : ''}
+        ${D.suaHanMuc() ? `<label class="field"><span>Hạn mức tiền nợ</span><input name="debt_limit" class="money" inputmode="numeric" value="${D.fmtMoneyInput(c.debt_limit || '')}"></label>` : ''}
+        ${mgr ? `<label class="field"><span>Số ngày được nợ</span><input name="debt_days" inputmode="numeric" value="${esc(c.debt_days ?? '')}"></label>` : ''}
         ${D.coDonVi?.() ? `<label class="field wide"><span>Thuộc công ty</span><select name="don_vi"><option value="">Chưa chọn</option>${['TK', 'TPT'].map(x => `<option ${c.don_vi === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>` : ''}</div>
         ${c.lat == null ? '<p class="small muted">Vị trí cửa hàng: bấm Ghim ở danh sách khi đang đứng tại cửa hàng.</p>' : ''}`,
       onOpen: f => D.moneyBlur(f),
@@ -105,7 +105,7 @@
           const c = S.customers.find(x => x.id === Number(r['Số hồ sơ'])); if (!c) return null;
           const m = { id: c.id }, p = String(r['Điện thoại'] || '').trim(), hm = D.parseMoney(String(r['Hạn mức tiền nợ'] || '')), ng = String(r['Số ngày được nợ'] || '').trim(), dv = String(r['Công ty (TK/TPT)'] || '').trim().toUpperCase();
           if (p && p !== (c.phone || '')) m.phone = p;
-          if (hm > 0 && hm !== Number(c.debt_limit || 0)) m.debt_limit = hm;
+          if (D.suaHanMuc() && hm > 0 && hm !== Number(c.debt_limit || 0)) m.debt_limit = hm;
           if (/^\d{1,3}$/.test(ng) && Number(ng) !== Number(c.debt_days ?? -1)) m.debt_days = Number(ng);
           if (['TK', 'TPT'].includes(dv) && D.coDonVi?.() && dv !== c.don_vi) m.don_vi = dv;
           return Object.keys(m).length > 1 ? m : null;
