@@ -8,6 +8,7 @@ create table if not exists public.ke_hoach_chot (
   de_xuat numeric check (de_xuat is null or (de_xuat > 0 and de_xuat <= 10000000000000)),   -- số sales tự đề xuất cho chỉ tiêu năm, người giao chỉ tiêu nhận thì mới thành chỉ tiêu
   ghi_chu text not null default '' check (length(ghi_chu) <= 1000),
   lich_su jsonb not null default '[]',
+  thoi_vu jsonb,   -- thời vụ của sales tại lúc gửi hoặc chốt, để đổi thời vụ sau đó không làm lệch kế hoạch đã chốt
   updated_by uuid, updated_at timestamptz not null default now()
 );
 create index if not exists ke_hoach_chot_idx on public.ke_hoach_chot (profile_id, nam);
@@ -19,10 +20,11 @@ drop policy if exists ke_hoach_chot_xem on public.ke_hoach_chot;
 create policy ke_hoach_chot_xem on public.ke_hoach_chot for select to authenticated using (
   (select public.is_member()) and (profile_id = (select auth.uid()) or (select public.duoc_giao_cty()) or exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'admin')));
 
+-- p_moc: giờ cập nhật của bản người duyệt đang xem, khác bản trên máy chủ thì không cho chốt. p_ep: chốt dù sales chưa gửi
 -- p_viec: sales dùng gui, rut, de_xuat cho chính mình; người giao chỉ tiêu dùng yeu_cau (kèm lời nhắn), chot, mo, nhan_so
-create or replace function public.ke_hoach_chuyen(p_nguoi uuid, p_nam int, p_viec text, p_ghi text default '', p_so numeric default null) returns jsonb
+create or replace function public.ke_hoach_chuyen(p_nguoi uuid, p_nam int, p_viec text, p_ghi text default '', p_so numeric default null, p_moc timestamptz default null, p_ep boolean default false) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare r ke_hoach_chot; v_giao boolean := coalesce(public.duoc_giao_cty(), false); v_toi boolean := p_nguoi = auth.uid(); v_ten text; v_moi text; v_bao text := ''; v_ghi text := left(trim(coalesce(p_ghi, '')), 1000);
+declare r ke_hoach_chot; v_giao boolean := coalesce(public.duoc_giao_cty(), false); v_toi boolean := p_nguoi = auth.uid(); v_ten text; v_moi text; v_bao text := ''; v_ghi text := left(trim(coalesce(p_ghi, '')), 1000); v_tao boolean := false; v_g bigint;
 begin
   if not coalesce(public.is_member(), false) then raise exception 'Bạn cần đăng nhập'; end if;
   if p_nam is null or p_nam not between 2020 and 2100 then raise exception 'Năm kế hoạch chưa đúng'; end if;
@@ -35,7 +37,7 @@ begin
   else raise exception 'Thao tác chưa đúng'; end if;
   perform pg_advisory_xact_lock(hashtext('ke_hoach_chot:' || p_nguoi || ':' || p_nam));
   select * into r from ke_hoach_chot where profile_id = p_nguoi and nam = p_nam order by id desc limit 1;
-  if r.id is null then insert into ke_hoach_chot (profile_id, nam, updated_by) values (p_nguoi, p_nam, auth.uid()) returning * into r; end if;
+  if r.id is null then insert into ke_hoach_chot (profile_id, nam, updated_by) values (p_nguoi, p_nam, auth.uid()) returning * into r; v_tao := true; end if;
   v_moi := r.trang_thai;
   if p_viec = 'gui' then
     if r.trang_thai not in ('dang_lap', 'can_sua') then raise exception 'Kế hoạch đã gửi rồi'; end if; v_moi := 'cho_chot'; v_bao := v_ten || ' đề nghị chốt kế hoạch năm ' || p_nam;
@@ -48,16 +50,25 @@ begin
     if v_ghi = '' then raise exception 'Ghi rõ chỗ cần sửa'; end if; v_moi := 'can_sua'; v_bao := 'Kế hoạch năm ' || p_nam || ' cần sửa: ' || left(v_ghi, 200);
   elsif p_viec = 'chot' then
     if r.trang_thai = 'da_chot' then raise exception 'Kế hoạch đã chốt rồi'; end if;
+    if not v_tao and r.updated_at is distinct from p_moc then raise exception 'Kế hoạch vừa thay đổi, mở lại xem bản mới rồi chốt'; end if;
+    if r.trang_thai <> 'cho_chot' and not coalesce(p_ep, false) then raise exception 'Sales chưa gửi đề nghị chốt'; end if;
     if not exists (select 1 from sales_goals where scope = 'nhan_vien' and profile_id = p_nguoi and dim = 'tong' and cust_seg = '' and revenue_target > 0 and extract(year from date_from) = p_nam) then raise exception 'Chưa giao chỉ tiêu năm % nên chưa chốt được', p_nam; end if;
     v_moi := 'da_chot'; v_bao := 'Kế hoạch năm ' || p_nam || ' đã chốt';
+  elsif p_viec = 'nhan_so' then
+    if r.de_xuat is null or p_so is distinct from r.de_xuat then raise exception 'Số đề xuất vừa thay đổi, mở lại xem số mới'; end if;
+    -- Ghi luôn chỉ tiêu năm trong cùng một bước, không để lệch giữa số đã nhận và chỉ tiêu
+    update sales_goals set revenue_target = r.de_xuat, note = 'Nhận số sales đề xuất' where scope = 'nhan_vien' and profile_id = p_nguoi and dim = 'tong' and cust_seg = '' and parent_id is null and period_type = 'nam' and date_from = make_date(p_nam, 1, 1) returning id into v_g;
+    if v_g is null then insert into sales_goals (period_type, date_from, date_to, scope, profile_id, dim, revenue_target, note, created_by) values ('nam', make_date(p_nam, 1, 1), make_date(p_nam, 12, 31), 'nhan_vien', p_nguoi, 'tong', r.de_xuat, 'Nhận số sales đề xuất', auth.uid()); end if;
+    v_bao := 'Chỉ tiêu năm ' || p_nam || ' đã nhận theo số bạn đề xuất';
   elsif p_viec = 'mo' then
     if r.trang_thai <> 'da_chot' then raise exception 'Kế hoạch chưa chốt'; end if; v_moi := 'dang_lap'; v_bao := 'Kế hoạch năm ' || p_nam || ' được mở lại để sửa';
   end if;
   update ke_hoach_chot set trang_thai = v_moi,
     de_xuat = case when p_viec = 'de_xuat' then p_so when p_viec in ('chot', 'nhan_so') then null else de_xuat end,
+    thoi_vu = case when p_viec in ('gui', 'chot') then coalesce((select s.value from app_settings s where s.key = 'thoi_vu:' || p_nguoi::text), '[]'::jsonb) when p_viec in ('rut', 'mo', 'yeu_cau') then null else thoi_vu end,
     ghi_chu = case when p_viec in ('yeu_cau', 'gui') then v_ghi when p_viec in ('chot', 'mo', 'rut') then '' else ghi_chu end,
     lich_su = (select coalesce(jsonb_agg(e order by n), '[]'::jsonb) from (select e, n from jsonb_array_elements(lich_su || jsonb_build_array(jsonb_build_object('luc', now(), 'boi', auth.uid(), 'viec', p_viec, 'ghi', v_ghi, 'so', p_so))) with ordinality t(e, n) order by n desc limit 40) z),
-    updated_by = auth.uid(), updated_at = now() where id = r.id returning * into r;
+    updated_by = auth.uid(), updated_at = clock_timestamp() where id = r.id returning * into r;
   -- Báo chuông: sales gửi thì báo người giao chỉ tiêu, người giao chỉ tiêu làm gì thì báo sales. Không báo cho chính mình
   if v_bao <> '' then
     insert into notifications (profile_id, model, res_id, res_name, kind, body, topic, author_id)
@@ -68,16 +79,18 @@ begin
   end if;
   return to_jsonb(r);
 end $$;
-revoke execute on function public.ke_hoach_chuyen(uuid, int, text, text, numeric) from public, anon;
-grant execute on function public.ke_hoach_chuyen(uuid, int, text, text, numeric) to authenticated;
+revoke execute on function public.ke_hoach_chuyen(uuid, int, text, text, numeric, timestamptz, boolean) from public, anon;
+grant execute on function public.ke_hoach_chuyen(uuid, int, text, text, numeric, timestamptz, boolean) to authenticated;
 
 -- Đang chờ chốt hoặc đã chốt thì sales không sửa khách, sản phẩm mục tiêu của năm đó; người giao chỉ tiêu vẫn sửa được
-create or replace function public.ke_hoach_khoa(p_nguoi uuid, p_ngay date) returns boolean language sql stable security definer set search_path = public as $$
-  select coalesce((select k.trang_thai in ('cho_chot', 'da_chot') from ke_hoach_chot k where k.profile_id = p_nguoi and k.nam = extract(year from p_ngay)::int order by k.id desc limit 1), false) $$;
-revoke execute on function public.ke_hoach_khoa(uuid, date) from public, anon;
-grant execute on function public.ke_hoach_khoa(uuid, date) to authenticated;
+-- Xét mọi năm mà dòng chỉ tiêu chạm tới, để không lách bằng dòng kéo dài qua hai năm
+create or replace function public.ke_hoach_khoa(p_nguoi uuid, p_tu date, p_den date) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from ke_hoach_chot k where k.profile_id = p_nguoi and k.nam between extract(year from least(p_tu, p_den))::int and extract(year from greatest(p_tu, p_den))::int and k.trang_thai in ('cho_chot', 'da_chot')
+    and not exists (select 1 from ke_hoach_chot z where z.profile_id = k.profile_id and z.nam = k.nam and z.id > k.id)) $$;
+revoke execute on function public.ke_hoach_khoa(uuid, date, date) from public, anon;
+grant execute on function public.ke_hoach_khoa(uuid, date, date) to authenticated;
 do $$ declare
-  mo text := $c$current_user = 'leandms_app' or scope <> 'nhan_vien' or (select public.duoc_giao_cty()) or not public.ke_hoach_khoa(profile_id, date_from)$c$;
+  mo text := $c$current_user = 'leandms_app' or scope <> 'nhan_vien' or (select public.duoc_giao_cty()) or not public.ke_hoach_khoa(profile_id, date_from, date_to)$c$;
   khac text := $c$current_user = 'leandms_app' or (key in ('thoi_vu', 'thoi_vu_nganh', 'khong_giao') and (select public.duoc_giao_cty())) or (key not in ('thoi_vu', 'thoi_vu_nganh', 'khong_giao', 'ke_hoach_chot_mo') and key not like 'thoi\_vu:%') or key = 'thoi_vu:' || (select auth.uid())::text$c$;
   dang text := $c$case when key in ('thoi_vu') then public.thoi_vu_hop_le(value) when key = 'thoi_vu_nganh' then jsonb_typeof(value) = 'object' and public.thoi_vu_hop_le(coalesce(value->'dc', 'null'::jsonb)) and public.thoi_vu_hop_le(coalesce(value->'nc', 'null'::jsonb)) when key = 'khong_giao' then jsonb_typeof(value) = 'array' else true end$c$;
 begin

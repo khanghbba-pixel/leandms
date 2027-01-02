@@ -373,7 +373,7 @@
 
       async savePicking(head, items) { return chk(await sb.rpc('save_picking', { p_head: head, p_items: items })); },
       // Bản 1.1.82 (SQL 42): nguồn đơn, kế hoạch 8 chỉ số, phiếu giao đã ký (tệp trong Trao đổi của đơn)
-      async keHoachChuyen(nguoi, nam, viec, ghi, so) { return chk(await sb.rpc('ke_hoach_chuyen', { p_nguoi: nguoi, p_nam: nam, p_viec: viec, p_ghi: ghi || '', p_so: so ?? null })); },
+      async keHoachChuyen(nguoi, nam, viec, ghi, so, moc, ep) { return chk(await sb.rpc('ke_hoach_chuyen', { p_nguoi: nguoi, p_nam: nam, p_viec: viec, p_ghi: ghi || '', p_so: so ?? null, p_moc: moc || null, p_ep: !!ep })); },
       async setKenh(id, kenh) { chk(await sb.rpc('dat_nguon_don', { p_id: id, p_kenh: kenh || '' })); },
       async donBayList() { const { data, error } = await sb.from('ke_hoach_don_bay').select('*'); return error ? null : data || []; },
       async donBaySave(r) { chk(await sb.from('ke_hoach_don_bay').upsert({ ky: r.ky, tu_ngay: r.tu_ngay, don_vi: r.don_vi || '', muc_tieu: r.muc_tieu, ...(r.viec ? { viec: r.viec } : {}), updated_at: new Date().toISOString() }, { onConflict: 'ky,tu_ngay,don_vi,is_trial' }).select().single()); },
@@ -1331,12 +1331,15 @@
         o.kenh = kenh || ''; save(); return delay(true);
       },
       // Như ke_hoach_chuyen (SQL 56), bản chạy thử
-      async keHoachChuyen(nguoi, nam, viec, ghi = '', so = null) {
+      async keHoachChuyen(nguoi, nam, viec, ghi = '', so = null, moc = null, ep = false) {
         const giu = db.settings?.giao_cty || [], giao = isMgr() && (!giu.length || giu.includes(uid)), toi = ['gui', 'rut', 'de_xuat'].includes(viec); need(toi ? nguoi === uid : giao);
-        const ds = (db.ke_hoach_chot ||= []); let k = ds.find(x => x.profile_id === nguoi && x.nam === nam); if (!k) ds.push(k = { id: nextId('ke_hoach_chot'), profile_id: nguoi, nam, trang_thai: 'dang_lap', de_xuat: null, ghi_chu: '', lich_su: [] });
+        const ds = (db.ke_hoach_chot ||= []); let k = ds.find(x => x.profile_id === nguoi && x.nam === nam); const cuMoc = k?.updated_at || null; if (!k) ds.push(k = { id: nextId('ke_hoach_chot'), profile_id: nguoi, nam, trang_thai: 'dang_lap', de_xuat: null, ghi_chu: '', lich_su: [] });
         const tt = k.trang_thai, loi = t => { throw new Error(t); };
         if (['gui', 'de_xuat'].includes(viec) && !['dang_lap', 'can_sua'].includes(tt)) loi('Kế hoạch đã gửi rồi'); if (viec === 'rut' && tt !== 'cho_chot') loi('Kế hoạch không ở trạng thái chờ chốt');
         if (viec === 'yeu_cau' && !ghi.trim()) loi('Ghi rõ chỗ cần sửa'); if (viec === 'chot' && !db.sales_goals.some(g => g.scope === 'nhan_vien' && g.profile_id === nguoi && g.dim === 'tong' && Number(g.revenue_target) > 0 && g.date_from.slice(0, 4) === String(nam))) loi('Chưa giao chỉ tiêu nên chưa chốt được');
+        if (viec === 'chot' && cuMoc !== (moc || null)) loi('Kế hoạch vừa thay đổi, mở lại xem bản mới rồi chốt'); if (viec === 'chot' && tt !== 'cho_chot' && !ep) loi('Sales chưa gửi đề nghị chốt');
+        if (viec === 'nhan_so') { if (!k.de_xuat || Number(so) !== Number(k.de_xuat)) loi('Số đề xuất vừa thay đổi, mở lại xem số mới'); const g = db.sales_goals.find(x => !x.parent_id && x.scope === 'nhan_vien' && x.profile_id === nguoi && x.dim === 'tong' && !x.cust_seg && x.period_type === 'nam' && x.date_from === nam + '-01-01'); if (g) g.revenue_target = k.de_xuat; else db.sales_goals.push({ id: nextId('sales_goals'), period_type: 'nam', date_from: nam + '-01-01', date_to: nam + '-12-31', scope: 'nhan_vien', profile_id: nguoi, team_id: null, don_vi: '', dim: 'tong', cust_seg: '', province: '', revenue_target: k.de_xuat, note: 'Nhận số sales đề xuất', created_by: uid, created_at: nowIso() }); }
+        if (['gui', 'chot'].includes(viec)) k.thoi_vu = clone(db.settings['thoi_vu:' + nguoi] || []); else if (['rut', 'mo', 'yeu_cau'].includes(viec)) k.thoi_vu = null;
         k.trang_thai = { gui: 'cho_chot', rut: 'dang_lap', yeu_cau: 'can_sua', chot: 'da_chot', mo: 'dang_lap' }[viec] || tt; if (viec === 'de_xuat') k.de_xuat = so; if (['chot', 'nhan_so'].includes(viec)) k.de_xuat = null;
         if (['yeu_cau', 'gui'].includes(viec)) k.ghi_chu = ghi.trim(); else if (['chot', 'mo', 'rut'].includes(viec)) k.ghi_chu = '';
         k.updated_at = nowIso(); k.updated_by = uid; k.lich_su.push({ luc: k.updated_at, boi: uid, viec, ghi, so }); save(); return clone(k);
