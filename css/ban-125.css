@@ -508,3 +508,8 @@ select.oc-an{display:none!important}
 .k12 .k12-thu[data-thu=khach]{--k:#0b7f63}.k12 .k12-thu[data-thu=khach]>summary{background:color-mix(in srgb,var(--k) 14%,var(--surface));color:var(--k)}.k12 .k12-thu[data-thu=khach]>summary h3,.k12 .k12-thu[data-thu=khach]>.k12-g{color:var(--k)}
 .k12-p .tang em{color:var(--good)}.k12-p .giam em{color:var(--bad)}.k12 .k12-p .tang s{background:var(--good)}.k12 .k12-p .giam s{background:var(--bad)}.k12-p em>span{margin-right:3px;font-size:10px}
 .k12 .k12-p s{display:block}
+/* GY_0127_647: ô tháng, quý gọn, có % thực đạt */
+.k12-l>div{--o:var(--m);display:flex;flex-direction:column;padding:8px}.k12-l>.tang{--o:var(--good)}.k12-l>.giam{--o:var(--bad)}.k12-l p{display:flex;align-items:baseline;justify-content:space-between;gap:4px;margin:0 0 2px}.k12-l em,.k12-k .k12-l em{min-width:0;font-style:normal;font-size:12.5px;font-weight:600;color:var(--o)}
+.k12 .k12-l i{margin:6px 0 0;height:4px;border-radius:4px;background:var(--fill);overflow:hidden}.k12 .k12-l s{height:4px;margin:0;background:var(--o)}.k12-l small,.k12-k .k12-l small{min-height:0;margin-top:4px;font-size:12px;color:var(--muted)}.k12-l small:empty{display:none}.k12-l.quy{margin-top:6px}
+@media (min-width:900px){.k12-l.quy{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.k12-l p{white-space:nowrap}.k12-l.quy>div{padding-inline:7px}.k12-l.quy p{gap:2px}.k12-l.quy :is(p span,em){font-size:12px}
