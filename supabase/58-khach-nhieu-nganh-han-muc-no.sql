@@ -43,58 +43,92 @@ alter table public.sales_goals add column if not exists nganh text not null defa
 alter table public.sales_goals drop constraint if exists sales_goals_nganh_chk;
 alter table public.sales_goals add constraint sales_goals_nganh_chk check (nganh in ('', 'dc', 'nc', 'mh', 'da') and (nganh = '' or dim = 'khach'));
 
--- 3. Hạn mức tiền nợ tự cấp: mục tiêu năm nay x số ngày được nợ / 365 x hệ số, làm tròn 100.000. Người ngoài giao_cty không sửa tay được
+-- 3. Hạn mức tiền nợ tự cấp: mục tiêu năm nay x số ngày được nợ / 365 x hệ số, làm tròn 100.000.
+-- Chỉ tính mục tiêu đã duyệt: kế hoạch năm của sales đã chốt, hoặc dòng do người trong giao_cty đặt. Sales gõ số cao hay tăng ngày nợ thì không tự nâng được hạn mức.
+alter table public.customers add column if not exists han_muc_tu boolean not null default false;   -- hạn mức đang do app cấp
+alter table public.customers add column if not exists han_muc_tay numeric;                         -- hạn mức nhập tay trước khi app cấp, để trả lại khi không còn mục tiêu
 insert into public.app_settings (key, value) values ('cong_thuc_no', '{"he_so": 1}'::jsonb) on conflict (key) do nothing;
+create or replace function public.nguoi_giao_cty(p uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from profiles where id = p and active and role in ('quan_ly', 'admin')) and coalesce((select jsonb_typeof(value) <> 'array' or jsonb_array_length(value) = 0 or value ? p::text from app_settings where key = 'giao_cty'), true) $$;
 create or replace function public.muc_tieu_nam_khach(p_khach bigint) returns numeric language sql stable security definer set search_path = public as $$
-  -- như app: số của sales là chuẩn, ngành nào chưa sales nào nhận thì lấy số công ty giao
-  with g as (select case when g.nganh <> '' then g.nganh else coalesce(nullif(public.nganh_cua_nhom(c.cust_group), ''), 'dc') end ng, g.scope, g.revenue_target m
-    from sales_goals g join customers c on c.id = g.customer_id
-    where g.customer_id = p_khach and g.dim = 'khach' and g.parent_id is null and g.period_type = 'nam' and not g.is_trial and extract(year from g.date_from) = extract(year from now() at time zone 'Asia/Ho_Chi_Minh'))
-  select coalesce(sum(m), 0) from g where scope = 'nhan_vien' or not exists (select 1 from g z where z.ng = g.ng and z.scope = 'nhan_vien') $$;
+  -- như app: số của sales là chuẩn, ngành nào chưa sales nào nhận thì lấy số công ty giao; ở đây chỉ lấy phần đã duyệt
+  with nay as (select extract(year from now() at time zone 'Asia/Ho_Chi_Minh')::int y),
+  g as (select case when g.nganh <> '' then g.nganh else coalesce(nullif(public.nganh_cua_nhom(c.cust_group), ''), 'dc') end ng, g.scope, g.revenue_target m,
+      g.scope = 'cong_ty' or public.nguoi_giao_cty(g.created_by) or coalesce((select k.trang_thai = 'da_chot' from ke_hoach_chot k, nay where k.profile_id = g.profile_id and k.nam = nay.y order by k.id desc limit 1), false) duyet
+    from sales_goals g join customers c on c.id = g.customer_id, nay
+    where g.customer_id = p_khach and g.dim = 'khach' and g.parent_id is null and g.period_type = 'nam' and not g.is_trial and extract(year from g.date_from) = nay.y)
+  select coalesce(sum(m), 0) from g where duyet and (scope = 'nhan_vien' or not exists (select 1 from g z where z.ng = g.ng and z.scope = 'nhan_vien')) $$;
 create or replace function public.han_muc_theo(p_muc numeric, p_ngay int) returns numeric language sql stable security definer set search_path = public as $$
   select case when p_muc > 0 and p_ngay > 0 then round(p_muc * p_ngay / 365 * coalesce((select (value->>'he_so')::numeric from app_settings where key = 'cong_thuc_no' and jsonb_typeof(value->'he_so') = 'number'), 1), -5) end $$;
-revoke execute on function public.muc_tieu_nam_khach(bigint), public.han_muc_theo(numeric, int) from public, anon, authenticated;
+-- Tính và ghi hạn mức cho một khách
+create or replace function public.cap_han_muc(p_khach bigint) returns void language plpgsql security definer set search_path = public as $$
+declare c customers; v numeric; v_cu text := current_setting('app.bypass', true);
+begin
+  select * into c from customers where id = p_khach and not coalesce(is_trial, false) for update; if c.id is null then return; end if;
+  v := public.han_muc_theo(public.muc_tieu_nam_khach(c.id), c.debt_days);
+  perform set_config('app.bypass', 'on', true);
+  if v is not null then
+    update customers set han_muc_tay = case when c.han_muc_tu then c.han_muc_tay else c.debt_limit end, debt_limit = v, han_muc_tu = true where id = c.id and (not c.han_muc_tu or c.debt_limit is distinct from v);
+  elsif c.han_muc_tu and not exists (select 1 from sales_goals g where g.customer_id = c.id and g.dim = 'khach' and g.period_type = 'nam' and not g.is_trial and extract(year from g.date_from) = extract(year from now() at time zone 'Asia/Ho_Chi_Minh')) then
+    update customers set debt_limit = c.han_muc_tay, han_muc_tu = false, han_muc_tay = null where id = c.id;   -- không còn mục tiêu nào: trả lại hạn mức nhập tay
+  end if;
+  perform set_config('app.bypass', coalesce(nullif(v_cu, ''), 'off'), true);
+end $$;
+revoke execute on function public.nguoi_giao_cty(uuid), public.muc_tieu_nam_khach(bigint), public.han_muc_theo(numeric, int), public.cap_han_muc(bigint) from public, anon, authenticated;
 create or replace function public.guard_customer_limit() returns trigger language plpgsql security definer set search_path = public as $$
 declare v_tu numeric; v_giao boolean;
 begin
   if current_setting('app.bypass', true) = 'on' or coalesce(new.is_trial, false) then return new; end if;
   v_giao := auth.uid() is null or coalesce(public.duoc_giao_cty(), false);
-  if tg_op = 'INSERT' then if not v_giao then new.debt_limit := null; end if; return new; end if;
-  if new.debt_limit is distinct from old.debt_limit and not v_giao then raise exception 'Hạn mức tiền nợ do app tự cấp, chỉ người giao chỉ tiêu đổi được'; end if;
-  -- Đổi số ngày được nợ thì tính lại, trừ khi người giao chỉ tiêu vừa nhập tay số khác
-  if new.debt_days is distinct from old.debt_days and new.debt_limit is not distinct from old.debt_limit then
-    v_tu := public.han_muc_theo(public.muc_tieu_nam_khach(new.id), new.debt_days); if v_tu is not null then new.debt_limit := v_tu; end if;
+  if tg_op = 'INSERT' then new.han_muc_tu := false; new.han_muc_tay := null; if not v_giao then new.debt_limit := null; end if; return new; end if;
+  new.han_muc_tu := old.han_muc_tu; new.han_muc_tay := old.han_muc_tay;   -- hai cột này chỉ hàm máy chủ ghi
+  if not v_giao then
+    if new.debt_limit is distinct from old.debt_limit then raise exception 'Hạn mức tiền nợ do app tự cấp, chỉ người giao chỉ tiêu đổi được'; end if;
+    if old.debt_days is not null and new.debt_days is distinct from old.debt_days and (new.debt_days is null or new.debt_days > old.debt_days) then raise exception 'Chỉ người giao chỉ tiêu tăng được số ngày được nợ'; end if;
+  elsif new.debt_limit is distinct from old.debt_limit then new.han_muc_tu := false; new.han_muc_tay := null; return new; end if;
+  -- Đổi số ngày được nợ thì tính lại. Người khác đổi thì chỉ được hạ, không nâng
+  if new.debt_days is distinct from old.debt_days then
+    v_tu := public.han_muc_theo(public.muc_tieu_nam_khach(new.id), new.debt_days);
+    if v_tu is not null and (v_giao or v_tu < coalesce(old.debt_limit, v_tu + 1)) then
+      if not v_giao and not old.han_muc_tu then return new; end if;
+      if not old.han_muc_tu then new.han_muc_tay := old.debt_limit; end if; new.debt_limit := v_tu; new.han_muc_tu := true;
+    end if;
   end if;
   return new;
 end $$;
 revoke execute on function public.guard_customer_limit() from public, anon, authenticated;
--- Mục tiêu năm của khách đổi thì hạn mức đổi theo
+-- Mục tiêu năm của khách đổi thì hạn mức đổi theo; dòng chuyển từ khách này sang khách khác thì tính lại cả hai
 create or replace function public.khach_cap_han_muc() returns trigger language plpgsql security definer set search_path = public as $$
-declare v_id bigint; v_tu numeric; v_cu text := current_setting('app.bypass', true);
+declare v_cu bigint; v_moi bigint;
 begin
-  if tg_op <> 'INSERT' and old.dim = 'khach' and not coalesce(old.is_trial, false) then v_id := old.customer_id; end if;
-  if tg_op <> 'DELETE' and new.dim = 'khach' and not coalesce(new.is_trial, false) then v_id := new.customer_id; end if;
-  if v_id is null then return null; end if;
-  select public.han_muc_theo(public.muc_tieu_nam_khach(c.id), c.debt_days) into v_tu from customers c where c.id = v_id;
-  if v_tu is not null then
-    perform set_config('app.bypass', 'on', true);
-    update customers set debt_limit = v_tu where id = v_id and debt_limit is distinct from v_tu;
-    perform set_config('app.bypass', coalesce(v_cu, 'off'), true);
-  end if;
+  if tg_op <> 'INSERT' and old.dim = 'khach' and not coalesce(old.is_trial, false) then v_cu := old.customer_id; end if;
+  if tg_op <> 'DELETE' and new.dim = 'khach' and not coalesce(new.is_trial, false) then v_moi := new.customer_id; end if;
+  if v_cu is not null then perform public.cap_han_muc(v_cu); end if;
+  if v_moi is not null and v_moi is distinct from v_cu then perform public.cap_han_muc(v_moi); end if;
   return null;
 end $$;
 revoke execute on function public.khach_cap_han_muc() from public, anon, authenticated;
 drop trigger if exists sales_goals_cap_han_muc on public.sales_goals;
-create trigger sales_goals_cap_han_muc after insert or update of revenue_target, customer_id, scope, nganh, date_from, period_type, parent_id or delete on public.sales_goals for each row execute function public.khach_cap_han_muc();
+create trigger sales_goals_cap_han_muc after insert or update of revenue_target, customer_id, dim, scope, profile_id, nganh, date_from, period_type, parent_id or delete on public.sales_goals for each row execute function public.khach_cap_han_muc();
+-- Chốt kế hoạch năm nay của một sales thì cấp hạn mức cho các khách trong kế hoạch đó
+create or replace function public.chot_cap_han_muc() returns trigger language plpgsql security definer set search_path = public as $$
+declare x record;
+begin
+  if new.trang_thai = 'da_chot' and not coalesce(new.is_trial, false) and new.nam = extract(year from now() at time zone 'Asia/Ho_Chi_Minh')::int then
+    for x in select distinct customer_id id from sales_goals where dim = 'khach' and profile_id = new.profile_id and customer_id is not null and extract(year from date_from) = new.nam order by 1 loop perform public.cap_han_muc(x.id); end loop;
+  end if;
+  return null;
+end $$;
+revoke execute on function public.chot_cap_han_muc() from public, anon, authenticated;
+drop trigger if exists ke_hoach_chot_cap_han_muc on public.ke_hoach_chot;
+create trigger ke_hoach_chot_cap_han_muc after update of trang_thai on public.ke_hoach_chot for each row execute function public.chot_cap_han_muc();
 -- Đổi công thức thì tính lại cho mọi khách đã có mục tiêu năm nay
 create or replace function public.doi_cong_thuc_no() returns trigger language plpgsql security definer set search_path = public as $$
-declare v_cu text := current_setting('app.bypass', true);
+declare x record;
 begin
   if jsonb_typeof(new.value) <> 'object' or jsonb_typeof(new.value->'he_so') is distinct from 'number' or (new.value->>'he_so')::numeric not between 0.1 and 10 then raise exception 'Hệ số phải từ 0,1 đến 10'; end if;
   if tg_op = 'UPDATE' and new.value is distinct from old.value then
-    perform set_config('app.bypass', 'on', true);
-    update customers c set debt_limit = x.m from (select k.id, public.han_muc_theo(public.muc_tieu_nam_khach(k.id), k.debt_days) m from customers k where not coalesce(k.is_trial, false)) x where x.id = c.id and x.m is not null and c.debt_limit is distinct from x.m;
-    perform set_config('app.bypass', coalesce(v_cu, 'off'), true);
+    for x in select id from customers where not coalesce(is_trial, false) order by id loop perform public.cap_han_muc(x.id); end loop;
   end if;
   return null;
 end $$;

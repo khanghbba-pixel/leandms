@@ -587,7 +587,7 @@
       { key: 'province', label: 'Tỉnh / thành (mới)', type: 'm2o', rel: 'provinces', noCreate: true, placeholder: 'Tự điền khi chọn tỉnh cũ' },
       { type: 'sec', key: '_gc', label: 'Ghi chú' },
       { key: 'note', label: 'Ghi chú', type: 'textarea', wide: true, placeholder: 'Giờ nhận hàng, thói quen đặt hàng, lưu ý khi giao...' },
-      { type: 'sec', key: '_cn', label: 'Mục tiêu và công nợ', hint: D.nhieuNganh() ? `Hạn mức tiền nợ app tự cấp: mục tiêu năm x số ngày được nợ : 365${D.heSoNo() !== 1 ? ` x ${String(D.heSoNo()).replace('.', ',')}` : ''}. ${D.giaoCty() ? 'Đổi công thức ở Chính sách công nợ.' : D.chuCty() + '.'}` : 'Hạn mức tiền nợ và số ngày được nợ bắt buộc nhập.' },
+      { type: 'sec', key: '_cn', label: 'Mục tiêu và công nợ', hint: D.nhieuNganh() ? `Hạn mức tiền nợ app tự cấp khi kế hoạch năm của sales đã chốt: mục tiêu năm x số ngày được nợ : 365${D.heSoNo() !== 1 ? ` x ${String(D.heSoNo()).replace('.', ',')}` : ''}. ${D.giaoCty() ? 'Đổi công thức ở Chính sách công nợ.' : D.chuCty() + '.'}` : 'Hạn mức tiền nợ và số ngày được nợ bắt buộc nhập.' },
       { key: '_lastyr', label: 'Doanh số năm trước', type: 'money', ro: true },
       { key: '_goal', label: 'Mục tiêu năm nay (tự lấy từ kế hoạch)', type: 'money', ro: true },
       { key: 'debt_days', label: 'Số ngày được nợ', type: 'int', req: true, placeholder: 'vd 30' },
@@ -629,7 +629,7 @@
       bind: pc.kind === 'customer' ? form => {
         form.classList.add('kh-form');
         // Đổi số ngày được nợ thì cho xem trước hạn mức app sẽ cấp
-        if (D.nhieuNganh() && p && form.debt_days && form.debt_limit) form.debt_days.addEventListener('input', () => { const h = D.hanMucTu(D.custYearGoal(p.id), Number(form.debt_days.value)); if (h != null) form.debt_limit.value = D.fmtMoneyInput(h); });
+        if (D.nhieuNganh() && D.giaoCty() && p && form.debt_days && form.debt_limit && p.han_muc_tu) form.debt_days.addEventListener('input', () => { const h = D.hanMucTu(D.custYearGoal(p.id), Number(form.debt_days.value)); if (h != null) form.debt_limit.value = D.fmtMoneyInput(h); });
         const po = form.province_old, pn = form.province;
         const h = k => $(`[data-m2o="${k}"]`, form)?._m2o;
         if (po && pn) {
