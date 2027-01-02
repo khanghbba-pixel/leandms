@@ -1,0 +1,46 @@
+// Kiểm SQL bản 1.1.153 (supabase/56-chot-ke-hoach-sales.sql) trên PGlite. Chạy: node kich-ban-1.1.153.mjs
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { BOOT } from './harness.mjs';
+const dir = fileURLToPath(new URL('../../supabase', import.meta.url));
+const db = new PGlite(); await db.exec(BOOT);
+const run = f => db.exec(readFileSync(dir + '/' + f, 'utf8'));
+for (const f of readdirSync(dir).filter(f => /^\d\d-.*\.sql$/.test(f) && f < '56' && !/^3[237]/.test(f)).sort()) await run(f);
+let pass = 0, fail = 0;
+const ok = (c, n, x = '') => { if (c) { pass++; console.log('  ĐẠT  ' + n); } else { fail++; console.log('  HỎNG ' + n + ' ' + JSON.stringify(x)); } };
+const q = async (s, a) => (await db.query(s, a)).rows, so = async (s, a) => { try { return (await db.query(s, a)).affectedRows; } catch (e) { return e.message; } };
+const [CHU, QL, NV, NV2, KHOA] = [1, 2, 3, 4, 5].map(i => `00000000-0000-4000-8000-00000000000${i}`);
+for (const [id, r, a] of [[CHU, 'quan_ly', true], [QL, 'quan_ly', true], [NV, 'nhan_vien', true], [NV2, 'nhan_vien', true], [KHOA, 'nhan_vien', false]]) {
+  await q('insert into auth.users (id, email) values ($1, $2) on conflict do nothing', [id, 'u' + id.slice(-1) + '@thu.vn']);
+  await q('insert into profiles (id, full_name, role, active) values ($1,$2,$3,$4) on conflict (id) do update set role = excluded.role, active = excluded.active', [id, 'Người ' + id.slice(-1), r, a]);
+}
+const la = async (id, rls = true) => { await db.exec('reset role'); await q("select set_config('request.jwt.claims', $1, false), set_config('request.jwt.claim.sub', $2, false)", [id ? JSON.stringify({ sub: id, role: 'authenticated' }) : '', id || '']); if (rls) await db.exec('set role authenticated'); };
+const ghi = (key, v) => so('insert into app_settings (key, value) values ($1, $2::jsonb) on conflict (key) do update set value = excluded.value', [key, JSON.stringify(v)]);
+const ch = async (ai, viec, g = '', s = null, nam = 2027) => { try { return (await q('select public.ke_hoach_chuyen($1,$2,$3,$4,$5) r', [ai, nam, viec, g, s]))[0].r; } catch (e) { return e.message; } };
+const them = (note, p, d = 'tong', nam = 2027) => so("insert into sales_goals (period_type,date_from,date_to,scope,profile_id,dim,nhom_sp,revenue_target,note) values ('nam',$5::date,$6::date,'nhan_vien',$1,$2,$3,1000,$4)", [p, d, d === 'nhom_sp' ? 'Máy khoan pin' : '', note, nam + '-01-01', nam + '-12-31']);
+const sua = n => so(`update sales_goals set revenue_target = revenue_target + 1 where note='${n}'`), chan = x => /policy/.test(String(x));
+await la(null, false); await ghi('giao_cty', [CHU]); await la(CHU); await them('giao-nv', NV); await la(NV); await them('sp-nv', NV, 'nhom_sp');
+await la(null, false); const cu = JSON.stringify([await q('select * from sales_goals order by id'), await q("select * from app_settings order by key")]);
+await run('56-chot-ke-hoach-sales.sql'); await run('56-chot-ke-hoach-sales.sql');
+ok(JSON.stringify([await q('select * from sales_goals order by id'), await q("select * from app_settings where key <> 'ke_hoach_chot_mo' order by key")]) === cu, 'chỉ tiêu và cài đặt cũ giữ nguyên, chạy lại được');
+await la(NV); ok(await sua('sp-nv') === 1, 'đang lập thì sales sửa được phần mình'); ok((await ch(NV, 'de_xuat', '', 7000)).de_xuat == 7000, 'sales đề xuất số chỉ tiêu'); ok((await q("select revenue_target::int r from sales_goals where note='giao-nv'"))[0].r === 1000, 'đề xuất không tự đổi chỉ tiêu đã giao');
+ok(/tự gửi/.test(await ch(NV2, 'gui')), 'không gửi thay người khác'); ok(/Chỉ người giao/.test(await ch(NV, 'chot')) && /Chỉ người giao/.test(await ch(NV, 'nhan_so')) && /Chỉ người giao/.test(await ch(NV, 'mo')), 'sales không tự chốt, không tự nhận số');
+ok((await ch(NV, 'gui', 'Nhờ xem giúp')).trang_thai === 'cho_chot', 'sales đề nghị chốt'); ok(/đã gửi/.test(await ch(NV, 'gui')), 'không gửi hai lần');
+ok(await sua('sp-nv') === 0 && chan(await them('moi', NV, 'nhom_sp')) && await so("delete from sales_goals where note='sp-nv'") === 0, 'chờ chốt thì sales không sửa, thêm, xoá'); ok(await them('nam-sau', NV, 'nhom_sp', 2028) === 1, 'năm khác vẫn lập được'); ok(/chưa sửa được/.test(await ch(NV, 'de_xuat', '', 1)), 'chờ chốt thì không đổi số đề xuất');
+ok((await ch(NV, 'rut')).trang_thai === 'dang_lap' && await sua('sp-nv') === 1, 'rút lại thì sửa tiếp được'); await ch(NV, 'gui');
+await la(null, false); ok((await q("select count(*)::int n from notifications where model='ke_hoach_chot' and profile_id=$1", [CHU]))[0].n === 3 && (await q("select count(*)::int n from notifications where model='ke_hoach_chot' and profile_id<>$1", [CHU]))[0].n === 0, 'chỉ người giao chỉ tiêu nhận chuông', await q("select profile_id, body from notifications where model='ke_hoach_chot'"));
+await la(QL); ok(/Chỉ người giao/.test(await ch(NV, 'chot')) && /Chỉ người giao/.test(await ch(NV, 'yeu_cau', 'x')), 'Quản lý ngoài danh sách không chốt, không yêu cầu sửa'); ok((await q('select 1 from ke_hoach_chot')).length === 0, 'và không xem được trạng thái của sales khác');
+await la(NV2); ok((await q('select 1 from ke_hoach_chot')).length === 0, 'sales khác không xem được');
+await la(CHU); ok((await q('select 1 from ke_hoach_chot')).length === 1, 'người giao chỉ tiêu xem được'); ok(await sua('sp-nv') === 1, 'và sửa được trong lúc chờ chốt'); ok(/Ghi rõ/.test(await ch(NV, 'yeu_cau', '  ')), 'yêu cầu sửa phải có lời nhắn'); ok((await ch(NV, 'yeu_cau', 'Thêm khách Cà Mau')).trang_thai === 'can_sua', 'yêu cầu sửa');
+await la(NV); ok((await q('select ghi_chu from ke_hoach_chot'))[0].ghi_chu === 'Thêm khách Cà Mau' && await sua('sp-nv') === 1, 'sales đọc được lời nhắn và sửa lại được'); await ch(NV, 'gui');
+await la(CHU); const c = await ch(NV, 'chot'); ok(c.trang_thai === 'da_chot' && c.de_xuat === null && c.lich_su.length === 7, 'chốt xong, lịch sử đủ bước', c); ok(/Chưa giao chỉ tiêu/.test(await ch(NV2, 'chot')), 'chưa giao chỉ tiêu thì không chốt được');
+await la(NV); ok(await sua('sp-nv') === 0 && /đã gửi/.test(await ch(NV, 'gui')) && /chờ chốt/.test(await ch(NV, 'rut')), 'đã chốt thì sales không sửa, không gửi lại, không rút');
+ok(/permission|denied/.test(String(await so("update ke_hoach_chot set trang_thai='dang_lap'"))) && /permission|denied/.test(String(await so('delete from ke_hoach_chot'))) && /permission|denied/.test(String(await so("insert into ke_hoach_chot (profile_id, nam) values ($1, 2029)", [NV]))), 'không ghi thẳng vào bảng trạng thái');
+ok((await q('select app_snapshot() s'))[0].s.ke_hoach_chot.length === 1, 'tải kèm trong một lượt, chỉ dòng của mình');
+await la(CHU); ok((await ch(NV, 'mo')).trang_thai === 'dang_lap', 'mở lại được'); await la(NV); ok(await sua('sp-nv') === 1, 'mở lại thì sales sửa tiếp được');
+await la(KHOA); ok(/đăng nhập|không/i.test(String(await ch(KHOA, 'gui'))), 'tài khoản đã khoá không gửi được', await ch(KHOA, 'gui'));
+const M = Array(12).fill(100); await la(QL); ok(chan(await ghi('thoi_vu_nganh', { dc: M, nc: M })) && chan(await ghi('khong_giao', [NV])) && chan(await ghi('ke_hoach_chot_mo', false)), 'Quản lý ngoài danh sách không sửa thời vụ ngành, danh sách không giao'); ok(await ghi('staff_max_discount', 12) === 1 && await ghi('thoi_vu:' + QL, M) === 1, 'cài đặt khác và thời vụ của mình như cũ');
+await la(CHU); ok(await ghi('thoi_vu_nganh', { dc: M, nc: M }) === 1 && await ghi('khong_giao', [NV2]) === 1 && await ghi('thoi_vu', M) === 1, 'người giao chỉ tiêu sửa được'); ok(chan(await ghi('thoi_vu_nganh', { dc: M })) && chan(await ghi('thoi_vu_nganh', { dc: M, nc: [1] })), 'thời vụ ngành phải đủ hai bảng 12 tháng');
+ok(await so("insert into sales_goals (period_type,date_from,date_to,scope,don_vi,dim,cust_seg,revenue_target) values ('nam','2027-01-01','2027-12-31','cong_ty','TK','tong','dai_ly_nc',5)") === 1, 'giao được chỉ tiêu nhóm Đại lý NC');
+console.log(`\n${pass} đạt, ${fail} hỏng`); process.exit(fail ? 1 : 0);

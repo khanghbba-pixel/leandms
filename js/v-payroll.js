@@ -296,6 +296,7 @@
 
   // ================= Chọn nhanh khách để check-in (như màn kiosk của Odoo Attendances) =================
   const net = d => `<svg class="tic" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const IC_ZALO = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.500h16v11H10l-4.500 3.500v-3.500H4z"/><path d="M9.500 8.800h5l-5 4.600h5"/></svg>';   // GY_0127_546
   const IC_DUONG = net('M20.500 3.500 3.500 10.500l7 3 3 7z'), IC_GOI = net('M6 3.500h3l1.500 4.500-2 1.500a12 12 0 0 0 6 6l1.500-2 4.500 1.500v3a2 2 0 0 1-2 2A15.500 15.500 0 0 1 4 5.500a2 2 0 0 1 2-2z');
   function pickPage(v) {
     D.nav = 'vieng-tham/chon';
@@ -325,7 +326,7 @@
           <div class="pk-main"><b>${esc(c.name)}</b><span>${esc(custAddr(c) || 'Chưa có địa chỉ')}</span>
             <small>${okNay.has(c.id) ? '<em>Đã ghé hôm nay</em>' : lv ? `Ghé ${esc(fmtDate(lv.visit_date))} · ${esc(nameOf(lv.profile_id))}${lv.result ? ' · ' + esc(RESULT[lv.result] || '') : ''}` : 'Chưa ghé lần nào'}${d != null ? ` · cách ${kmTxt(d)}` : ''}</small></div>
           ${openVisit()?.customer_id === c.id ? '<button type="button" class="btn primary pk-ci" data-co="1">Check-out</button>' : `<button type="button" class="btn primary pk-ci" data-ci="${c.id}">Check-in</button>`}
-          <div class="pk-phu"><a href="${esc(mapOf(c))}" target="_blank" rel="noopener">${D.tic('pin')}Bản đồ</a><a href="${esc(dirOf(c))}" target="_blank" rel="noopener">${IC_DUONG}Chỉ đường</a>${c.phone ? `<a href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ''))}">${IC_GOI}Gọi</a>` : ''}</div></div>`; }).join('')
+          <div class="pk-phu"><a href="${esc(mapOf(c))}" target="_blank" rel="noopener">${D.tic('pin')}Bản đồ</a><a href="${esc(dirOf(c))}" target="_blank" rel="noopener">${IC_DUONG}Chỉ đường</a>${c.phone ? `<a href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ''))}">${IC_GOI}Gọi</a>` : ''}${c.phone ? `<a href="https://zalo.me/${esc(String(c.phone).replace(/[^\d+]/g, '').replace(/^\+?84/, '0').replace(/\D/g, ''))}" target="_blank" rel="noopener noreferrer">${IC_ZALO}Zalo</a>` : ''}</div></div>`; }).join('')
         + (cs.length > 60 ? `<p class="small muted" style="margin:8px 4px">Đang hiện 60 / ${num(cs.length)} khách, gõ tên để tìm.</p>` : '')
         : `<div class="card">${D.empty(st.tab === 'cua_toi' && !st.q ? 'Chưa có khách của bạn' : 'Không tìm thấy khách', st.tab === 'cua_toi' && !st.q ? 'Khách bạn phụ trách, đã bán hoặc đã ghé sẽ hiện ở đây. Chọn "Tất cả" để tìm mọi khách.' : '')}</div>`;
       $$('[data-ci]', v).forEach(b => { b.onclick = () => checkInSheet(S.customers.find(c => c.id === Number(b.dataset.ci))); });

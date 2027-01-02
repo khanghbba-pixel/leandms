@@ -1,0 +1,134 @@
+-- Bản 1.1.153 (GY_0127_529, 530, 539), chạy sau file 55. Chạy lại được. Không sửa chỉ tiêu, đơn, khách đang có.
+-- Trạng thái kế hoạch năm của từng sales: dang_lap, cho_chot, can_sua, da_chot. Chỉ đổi qua hàm ke_hoach_chuyen, không ghi thẳng bảng.
+create table if not exists public.ke_hoach_chot (
+  id bigint generated always as identity primary key,
+  profile_id uuid not null references public.profiles(id) on delete cascade,
+  nam int not null check (nam between 2020 and 2100),
+  trang_thai text not null default 'dang_lap' check (trang_thai in ('dang_lap', 'cho_chot', 'can_sua', 'da_chot')),
+  de_xuat numeric check (de_xuat is null or (de_xuat > 0 and de_xuat <= 10000000000000)),   -- số sales tự đề xuất cho chỉ tiêu năm, người giao chỉ tiêu nhận thì mới thành chỉ tiêu
+  ghi_chu text not null default '' check (length(ghi_chu) <= 1000),
+  lich_su jsonb not null default '[]',
+  updated_by uuid, updated_at timestamptz not null default now()
+);
+create index if not exists ke_hoach_chot_idx on public.ke_hoach_chot (profile_id, nam);
+alter table public.ke_hoach_chot enable row level security;
+revoke all on public.ke_hoach_chot from public, anon, authenticated;
+grant select on public.ke_hoach_chot to authenticated;
+grant select, insert, update, delete on public.ke_hoach_chot to leandms_app;
+drop policy if exists ke_hoach_chot_xem on public.ke_hoach_chot;
+create policy ke_hoach_chot_xem on public.ke_hoach_chot for select to authenticated using (
+  (select public.is_member()) and (profile_id = (select auth.uid()) or (select public.duoc_giao_cty()) or exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'admin')));
+
+-- p_viec: sales dùng gui, rut, de_xuat cho chính mình; người giao chỉ tiêu dùng yeu_cau (kèm lời nhắn), chot, mo, nhan_so
+create or replace function public.ke_hoach_chuyen(p_nguoi uuid, p_nam int, p_viec text, p_ghi text default '', p_so numeric default null) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare r ke_hoach_chot; v_giao boolean := coalesce(public.duoc_giao_cty(), false); v_toi boolean := p_nguoi = auth.uid(); v_ten text; v_moi text; v_bao text := ''; v_ghi text := left(trim(coalesce(p_ghi, '')), 1000);
+begin
+  if not coalesce(public.is_member(), false) then raise exception 'Bạn cần đăng nhập'; end if;
+  if p_nam is null or p_nam not between 2020 and 2100 then raise exception 'Năm kế hoạch chưa đúng'; end if;
+  select full_name into v_ten from profiles where id = p_nguoi and active and role <> 'admin';
+  if v_ten is null then raise exception 'Không tìm thấy nhân viên'; end if;
+  if p_viec in ('gui', 'rut', 'de_xuat') then
+    if not coalesce(v_toi, false) then raise exception 'Mỗi người tự gửi kế hoạch của mình'; end if;
+  elsif p_viec in ('yeu_cau', 'chot', 'mo', 'nhan_so') then
+    if not v_giao then raise exception 'Chỉ người giao chỉ tiêu mới chốt kế hoạch'; end if;
+  else raise exception 'Thao tác chưa đúng'; end if;
+  perform pg_advisory_xact_lock(hashtext('ke_hoach_chot:' || p_nguoi || ':' || p_nam));
+  select * into r from ke_hoach_chot where profile_id = p_nguoi and nam = p_nam order by id desc limit 1;
+  if r.id is null then insert into ke_hoach_chot (profile_id, nam, updated_by) values (p_nguoi, p_nam, auth.uid()) returning * into r; end if;
+  v_moi := r.trang_thai;
+  if p_viec = 'gui' then
+    if r.trang_thai not in ('dang_lap', 'can_sua') then raise exception 'Kế hoạch đã gửi rồi'; end if; v_moi := 'cho_chot'; v_bao := v_ten || ' đề nghị chốt kế hoạch năm ' || p_nam;
+  elsif p_viec = 'rut' then
+    if r.trang_thai <> 'cho_chot' then raise exception 'Kế hoạch không ở trạng thái chờ chốt'; end if; v_moi := 'dang_lap';
+  elsif p_viec = 'de_xuat' then
+    if r.trang_thai not in ('dang_lap', 'can_sua') then raise exception 'Kế hoạch đang chờ chốt hoặc đã chốt, chưa sửa được'; end if;
+    if p_so is null or not (p_so > 0 and p_so <= 10000000000000) then raise exception 'Số đề xuất chưa đúng'; end if; v_bao := v_ten || ' đề xuất chỉ tiêu năm ' || p_nam;
+  elsif p_viec = 'yeu_cau' then
+    if v_ghi = '' then raise exception 'Ghi rõ chỗ cần sửa'; end if; v_moi := 'can_sua'; v_bao := 'Kế hoạch năm ' || p_nam || ' cần sửa: ' || left(v_ghi, 200);
+  elsif p_viec = 'chot' then
+    if r.trang_thai = 'da_chot' then raise exception 'Kế hoạch đã chốt rồi'; end if;
+    if not exists (select 1 from sales_goals where scope = 'nhan_vien' and profile_id = p_nguoi and dim = 'tong' and cust_seg = '' and revenue_target > 0 and extract(year from date_from) = p_nam) then raise exception 'Chưa giao chỉ tiêu năm % nên chưa chốt được', p_nam; end if;
+    v_moi := 'da_chot'; v_bao := 'Kế hoạch năm ' || p_nam || ' đã chốt';
+  elsif p_viec = 'mo' then
+    if r.trang_thai <> 'da_chot' then raise exception 'Kế hoạch chưa chốt'; end if; v_moi := 'dang_lap'; v_bao := 'Kế hoạch năm ' || p_nam || ' được mở lại để sửa';
+  end if;
+  update ke_hoach_chot set trang_thai = v_moi,
+    de_xuat = case when p_viec = 'de_xuat' then p_so when p_viec in ('chot', 'nhan_so') then null else de_xuat end,
+    ghi_chu = case when p_viec in ('yeu_cau', 'gui') then v_ghi when p_viec in ('chot', 'mo', 'rut') then '' else ghi_chu end,
+    lich_su = (select coalesce(jsonb_agg(e order by n), '[]'::jsonb) from (select e, n from jsonb_array_elements(lich_su || jsonb_build_array(jsonb_build_object('luc', now(), 'boi', auth.uid(), 'viec', p_viec, 'ghi', v_ghi, 'so', p_so))) with ordinality t(e, n) order by n desc limit 40) z),
+    updated_by = auth.uid(), updated_at = now() where id = r.id returning * into r;
+  -- Báo chuông: sales gửi thì báo người giao chỉ tiêu, người giao chỉ tiêu làm gì thì báo sales. Không báo cho chính mình
+  if v_bao <> '' then
+    insert into notifications (profile_id, model, res_id, res_name, kind, body, topic, author_id)
+    select p.id, 'ke_hoach_chot', r.id, v_ten, 'ke_hoach', v_bao, 'viec', auth.uid() from profiles p
+    where p.active and p.id <> auth.uid() and case when p_viec in ('gui', 'de_xuat')
+      then p.role in ('quan_ly', 'admin') and coalesce((select s.value ? p.id::text from app_settings s where s.key = 'giao_cty' and jsonb_typeof(s.value) = 'array' and jsonb_array_length(s.value) > 0), p.role = 'quan_ly')
+      else p.id = p_nguoi end;
+  end if;
+  return to_jsonb(r);
+end $$;
+revoke execute on function public.ke_hoach_chuyen(uuid, int, text, text, numeric) from public, anon;
+grant execute on function public.ke_hoach_chuyen(uuid, int, text, text, numeric) to authenticated;
+
+-- Đang chờ chốt hoặc đã chốt thì sales không sửa khách, sản phẩm mục tiêu của năm đó; người giao chỉ tiêu vẫn sửa được
+create or replace function public.ke_hoach_khoa(p_nguoi uuid, p_ngay date) returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select k.trang_thai in ('cho_chot', 'da_chot') from ke_hoach_chot k where k.profile_id = p_nguoi and k.nam = extract(year from p_ngay)::int order by k.id desc limit 1), false) $$;
+revoke execute on function public.ke_hoach_khoa(uuid, date) from public, anon;
+grant execute on function public.ke_hoach_khoa(uuid, date) to authenticated;
+do $$ declare
+  mo text := $c$current_user = 'leandms_app' or scope <> 'nhan_vien' or (select public.duoc_giao_cty()) or not public.ke_hoach_khoa(profile_id, date_from)$c$;
+  khac text := $c$current_user = 'leandms_app' or (key in ('thoi_vu', 'thoi_vu_nganh', 'khong_giao') and (select public.duoc_giao_cty())) or (key not in ('thoi_vu', 'thoi_vu_nganh', 'khong_giao', 'ke_hoach_chot_mo') and key not like 'thoi\_vu:%') or key = 'thoi_vu:' || (select auth.uid())::text$c$;
+  dang text := $c$case when key in ('thoi_vu') then public.thoi_vu_hop_le(value) when key = 'thoi_vu_nganh' then jsonb_typeof(value) = 'object' and public.thoi_vu_hop_le(coalesce(value->'dc', 'null'::jsonb)) and public.thoi_vu_hop_le(coalesce(value->'nc', 'null'::jsonb)) when key = 'khong_giao' then jsonb_typeof(value) = 'array' else true end$c$;
+begin
+  drop policy if exists sales_goals_chot_them on public.sales_goals; drop policy if exists sales_goals_chot_sua on public.sales_goals; drop policy if exists sales_goals_chot_xoa on public.sales_goals;
+  execute format('create policy sales_goals_chot_them on public.sales_goals as restrictive for insert to authenticated with check (%s)', mo);
+  execute format('create policy sales_goals_chot_sua on public.sales_goals as restrictive for update to authenticated using (%s) with check (%s)', mo, mo);
+  execute format('create policy sales_goals_chot_xoa on public.sales_goals as restrictive for delete to authenticated using (%s)', mo);
+  -- Thời vụ hai ngành và danh sách người không giao chỉ tiêu: chỉ người giao chỉ tiêu sửa (thay ba chính sách cùng tên ở file 55)
+  drop policy if exists app_settings_thoi_vu_khoa_them on public.app_settings; drop policy if exists app_settings_thoi_vu_khoa_sua on public.app_settings; drop policy if exists app_settings_thoi_vu_khoa_xoa on public.app_settings;
+  execute format('create policy app_settings_thoi_vu_khoa_them on public.app_settings as restrictive for insert to authenticated with check ((%s) and (%s))', khac, dang);
+  execute format('create policy app_settings_thoi_vu_khoa_sua on public.app_settings as restrictive for update to authenticated using (%s) with check ((%s) and (%s))', khac, khac, dang);
+  execute format('create policy app_settings_thoi_vu_khoa_xoa on public.app_settings as restrictive for delete to authenticated using (%s)', khac);
+end $$;
+-- Chỉ tiêu theo nhóm khách nhận thêm Đại lý nông cơ
+alter table public.sales_goals drop constraint if exists sales_goals_cust_seg_chk;
+alter table public.sales_goals add constraint sales_goals_cust_seg_chk check (cust_seg in ('', 'dai_ly', 'dai_ly_nc', 'du_an'));
+insert into public.app_settings (key, value) values ('ke_hoach_chot_mo', 'true'::jsonb) on conflict (key) do update set value = excluded.value;
+
+-- Tải kèm trạng thái kế hoạch trong một lượt (như file 34, thêm bảng ke_hoach_chot ở cuối)
+create or replace function public.app_snapshot() returns jsonb
+language plpgsql stable security invoker set search_path = public as $$
+declare
+  tabs text[] := array['profiles','customers','suppliers','products','orders','order_items','purchases','purchase_items','pickings','picking_items',
+                       'stock_counts','count_items','payments','stock_moves','period_closings','discount_rules','agents','commission_plans','order_commissions','app_settings',
+                       'locations','picking_ops','brands','pricelists','pricelist_items','order_stages','customer_stages','warranty_claims','feedback','product_categories',
+                       'sales_visits','sales_targets','payroll_runs','inventory_counts','activities','messages','followers','notifications','invoice_requests',
+                       'customer_markets','customer_photos','sales_programs','program_joins','sales_teams','sales_team_members','sales_goals','master_items','ke_hoach_chot'];
+  ords text[] := array['created_at','name','name','name','id','id','id','id','id','id',
+                       'id','id','id','id','to_date','id','name','id','id','key',
+                       'code','id','name','name','id','at','at','id','created_at','name',
+                       'check_in_at','month','month','id','due_date','created_at','id','created_at','id',
+                       'seen_date','taken_at','id','id','name','id','date_from','seq','id'];
+  statement text;
+  snapshot jsonb;
+begin
+  if auth.uid() is null then raise exception 'Bạn cần đăng nhập'; end if;
+  -- Chỉ tham chiếu bảng đã cài. Mỗi nhánh vẫn sắp xếp như bản cũ và chịu RLS của người gọi.
+  select string_agg(format(
+    'select %L as k, coalesce(jsonb_agg(to_jsonb(x) order by x.%I nulls last, x.%I), ''[]''::jsonb) as v from public.%I x',
+    t, o, case when t = 'app_settings' then 'key' else 'id' end, t
+  ), ' union all ' order by n)
+  into statement
+  from unnest(tabs, ords) with ordinality as src(t, o, n)
+  where to_regclass('public.' || t) is not null;
+
+  if statement is null then return '{}'::jsonb; end if;
+  execute 'select jsonb_object_agg(k, v) from (' || statement || ') snapshot_tables' into snapshot;
+  return snapshot;
+end $$;
+
+revoke execute on function public.app_snapshot() from public, anon;
+grant execute on function public.app_snapshot() to authenticated;
+select public.trial_setup();
+notify pgrst, 'reload schema';

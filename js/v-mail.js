@@ -40,7 +40,7 @@
   D.MODELS = {
     order: { label: 'Đơn bán', href: 'ban-hang/' }, purchase: { label: 'Đơn mua', href: 'mua-hang/' },
     customer: { label: 'Khách hàng', href: 'khach-hang/' }, supplier: { label: 'Nhà cung cấp', href: 'nha-cung-cap/' },
-    product: { label: 'Sản phẩm', href: 'san-pham/' }, warranty: { label: 'Bảo hành', href: 'bao-hanh/' }, picking: { label: 'Phiếu kho', href: 'kho/phieu/' }, count: { label: 'Kiểm kê', href: 'kho/kiem-ke/' }
+    product: { label: 'Sản phẩm', href: 'san-pham/' }, warranty: { label: 'Bảo hành', href: 'bao-hanh/' }, picking: { label: 'Phiếu kho', href: 'kho/phieu/' }, count: { label: 'Kiểm kê', href: 'kho/kiem-ke/' }, ke_hoach_chot: { label: 'Kế hoạch năm', href: 'ke-hoach-hanh-dong?kh=' }
   };
   D.resHref = (m, id) => (m && D.MODELS[m] && id ? '#/' + D.MODELS[m].href + id : '');
   const dayDiff = d => Math.round((new Date(d + 'T00:00:00') - new Date(D.today() + 'T00:00:00')) / 864e5);

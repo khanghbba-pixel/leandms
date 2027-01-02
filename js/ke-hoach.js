@@ -66,6 +66,13 @@
   D.thayMuc = g => g.dim === 'tong' || D.xemTong() || (g.scope === 'nhan_vien' ? g.profile_id === S.me?.id : g.dim !== 'khach' || S.customers.find(c => c.id === g.customer_id)?.salesperson_id === S.me?.id);
   D.chuCty = () => `Chỉ ${D.nguoiCty().map(D.nameOf).filter(Boolean).join(', ') || 'người được chọn'} điều chỉnh`;
 
+  // GY_0127_529, 530: trạng thái kế hoạch năm của từng sales (bảng ke_hoach_chot, SQL 56). Máy chủ chưa có thì ẩn cả phần này
+  D.chotMo = () => S.settings?.ke_hoach_chot_mo === true;
+  D.keHoachCua = (id, y) => (S.ke_hoach_chot || []).filter(k => k.profile_id === id && k.nam === Number(y)).sort((p, q) => q.id - p.id)[0] || { trang_thai: 'dang_lap', de_xuat: null, ghi_chu: '', lich_su: [] };
+  D.khoaKh = (id, y) => D.chotMo() && !D.giaoCty() && ['cho_chot', 'da_chot'].includes(D.keHoachCua(id || S.me.id, y).trang_thai);
+  // GY_0127_539: người không giao kế hoạch thì không hiện trong các bảng giao
+  D.coGiao = id => !(Array.isArray(S.settings?.khong_giao) ? S.settings.khong_giao : []).includes(id);
+
   // Nhân viên tự lập kế hoạch được khi máy chủ đã mở (SQL 50)
   D.lapDuoc = nv => D.giaoCty() || ((D.isMgr() || S.settings?.ke_hoach_nv === true) && (!nv || nv === S.me.id));
 
@@ -96,6 +103,7 @@
     const K = dim === 'khach', N = dim === 'nhom_sp', SP = dim === 'product', mgr = D.giaoCty(), a = `${y}-01-01`, b = `${y}-12-31`, a0 = `${y - 1}-01-01`, b0 = `${y - 1}-12-31`;
     if (!mgr) nv = S.me.id;
     if (!D.lapDuoc(nv)) return D.toast('Máy chủ chưa mở phần nhân viên tự lập kế hoạch', 'bad');
+    if (D.khoaKh(nv, y)) return D.toast(D.keHoachCua(nv, y).trang_thai === 'da_chot' ? `Kế hoạch năm ${y} đã chốt, muốn sửa thì nhờ người giao chỉ tiêu mở lại` : 'Kế hoạch đang chờ chốt. Bấm Rút lại rồi sửa', 'bad');
     const cua = nv ? D.nameOf(nv) : dv ? 'CTY ' + dv : 'Mọi sales';
     // Năm trước bán được bao nhiêu: để điền nhanh và để biết số đang gõ cao hay thấp
     const cu = new Map(), cuSl = new Map(), nhomTheo = new Map(N ? S.products.map(p => [p.id, D.nhomCua(p)]) : []);
@@ -182,9 +190,9 @@
   D.buocKeHoach = (y, { nv = '', dv = '' }) => {
     const a = `${y}-01-01`, b = `${y}-12-31`, mgr = D.isMgr(), nam = loc => sum(D.mucGoc(g => g.dim === 'tong' && !g.cust_seg && g.period_type === 'nam' && loc(g), a, b), g => Number(g.revenue_target));
     const cty = Object.fromEntries(['TK', 'TPT'].map(k => [k, nam(g => g.scope === 'cong_ty' && D.dvOf(g) === k)])), tongCty = cty.TK + cty.TPT;
-    const sales = S.profiles.filter(p => p.active && p.role !== 'admin' && S.customers.some(c => c.salesperson_id === p.id)), co = sales.filter(p => nam(g => g.scope === 'nhan_vien' && g.profile_id === p.id) > 0), tongNv = nam(g => g.scope === 'nhan_vien');
+    const sales = S.profiles.filter(p => p.active && p.role !== 'admin' && D.coGiao(p.id) && S.customers.some(c => c.salesperson_id === p.id)), co = sales.filter(p => nam(g => g.scope === 'nhan_vien' && g.profile_id === p.id) > 0), tongNv = nam(g => g.scope === 'nhan_vien');
     const kh = D.gopMuc('khach', a, b, { nv, dv }), sp = D.gopMuc('product', a, b, { nv, dv }), nh = D.gopMuc('nhom_sp', a, b, { nv, dv }), coNhom = D.nhomSp().length, dich = nv ? nam(g => g.scope === 'nhan_vien' && g.profile_id === nv) : dv ? cty[dv] : tongCty;
-    const so = (m, t) => `${D.short(m)}${t ? ` / ${D.short(t)}` : ''}`, tk = sum(kh, x => x.m), ts = sum(sp, x => x.m), tn = sum(nh, x => x.m), nut = (k, t) => (D.lapDuoc(nv) ? `<button type="button" data-bk="${k}">${t}</button>` : '');
+    const so = (m, t) => `${D.short(m)}${t ? ` / ${D.short(t)}` : ''}`, tk = sum(kh, x => x.m), ts = sum(sp, x => x.m), tn = sum(nh, x => x.m), nut = (k, t) => (D.lapDuoc(nv) && !D.khoaKh(nv, y) ? `<button type="button" data-bk="${k}">${t}</button>` : '');
     const ds = [
       ...(nv && !mgr ? [] : [
         { t: 'Tổng DS mục tiêu năm', p: `TK ${cty.TK ? D.short(cty.TK) : 'chưa đặt'} · TPT ${cty.TPT ? D.short(cty.TPT) : 'chưa đặt'}`, x: cty.TK > 0 && cty.TPT > 0, n: D.giaoCty() ? nut('sales', cty.TK && cty.TPT ? 'Sửa' : 'Đặt') : '' },
@@ -198,7 +206,7 @@
       { t: 'Xác định thời vụ kinh doanh', p: `Điện cơ, Nông cơ ${D.coNganh() ? 'đã đặt' : 'đang theo gợi ý'} · ${nv ? (D.thoiVuRieng(nv) ? 'đã điền riêng' : 'chưa điền riêng') : `${num(sales.filter(p => D.thoiVuRieng(p.id)).length)}/${num(sales.length)} sales đã điền`}`, x: nv ? !!D.thoiVuRieng(nv) : D.coNganh(), n: `<button type="button" data-bk="nganh">${D.coNganh() || !D.giaoCty() ? 'Xem' : 'Đặt'}</button>` },
       { t: 'Kế hoạch chia tháng, quý, tuần', p: D.thoiVu(nv, y) ? 'App tự chia theo thời vụ và ngày làm việc' : 'App tự chia theo ngày làm việc, trừ lễ. Điền thời vụ ở bước trên', x: kh.length > 0 && (sp.length > 0 || nh.length > 0), n: `<button type="button" data-bk="ky">Xem</button>` },
       // GY_0127_535: bước cuối, chỉ người giao chỉ tiêu: cộng kế hoạch của sales rồi chốt
-      ...(D.giaoCty() && !nv ? [{ t: 'Tổng hợp sales và chốt số', p: `Sales ${D.short(tongNv)} · 2 công ty ${D.short(tongCty)}${Math.abs(tongNv - tongCty) >= 1e6 ? ` · ${tongNv > tongCty ? 'sales cao hơn' : 'sales thấp hơn'} ${D.short(Math.abs(tongNv - tongCty))}` : tongNv ? ' · đã khớp' : ''}`, x: tongNv > 0 && Math.abs(tongNv - tongCty) < 1e6, n: '<button type="button" data-bk="chot">Xem</button>' }] : [])];
+      ...(D.giaoCty() && !nv ? [{ t: 'Tổng hợp sales và chốt số', p: `${D.chotMo() ? D.demChot(y) + ' · ' : ''}Sales ${D.short(tongNv)} · 2 công ty ${D.short(tongCty)}${Math.abs(tongNv - tongCty) >= 1e6 ? ` · ${tongNv > tongCty ? 'sales cao hơn' : 'sales thấp hơn'} ${D.short(Math.abs(tongNv - tongCty))}` : tongNv ? ' · đã khớp' : ''}`, x: tongNv > 0 && Math.abs(tongNv - tongCty) < 1e6, n: '<button type="button" data-bk="chot">Xem</button>' }] : [])];
 
     const xong = ds.filter(x => x.x).length, i = ds.findIndex(x => !x.x);
     return `<details class="card bk" ${xong < ds.length ? 'open' : ''}><summary><b>Các bước lập kế hoạch kinh doanh ${y}</b><span>${num(xong)}/${ds.length}</span>${D.icon('down', 'chev')}</summary><ol>${ds.map((x, k) => `<li class="${x.x ? 'x' : k === i ? 'nay' : ''}"><i>${x.x ? '✓' : k + 1}</i><span><b>${x.t}</b><small>${x.p}</small></span>${x.n}</li>`).join('')}</ol></details>`;
