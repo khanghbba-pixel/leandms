@@ -555,16 +555,11 @@
   }
 
   // Bản 9.6: mục tiêu doanh số năm của khách nằm ở Giao doanh số (sales_goals: cấp công ty, theo khách, kỳ năm)
-  const yearGoal = (cid, y = new Date().getFullYear()) => (S.sales_goals || []).find(g => g.dim === 'khach' && g.customer_id === cid && g.period_type === 'nam' && g.scope === 'cong_ty' && String(g.date_from).startsWith(String(y)));
   // Bản 1.1.8 (GY-1226-010): doanh số năm trước của khách = tổng đơn bán đã ghi nhận trong năm trước
   const lastYearRev = cid => { const y = String(new Date().getFullYear() - 1); return sum(S.orders.filter(o => o.partner_id === cid && D.DOCS.order.counted.includes(o.status) && String(o.order_date).startsWith(y)), 'total'); };
-  D.custYearGoal = cid => { const g = yearGoal(cid); return g ? Number(g.revenue_target) || 0 : null; };
-  const saveYearGoal = async (cid, v) => {
-    const y = new Date().getFullYear(), g = yearGoal(cid, y);
-    if (!D.giaoCty()) { if ((Number(g?.revenue_target) || 0) !== (Number(v) || 0)) D.toast(`Chưa lưu mục tiêu năm: ${D.chuCty()}`, 'bad'); return; }
-    if (g) { if (Number(g.revenue_target) !== v) await D.Store.saveRow('sales_goals', { id: g.id, revenue_target: v }); return; }
-    if (v > 0) await D.Store.saveRow('sales_goals', { period_type: 'nam', date_from: `${y}-01-01`, date_to: `${y}-12-31`, scope: 'cong_ty', dim: 'khach', customer_id: cid, revenue_target: v });
-  };
+  // GY_0127_625: mục tiêu năm của khách lấy thẳng từ Kế hoạch doanh thu thuần, không sửa ở hồ sơ. Tính một lần cho cả lượt vẽ
+  let nhoMuc = null;
+  D.custYearGoal = cid => { if (!nhoMuc) { const y = D.today().slice(0, 4); nhoMuc = new Map(D.gopMuc('khach', `${y}-01-01`, `${y}-12-31`, {}).map(x => [x.id, x.m])); setTimeout(() => { nhoMuc = null; }); } return nhoMuc.has(cid) ? nhoMuc.get(cid) || 0 : null; };
 
   // Bản 1.1.86 (GY_1226_818): ô Đơn vị chỉ hiện tên tắt TK, TPT
   const donViGon = trong => [['', trong], ...Object.keys(D.DON_VI).map(k => [k, k])];
@@ -593,9 +588,9 @@
       { key: 'note', label: 'Ghi chú', type: 'textarea', wide: true, placeholder: 'Giờ nhận hàng, thói quen đặt hàng, lưu ý khi giao...' },
       { type: 'sec', key: '_cn', label: 'Mục tiêu và công nợ', hint: 'Hạn mức tiền nợ và số ngày được nợ bắt buộc nhập.' },
       { key: '_lastyr', label: 'Doanh số năm trước', type: 'money', ro: true },
-      { key: '_goal', label: 'Mục tiêu năm nay', type: 'money', ro: !D.isMgr() },
-      { key: 'debt_limit', label: 'Hạn mức tiền nợ', type: 'money', req: D.isMgr(), ro: !D.isMgr() },
+      { key: '_goal', label: 'Mục tiêu năm nay (tự lấy từ kế hoạch)', type: 'money', ro: true },
       { key: 'debt_days', label: 'Số ngày được nợ', type: 'int', req: true, placeholder: 'vd 30' },
+      { key: 'debt_limit', label: 'Hạn mức tiền nợ', type: 'money', req: D.isMgr(), ro: !D.isMgr() },
       { key: 'bank_account', label: 'Số tài khoản' }, { key: 'bank_name', label: 'Ngân hàng' },
       { type: 'sec', key: '_gh', fold: true, label: 'Giao hàng và chành xe', hint: 'Khách tỉnh nhận hàng qua chành: ghi tên, SĐT, chỗ gửi. Để trống thì giao tới địa chỉ và số điện thoại ở trên.' },
       { key: 'chanh_name', label: 'Tên chành xe', type: 'm2o', rel: 'chanh_xe', placeholder: 'Chọn chành, app tự điền SĐT và chỗ gửi' },
@@ -664,7 +659,6 @@
         if ('debt_days' in vals && vals.debt_days != null && !Number.isFinite(vals.debt_days)) vals.debt_days = null;
         const goal = '_goal' in vals ? Number(vals._goal) || 0 : null; delete vals._goal; delete vals._lastyr;
         const sv = await D.Store.saveRow(pc.table, { id: p?.id, tax_code: '', ...vals });
-        if (goal != null && D.isMgr() && sv?.id) await saveYearGoal(sv.id, goal);
         await D.refresh(true); return sv;
       }),
       afterSave: sv => (isNew ? D.go(`${pc.route}/${sv.id}`) : D.route())
