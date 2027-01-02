@@ -65,11 +65,21 @@
       while (a > 0.5 && i < docs.length) {
         const x = docs[i], k = Math.min(a, x.left);
         x.left -= k; a -= k;
-        if (x.left <= 0.5) { days.push(Math.max(0, Math.round((new Date(p.date) - new Date(x.d.order_date)) / 864e5))); i++; }
+        if (x.left <= 0.5) { x.so = Math.max(0, Math.round((new Date(p.date) - new Date(x.d.order_date)) / 864e5)); days.push(x.so); i++; }
       }
     });
     const lim = D.debtTerms(S.customers.find(c => c.id === cid)).days;
-    return { n: days.length, avg: days.length ? Math.round(days.reduce((s, x) => s + x, 0) / days.length) : null, onTime: days.length && lim != null ? days.filter(x => x <= lim).length / days.length : null, limit: lim };
+    return { n: days.length, avg: days.length ? Math.round(days.reduce((s, x) => s + x, 0) / days.length) : null, onTime: days.length && lim != null ? days.filter(x => x <= lim).length / days.length : null, limit: lim, ds: docs.map(x => ({ ngay: x.d.order_date, so: x.so ?? null })) };
+  };
+  // Đề nghị hệ số K theo lịch sử mua và trả trong app (12 tháng gần nhất). K = 5 là quyết định riêng, app không tự đề nghị
+  D.goiYK = c => {
+    const s = D.payStats(c.id), ds = s.ds || []; if (!ds.length) return { k: 0.5, vi: 'Chưa có đơn trong app' };
+    const dau = ds.reduce((m, x) => (x.ngay < m ? x.ngay : m), ds[0].ngay), lui = n => { const d = new Date(D.today() + 'T12:00:00'); d.setMonth(d.getMonth() - n); return D.ymd(d); }, tu = `mua từ ${dau.slice(5, 7)}/${dau.slice(0, 4)}`;
+    if (dau > lui(6)) return { k: 0.5, vi: `Chưa đủ 6 tháng, ${tu}` };
+    if (!s.n && !ds.some(x => x.so == null && D.daysSince(x.ngay) > (s.limit ?? 0))) return { k: 0.5, vi: `Chưa trả đủ đơn nào, ${tu}` };
+    if (s.limit == null) return { k: 0.5, vi: 'Chưa ghi số ngày được nợ nên chưa xét được' };
+    const moi = ds.filter(x => x.so == null || x.ngay >= lui(12)), gan = moi.length ? moi : ds, tre = Math.max(0, ...gan.map(x => (x.so ?? D.daysSince(x.ngay)) - s.limit));
+    return { k: tre <= 7 ? 3 : tre <= 15 ? 1 : 0.5, vi: `${tu[0].toUpperCase() + tu.slice(1)}, ${tre ? `trễ nhiều nhất ${num(tre)} ngày` : 'trả đúng hạn'}` };
   };
 
   // Khung báo nợ dùng chung (form đơn, hồ sơ khách)
@@ -174,6 +184,8 @@
     D.nav = 'cau-hinh/cong-no';
     const pol = { mode: 'canh_bao', limit: null, days: 30, ...(S.settings?.debt_policy || {}) };
     const groups = (S.master_items || []).filter(m => m.kind === 'nhom_khach' && m.active !== false).sort((a, b) => (a.seq || 0) - (b.seq || 0));
+    // Khách chưa đặt K, rồi khách có K khác đề nghị, rồi tới khách còn lại
+    const thuTu = x => (!x.c.he_so_no ? 0 : Number(x.c.he_so_no) !== x.g.k ? 1 : 2), dsK = D.nhieuNganh() ? S.customers.filter(c => c.active !== false).map(c => ({ c, g: D.goiYK(c) })).sort((a, b) => thuTu(a) - thuTu(b) || b.g.k - a.g.k || a.c.name.localeCompare(b.c.name, 'vi')) : [];
     const custs = S.customers.map(c => ({ c, k: D.debtCheck(c) })).filter(x => x.k.bad).sort((a, b) => b.k.balance - a.k.balance);
     v.innerHTML = `<div class="page-head"><div><h1>Chính sách công nợ</h1><p class="sub">Mỗi khách được nợ tối đa bao nhiêu và trong bao nhiêu ngày. App lấy theo thứ tự: ô trên hồ sơ khách, rồi theo nhóm khách, cuối cùng là mức mặc định dưới đây.</p></div></div>
       <form class="card dp-form" novalidate>
@@ -188,15 +200,22 @@
         </fieldset>
         <div class="actbar"><button type="submit" class="btn primary">Lưu chính sách</button></div>
       </form>
-      ${D.nhieuNganh() ? `<form class="card dp-form dp-ct" novalidate><h2>Hạn mức tiền nợ app tự cấp</h2><p class="small muted">App cấp khi kế hoạch năm của sales đã chốt, hoặc khi chính người giao chỉ tiêu đặt mục tiêu cho khách. Công thức: mục tiêu năm x số ngày được nợ : 365 x hệ số. Ví dụ mục tiêu 500 triệu, nợ 30 ngày: hạn mức <b data-vd></b>.</p><label class="field"><span>Hệ số</span><input name="heso" inputmode="decimal" value="${esc(String(D.heSoNo()).replace('.', ','))}" ${D.giaoCty() ? '' : 'disabled'}></label>${D.giaoCty() ? '<div class="actbar"><button type="submit" class="btn primary">Lưu công thức</button></div>' : `<p class="small muted">${esc(D.chuCty())} công thức.</p>`}</form>` : ''}
+      ${D.nhieuNganh() ? `<form class="card dp-form dp-ct" novalidate><h2>Hạn mức tiền nợ app tự cấp</h2><p class="small muted">Mục tiêu năm : 360 x số ngày được nợ x hệ số K. Ví dụ mục tiêu 500 triệu, nợ 30 ngày, K = 1: hạn mức ${money(D.hanMucTu(500e6, 30, 1))}. App cấp khi kế hoạch năm của sales đã chốt, hoặc khi chính người giao chỉ tiêu đặt mục tiêu cho khách.</p>
+        <ul class="k-nghia">${D.K_NO.map(([, t, g]) => `<li><b>${t}</b>${esc(g)}</li>`).join('')}</ul>
+        <h3>Hệ số K từng khách</h3><p class="small muted">App đề nghị theo lịch sử mua và trả trong app. Khách quen từ trước khi dùng app thì chọn lại cho đúng. Chưa đặt thì tính 0,5.</p>
+        <div class="k-ds">${dsK.map(({ c, g }) => `<label data-kid="${c.id}"><span><b>${esc(c.name)}</b><small>${esc(g.vi)}. Đề nghị ${String(g.k).replace('.', ',')}</small></span><select aria-label="Hệ số K ${esc(c.name)}" ${D.giaoCty() ? '' : 'disabled'}><option value="">Chưa đặt</option>${D.K_NO.map(([k, t]) => `<option value="${k}" ${Number(c.he_so_no) === Number(k) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`).join('') || '<p class="muted">Chưa có khách.</p>'}</div>
+        ${D.giaoCty() ? '<div class="actbar"><button type="button" class="btn" data-k-goi>Điền đề nghị cho khách chưa đặt</button><button type="submit" class="btn primary">Lưu hệ số K</button></div>' : `<p class="small muted">${esc(D.chuCty())} hệ số K.</p>`}</form>` : ''}
       <div class="card"><h2>Theo nhóm khách</h2>${groups.length ? `<div class="list">${groups.map(g => `<a class="item" href="#/cau-hinh/danh-muc?k=nhom_khach"><span class="main"><b>${esc(g.name)}</b><span>${num(usedBy('nhom_khach', g.name))} khách</span></span><span class="side"><b>${g.data?.debt_limit ? money(g.data.debt_limit) : '<span class="muted">mặc định</span>'}</b><small>${g.data?.debt_days != null && g.data.debt_days !== '' ? num(g.data.debt_days) + ' ngày' : 'mặc định'}</small></span></a>`).join('')}</div>` : '<p class="muted">Chưa có nhóm khách.</p>'}
         <p class="small">Sửa hạn mức từng nhóm ở <a href="#/cau-hinh/danh-muc?k=nhom_khach">Danh mục khách hàng</a>.</p></div>
       <div class="card"><h2>Khách đang vượt (${num(custs.length)})</h2>${custs.length ? `<div class="list">${custs.slice(0, 50).map(({ c, k }) => `<a class="item" href="#/khach-hang/${c.id}"><span class="main"><b>${esc(c.name)}</b><span>${[k.over ? `vượt hạn mức ${money(k.limit)}` : '', k.late ? `nợ cũ ${num(k.oldestDays)} ngày (được ${num(k.days)})` : ''].filter(Boolean).join(' · ')}</span></span><span class="side"><b class="owe">${money(k.balance)}</b><small>${esc(D.ownerName(c) || '')}</small></span></a>`).join('')}</div>` : '<p class="muted">Không khách nào vượt.</p>'}</div>`;
-    const ct = $('.dp-ct', v); if (ct) {
-      const doc = () => D.parseQty(ct.heso.value) || 0, ve = () => { $('[data-vd]', ct).textContent = money(Math.round(500e6 * 30 / 365 * doc() / 1e5) * 1e5); }; ct.heso.oninput = ve; ve();
-      ct.onsubmit = async e => { e.preventDefault(); const h = doc(); if (!(h >= 0.1 && h <= 10)) return D.toast('Hệ số từ 0,1 đến 10', 'bad'); const n = S.customers.filter(c => D.custYearGoal(c.id) > 0 && Number(c.debt_days) > 0).length;
-        if (!(await D.confirm('Đổi công thức cấp hạn mức?', `Khách đã có mục tiêu năm được duyệt (tối đa ${num(n)} khách) được tính lại hạn mức ngay. Khách khác giữ nguyên.`, 'Lưu công thức', false))) return;
-        if (await D.attempt(() => D.Store.saveSetting('cong_thuc_no', { he_so: h }), 'Đã lưu công thức')) { await D.refresh(true); D.route(); } };
+    const ct = $('.dp-ct', v); if (ct && D.giaoCty()) {
+      const hang = () => $$('[data-kid]', ct).map(h => ({ h, o: $('select', h), x: dsK.find(z => z.c.id === Number(h.dataset.kid)) })), doi = () => hang().filter(r => (Number(r.o.value) || null) !== (Number(r.x.c.he_so_no) || null));
+      const danh = () => hang().forEach(r => r.h.classList.toggle('doi', (Number(r.o.value) || null) !== (Number(r.x.c.he_so_no) || null)));
+      ct.onchange = danh;
+      $('[data-k-goi]', ct).onclick = () => { const t = hang().filter(r => !r.o.value); t.forEach(r => { r.o.value = String(r.x.g.k); }); danh(); D.toast(t.length ? `Đã điền ${num(t.length)} khách, xem lại rồi bấm Lưu` : 'Khách nào cũng đã có hệ số K'); };
+      ct.onsubmit = async e => { e.preventDefault(); const t = doi(); if (!t.length) return D.toast('Chưa đổi hệ số K của khách nào');
+        if (!(await D.confirm(`Lưu hệ số K cho ${num(t.length)} khách?`, 'Khách đã có mục tiêu năm được duyệt thì hạn mức tiền nợ tính lại ngay. Khách khác giữ nguyên.', 'Lưu hệ số K', false))) return;
+        if (await D.attempt(async () => { for (const r of t) await D.Store.saveRow('customers', { id: r.x.c.id, he_so_no: Number(r.o.value) || null }); return true; }, `Đã lưu ${num(t.length)} khách`)) { await D.refresh(true); D.route(); } else await D.refresh(true); };
     }
     const form = $('.dp-form:not(.dp-ct)', v);
     // Từ SQL 58 chỉ người giao chỉ tiêu đổi chính sách nợ

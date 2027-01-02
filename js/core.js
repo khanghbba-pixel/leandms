@@ -489,9 +489,9 @@
   // Bảng mức từng hạng. Nông cơ, máy hàn do người giao chỉ tiêu điền (cài đặt hang_nganh), chưa điền thì chưa có mức
   D.bangHang = k => (k === 'dc' ? D.HANG : Object.fromEntries(Object.entries(D.S.settings?.hang_nganh?.[k] || {}).filter(([, v]) => Array.isArray(v) && Number(v[0]) > 0).map(([h, v]) => [h, [Number(v[0]), String(v[1] || '')]])));
   D.hangKhach = c => { const m = String(c?.cust_group || '').trim().toUpperCase().match(/^(DC|DL|NC|MH)([A-E])$/); return m ? D.bangHang(D.nganhNhom(m[0]))[m[2]] || null : null; };
-  // GY_0127_624: hạn mức tiền nợ tự cấp = mục tiêu năm x số ngày được nợ / 365 x hệ số (máy chủ tính, ở đây để xem trước). Chỉ tính mục tiêu đã chốt hoặc do người giao chỉ tiêu đặt, để sales không tự nâng hạn mức
-  D.heSoNo = () => Number(D.S.settings?.cong_thuc_no?.he_so) || 1;
-  D.hanMucTu = (muc, ngay) => (muc > 0 && ngay > 0 ? Math.round(muc * ngay / 365 * D.heSoNo() / 1e5) * 1e5 : null);
+  // GY_0127_624, anh Hai chốt 02/01/2027: hạn mức tiền nợ tự cấp = mục tiêu năm : 360 x số ngày được nợ x hệ số K của khách (máy chủ tính, ở đây để xem trước). Chỉ tính mục tiêu đã chốt hoặc do người giao chỉ tiêu đặt, để sales không tự nâng hạn mức
+  D.K_NO = [['0.5', '0,5', 'Khách mới, chưa có lịch sử thanh toán'], ['1', '1', 'Mua từ 6 tháng, trễ không quá 15 ngày'], ['3', '3', 'Mua từ 6 tháng, đúng hạn hoặc trễ không quá 7 ngày'], ['5', '5', 'Khách chiến lược, nhập tập trung theo mùa vụ']];
+  D.hanMucTu = (muc, ngay, k) => (muc > 0 && ngay > 0 ? Math.round(muc * ngay / 360 * (Number(k) || 0.5) / 1e5) * 1e5 : null);
   D.suaHanMuc = () => (D.nhieuNganh() ? D.giaoCty() : D.isMgr());
   // Nhóm khách để lọc và giao chỉ tiêu (GY_0127_541, 542)
   D.SEG = { dai_ly: 'Đại lý DC', dai_ly_nc: 'Đại lý NC', du_an: 'Dự án' };

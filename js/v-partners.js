@@ -587,10 +587,11 @@
       { key: 'province', label: 'Tỉnh / thành (mới)', type: 'm2o', rel: 'provinces', noCreate: true, placeholder: 'Tự điền khi chọn tỉnh cũ' },
       { type: 'sec', key: '_gc', label: 'Ghi chú' },
       { key: 'note', label: 'Ghi chú', type: 'textarea', wide: true, placeholder: 'Giờ nhận hàng, thói quen đặt hàng, lưu ý khi giao...' },
-      { type: 'sec', key: '_cn', label: 'Mục tiêu và công nợ', hint: D.nhieuNganh() ? `Hạn mức tiền nợ app tự cấp khi kế hoạch năm của sales đã chốt: mục tiêu năm x số ngày được nợ : 365${D.heSoNo() !== 1 ? ` x ${String(D.heSoNo()).replace('.', ',')}` : ''}. ${D.giaoCty() ? 'Đổi công thức ở Chính sách công nợ.' : D.chuCty() + '.'}` : 'Hạn mức tiền nợ và số ngày được nợ bắt buộc nhập.' },
+      { type: 'sec', key: '_cn', label: 'Mục tiêu và công nợ', hint: D.nhieuNganh() ? `Hạn mức tiền nợ app tự cấp khi kế hoạch năm của sales đã chốt: mục tiêu năm : 360 x số ngày được nợ x hệ số K. ${D.giaoCty() ? 'Đặt K cho nhiều khách ở Chính sách công nợ.' : D.chuCty() + '.'}` : 'Hạn mức tiền nợ và số ngày được nợ bắt buộc nhập.' },
       { key: '_lastyr', label: 'Doanh số năm trước', type: 'money', ro: true },
       { key: '_goal', label: 'Mục tiêu năm nay (tự lấy từ kế hoạch)', type: 'money', ro: true },
       { key: 'debt_days', label: 'Số ngày được nợ', type: 'int', req: true, placeholder: 'vd 30' },
+      ...(D.nhieuNganh() ? [{ key: 'he_so_no', label: 'Hệ số K', type: 'select', ro: !D.giaoCty(), options: [['', 'Chưa đặt, tính 0,5'], ...D.K_NO.map(([k, t, g]) => [k, `${t}: ${g}`])] }] : []),
       { key: 'debt_limit', label: D.nhieuNganh() ? 'Hạn mức tiền nợ (app tự cấp)' : 'Hạn mức tiền nợ', type: 'money', req: D.isMgr() && !D.nhieuNganh(), ro: !D.suaHanMuc() },
       { key: 'bank_account', label: 'Số tài khoản' }, { key: 'bank_name', label: 'Ngân hàng' },
       { type: 'sec', key: '_gh', fold: true, label: 'Giao hàng và chành xe', hint: 'Khách tỉnh nhận hàng qua chành: ghi tên, SĐT, chỗ gửi. Để trống thì giao tới địa chỉ và số điện thoại ở trên.' },
@@ -629,7 +630,7 @@
       bind: pc.kind === 'customer' ? form => {
         form.classList.add('kh-form');
         // Đổi số ngày được nợ thì cho xem trước hạn mức app sẽ cấp
-        if (D.nhieuNganh() && D.giaoCty() && p && form.debt_days && form.debt_limit && p.han_muc_tu) form.debt_days.addEventListener('input', () => { const h = D.hanMucTu(D.custYearGoal(p.id), Number(form.debt_days.value)); if (h != null) form.debt_limit.value = D.fmtMoneyInput(h); });
+        if (D.nhieuNganh() && D.giaoCty() && p && form.debt_days && form.debt_limit && p.han_muc_tu) [['debt_days', 'input'], ['he_so_no', 'change']].forEach(([o, e]) => form[o]?.addEventListener(e, () => { const h = D.hanMucTu(D.custYearGoal(p.id), Number(form.debt_days.value), form.he_so_no?.value); if (h != null) form.debt_limit.value = D.fmtMoneyInput(h); }));
         const po = form.province_old, pn = form.province;
         const h = k => $(`[data-m2o="${k}"]`, form)?._m2o;
         if (po && pn) {
@@ -660,6 +661,9 @@
         if ('salesperson_id' in vals) { vals.salesperson_id = vals.salesperson_id || null; if (!D.isMgr()) delete vals.salesperson_id; }
         if ('debt_limit' in vals) { vals.debt_limit = Number(vals.debt_limit) > 0 ? Number(vals.debt_limit) : null; if (!D.suaHanMuc()) delete vals.debt_limit; }
         if ('debt_days' in vals && vals.debt_days != null && !Number.isFinite(vals.debt_days)) vals.debt_days = null;
+        if ('he_so_no' in vals) { vals.he_so_no = Number(vals.he_so_no) || null; if (!D.nhieuNganh() || !D.giaoCty()) delete vals.he_so_no; }
+        // Hạn mức chỉ là số app vừa tính lại theo ngày nợ, hệ số K thì để máy chủ tự ghi, không thành số đặt tay
+        if (p?.han_muc_tu && 'debt_limit' in vals && (('he_so_no' in vals && vals.he_so_no !== (Number(p.he_so_no) || null)) || ('debt_days' in vals && Number(vals.debt_days) !== Number(p.debt_days))) && vals.debt_limit === D.hanMucTu(D.custYearGoal(p.id), Number(vals.debt_days ?? p.debt_days), vals.he_so_no ?? p.he_so_no)) delete vals.debt_limit;
         delete vals._goal; delete vals._lastyr;
         if (pc.kind === 'customer' && D.NGANH.some(([k]) => '_n_' + k in vals)) {
           const n = { ...D.nhomNganh(p) }; D.NGANH.forEach(([k]) => { if ('_n_' + k in vals) { n[k] = vals['_n_' + k] || ''; } delete vals['_n_' + k]; });
