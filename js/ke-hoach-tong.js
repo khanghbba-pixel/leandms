@@ -229,6 +229,7 @@
         <div class="tv-ghi" data-ghi></div><div data-bang></div>
         <div class="tv-nut">${toi ? `<button type="button" class="btn" data-toi>${D.thoiVuRieng(S.me.id) ? 'Sửa thời vụ của tôi' : 'Điền thời vụ của tôi'}</button>` : ''}<button type="button" class="btn" data-xem>Xem thời vụ từng sales</button></div>`,
       onOpen: f => {
+        $('.tv-ghim', f).prepend($('h2', f), $('.sheet-sub', f)); $('.tv-ghim', f).classList.add('co-dau'); // GY_0127_636: tiêu đề và dòng hướng dẫn đứng yên khi cuộn
         const cat = () => { if (!sua) return; const v = Object.fromEntries(NGANH.map(([k]) => [k, DEU.map((_, i) => Math.max(0, Math.min(500, Math.round(D.parseQty(f[k + i]?.value) || 0))))])); if (NGANH.some(([k]) => JSON.stringify(v[k]) !== JSON.stringify(moi[noi]?.[k] || muaNganh(noi, k)))) moi[noi] = v; };
         const ve = () => {
           const v = VUNG.find(z => z.k === noi) || vungCua(noi), rieng = Object.keys(luuNganh());

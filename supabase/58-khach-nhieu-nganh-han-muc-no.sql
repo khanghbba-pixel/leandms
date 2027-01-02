@@ -210,12 +210,13 @@ create or replace function public.customer_debt_terms(p_id bigint) returns jsonb
 $$;
 -- Tên trigger đứng sau customers_nhom_nganh để thấy nhóm chính cuối cùng
 create or replace function public.khach_no_theo_nhom() returns trigger language plpgsql security definer set search_path = public as $$
-declare v_pol jsonb; v_g jsonb; v_g0 jsonb; pl numeric; pd int; gl numeric; gd int; nen_l numeric; nen_d int; l numeric; d int;
+declare v_pol jsonb; v_g jsonb; v_g0 jsonb; pl numeric; pd int; gl numeric; gd int; nen_l numeric; nen_d int; l numeric; d int; v_ngay int;
 begin
   if current_setting('app.bypass', true) = 'on' or coalesce(new.is_trial, false) then return new; end if;
   if auth.uid() is null or coalesce(public.duoc_giao_cty(), false) then
     if tg_op = 'UPDATE' then
-      if new.cust_group is distinct from old.cust_group or new.debt_limit is distinct from old.debt_limit then new.tran_no_tien := null; end if;
+      -- Hạn mức do app tính lại (han_muc_tu) không phải là người giao chỉ tiêu tự đặt, nên không bỏ trần
+      if new.cust_group is distinct from old.cust_group or (new.debt_limit is distinct from old.debt_limit and not new.han_muc_tu) then new.tran_no_tien := null; end if;
       if new.cust_group is distinct from old.cust_group or new.debt_days is distinct from old.debt_days then new.tran_no_ngay := null; end if;
     end if;
     return new;
@@ -227,17 +228,16 @@ begin
   end if;
   select value into v_pol from app_settings where key = 'debt_policy'; pl := nullif(v_pol->>'limit', '')::numeric; pd := nullif(v_pol->>'days', '')::int;
   select data into v_g from master_items where kind = 'nhom_khach' and name = new.cust_group limit 1; gl := nullif(v_g->>'debt_limit', '')::numeric; gd := nullif(v_g->>'debt_days', '')::int;
-  if tg_op = 'INSERT' then nen_l := least(gl, pl); nen_d := least(gd, pd);
+  -- So mức theo nhóm, chính sách (chưa tính hạn mức riêng): khách đang có hạn mức riêng hay app cấp cũng phải ghi trần, vì hạn mức đó sau này có thể bị bỏ
+  if tg_op = 'INSERT' then nen_l := least(gl, pl); nen_d := least(gd, pd); v_ngay := nen_d;
   else
     select data into v_g0 from master_items where kind = 'nhom_khach' and name = old.cust_group limit 1;
-    nen_l := coalesce(old.debt_limit, least(coalesce(nullif(v_g0->>'debt_limit', '')::numeric, pl), old.tran_no_tien)); nen_d := coalesce(old.debt_days, least(coalesce(nullif(v_g0->>'debt_days', '')::int, pd), old.tran_no_ngay));
+    nen_l := least(coalesce(nullif(v_g0->>'debt_limit', '')::numeric, pl), old.tran_no_tien); nen_d := least(coalesce(nullif(v_g0->>'debt_days', '')::int, pd), old.tran_no_ngay); v_ngay := coalesce(old.debt_days, nen_d);
   end if;
-  l := coalesce(new.debt_limit, least(coalesce(gl, pl), new.tran_no_tien)); d := coalesce(new.debt_days, least(coalesce(gd, pd), new.tran_no_ngay));
-  if nen_d is not null and (d is null or d > nen_d) then
-    if new.debt_days is not null then raise exception 'Số ngày được nợ tối đa % ngày, muốn cao hơn thì nhờ người giao chỉ tiêu', nen_d; end if;
-    new.tran_no_ngay := nen_d;
-  end if;
-  if nen_l is not null and new.debt_limit is null and (l is null or l > nen_l) then new.tran_no_tien := nen_l; end if;
+  if new.debt_days > v_ngay then raise exception 'Số ngày được nợ tối đa % ngày, muốn cao hơn thì nhờ người giao chỉ tiêu', v_ngay; end if;
+  l := least(coalesce(gl, pl), new.tran_no_tien); d := least(coalesce(gd, pd), new.tran_no_ngay);
+  if nen_d is not null and (d is null or d > nen_d) then new.tran_no_ngay := nen_d; end if;
+  if nen_l is not null and (l is null or l > nen_l) then new.tran_no_tien := nen_l; end if;
   return new;
 end $$;
 revoke execute on function public.khach_no_theo_nhom() from public, anon, authenticated;
