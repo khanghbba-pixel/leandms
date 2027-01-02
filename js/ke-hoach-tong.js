@@ -256,20 +256,20 @@
   };
 
   // ---------- Khách mục tiêu theo 12 tháng (GY_0127_536) ----------
-  const thu12 = () => { try { return localStorage.getItem('leandms-thu-12') === '1'; } catch { return false; } };
-  document.addEventListener('toggle', e => { if (e.target.classList?.contains('k12-nam')) { try { localStorage.setItem('leandms-thu-12', e.target.open ? '0' : '1'); } catch { /* máy không cho lưu */ } } }, true);
+  const daThu = k => { try { return localStorage.getItem('leandms-thu-' + k) === '1'; } catch { return false; } };
+  document.addEventListener('toggle', e => { if (e.target.classList?.contains('k12-thu')) { try { localStorage.setItem('leandms-thu-' + e.target.dataset.thu, e.target.open ? '0' : '1'); } catch { /* máy không cho lưu */ } } }, true);
   D.khach12 = (y, { nv = '', dv = '', hop = () => true, nut = () => '', phu = () => '' }) => {
     const ds = D.gopMuc('khach', `${y}-01-01`, `${y}-12-31`, { nv, dv }).map(x => ({ ...x, c: S.customers.find(c => c.id === x.id) })).filter(x => x.c && hop(x.c)).sort((a, b) => b.m - a.m); if (!ds.length) return '';
     const ids = new Set(ds.map(x => x.id)), th = Array.from({ length: 12 }, (_, i) => thangCua(y, i)), nay = D.today();
     const cua = x => th.map(([a, b]) => sum(x.gs, g => (g.date_from <= b && g.date_to >= a ? D.mucKy(g, g.date_from > a ? g.date_from : a, g.date_to < b ? g.date_to : b).m : 0)));
     const hang = ds.map(x => ({ x, m: cua(x) })), tong = th.map((_, i) => sum(hang, h => h.m[i])), dat = th.map(([a, b]) => sum(S.orders.filter(o => ids.has(o.partner_id) && D.DOCS.order.counted.includes(o.status) && o.order_date >= a && o.order_date <= b && (!nv || D.salesOf(o) === nv)), o => Number(o.total || 0) - Number(o.shipping_fee || 0))), cao = Math.max(1, ...tong, ...dat);
-    // GY_0127_638: chạm tiêu đề để thu gọn 12 tháng, app nhớ lựa chọn trên máy này
-    return `<div class="k12"><details class="k12-nam" ${thu12() ? '' : 'open'}><summary><h3>Kế hoạch 12 tháng năm ${y}</h3>${D.icon('down', 'chev')}</summary><div class="k12-l">${th.map(([a, b], i) => `<div class="${a <= nay && nay <= b ? 'nay' : ''}"><span>T${i + 1}</span><b class="num">${D.short(tong[i])}</b><i><s style="width:${tong[i] / cao * 100}%"></s><u style="width:${dat[i] / cao * 100}%"></u></i><small>${dat[i] ? 'đạt ' + D.short(dat[i]) : ''}</small></div>`).join('')}</div>
+    // GY_0127_638, 641: chạm tiêu đề để thu gọn từng phần, app nhớ lựa chọn trên máy này
+    return `<div class="k12"><details class="k12-thu" data-thu="12" ${daThu('12') ? '' : 'open'}><summary><h3>Kế hoạch 12 tháng năm ${y}</h3>${D.icon('down', 'chev')}</summary><div class="k12-l">${th.map(([a, b], i) => `<div class="${a <= nay && nay <= b ? 'nay' : ''}"><span>T${i + 1}</span><b class="num">${D.short(tong[i])}</b><i><s style="width:${tong[i] / cao * 100}%"></s><u style="width:${dat[i] / cao * 100}%"></u></i><small>${dat[i] ? 'đạt ' + D.short(dat[i]) : ''}</small></div>`).join('')}</div>
       <p class="k12-q">${[0, 1, 2, 3].map(q => `<span class="${th[q * 3][0] <= nay && nay <= th[q * 3 + 2][1] ? 'nay' : ''}">Quý ${q + 1} <b class="num">${D.short(sum(tong.slice(q * 3, q * 3 + 3), v => v))}</b></span>`).join('')}</p></details>
-      <h3 class="k12-h">Kế hoạch và thực đạt từng khách</h3><p class="small muted k12-g">Chạm vào khách để xem từng tháng.</p>
+      <details class="k12-thu" data-thu="khach" ${daThu('khach') ? '' : 'open'}><summary><h3>Kế hoạch và thực đạt từng khách</h3>${D.icon('down', 'chev')}</summary><p class="small muted k12-g">Chạm vào khách để xem từng tháng.</p>
       ${hang.map(h => { const d = th.map(([a, b]) => sum(S.orders.filter(o => o.partner_id === h.x.id && D.DOCS.order.counted.includes(o.status) && o.order_date >= a && o.order_date <= b && (!nv || D.salesOf(o) === nv)), o => Number(o.total || 0) - Number(o.shipping_fee || 0))), td = sum(d, v => v), p = pt(td, h.x.m);
         return `<details class="k12-k"><summary><span class="k12-t"><b>${esc(h.x.c.name)}</b><small>${esc([h.x.c.province, D.nhieuNganh() ? D.nhomTxt(h.x.c) : '', phu(h.x)].filter(Boolean).join(' · '))}${td ? '' : ' · <span class="owe">chưa mua</span>'}</small></span><span class="k12-p"><b class="num">${D.short(td)} / ${D.short(h.x.m)}</b><span><i><s style="width:${Math.min(100, p || 0)}%"></s></i><em>${ptTxt(p)}</em></span></span></summary>
-          <div class="k12-l">${h.m.map((v, i) => `<div class="${th[i][0] <= nay && nay <= th[i][1] ? 'nay' : ''}"><span>T${i + 1}</span><b class="num">${v ? D.short(v) : '-'}</b><small class="${d[i] >= v && v ? 'ok' : ''}">${d[i] ? 'đạt ' + D.short(d[i]) : th[i][1] < nay && v ? 'chưa mua' : ''}</small></div>`).join('')}</div><div class="k12-nut"><a class="btn sm" href="#/khach-hang/${h.x.id}">Hồ sơ</a>${nut(h.x.id)}</div></details>`; }).join('')}</div>`;
+          <div class="k12-l">${h.m.map((v, i) => `<div class="${th[i][0] <= nay && nay <= th[i][1] ? 'nay' : ''}"><span>T${i + 1}</span><b class="num">${v ? D.short(v) : '-'}</b><small class="${d[i] >= v && v ? 'ok' : ''}">${d[i] ? 'đạt ' + D.short(d[i]) : th[i][1] < nay && v ? 'chưa mua' : ''}</small></div>`).join('')}</div><div class="k12-nut"><a class="btn sm" href="#/khach-hang/${h.x.id}">Hồ sơ</a>${nut(h.x.id)}</div></details>`; }).join('')}</details></div>`;
   };
 
   // ---------- Trạng thái và duyệt kế hoạch của sales (GY_0127_529, 530) ----------
